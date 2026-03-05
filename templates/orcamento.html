@@ -1,0 +1,246 @@
+{% extends "base.html" %}
+
+{% block title %}Orçamento - Finanças{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h3 class="fw-bold text-light mb-0"><i class="bi bi-bullseye me-1 text-success"></i>Orçamento</h3>
+    <div class="text-muted small">Defina metas e acompanhe o realizado por competência.</div>
+  </div>
+
+  <form method="GET" action="{{ url_for('orcamento.orcamento') }}" class="d-flex gap-2 align-items-center">
+    <label class="text-muted small fw-bold mb-0 d-none d-sm-block">MÊS</label>
+    <input type="month" name="mes" value="{{ mes }}" class="form-control form-control-sm" onchange="this.form.submit()" style="width:auto;">
+    <button class="btn btn-sm btn-outline-secondary">OK</button>
+  </form>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="card p-3 border-top border-success border-4">
+      <div class="text-muted small fw-bold">META RECEITAS</div>
+      <div class="fs-4 fw-bold text-success">{{ total_orc_rec|brl }}</div>
+      <div class="text-muted small">Realizado: {{ total_real_rec|brl }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card p-3 border-top border-danger border-4">
+      <div class="text-muted small fw-bold">META DESPESAS</div>
+      <div class="fs-4 fw-bold text-danger">{{ total_orc_desp|brl }}</div>
+      <div class="text-muted small">Realizado: {{ total_real_desp|brl }}</div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card p-3 h-100 bg-transparent border-secondary">
+      <div class="d-flex justify-content-between">
+        <span class="text-muted small fw-bold">Ações rápidas</span>
+      </div>
+      <div class="mt-2 d-flex gap-2 flex-wrap">
+        <form method="POST" onsubmit="return confirm('Copiar as metas de categorias e subcategorias do mês anterior para {{ mes }}? (As já preenchidas neste mês não serão apagadas).');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="acao" value="copiar_mes_anterior">
+          <input type="hidden" name="mes" value="{{ mes }}">
+          <button class="btn btn-sm btn-outline-info"><i class="bi bi-files me-1"></i>Copiar do mês anterior</button>
+        </form>
+        <!-- NOVO v21: Preenchimento Preditivo Ponderado -->
+        <form method="POST" onsubmit="return confirm('Preencher com Previsto Inteligente?\n\nO sistema calcula a média ponderada dos últimos 3 meses (mês passado tem peso maior), ignorando gastos atípicos.\n\nSomente categorias com valor zero serão preenchidas.');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="acao" value="preencher_preditivo">
+          <input type="hidden" name="mes" value="{{ mes }}">
+          <button class="btn btn-sm btn-outline-warning fw-bold">
+            <i class="bi bi-magic me-1"></i>Prever com IA
+            <span class="badge bg-warning text-dark ms-1" style="font-size:.65rem;">Novo</span>
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<form method="POST" class="card p-4 border-top border-info border-4">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="mes" value="{{ mes }}">
+
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <h5 class="fw-bold text-light mb-0">Definição de Metas</h5>
+    <div class="d-flex align-items-center gap-3">
+      <div class="form-check form-switch m-0">
+        <input class="form-check-input" type="checkbox" id="incluir_pendentes" name="incluir_pendentes" value="1" {% if incluir_pendentes %}checked{% endif %}>
+        <label class="form-check-label text-muted small" for="incluir_pendentes">
+          No 'Realizado', incluir pendentes
+        </label>
+      </div>
+      <button type="submit" class="btn btn-info fw-bold shadow-sm">Salvar Orçamento</button>
+    </div>
+  </div>
+
+  <div class="accordion" id="accOrcamento">
+    {% for c in categorias %}
+      {% set cid = c.id %}
+      <div class="accordion-item bg-transparent border-secondary mb-2" style="border-radius: 8px; overflow:hidden;">
+        <h2 class="accordion-header" id="h_{{ cid }}">
+          <button class="accordion-button collapsed bg-transparent text-light" type="button" data-bs-toggle="collapse" data-bs-target="#c_{{ cid }}">
+            <div class="w-100 d-flex justify-content-between pe-3 align-items-center">
+              <div>
+                {% if c.tipo == 'Receita' %}<i class="bi bi-circle-fill text-success me-1"></i>{% else %}<i class="bi bi-circle-fill text-danger me-1"></i>{% endif %}
+                <span class="fw-bold ms-1">{{ c.nome }}</span>
+              </div>
+              <div class="text-end d-flex align-items-center gap-3" style="min-width: 220px;">
+                {% set orc_total_c = orc_cat_total.get(cid, 0.0) %}
+                {# FIX: somar subcategorias no total real para o badge % do header #}
+                {% set ns_real = namespace(v=(real_map.get((cid, None), 0.0) or 0.0)) %}
+                {% if c.subs %}
+                  {% for s in c.subs %}
+                    {% set ns_real.v = ns_real.v + (real_map.get((cid, s.id), 0.0) or 0.0) %}
+                  {% endfor %}
+                {% endif %}
+                {% set real_total_c = ns_real.v %}
+                <span class="text-muted small">Meta: <strong>{{ orc_total_c|brl }}</strong></span>
+                {% if orc_total_c > 0 %}
+                  {% set pct_header = ([((real_total_c / orc_total_c * 100) if orc_total_c > 0 else 0), 150]|min) %}
+                  <span class="badge {% if pct_header >= 100 %}bg-danger{% elif pct_header >= 80 %}bg-warning text-light{% else %}bg-success{% endif %}" style="font-size:0.75rem;">{{ "%.0f"|format(pct_header) }}%</span>
+                {% endif %}
+              </div>
+            </div>
+          </button>
+        </h2>
+        <div id="c_{{ cid }}" class="accordion-collapse collapse" data-bs-parent="#accOrcamento">
+          <div class="accordion-body border-top border-secondary" style="background-color: var(--bg-primary);">
+
+            {# Meta por categoria (funciona mesmo sem subcategorias) #}
+            {% set meta_cat = orc_map.get((cid, None), 0.0) %}
+            {% set real_cat = (real_map.get((cid, None), 0.0) or 0.0) %}
+            {% if c.subs %}
+              {% for s in c.subs %}
+                {% set real_cat = real_cat + (real_map.get((cid, s.id), 0.0) or 0.0) %}
+              {% endfor %}
+            {% endif %}
+            {% set dif_cat = (meta_cat - real_cat) %}
+            {% set pct_cat = ([((real_cat / meta_cat * 100) if meta_cat > 0 else 0), 150]|min) %}
+
+            <div class="row g-2 align-items-end mb-2">
+              <div class="col-md-3">
+                <label class="form-label text-muted small fw-bold mb-1">Meta categoria (R$)</label>
+                <div class="input-group input-group-sm">
+                  <input type="text" inputmode="numeric" class="form-control money-input" name="orc_cat_{{ cid }}" value="{{ "%.2f"|format(meta_cat) if meta_cat else '' }}" placeholder="0,00" id="orc-cat-input-{{ cid }}">
+                  <!-- FIX I03: Botão de sugestão preditiva -->
+                  <button type="button" class="btn btn-outline-secondary btn-sugestao-pred"
+                          data-cat-id="{{ cid }}" data-mes="{{ mes }}"
+                          data-target="orc-cat-input-{{ cid }}"
+                          title="Sugerir valor baseado no histórico dos últimos 3 meses">
+                    <i class="bi bi-magic"></i>
+                  </button>
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="text-muted small fw-bold">Realizado</div>
+                <div class="fw-bold {% if real_cat > meta_cat and meta_cat > 0 %}text-danger{% else %}text-info{% endif %}">{{ real_cat|brl }}</div>
+              </div>
+              <div class="col-md-3">
+                <div class="text-muted small fw-bold">Diferença</div>
+                <div class="fw-bold {% if dif_cat < 0 %}text-danger{% else %}text-success{% endif %}">{{ dif_cat|brl }}</div>
+              </div>
+              <div class="col-md-3 text-end">
+                {% if meta_cat > 0 %}
+                  <span class="badge {% if pct_cat >= 100 %}bg-danger{% elif pct_cat >= 80 %}bg-warning text-light{% else %}bg-success{% endif %}" style="font-size:0.9rem;">{{ "%.0f"|format(pct_cat) }}%</span>
+                {% else %}
+                  <span class="badge bg-secondary">Sem meta</span>
+                {% endif %}
+              </div>
+            </div>
+            {% if meta_cat > 0 %}
+            <div class="progress mb-3" style="height:8px;">
+              <div class="progress-bar {% if pct_cat >= 100 %}bg-danger{% elif pct_cat >= 80 %}bg-warning{% else %}bg-success{% endif %}"
+                   role="progressbar" style="width:{{ [pct_cat, 100]|min|round(0) }}%;"></div>
+            </div>
+            {% endif %}
+
+            {% if c.subs %}
+              <div class="row">
+                <div class="col-lg-12">
+                  <table class="table table-dark table-sm table-hover align-middle mb-0 mt-2">
+                    <thead>
+                      <tr>
+                        <th>Subcategoria</th>
+                        <th style="width:140px;">Meta (R$)</th>
+                        <th class="text-end">Realizado</th>
+                        <th class="text-end">Dif.</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {% for s in c.subs %}
+                        {% set sid = s.id %}
+                        {% set meta = orc_map.get((cid, sid), 0.0) %}
+                        {% set real = real_map.get((cid, sid), 0.0) %}
+                        {% set dif = (meta - real) %}
+                        <tr>
+                          <td class="fw-bold">{{ s.nome }}</td>
+                          <td>
+                            <input type="text" inputmode="numeric" class="form-control form-control-sm money-input" name="orc_sub_{{ sid }}" value="{{ "%.2f"|format(meta) if meta else '' }}" placeholder="0,00">
+                          </td>
+                          <td class="text-end">{{ real|brl }}</td>
+                          <td class="text-end {% if dif < 0 %}text-danger{% else %}text-success{% endif %}">{{ dif|brl }}</td>
+                        </tr>
+                      {% else %}
+                        <tr><td colspan="4" class="text-muted">Sem subcategorias.</td></tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            {% else %}
+              <div class="text-muted small">Categoria sem subcategorias. Você pode definir a meta acima. <i class="bi bi-check-circle-fill text-success me-1"></i></div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// ── FIX I03: Sugestão preditiva de orçamento ─────────────────────────────
+(function () {
+  const CSRF = document.querySelector('input[name="csrf_token"]')?.value || '';
+
+  document.querySelectorAll('.btn-sugestao-pred').forEach(btn => {
+    btn.addEventListener('click', async function () {
+      const catId  = this.dataset.catId;
+      const mes    = this.dataset.mes;
+      const target = document.getElementById(this.dataset.target);
+      if (!target) return;
+
+      const origHtml = this.innerHTML;
+      this.disabled = true;
+      this.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+
+      try {
+        const resp = await fetch(
+          `/api/orcamento/sugestao_preditiva?cat_id=${catId}&mes=${mes}`,
+          { headers: { 'X-CSRFToken': CSRF } }
+        );
+        const data = await resp.json();
+        if (data.ok && data.valor_reais > 0) {
+          // Preenche o input com o valor sugerido (formatado pt-BR)
+          const formatted = data.valor_reais.toFixed(2).replace('.', ',');
+          target.value = formatted;
+          target.dispatchEvent(new Event('input'));
+          target.classList.add('border-success');
+          setTimeout(() => target.classList.remove('border-success'), 2000);
+        } else {
+          alert('Sugestão não disponível para esta categoria (histórico insuficiente).');
+        }
+      } catch (e) {
+        alert('Erro ao buscar sugestão: ' + e.message);
+      } finally {
+        this.disabled = false;
+        this.innerHTML = origHtml;
+      }
+    });
+  });
+})();
+</script>
+{% endblock %}

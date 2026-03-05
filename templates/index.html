@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+
+{% block title %}Contas e Cartões - Meu Controle Financeiro{% endblock %}
+
+{% block content %}
+<h3 class="mb-4 fw-bold text-dark"><i class="bi bi-gear me-1"></i>Configurações Iniciais</h3>
+<div class="row">
+    <div class="col-md-6 mb-4">
+        <div class="card shadow-sm p-4 mb-4 border-top border-primary border-4">
+            <h5 class="fw-bold text-primary mb-3"><i class="bi bi-bank me-1 text-primary"></i>Nova Conta Bancária</h5>
+            <form method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="tipo_form" value="conta">
+                <div class="mb-3">
+                    <label class="form-label text-muted small fw-bold">INSTITUIÇÃO</label>
+                    <input type="text" class="form-control fw-bold" name="nome" placeholder="Ex: Nubank, Itaú, Banco do Brasil..." required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label text-muted small fw-bold">SALDO INICIAL (R$)</label>
+                    <input type="text" inputmode="numeric" class="form-control text-success fw-bold money-input" name="saldo_inicial" placeholder="0,00" required>
+                </div>
+                <button type="submit" class="btn btn-primary w-100 fw-bold shadow-sm">Cadastrar Conta</button>
+            </form>
+        </div>
+
+        <div class="table-custom shadow-sm p-3">
+            <h5 class="fw-bold mb-3 px-2">Suas Contas</h5>
+            <div class="table-responsive">
+                <table class="table table-dark table-hover mb-0 align-middle" style="min-width: 400px;">
+                    <thead><tr><th>Conta</th><th>Saldo Atual</th><th class="text-end">Ações</th></tr></thead>
+                    <tbody>
+                        {% for conta in contas %}
+                        <tr>
+                            <td class="fw-bold"><i class="bi bi-bank me-1 text-primary"></i>{{ conta['nome'] }}</td>
+                            <td class="fw-bold text-success">{{ conta['saldo_atual']|brl }}</td>
+                            <td class="text-end d-flex gap-1 justify-content-end flex-wrap">
+                                <button class="btn btn-sm btn-outline-info shadow-sm" type="button"
+                                        data-bs-toggle="collapse" data-bs-target="#editConta{{ conta['id'] }}"
+                                        title="Editar Conta"><i class="bi bi-pencil"></i></button>
+                                <form action="{{ url_for('contas.deletar_conta', id=conta['id']) }}" method="POST" class="d-inline">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger shadow-sm" onclick="return confirm('Tem certeza de que deseja apagar esta conta?');" title="Excluir Conta"><i class="bi bi-trash3"></i></button>
+                                </form>
+                            </td>
+                        </tr>
+                        <tr class="collapse" id="editConta{{ conta['id'] }}">
+                            <td colspan="3" class="p-3 rounded-3 mt-1" style="background:var(--ab-bg);border:1px solid var(--ab-border);">
+                                <form action="{{ url_for('contas.editar_conta', id=conta['id']) }}" method="POST" class="row g-2 align-items-end">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                    <div class="col-md-5">
+                                        <label class="form-label text-muted small fw-bold mb-1">NOME</label>
+                                        <input type="text" class="form-control form-control-sm" name="nome" value="{{ conta['nome'] }}" required>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label text-muted small fw-bold mb-1">SALDO INICIAL (R$)</label>
+                                        <input type="text" inputmode="numeric" class="form-control form-control-sm money-input" name="saldo_inicial" value="{{ '%.2f'|format(conta['saldo_inicial']) }}" required>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <button type="submit" class="btn btn-sm btn-info w-100 fw-bold"><i class="bi bi-floppy-fill me-1"></i>Salvar</button>
+                                    </div>
+                                </form>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="3" class="text-center text-muted py-4">Nenhuma conta cadastrada.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 mb-4">
+        <div class="card shadow-sm p-4 mb-4 border-top border-danger border-4">
+            <h5 class="fw-bold text-danger mb-3"><i class="bi bi-credit-card-2-front me-1 text-primary"></i>Novo Cartão de Crédito</h5>
+            <form method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="tipo_form" value="cartao">
+                <div class="mb-3">
+                    <label class="form-label text-muted small fw-bold">NOME DO CARTÃO</label>
+                    <input type="text" class="form-control fw-bold" name="nome_cartao" placeholder="Ex: Cartão Nubank, Visa Infinite..." required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label text-muted small fw-bold">LIMITE (R$)</label>
+                    <input type="text" inputmode="numeric" class="form-control text-danger fw-bold money-input" name="limite" placeholder="0,00" required>
+                </div>
+                
+                <div class="row">
+                    <div class="col-6 mb-3">
+                        <label class="form-label text-muted small fw-bold">DIA DE FECHAMENTO</label>
+                        <input type="number" min="1" max="31" class="form-control" name="dia_fechamento" value="1" required>
+                    </div>
+                    <div class="col-6 mb-3">
+                        <label class="form-label text-muted small fw-bold">DIA DO VENCIMENTO</label>
+                        <input type="number" min="1" max="31" class="form-control" name="dia_vencimento" value="10" required>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label text-muted small fw-bold">DÉBITO EM (CONTA BANCÁRIA)</label>
+                    <select class="form-select fw-bold text-info" name="id_conta" required>
+                        <option value="">Selecione a conta para débito...</option>
+                        {% for conta in contas %}<option value="{{ conta['id'] }}"><i class="bi bi-bank me-1 text-primary"></i>{{ conta['nome'] }}</option>{% endfor %}
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-danger w-100 fw-bold shadow-sm">Cadastrar Cartão</button>
+            </form>
+        </div>
+
+        <div class="table-custom shadow-sm p-3">
+            <h5 class="fw-bold mb-3 px-2">Seus Cartões</h5>
+            <div class="table-responsive">
+                <table class="table table-dark table-hover mb-0 align-middle" style="min-width: 500px;">
+                    <thead><tr><th>Cartão</th><th>Limite</th><th>Fechamento/Venc.</th><th class="text-end">Ações</th></tr></thead>
+                    <tbody>
+                        {% for cartao in cartoes %}
+                        <tr>
+                            <td class="fw-bold"><i class="bi bi-credit-card-2-front me-1 text-primary"></i>{{ cartao['nome'] }}</td>
+                            <td class="fw-bold text-danger">{{ cartao['limite']|brl }}</td>
+                            <td><span class="badge bg-secondary">D. {{ cartao['dia_fechamento'] }} / D. {{ cartao['dia_vencimento'] }}</span></td>
+                            <td class="text-end d-flex gap-1 justify-content-end flex-wrap">
+                                <button class="btn btn-sm btn-outline-info shadow-sm" type="button"
+                                        data-bs-toggle="collapse" data-bs-target="#editCartao{{ cartao['id'] }}"
+                                        title="Editar Cartão"><i class="bi bi-pencil"></i></button>
+                                <form action="{{ url_for('contas.deletar_cartao', id=cartao['id']) }}" method="POST" class="d-inline">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger shadow-sm" onclick="return confirm('Tem certeza de que deseja apagar este cartão?');" title="Excluir Cartão"><i class="bi bi-trash3"></i></button>
+                                </form>
+                            </td>
+                        </tr>
+                        <tr class="collapse" id="editCartao{{ cartao['id'] }}">
+                            <td colspan="4" class="p-3 rounded-3 mt-1" style="background:var(--ab-bg);border:1px solid var(--ab-border);">
+                                <form action="{{ url_for('contas.editar_cartao', id=cartao['id']) }}" method="POST" class="row g-2 align-items-end">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                    <div class="col-md-4">
+                                        <label class="form-label text-muted small fw-bold mb-1">NOME</label>
+                                        <input type="text" class="form-control form-control-sm" name="nome" value="{{ cartao['nome'] }}" required>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label text-muted small fw-bold mb-1">LIMITE (R$)</label>
+                                        <input type="text" inputmode="numeric" class="form-control form-control-sm money-input" name="limite" value="{{ '%.2f'|format(cartao['limite']) }}" required>
+                                    </div>
+                                    <div class="col-md-2">
+                                        <label class="form-label text-muted small fw-bold mb-1">FECHAMENTO</label>
+                                        <input type="number" min="1" max="28" class="form-control form-control-sm" name="dia_fechamento" value="{{ cartao['dia_fechamento'] }}" required>
+                                    </div>
+                                    <div class="col-md-2">
+                                        <label class="form-label text-muted small fw-bold mb-1">VENCIMENTO</label>
+                                        <input type="number" min="1" max="28" class="form-control form-control-sm" name="dia_vencimento" value="{{ cartao['dia_vencimento'] }}" required>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label text-muted small fw-bold mb-1">CONTA DÉBITO</label>
+                                        <select class="form-select form-select-sm" name="id_conta" required>
+                                            {% for conta in contas %}
+                                            <option value="{{ conta['id'] }}" {% if cartao.get('id_conta') == conta['id'] %}selected{% endif %}>{{ conta['nome'] }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                    <div class="col-md-2 pt-1">
+                                        <button type="submit" class="btn btn-sm btn-info w-100 fw-bold mt-3"><i class="bi bi-floppy-fill me-1"></i>Salvar</button>
+                                    </div>
+                                </form>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="4" class="text-center text-muted py-4">Nenhum cartão cadastrado.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,251 @@
+from __future__ import annotations
+
+import smtplib
+from email.mime.text import MIMEText
+from datetime import datetime, timedelta
+
+import pyotp
+import qrcode
+import io, base64
+
+from flask import Blueprint, flash, redirect, render_template, request, session, url_for, jsonify
+from flask_login import login_required, login_user, logout_user, current_user
+from werkzeug.security import check_password_hash, generate_password_hash
+
+from database import get_db_connection
+from models import User
+
+bp = Blueprint("auth", __name__)
+
+# ── Rate limiter ──────────────────────────────────────────────────────────
+_limiter = None
+
+def _init_limiter(app) -> None:
+    global _limiter
+    try:
+        from flask_limiter import Limiter
+        from flask_limiter.util import get_remote_address
+        _limiter = Limiter(app=app, key_func=get_remote_address, default_limits=[])
+    except Exception:
+        _limiter = None
+
+def _rate_limit(limit_str: str):
+    def decorator(f):
+        if _limiter:
+            return _limiter.limit(limit_str)(f)
+        return f
+    return decorator
+
+def _validar_senha(senha: str):
+    if not senha or len(senha) < 8:
+        return "A senha deve ter pelo menos 8 caracteres."
+    return None
+
+
+# ── Login ─────────────────────────────────────────────────────────────────
+@bp.route("/login", methods=["GET", "POST"])
+@_rate_limit("20 per minute")
+def login():
+    if current_user.is_authenticated:
+        return redirect(url_for("dashboard.dashboard"))
+    if request.method == "POST":
+        email = (request.form.get("email") or "").strip().lower()
+        senha = request.form.get("senha") or ""
+        with get_db_connection() as conn:
+            u = conn.execute("SELECT * FROM usuarios WHERE LOWER(email)=?", (email,)).fetchone()
+            if not u or not check_password_hash(u["senha"], senha):
+                flash("E-mail ou senha incorretos.", "danger")
+                return redirect(url_for("auth.login"))
+            # Verificar 2FA
+            fa = conn.execute("SELECT * FROM usuario_2fa WHERE usuario_id=? AND ativo=1", (u["id"],)).fetchone()
+            if fa:
+                session["2fa_uid"] = u["id"]
+                return redirect(url_for("auth.login_2fa"))
+            user = User(u["id"], u["nome"], u["email"])
+            login_user(user, remember=bool(request.form.get("lembrar")))
+            from common import registrar_auditoria
+            registrar_auditoria(conn, u["id"], "login", request=request)
+            conn.commit()
+        return redirect(request.args.get("next") or url_for("dashboard.dashboard"))
+    return render_template("login.html")
+
+
+# ── 2FA ───────────────────────────────────────────────────────────────────
+@bp.route("/login/2fa", methods=["GET", "POST"])
+def login_2fa():
+    uid = session.get("2fa_uid")
+    if not uid:
+        return redirect(url_for("auth.login"))
+    if request.method == "POST":
+        codigo = (request.form.get("codigo") or "").strip()
+        with get_db_connection() as conn:
+            fa = conn.execute("SELECT secret FROM usuario_2fa WHERE usuario_id=? AND ativo=1", (uid,)).fetchone()
+            if not fa or not pyotp.TOTP(fa["secret"]).verify(codigo, valid_window=1):
+                flash("Código inválido ou expirado.", "danger")
+                return redirect(url_for("auth.login_2fa"))
+            u = conn.execute("SELECT * FROM usuarios WHERE id=?", (uid,)).fetchone()
+            user = User(u["id"], u["nome"], u["email"])
+            login_user(user)
+            from common import registrar_auditoria
+            registrar_auditoria(conn, uid, "login_2fa", request=request)
+            conn.commit()
+        session.pop("2fa_uid", None)
+        return redirect(url_for("dashboard.dashboard"))
+    return render_template("login_2fa.html")
+
+
+# ── Registro ──────────────────────────────────────────────────────────────
+@bp.route("/registrar", methods=["GET", "POST"])
+@_rate_limit("5 per minute")
+def registrar():
+    if request.method == "POST":
+        nome  = (request.form.get("nome")  or "").strip()
+        email = (request.form.get("email") or "").strip().lower()
+        senha = request.form.get("senha") or ""
+        err = _validar_senha(senha)
+        if err:
+            flash(err, "warning")
+            return redirect(url_for("auth.registrar"))
+        with get_db_connection() as conn:
+            if conn.execute("SELECT id FROM usuarios WHERE LOWER(email)=?", (email,)).fetchone():
+                flash("E-mail já cadastrado.", "warning")
+                return redirect(url_for("auth.registrar"))
+            conn.execute(
+                "INSERT INTO usuarios (nome, email, senha) VALUES (?,?,?)",
+                (nome, email, generate_password_hash(senha))
+            )
+            conn.commit()
+            u = conn.execute("SELECT * FROM usuarios WHERE LOWER(email)=?", (email,)).fetchone()
+            user = User(u["id"], u["nome"], u["email"])
+            login_user(user)
+        return redirect(url_for("dashboard.dashboard"))
+    return render_template("registrar.html")
+
+
+# ── Logout ────────────────────────────────────────────────────────────────
+@bp.route("/logout", methods=["POST"])
+@login_required
+def logout():
+    with get_db_connection() as conn:
+        from common import registrar_auditoria
+        registrar_auditoria(conn, int(current_user.id), "logout", request=request)
+        conn.commit()
+    logout_user()
+    return redirect(url_for("auth.login"))
+
+
+# ── Recuperação de senha ──────────────────────────────────────────────────
+@bp.route("/recuperar-senha", methods=["GET", "POST"])
+@_rate_limit("5 per minute")
+def recuperar_senha():
+    if request.method == "POST":
+        email = (request.form.get("email") or "").strip().lower()
+        with get_db_connection() as conn:
+            u = conn.execute("SELECT id FROM usuarios WHERE LOWER(email)=?", (email,)).fetchone()
+            if u:
+                import secrets as _sec
+                token = _sec.token_urlsafe(32)
+                expira = (datetime.utcnow() + timedelta(hours=1)).strftime("%Y-%m-%d %H:%M:%S")
+                conn.execute(
+                    "INSERT INTO senha_tokens (usuario_id, token, expira_em) VALUES (?,?,?)",
+                    (u["id"], token, expira)
+                )
+                conn.commit()
+                _enviar_email_recuperacao(email, token)
+        flash("Se o e-mail estiver cadastrado, você receberá um link de recuperação em breve.", "info")
+        return redirect(url_for("auth.login"))
+    return render_template("recuperar_senha.html")
+
+
+@bp.route("/redefinir-senha/<token>", methods=["GET", "POST"])
+def redefinir_senha(token: str):
+    with get_db_connection() as conn:
+        tk = conn.execute(
+            """SELECT * FROM senha_tokens WHERE token=? AND usado=0
+               AND expira_em > datetime('now')""",
+            (token,)
+        ).fetchone()
+        if not tk:
+            flash("Link inválido ou expirado.", "danger")
+            return redirect(url_for("auth.login"))
+        if request.method == "POST":
+            nova = request.form.get("senha") or ""
+            err = _validar_senha(nova)
+            if err:
+                flash(err, "warning")
+                return redirect(request.url)
+            conn.execute(
+                "UPDATE usuarios SET senha=? WHERE id=?",
+                (generate_password_hash(nova), tk["usuario_id"])
+            )
+            conn.execute("UPDATE senha_tokens SET usado=1 WHERE id=?", (tk["id"],))
+            conn.commit()
+            flash("Senha redefinida com sucesso! Faça login.", "success")
+            return redirect(url_for("auth.login"))
+    return render_template("redefinir_senha.html", token=token)
+
+
+def _enviar_email_recuperacao(email: str, token: str) -> None:
+    from settings import SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM
+    if not SMTP_HOST or not SMTP_USER:
+        return
+    try:
+        link = f"/redefinir-senha/{token}"
+        msg = MIMEText(
+            f"Clique no link para redefinir sua senha:\n\n{link}\n\n"
+            f"O link expira em 1 hora. Se não solicitou, ignore este e-mail.",
+            "plain", "utf-8"
+        )
+        msg["Subject"] = "FinançasPro — Recuperação de senha"
+        msg["From"]    = SMTP_FROM
+        msg["To"]      = email
+        with smtplib.SMTP(SMTP_HOST, SMTP_PORT) as s:
+            s.starttls()
+            s.login(SMTP_USER, SMTP_PASS)
+            s.sendmail(SMTP_FROM, [email], msg.as_string())
+    except Exception:
+        pass
+
+
+# ── 2FA Setup ─────────────────────────────────────────────────────────────
+@bp.route("/configurar-2fa", methods=["GET", "POST"])
+@login_required
+def configurar_2fa():
+    uid = int(current_user.id)
+    with get_db_connection() as conn:
+        fa = conn.execute("SELECT * FROM usuario_2fa WHERE usuario_id=?", (uid,)).fetchone()
+        if request.method == "POST":
+            acao = request.form.get("acao")
+            if acao == "ativar":
+                secret = request.form.get("secret") or ""
+                codigo = (request.form.get("codigo") or "").strip()
+                if not pyotp.TOTP(secret).verify(codigo, valid_window=1):
+                    flash("Código inválido. Tente novamente.", "danger")
+                    return redirect(url_for("auth.configurar_2fa"))
+                if fa:
+                    conn.execute("UPDATE usuario_2fa SET secret=?, ativo=1 WHERE usuario_id=?", (secret, uid))
+                else:
+                    conn.execute("INSERT INTO usuario_2fa (usuario_id, secret, ativo) VALUES (?,?,1)", (uid, secret))
+                conn.commit()
+                flash("2FA ativado com sucesso!", "success")
+                return redirect(url_for("config.config"))
+            elif acao == "desativar":
+                conn.execute("UPDATE usuario_2fa SET ativo=0 WHERE usuario_id=?", (uid,))
+                conn.commit()
+                flash("2FA desativado.", "info")
+                return redirect(url_for("config.config"))
+
+        # Gerar novo secret para exibir QR
+        u = conn.execute("SELECT email FROM usuarios WHERE id=?", (uid,)).fetchone()
+        secret = fa["secret"] if fa else pyotp.random_base32()
+        totp = pyotp.TOTP(secret)
+        uri = totp.provisioning_uri(name=u["email"], issuer_name="FinançasPro")
+        # Gerar QR code em base64
+        qr_img = qrcode.make(uri)
+        buf = io.BytesIO()
+        qr_img.save(buf, format="PNG")
+        qr_b64 = base64.b64encode(buf.getvalue()).decode()
+        fa_ativo = bool(fa and fa["ativo"])
+    return render_template("configurar_2fa.html",
+                           secret=secret, qr_b64=qr_b64,
+                           fa_ativo=fa_ativo)

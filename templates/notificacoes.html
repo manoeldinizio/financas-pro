@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Notificações — FinançasPro{% endblock %}
+{% block content %}
+<div class="container py-4" style="max-width:700px">
+  <div class="d-flex align-items-center justify-content-between mb-4">
+    <h4 class="fw-bold mb-0">🔔 Notificações</h4>
+    <div class="d-flex gap-2">
+      <button class="btn btn-sm btn-outline-secondary" id="btn-marcar-todas">Marcar todas como lidas</button>
+      <button class="btn btn-sm btn-outline-danger" id="btn-limpar">Limpar lidas</button>
+    </div>
+  </div>
+  {% if not notificacoes %}
+  <div class="text-center py-5 text-muted">
+    <div style="font-size:3rem">🔕</div>
+    <p class="mt-2">Nenhuma notificação por enquanto.</p>
+  </div>
+  {% else %}
+  <div class="list-group gap-2">
+    {% for n in notificacoes %}
+    <div class="list-group-item list-group-item-action rounded-3 border {% if not n.lida %}border-danger bg-danger bg-opacity-10{% endif %}"
+         data-id="{{ n.id }}" style="cursor:pointer"
+         onclick="marcarLida({{ n.id }}, this){% if n.url %}; window.location='{{ n.url }}'{% endif %}">
+      <div class="d-flex gap-3 align-items-start">
+        <div style="font-size:1.5rem">
+          {% if n.tipo == 'alerta' %}⚠️{% elif n.tipo == 'sucesso' %}✅{% elif n.tipo == 'info' %}ℹ️{% else %}🔔{% endif %}
+        </div>
+        <div class="flex-grow-1">
+          <div class="fw-semibold">{{ n.titulo }}</div>
+          <div class="text-muted small">{{ n.mensagem }}</div>
+          <div class="text-muted" style="font-size:0.75rem">{{ n.criado_em[:16] }}</div>
+        </div>
+        {% if not n.lida %}<span class="badge bg-danger">Nova</span>{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+<script>
+async function marcarLida(id, el) {
+  await fetch('/api/notificacoes/marcar-lida', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({id})
+  });
+  el.classList.remove('border-danger','bg-danger','bg-opacity-10');
+  el.querySelector('.badge')?.remove();
+}
+document.getElementById('btn-marcar-todas')?.addEventListener('click', async () => {
+  await fetch('/api/notificacoes/marcar-lida', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
+  location.reload();
+});
+document.getElementById('btn-limpar')?.addEventListener('click', async () => {
+  await fetch('/api/notificacoes/limpar', {method:'POST'});
+  location.reload();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+{% block title %}Regras de Importação - Finanças{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h3 class="fw-bold text-light mb-0"><i class="bi bi-cpu me-1"></i>Regras de categorização</h3>
+    <div class="text-muted small">Use para classificar automaticamente durante a importação (por descrição/fornecedor).</div>
+  </div>
+  <a class="btn btn-sm btn-outline-info fw-bold" href="{{ url_for('importacao.importar') }}"><i class="bi bi-cloud-download me-1"></i>Importar Extrato</a>
+</div>
+
+<div class="card p-4 mb-4 border-top border-info border-4 shadow-sm">
+  <h5 class="fw-bold text-info mb-3"><i class="bi bi-plus-lg me-1"></i>Nova regra</h5>
+  <form method="POST" class="row g-3">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="acao" value="add">
+
+    <div class="col-md-2">
+      <label class="form-label text-muted small fw-bold">PRIORIDADE</label>
+      <input type="number" class="form-control" name="prioridade" value="100" min="1" max="9999">
+      <div class="text-muted small mt-1">Menor = aplica primeiro.</div>
+    </div>
+
+    <div class="col-md-3">
+      <label class="form-label text-muted small fw-bold">CAMPO ALVO</label>
+      <select class="form-select" name="campo">
+        <option value="descricao">Descrição (Histórico)</option>
+        <option value="cliente_fornecedor">Fornecedor / Payee</option>
+      </select>
+    </div>
+
+    <div class="col-md-3">
+      <label class="form-label text-muted small fw-bold">CONDIÇÃO</label>
+      <select class="form-select" name="operador">
+        <option value="contains">Contém a palavra</option>
+        <option value="startswith">Começa com</option>
+        <option value="regex">RegEx (Avançado)</option>
+      </select>
+    </div>
+
+    <div class="col-md-4">
+      <label class="form-label text-muted small fw-bold">TERMO / PADRÃO</label>
+      <input type="text" class="form-control" name="padrao" placeholder="Ex: UBER, IFOOD, POSTO..." required>
+    </div>
+
+    <div class="col-md-4">
+      <label class="form-label text-muted small fw-bold">CATEGORIA DE DESTINO</label>
+      <select class="form-select" name="id_categoria" id="reg_cat" onchange="carregarSubRegra()">
+        <option value="">(Nenhuma / Só ignorar)</option>
+        {% for c in categorias %}
+          <option value="{{ c.id }}">{{ c.nome }} ({{ c.tipo }})</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="col-md-4">
+      <label class="form-label text-muted small fw-bold">SUBCATEGORIA</label>
+      <select class="form-select" name="id_subcategoria" id="reg_sub" disabled>
+        <option value="">(Opcional)</option>
+      </select>
+    </div>
+
+    <div class="col-md-2 d-flex align-items-end">
+      <div class="form-check mb-2">
+        <input class="form-check-input" type="checkbox" name="ativo" id="reg_ativo" checked>
+        <label class="form-check-label fw-bold text-muted small" for="reg_ativo">Regra Ativa</label>
+      </div>
+    </div>
+
+    <div class="col-md-2 d-flex align-items-end">
+      <button class="btn btn-info fw-bold w-100 shadow-sm">Salvar Regra</button>
+    </div>
+  </form>
+</div>
+
+<div class="card p-3 border-top border-secondary border-4 shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-dark table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Pri.</th>
+          <th>Status</th>
+          <th>Campo</th>
+          <th>Operador</th>
+          <th>Padrão</th>
+          <th>Cat. Destino</th>
+          <th class="text-end">Ações</th>
+        </tr>
+      </thead>
+      <tbody id="regrasTableBody">
+        {% for r in regras %}
+        <tr class="regra-row" data-id="{{ r['id'] }}" draggable="true" style="cursor:grab;">
+          <td class="text-muted fw-bold">
+            <span class="drag-handle me-1" style="opacity:.4;cursor:grab;"><i class="bi bi-grip-vertical"></i></span>
+            <span class="regra-pri">{{ r['prioridade'] }}</span>
+          </td>
+          <td>
+            {% if r['ativo'] %}
+              <span class="badge bg-success">Ativa</span>
+            {% else %}
+              <span class="badge bg-secondary">Inativa</span>
+            {% endif %}
+          </td>
+          <td class="text-muted">{{ r['campo'] }}</td>
+          <td><code>{{ r['operador'] }}</code></td>
+          <td class="fw-bold">{{ r['padrao'] }}</td>
+          <td>
+            {% if r['id_categoria'] %}
+              Cat ID: {{ r['id_categoria'] }}
+              {% if r['id_subcategoria'] %} / Sub ID: {{ r['id_subcategoria'] }}{% endif %}
+            {% else %}
+              —
+            {% endif %}
+          </td>
+
+          <td class="text-end">
+            <form method="POST" class="d-inline" onsubmit="return confirm('Tem a certeza de que deseja remover esta regra?')">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="acao" value="delete">
+              <input type="hidden" name="id" value="{{ r['id'] }}">
+              <button class="btn btn-sm btn-outline-danger shadow-sm" title="Excluir Regra"><i class="bi bi-trash3"></i></button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-center text-muted py-4">Nenhuma regra cadastrada ainda.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="text-muted small mt-3">
+    Dica: Comece com regras do tipo <b>contém a palavra</b> e prioridade baixa (ex.: 10, 20…) para os fornecedores mais recorrentes. Regras com menor número de prioridade são executadas primeiro.
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function carregarSubRegra(){
+  const cid = document.getElementById('reg_cat').value;
+  const sub = document.getElementById('reg_sub');
+  sub.disabled = true;
+  sub.innerHTML = '<option value="">(Opcional)</option>';
+  if(!cid) return;
+
+  try{
+    const r = await fetch(`/api/subcategorias/${cid}`);
+    const arr = await r.json();
+    sub.innerHTML = '<option value="">(Opcional)</option>';
+    (arr||[]).forEach(s => {
+      sub.innerHTML += `<option value="${s.id}">${s.nome}</option>`;
+    });
+    sub.disabled = false;
+  }catch(e){}
+}
+
+// ================================================================
+// DRAG-AND-DROP (Fase 3 v21) — Reordenar prioridade das regras
+// ================================================================
+(function() {
+  const tbody = document.getElementById('regrasTableBody');
+  if (!tbody) return;
+
+  let dragSrc = null;
+
+  function onDragStart(e) {
+    dragSrc = this;
+    this.style.opacity = '0.4';
+    e.dataTransfer.effectAllowed = 'move';
+  }
+  function onDragOver(e) {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    this.classList.add('table-warning');
+    return false;
+  }
+  function onDragLeave() {
+    this.classList.remove('table-warning');
+  }
+  function onDrop(e) {
+    e.stopPropagation();
+    if (dragSrc !== this) {
+      const all = Array.from(tbody.querySelectorAll('tr.regra-row'));
+      const si = all.indexOf(dragSrc);
+      const di = all.indexOf(this);
+      if (si < di) tbody.insertBefore(dragSrc, this.nextSibling);
+      else tbody.insertBefore(dragSrc, this);
+      _saveOrder();
+    }
+    this.classList.remove('table-warning');
+    return false;
+  }
+  function onDragEnd() {
+    this.style.opacity = '1';
+    tbody.querySelectorAll('tr.regra-row').forEach(r => r.classList.remove('table-warning'));
+  }
+
+  function _saveOrder() {
+    const rows = Array.from(tbody.querySelectorAll('tr.regra-row'));
+    const ordens = rows.map((r, i) => ({ id: parseInt(r.dataset.id), prioridade: (i+1)*10 }));
+    // Atualiza badges visualmente
+    rows.forEach((r, i) => {
+      const span = r.querySelector('.regra-pri');
+      if (span) span.textContent = (i+1)*10;
+    });
+    // FIX: base.html nao possui meta[name='csrf-token']. O token esta no input hidden.
+    const csrf = document.querySelector('input[name="csrf_token"]')?.value || '';
+    fetch('/api/regras/reordenar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+      body: JSON.stringify({ ordens })
+    }).then(r => r.json()).then(d => {
+      if (d.ok && typeof showToast === 'function')
+        showToast('Prioridades salvas!', 'success');
+    }).catch(() => {});
+  }
+
+  function initDrag() {
+    tbody.querySelectorAll('tr.regra-row').forEach(row => {
+      row.addEventListener('dragstart', onDragStart);
+      row.addEventListener('dragover',  onDragOver);
+      row.addEventListener('dragleave', onDragLeave);
+      row.addEventListener('drop',      onDrop);
+      row.addEventListener('dragend',   onDragEnd);
+    });
+  }
+  initDrag();
+})();
+</script>
+{% endblock %}

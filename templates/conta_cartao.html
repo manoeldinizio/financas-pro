@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+
+{% block title %}Conta-Cartão - Finanças{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h3 class="fw-bold text-light mb-0"><i class="bi bi-bank me-1 text-primary"></i>Conta-Cartão</h3>
+    <div class="text-muted small">Acompanhe o saldo inicial e final do mês, uso de limite e status de faturas.</div>
+  </div>
+
+  <form method="GET" action="{{ url_for('contas.conta_cartao') }}" class="d-flex gap-2 align-items-center">
+    <label class="text-muted small fw-bold mb-0 d-none d-sm-block">MÊS</label>
+    <input type="month" name="mes" value="{{ mes }}" class="form-control form-control-sm" onchange="this.form.submit()" style="width:auto;">
+    <button class="btn btn-sm btn-outline-secondary">OK</button>
+  </form>
+</div>
+
+<div class="card p-3 mb-4 border-top border-info border-4">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h5 class="mb-0 fw-bold text-light"><i class="bi bi-bank me-1 text-primary"></i>Contas Bancárias</h5>
+    <a class="btn btn-sm btn-outline-info" href="{{ url_for('config.index') }}">Gerenciar contas</a>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-dark table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Conta</th>
+          <th class="text-end">Saldo Inicial</th>
+          <th class="text-end">Entradas</th>
+          <th class="text-end">Saídas</th>
+          <th class="text-end">Saldo Final (Mês)</th>
+          <th class="text-end">Saldo Atual Real</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in contas %}
+          <tr>
+            <td class="fw-bold">
+              {{ c.nome }}
+              {% if c.compartilhada %}
+                <span class="badge bg-warning text-light ms-1" title="Visível no modo Casa"><i class="bi bi-house-door me-1 text-warning"></i>Casa</span>
+              {% endif %}
+            </td>
+            <td class="text-end text-muted">{{ c.saldo_ini|brl }}</td>
+            <td class="text-end text-success">{{ c.entradas|brl }}</td>
+            <td class="text-end text-danger">{{ c.saidas|brl }}</td>
+            <td class="text-end fw-bold text-info">{{ c.saldo_fim|brl }}</td>
+            <td class="text-end fw-bold">{{ c.saldo_atual|brl }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="text-center text-muted py-3">Nenhuma conta cadastrada.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card p-3 mb-4 border-top border-warning border-4">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h5 class="mb-0 fw-bold text-light"><i class="bi bi-credit-card-2-front me-1 text-primary"></i>Cartões de Crédito</h5>
+    <a class="btn btn-sm btn-outline-warning" href="{{ url_for('config.index') }}">Gerenciar cartões</a>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-dark table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Cartão</th>
+          <th>Conta de Pagamento</th>
+          <th class="text-end">Limite</th>
+          <th class="text-end">Gasto no ciclo</th>
+          <th class="text-end">Pendente</th>
+          <th class="text-end">Disponível</th>
+          <th class="text-end">Status da Fatura</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in cartoes %}
+          <tr>
+            <td class="fw-bold">{{ c.nome }}</td>
+            <td class="text-muted">{{ c.conta_nome }}</td>
+            <td class="text-end">{{ c.limite|brl }}</td>
+            <td class="text-end">{{ c.total_ciclo|brl }}</td>
+            <td class="text-end text-warning fw-bold">{{ c.pendente|brl }}</td>
+            <td class="text-end text-success">{{ c.disponivel|brl }}</td>
+            <td class="text-end">
+              {% if c.fatura_paga %}
+                <span class="badge bg-success">Fatura paga</span>
+                <div class="text-muted small">{{ c.fatura_pago_valor|brl }} em {{ c.fatura_pago_data }}</div>
+              {% else %}
+                <span class="badge bg-warning text-light">Em aberto</span>
+                <div class="text-muted small">Fechamento: dia {{ c.fechamento }} • Vencimento: dia {{ c.vencimento }}</div>
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7" class="text-center text-muted py-3">Nenhum cartão cadastrado.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

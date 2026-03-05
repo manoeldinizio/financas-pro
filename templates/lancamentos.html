@@ -1,0 +1,888 @@
+{% extends "base.html" %}
+{% block title %}Lançamentos — FinançasPRO
+{# v26: JavaScript - texto natural, sugestão de categoria, moedas #}
+<script>
+// ── Lançamento por texto natural ─────────────────────────────────────────
+document.getElementById('btn-parse-texto')?.addEventListener('click', async function() {
+  const input = document.getElementById('texto-natural-input');
+  const texto = input.value.trim();
+  if (!texto) return;
+  this.disabled = true;
+  document.getElementById('btn-parse-icon').textContent = '⏳';
+  try {
+    const r = await fetch('/lancar-texto/api', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-CSRFToken': document.cookie.match(/csrf_token=([^;]+)/)?.[1] || ''},
+      body: JSON.stringify({texto})
+    });
+    const d = await r.json();
+    if (d.ok) {
+      document.getElementById('texto-natural-msg').innerHTML =
+        `✅ Salvo: <strong>${d.descricao}</strong> — ${d.valor_fmt} em ${d.data}`;
+      document.getElementById('texto-natural-result').classList.remove('d-none');
+      input.value = '';
+      setTimeout(() => location.reload(), 1500);
+    } else {
+      alert(d.erro || 'Não foi possível interpretar o texto.');
+    }
+  } catch(e) { alert('Erro ao processar.'); }
+  finally {
+    this.disabled = false;
+    document.getElementById('btn-parse-icon').textContent = '⚡';
+  }
+});
+
+// ── Sugestão de categoria por histórico ──────────────────────────────────
+const descInput = document.querySelector('input[name="descricao"]');
+const catSelect = document.querySelector('select[name="id_categoria"]');
+let _sugestaoTimer = null;
+if (descInput && catSelect) {
+  descInput.addEventListener('input', function() {
+    clearTimeout(_sugestaoTimer);
+    const v = this.value.trim();
+    if (v.length < 3) return;
+    _sugestaoTimer = setTimeout(async () => {
+      try {
+        const r = await fetch(`/config/api/sugerir-categoria?descricao=${encodeURIComponent(v)}`);
+        const d = await r.json();
+        if (d.id_categoria && catSelect.value === '') {
+          catSelect.value = d.id_categoria;
+          const hint = document.getElementById('cat-hint') || Object.assign(
+            document.createElement('div'), {id:'cat-hint', className:'text-muted small mt-1'}
+          );
+          hint.textContent = `💡 Sugestão: ${d.nome_categoria}`;
+          catSelect.parentNode.appendChild(hint);
+        }
+      } catch(e) {}
+    }, 500);
+  });
+}
+
+// ── Seletor de moeda no formulário de lançamento ──────────────────────────
+const valorInput = document.querySelector('input[name="valor"]');
+if (valorInput) {
+  const moedaSelect = document.createElement('select');
+  moedaSelect.name = 'moeda';
+  moedaSelect.className = 'form-select form-select-sm mt-1';
+  moedaSelect.style.maxWidth = '180px';
+  moedaSelect.innerHTML = `
+    <option value="BRL">🇧🇷 Real (BRL)</option>
+    <option value="USD">🇺🇸 Dólar (USD)</option>
+    <option value="EUR">🇪🇺 Euro (EUR)</option>
+    <option value="BTC">₿ Bitcoin (BTC)</option>
+  `;
+  valorInput.parentNode.appendChild(moedaSelect);
+
+  moedaSelect.addEventListener('change', async function() {
+    if (this.value === 'BRL') return;
+    const r = await fetch(`/api/moedas/cotacao/${this.value}`).catch(() => null);
+    if (!r) return;
+    const d = await r.json();
+    if (d.taxa) {
+      const hint = document.getElementById('moeda-hint') || Object.assign(
+        document.createElement('div'), {id:'moeda-hint', className:'text-muted small mt-1'}
+      );
+      hint.textContent = `💱 1 ${this.value} = R$ ${d.taxa.toFixed(2)} (convertido ao salvar)`;
+      this.parentNode.appendChild(hint);
+    }
+  });
+}
+</script>
+
+{% endblock %}
+
+{% block head %}
+<style>
+/* ── Lançamentos page ──────────────────────────────────────────────── */
+.tipo-col { width: 90px; }
+
+/* Destaque visual receita/despesa na tabela */
+.tr-receita {
+    border-left: 3px solid var(--color-receita) !important;
+}
+.tr-despesa {
+    border-left: 3px solid var(--color-despesa) !important;
+}
+.tr-receita td:first-child { padding-left: .65rem !important; }
+.tr-despesa td:first-child { padding-left: .65rem !important; }
+
+/* Form card */
+.form-section {
+    background: var(--ab-white);
+    border: 1px solid var(--ab-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+}
+.form-section-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 1.2rem;
+    padding-bottom: .75rem;
+    border-bottom: 1px solid var(--ab-border);
+}
+
+/* Pill selects tipo receita/despesa */
+.tipo-toggle { display: flex; gap: 6px; margin-bottom: 0; }
+.tipo-toggle label {
+    flex: 1; text-align: center; cursor: pointer;
+    padding: .5rem .75rem;
+    border: 2px solid var(--ab-border);
+    border-radius: var(--radius-sm);
+    font-size: .82rem; font-weight: 700;
+    transition: .15s;
+    margin: 0;
+}
+.tipo-toggle input[type="radio"] { display: none; }
+.tipo-toggle input[type="radio"]:checked + label[for="tipo_receita"] {
+    border-color: var(--color-receita);
+    background: var(--color-receita-bg);
+    color: var(--color-receita);
+}
+.tipo-toggle input[type="radio"]:checked + label[for="tipo_despesa"] {
+    border-color: var(--color-despesa);
+    background: var(--color-despesa-bg);
+    color: var(--color-despesa);
+}
+
+/* Sugestão de categoria */
+#cat-sugestao-badge {
+    font-size: .78rem;
+    padding: 4px 8px;
+    background: rgba(255,56,92,.07);
+    border-radius: var(--radius-sm);
+    border-left: 3px solid var(--ab-rausch);
+    color: var(--ab-dark);
+}
+
+/* Btn ação tabela */
+.btn-tbl {
+    padding: 3px 8px !important;
+    font-size: .75rem !important;
+    border-radius: var(--radius-sm) !important;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+
+{# v26: Lançamento por texto integrado #}
+<div class="card border-0 shadow-sm mb-3" id="card-texto-natural">
+  <div class="card-body p-3">
+    <div class="d-flex align-items-center gap-2 mb-2">
+      <span style="font-size:1.2rem">✍️</span>
+      <span class="fw-semibold small">Lançamento por texto</span>
+      <span class="badge bg-danger ms-auto" style="font-size:0.65rem">NOVO</span>
+    </div>
+    <div class="input-group">
+      <input type="text" id="texto-natural-input" class="form-control"
+             placeholder='Ex: "paguei 45 reais no mercado ontem no nubank"'
+             autocomplete="off">
+      <button class="btn btn-danger" id="btn-parse-texto" type="button">
+        <span id="btn-parse-icon">⚡</span>
+      </button>
+    </div>
+    <div id="texto-natural-result" class="mt-2 d-none">
+      <div class="alert alert-success py-2 mb-0 small" id="texto-natural-msg"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Cabeçalho ─────────────────────────────────────────────────── -->
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h1 class="section-title mb-1"><i class="bi bi-journal-text me-2" style="color:var(--ab-rausch);"></i>{% if only_form %}Lançar{% else %}Lançamentos{% endif %}</h1>
+        <p class="section-subtitle mb-0">{% if only_form %}Registrar uma receita ou despesa rapidamente{% else %}Registre receitas e despesas do período{% endif %}</p>
+    </div>
+    {% if not only_form %}<a href="{{ url_for('contas.exportar_relatorio') }}" class="btn btn-sm btn-outline-secondary fw-bold">
+        <i class="bi bi-file-earmark-excel me-1"></i>Exportar Excel
+    </a>{% endif %}
+</div>
+
+<!-- ================================================================
+     FORMULÁRIO DE NOVO LANÇAMENTO
+     ================================================================ -->
+<div class="form-section" id="formLancamento">
+    <div class="form-section-header">
+        <div class="navbar-brand-icon" style="background:var(--ab-rausch-lt);color:var(--ab-rausch);">
+            <i class="bi bi-plus-lg"></i>
+        </div>
+        <div>
+            <div class="fw-bold" style="font-size:1rem;">Novo Lançamento</div>
+            <div class="text-muted" style="font-size:.8rem;">Preencha os dados abaixo para registrar</div>
+        </div>
+    </div>
+
+    <form method="POST" class="row g-3" id="formNovoLancamento">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+        <!-- Linha 1: Data, Valor, Descrição, Fornecedor -->
+        <div class="col-6 col-md-2">
+            <label class="form-label">DATA</label>
+            <input type="date" class="form-control" name="data_competencia" id="data_principal"
+                   required onchange="sincronizarDatas()">
+        </div>
+
+        <div class="col-6 col-md-2">
+            <label class="form-label">VALOR (R$)</label>
+            <input type="text" inputmode="numeric"
+                   class="form-control fw-bold money-input" name="valor" id="inputValor"
+                   placeholder="0,00" required>
+            <small class="text-muted" style="font-size:.68rem;">Ex: 150000 → R$ 1.500,00</small>
+        </div>
+
+        <div class="col-md-3">
+            <label class="form-label">DESCRIÇÃO</label>
+            <input type="text" class="form-control" name="descricao" id="inputDescricao"
+                   placeholder="Ex: Supermercado, Salário..." required>
+        </div>
+
+        <div class="col-md-3">
+            <label class="form-label">CLIENTE / FORNECEDOR</label>
+            <input type="text" class="form-control" name="cliente_fornecedor"
+                   id="cliente_fornecedor" list="datalist_fornecedores"
+                   placeholder="Ex: iFood, Uber, Empresa X...">
+            <datalist id="datalist_fornecedores"></datalist>
+        </div>
+
+        <div class="col-md-2">
+            <label class="form-label">PARCELAS</label>
+            <input type="number" class="form-control" name="parcelas" id="inputParcelas" value="1" min="1">
+            <small class="text-muted" style="font-size:.68rem;">Só para cartão</small>
+        </div>
+
+        <!-- Linha 2: Meio pagamento, Categoria, Subcategoria, Estado -->
+        <div class="col-md-3">
+            <label class="form-label">MEIO DE PAGAMENTO</label>
+            <select class="form-select" name="meio_pagamento" id="meio_pagamento"
+                    required onchange="autoConfigurarEstado()">
+                <option value="">Selecione...</option>
+                <optgroup label="Contas Bancárias">
+                    {% for conta in contas %}
+                    <option value="conta_{{ conta['id'] }}">🏦 {{ conta['nome'] }}</option>
+                    {% endfor %}
+                </optgroup>
+                <optgroup label="Cartões de Crédito">
+                    {% for cartao in cartoes %}
+                    <option value="cartao_{{ cartao['id'] }}">💳 {{ cartao['nome'] }}</option>
+                    {% endfor %}
+                </optgroup>
+            </select>
+        </div>
+
+        <div class="col-md-3">
+            <label class="form-label">CATEGORIA</label>
+            <select class="form-select" name="id_categoria" id="id_categoria"
+                    required onchange="carregarSubcategorias()">
+                <option value="">Selecione a categoria...</option>
+                {% set receitas = categorias | selectattr('tipo', 'equalto', 'Receita') | list %}
+                {% set despesas = categorias | selectattr('tipo', 'ne', 'Receita') | list %}
+                {% if receitas %}
+                <optgroup label="📈 RECEITAS">
+                    {% for cat in receitas %}
+                    <option value="{{ cat['id'] }}" data-tipo="Receita">{{ cat['nome'] }}</option>
+                    {% endfor %}
+                </optgroup>
+                {% endif %}
+                {% if despesas %}
+                <optgroup label="📉 DESPESAS">
+                    {% for cat in despesas %}
+                    <option value="{{ cat['id'] }}" data-tipo="Despesa">{{ cat['nome'] }}</option>
+                    {% endfor %}
+                </optgroup>
+                {% endif %}
+            </select>
+            <!-- Badge de sugestão automática -->
+            <div id="cat-sugestao-badge" style="display:none;margin-top:5px;"></div>
+        </div>
+
+        <div class="col-md-3">
+            <label class="form-label">SUBCATEGORIA</label>
+            <select class="form-select" name="id_subcategoria" id="id_subcategoria" disabled>
+                <option value="">Aguardando categoria...</option>
+            </select>
+        </div>
+
+        <div class="col-md-3">
+            <label class="form-label">ESTADO</label>
+            <select class="form-select" name="realizado" id="selectRealizado"
+                    required onchange="toggleDataPagamento()">
+                <option value="SIM">✅ Pago / Recebido</option>
+                <option value="NAO">⏳ Pendente</option>
+            </select>
+        </div>
+
+        <!-- Datas avançadas (colapsável) -->
+        <div class="col-12">
+            <button type="button" class="btn btn-sm btn-outline-secondary"
+                    onclick="toggleDatasAvancadas()" style="font-size:.8rem;border-radius:var(--radius-pill);">
+                <i class="bi bi-calendar-range me-1"></i>Datas avançadas & notas
+            </button>
+        </div>
+        <div id="boxDatasAvancadas" class="col-12" style="display:none;">
+            <div class="row g-3 p-3 rounded-3" style="background:var(--ab-bg);border:1px solid var(--ab-border);">
+                <div class="col-md-3">
+                    <label class="form-label">VENCIMENTO</label>
+                    <input type="date" class="form-control" name="vencimento" id="inputVencimento">
+                </div>
+                <div class="col-md-3" id="divDataPagamento">
+                    <label class="form-label">DATA PAGAMENTO</label>
+                    <input type="date" class="form-control" name="data_pagamento" id="inputDataPagamento">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">TAGS (separadas por vírgula)</label>
+                    <input type="text" class="form-control" name="tags" placeholder="Ex: viagem, trabalho, família">
+                </div>
+                <div class="col-12">
+                    <label class="form-label">NOTAS / OBSERVAÇÕES</label>
+                    <textarea class="form-control" name="notas" rows="2"
+                              placeholder="Observações sobre este lançamento..."></textarea>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12">
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="compartilhada" id="compartilhada">
+                <label class="form-check-label text-muted" style="font-size:.85rem;" for="compartilhada">
+                    <i class="bi bi-house-door me-1"></i>Compartilhar na visão CASA
+                </label>
+            </div>
+        </div>
+
+        <div class="col-12 text-end">
+            <button type="submit" class="btn btn-airbnb px-5 btn-lg shadow-sm fw-bold">
+                <i class="bi bi-floppy-fill me-1"></i>Salvar Lançamento
+            </button>
+        </div>
+    </form>
+</div>
+
+{% if only_form %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+  <div class="text-muted small">Dica: use o menu <b>Mais</b> para acessar Relatórios, Orçamento, Faturas e demais telas.</div>
+  <a href="{{ url_for('lancamentos.lancamentos') }}" class="btn btn-sm btn-outline-secondary fw-bold">
+    <i class="bi bi-journal-text me-1"></i>Ver Lançamentos
+  </a>
+</div>
+{% endif %}
+
+{% if not only_form %}
+
+<!-- ================================================================
+     FILTROS
+     ================================================================ -->
+<div class="filtro-box mb-3 shadow-sm">
+    <form method="GET" action="/lancamentos" class="row g-2 align-items-end">
+        <div class="col-md-2">
+            <label class="form-label">MÊS</label>
+            <select name="mes" class="form-select form-select-sm">
+                <option value="ANO" {% if periodo_tipo=='ANO' %}selected{% endif %}>ANO COMPLETO</option>
+                {% for m in range(1,13) %}
+                    {% set mm = "%02d"|format(m) %}
+                    <option value="{{ mm }}" {% if mes_select==mm and periodo_tipo!='ANO' %}selected{% endif %}>{{ mm }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-1">
+            <label class="form-label">ANO</label>
+            <input type="number" name="ano" class="form-control form-control-sm"
+                   min="1900" max="2100" value="{{ ano_filtro }}">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">BUSCA</label>
+            <input type="text" name="busca" class="form-control form-control-sm"
+                   placeholder="Descrição, fornecedor, notas..." value="{{ busca_filtro }}">
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">CATEGORIA</label>
+            <select name="categoria" class="form-select form-select-sm">
+                <option value="">Todas</option>
+                {% for cat in categorias %}
+                    <option value="{{ cat['id'] }}" {% if cat_filtro == cat['id']|string %}selected{% endif %}>
+                        {% if cat.get('tipo') == 'Receita' %}📈 {% else %}📉 {% endif %}{{ cat['nome'] }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">SUBCATEGORIA</label>
+            <select name="sub" class="form-select form-select-sm">
+                <option value="">Todas</option>
+                {% for s in subs_filtro %}
+                    <option value="{{ s['id'] }}" {% if sub_filtro==s['id']|string %}selected{% endif %}>{{ s['nome'] }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-1">
+            <label class="form-label">ESTADO</label>
+            <select name="estado" class="form-select form-select-sm">
+                <option value="">Todos</option>
+                <option value="SIM" {% if estado_filtro == 'SIM' %}selected{% endif %}>Pago</option>
+                <option value="NAO" {% if estado_filtro == 'NAO' %}selected{% endif %}>Pendente</option>
+            </select>
+        </div>
+        <div class="col-md-1 d-flex gap-1">
+            <button type="submit" class="btn btn-airbnb btn-sm flex-fill">
+                <i class="bi bi-search"></i>
+            </button>
+            <a href="{{ url_for('lancamentos.lancamentos') }}" class="btn btn-sm btn-outline-secondary" title="Limpar">
+                <i class="bi bi-x-lg"></i>
+            </a>
+        </div>
+    </form>
+</div>
+
+<!-- ================================================================
+     RESUMO DO PERÍODO
+     ================================================================ -->
+<div class="resumo-bar mb-4">
+    <div class="row g-2 align-items-center">
+        <div class="col-auto">
+            <span class="text-muted" style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;">Período</span>
+        </div>
+        <div class="col-auto">
+            <div class="d-flex align-items-center gap-2 px-3 py-2 rounded-3" style="background:var(--color-receita-bg);border:1px solid rgba(0,166,153,.2);">
+                <i class="bi bi-arrow-up-circle-fill" style="color:var(--color-receita);font-size:1.1rem;"></i>
+                <div>
+                    <div style="font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--color-receita);">RECEITAS</div>
+                    <div class="fw-bold valor-positivo" style="font-size:1rem;">{{ total_receitas_periodo|brl }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-auto">
+            <div class="d-flex align-items-center gap-2 px-3 py-2 rounded-3" style="background:var(--color-despesa-bg);border:1px solid rgba(193,53,21,.2);">
+                <i class="bi bi-arrow-down-circle-fill" style="color:var(--color-despesa);font-size:1.1rem;"></i>
+                <div>
+                    <div style="font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--color-despesa);">DESPESAS</div>
+                    <div class="fw-bold valor-negativo" style="font-size:1rem;">{{ total_despesas_periodo|brl }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-auto">
+            <div class="d-flex align-items-center gap-2 px-3 py-2 rounded-3"
+                 style="background:{% if saldo_periodo >= 0 %}var(--color-receita-bg);border:1px solid rgba(0,166,153,.2){% else %}var(--color-despesa-bg);border:1px solid rgba(193,53,21,.2){% endif %};">
+                <i class="bi bi-wallet2" style="color:{% if saldo_periodo >= 0 %}var(--color-receita){% else %}var(--color-despesa){% endif %};font-size:1.1rem;"></i>
+                <div>
+                    <div style="font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:{% if saldo_periodo >= 0 %}var(--color-receita){% else %}var(--color-despesa){% endif %};">SALDO</div>
+                    <div class="fw-bold {% if saldo_periodo >= 0 %}valor-positivo{% else %}valor-negativo{% endif %}" style="font-size:1rem;">{{ saldo_periodo|brl }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-auto ms-auto">
+            <span class="text-muted small">{{ total_rows }} registro(s)</span>
+        </div>
+    </div>
+</div>
+
+<!-- ================================================================
+     TABELA DE LANÇAMENTOS
+     ================================================================ -->
+<!-- FIX I02: Formulário oculto de pagamento em lote -->
+<form id="form-pagar-lote"
+      action="{{ url_for('lancamentos.pagar_pendentes_lote') }}?mes={{ mes_select }}&ano={{ ano_filtro }}"
+      method="POST" class="d-none">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+</form>
+
+<!-- Barra de ações em lote (visível quando ≥1 item selecionado) -->
+<div id="barra-lote" class="d-none align-items-center gap-3 p-2 mb-2 rounded"
+     style="background:rgba(255,56,92,.10);border:1px solid rgba(255,56,92,.28);">
+    <span class="text-light fw-bold" id="lote-count">0 selecionados</span>
+    <button type="submit" form="form-pagar-lote" class="btn btn-sm btn-airbnb">
+        <i class="bi bi-check2-all me-1"></i>Pagar selecionados
+    </button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-deselect-all">
+        <i class="bi bi-x-lg me-1"></i>Desmarcar todos
+    </button>
+</div>
+
+<div class="table-custom shadow-sm mb-4">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0" style="font-size:.87rem;min-width:960px;">
+            <thead>
+                <tr>
+                    <th style="width:32px;"><input type="checkbox" id="check-all" class="form-check-input" title="Marcar todos pendentes"></th>
+                    <th class="tipo-col">TIPO</th>
+                    <th>DATA</th>
+                    <th>DESCRIÇÃO / NOTAS</th>
+                    <th>FORNECEDOR / CAT</th>
+                    <th>MEIO</th>
+                    <th>ESTADO</th>
+                    <th class="text-end">VALOR</th>
+                    <th class="text-end" style="width:150px;">AÇÕES</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in extrato %}
+                {% set is_receita = item['valor'] > 0 %}
+                <tr class="{% if is_receita %}tr-receita{% else %}tr-despesa{% endif %} {% if item['realizado'] == 'NAO' %}opacity-80{% endif %}">
+
+                    <!-- FIX I02: Checkbox para seleção em lote -->
+                    <td style="width:32px;">
+                        {% if item['usuario_id'] == current_user.id and item['realizado'] == 'NAO' %}
+                        <input type="checkbox" class="form-check-input lote-check" name="ids" value="{{ item['id'] }}" form="form-pagar-lote" title="Selecionar para pagar em lote">
+                        {% endif %}
+                    </td>
+
+                    <!-- TIPO: Badge visual receita/despesa -->
+                    <td>
+                        {% if is_receita %}
+                            <span class="badge-receita">
+                                <i class="bi bi-arrow-up-circle-fill"></i>RECEITA
+                            </span>
+                        {% else %}
+                            <span class="badge-despesa">
+                                <i class="bi bi-arrow-down-circle-fill"></i>DESPESA
+                            </span>
+                        {% endif %}
+                    </td>
+
+                    <!-- DATA -->
+                    <td style="min-width:90px;">
+                        <div class="fw-bold" style="font-size:.85rem;">{{ item['data_competencia'] }}</div>
+                        {% if item['vencimento'] and item['vencimento'] != item['data_competencia'] %}
+                            <div style="font-size:.72rem;color:var(--ab-arches);" title="Vencimento">
+                                <i class="bi bi-alarm me-1"></i>{{ item['vencimento'] }}
+                            </div>
+                        {% endif %}
+                    </td>
+
+                    <!-- DESCRIÇÃO -->
+                    <td>
+                        <div class="fw-bold">{{ item['descricao'] }}</div>
+                        {% if item['notas'] %}
+                            <div class="text-muted" style="font-size:.72rem;" title="{{ item['notas'] }}">
+                                <i class="bi bi-journal-text me-1"></i>{{ item['notas'][:45] }}{% if item['notas']|length > 45 %}…{% endif %}
+                            </div>
+                        {% endif %}
+                        {% if item['tags'] %}
+                            <div style="margin-top:2px;">
+                                {% for tag in item['tags'].split(',') %}
+                                    <span style="background:rgba(255,56,92,.08);color:var(--ab-rausch);border-radius:var(--radius-pill);font-size:.65rem;font-weight:700;padding:1px 6px;margin-right:2px;">{{ tag.strip() }}</span>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                        {% if item['parcelas_total'] and item['parcelas_total'] > 1 %}
+                            <span style="background:rgba(72,72,72,.08);color:var(--ab-foggy);border-radius:var(--radius-pill);font-size:.68rem;font-weight:700;padding:1px 7px;">{{ item['parcela_atual'] }}/{{ item['parcelas_total'] }}</span>
+                        {% endif %}
+                    </td>
+
+                    <!-- FORNECEDOR / CATEGORIA -->
+                    <td>
+                        <div class="text-muted" style="font-size:.82rem;">{{ item['cliente_fornecedor'] or '—' }}</div>
+                        <div class="mt-1" style="display:flex;flex-wrap:wrap;gap:3px;">
+                            {% if item['cat_nome'] %}
+                                <span style="background:rgba(0,0,0,.06);color:var(--ab-foggy);border-radius:var(--radius-sm);font-size:.68rem;font-weight:600;padding:1px 6px;">{{ item['cat_nome'] }}</span>
+                            {% endif %}
+                            {% if item['sub_nome'] %}
+                                <span style="background:rgba(0,0,0,.04);color:var(--ab-foggy);border-radius:var(--radius-sm);font-size:.65rem;font-weight:500;padding:1px 5px;border:1px solid var(--ab-border);">{{ item['sub_nome'] }}</span>
+                            {% endif %}
+                        </div>
+                    </td>
+
+                    <!-- MEIO -->
+                    <td>
+                        {% if item['meio_tipo'] == 'Conta' %}
+                            <span style="background:rgba(255,56,92,.10);color:var(--ab-rausch);border-radius:var(--radius-pill);font-size:.72rem;font-weight:700;padding:2px 8px;">
+                                🏦 {{ item['meio_nome'] }}
+                            </span>
+                        {% elif item['meio_tipo'] == 'Cartão' %}
+                            <span style="background:rgba(107,78,255,.10);color:#6B4EFF;border-radius:var(--radius-pill);font-size:.72rem;font-weight:700;padding:2px 8px;">
+                                💳 {{ item['meio_nome'] }}
+                            </span>
+                            {% if item['mes_fatura'] %}
+                                <div class="mt-1" style="font-size:.66rem;color:var(--ab-arches);font-weight:600;">Ciclo {{ item['mes_fatura'] }}</div>
+                            {% endif %}
+                        {% else %}
+                            <span class="text-muted" style="font-size:.8rem;">{{ item['meio_nome'] or '—' }}</span>
+                        {% endif %}
+                    </td>
+
+                    <!-- ESTADO -->
+                    <td>
+                        {% if item['realizado'] == 'SIM' %}
+                            <span class="badge-pago"><i class="bi bi-check-circle-fill"></i>Pago</span>
+                        {% else %}
+                            <span class="badge-pendente"><i class="bi bi-hourglass-split"></i>Pendente</span>
+                        {% endif %}
+                    </td>
+
+                    <!-- VALOR -->
+                    <td class="text-end">
+                        <div class="fw-bold {% if is_receita %}valor-positivo{% else %}valor-negativo{% endif %}" style="font-size:.95rem;">
+                            {% if is_receita %}+{% endif %}{{ (item['valor']|abs)|brl }}
+                        </div>
+                    </td>
+
+                    <!-- AÇÕES -->
+                    <td class="text-end" style="white-space:nowrap;">
+                        {% if item['usuario_id'] == current_user.id %}
+                            {% if item['realizado'] == 'NAO' %}
+                            <form action="{{ url_for('lancamentos.pagar_lancamento', id=item['id']) }}" method="POST" class="d-inline">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <button type="submit" class="btn btn-sm btn-tbl btn-outline-success" title="Marcar como pago">
+                                    <i class="bi bi-check-lg"></i>
+                                </button>
+                            </form>
+                            {% endif %}
+                            <a href="{{ url_for('lancamentos.editar_lancamento', id=item['id']) }}"
+                               class="btn btn-sm btn-tbl btn-outline-secondary" title="Editar">
+                                <i class="bi bi-pencil"></i>
+                            </a>
+                            <form action="{{ url_for('lancamentos.duplicar_lancamento', id=item['id']) }}?mes={{ mes_select }}&ano={{ ano_filtro }}" method="POST" class="d-inline">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <button type="submit" class="btn btn-sm btn-tbl btn-outline-secondary" title="Duplicar">
+                                    <i class="bi bi-copy"></i>
+                                </button>
+                            </form>
+                            <form action="{{ url_for('lancamentos.deletar_lancamento', id=item['id']) }}" method="POST" class="d-inline">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <button type="submit" class="btn btn-sm btn-tbl btn-outline-danger" title="Excluir"
+                                        onclick="return confirm('Apagar este lançamento?')">
+                                    <i class="bi bi-trash3"></i>
+                                </button>
+                            </form>
+                        {% else %}
+                            <span class="text-muted" style="font-size:.72rem;">Somente o dono edita</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="9" class="text-center py-5">
+                        <i class="bi bi-inbox" style="font-size:2rem;color:var(--ab-border);display:block;margin-bottom:.5rem;"></i>
+                        <div class="text-muted">Nenhum registro encontrado para estes filtros.</div>
+                        <a href="{{ url_for('lancamentos.lancamentos') }}" class="btn btn-sm btn-airbnb mt-3">Limpar filtros</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ================================================================
+     PAGINAÇÃO
+     ================================================================ -->
+{% if total_pages > 1 %}
+<nav class="d-flex justify-content-between align-items-center mt-2 mb-4 flex-wrap gap-2">
+    <div class="text-muted small">
+        Mostrando <strong>{{ ((page-1)*per_page)+1 }}–{{ [page*per_page, total_rows]|min }}</strong>
+        de <strong>{{ total_rows }}</strong>
+    </div>
+    <ul class="pagination pagination-sm mb-0">
+        <li class="page-item {% if page <= 1 %}disabled{% endif %}">
+            <a class="page-link" href="?mes={{ mes_select }}&ano={{ ano_filtro }}&busca={{ busca_filtro }}&categoria={{ cat_filtro }}&sub={{ sub_filtro }}&estado={{ estado_filtro }}&page={{ page-1 }}">‹</a>
+        </li>
+        {% for p in range([1, page-2]|max, [total_pages+1, page+3]|min) %}
+            <li class="page-item {% if p == page %}active{% endif %}">
+                <a class="page-link" href="?mes={{ mes_select }}&ano={{ ano_filtro }}&busca={{ busca_filtro }}&categoria={{ cat_filtro }}&sub={{ sub_filtro }}&estado={{ estado_filtro }}&page={{ p }}">{{ p }}</a>
+            </li>
+        {% endfor %}
+        <li class="page-item {% if page >= total_pages %}disabled{% endif %}">
+            <a class="page-link" href="?mes={{ mes_select }}&ano={{ ano_filtro }}&busca={{ busca_filtro }}&categoria={{ cat_filtro }}&sub={{ sub_filtro }}&estado={{ estado_filtro }}&page={{ page+1 }}">›</a>
+        </li>
+    </ul>
+</nav>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// ── Autocomplete fornecedor ────────────────────────────────────────
+const fornecedorInput = document.getElementById('cliente_fornecedor');
+const fornecedorList  = document.getElementById('datalist_fornecedores');
+let fornecedorTimer;
+if (fornecedorInput) {
+    fornecedorInput.addEventListener('input', () => {
+        clearTimeout(fornecedorTimer);
+        fornecedorTimer = setTimeout(() => {
+            const q = (fornecedorInput.value || '').trim();
+            if (q.length < 2) return;
+            fetch(`/api/fornecedores?q=${encodeURIComponent(q)}`)
+                .then(r => r.json())
+                .then(arr => {
+                    fornecedorList.innerHTML = (arr || []).map(n =>
+                        `<option value="${String(n).replaceAll('"','&quot;')}"></option>`
+                    ).join('');
+                }).catch(() => {});
+        }, 180);
+    });
+}
+
+// ── Data padrão hoje ───────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+    const dataInput = document.getElementById('data_principal');
+    if (dataInput && !dataInput.value) {
+        dataInput.value = new Date().toISOString().split('T')[0];
+        sincronizarDatas();
+    }
+});
+
+// ── Datas avançadas toggle ─────────────────────────────────────────
+function toggleDatasAvancadas() {
+    const box = document.getElementById('boxDatasAvancadas');
+    box.style.display = (box.style.display === 'none') ? 'block' : 'none';
+    if (box.style.display === 'none') sincronizarDatas();
+}
+
+function sincronizarDatas() {
+    const box = document.getElementById('boxDatasAvancadas');
+    if (box && box.style.display === 'none') {
+        const d = document.getElementById('data_principal').value;
+        const venc = document.getElementById('inputVencimento');
+        const pag  = document.getElementById('inputDataPagamento');
+        if (venc) venc.value = d;
+        if (pag)  pag.value  = d;
+    }
+}
+
+// ── Auto-configurar estado por meio ───────────────────────────────
+function autoConfigurarEstado() {
+    const meio = document.getElementById('meio_pagamento').value;
+    const sel  = document.getElementById('selectRealizado');
+    const ip   = document.getElementById('inputParcelas');
+    if (meio.startsWith('cartao_')) {
+        sel.value = 'NAO';
+    } else if (meio.startsWith('conta_')) {
+        sel.value = 'SIM';
+        if (ip) ip.value = '1';
+    } else {
+        if (ip) ip.value = '1';
+    }
+    toggleDataPagamento();
+}
+
+function toggleDataPagamento() {
+    const realizado = document.getElementById('selectRealizado').value;
+    const divData   = document.getElementById('divDataPagamento');
+    const inputData = document.getElementById('inputDataPagamento');
+    if (realizado === 'SIM') {
+        if (divData) divData.style.display = 'block';
+        if (inputData && !inputData.value)
+            inputData.value = document.getElementById('data_principal').value;
+    } else {
+        if (divData) divData.style.display = 'none';
+        if (inputData) inputData.value = '';
+    }
+}
+
+// ── Carregar subcategorias ─────────────────────────────────────────
+async function carregarSubcategorias() {
+    const idCat = document.getElementById('id_categoria').value;
+    const sel   = document.getElementById('id_subcategoria');
+    sel.disabled = true;
+    sel.innerHTML = '<option value="">Carregando...</option>';
+    if (!idCat) {
+        sel.innerHTML = '<option value="">Selecione a categoria primeiro...</option>';
+        return;
+    }
+    try {
+        const subs = await (await fetch(`/api/subcategorias/${idCat}`)).json();
+        sel.innerHTML = '<option value="">Selecione a subcategoria...</option>';
+        (subs || []).forEach(s => {
+            sel.innerHTML += `<option value="${s.id}">${s.nome}</option>`;
+        });
+        sel.disabled = false;
+    } catch (e) {
+        sel.innerHTML = '<option value="">Erro ao carregar</option>';
+    }
+}
+
+// ── Sugestão automática de categoria ──────────────────────────────
+const descInput = document.querySelector('input[name="descricao"]');
+const badge = document.getElementById('cat-sugestao-badge');
+let lastSuggested = null;
+
+async function sugerirCategoria() {
+    const cidSel = document.getElementById('id_categoria');
+    const sidSel = document.getElementById('id_subcategoria');
+    if (!cidSel || cidSel.value) return; // não sobrescreve se já selecionou
+    const descricao = (descInput?.value || '').trim();
+    const fornecedor = (fornecedorInput?.value || '').trim();
+    if ((descricao.length + fornecedor.length) < 3) return;
+    try {
+        const j = await (await fetch(`/api/sugerir_categoria?descricao=${encodeURIComponent(descricao)}&fornecedor=${encodeURIComponent(fornecedor)}`)).json();
+        if (!j?.id_categoria) { if (badge) badge.style.display = 'none'; return; }
+        if (badge && j.id_categoria !== lastSuggested) {
+            const conf = Math.round((j.confianca || 0) * 100);
+            badge.innerHTML = `<i class="bi bi-lightbulb me-1" style="color:var(--ab-arches);"></i> Sugestão: <strong>${j.nome_categoria || ''}</strong>${conf ? ' ('+conf+'%)' : ''} &nbsp;<a href="#" onclick="event.preventDefault();aplicarSugestao(${j.id_categoria},${j.id_subcategoria||'null'})" style="color:var(--ab-rausch);font-weight:700;text-decoration:none;">Aplicar →</a>`;
+            badge.style.display = 'block';
+        }
+    } catch (e) {}
+}
+
+window.aplicarSugestao = async function(catId, subId) {
+    const cidSel = document.getElementById('id_categoria');
+    const sidSel = document.getElementById('id_subcategoria');
+    if (cidSel) {
+        cidSel.value = catId;
+        cidSel.dispatchEvent(new Event('change'));
+        await carregarSubcategorias();
+        if (subId && sidSel) sidSel.value = String(subId);
+        lastSuggested = catId;
+        if (badge) {
+            badge.innerHTML = '<i class="bi bi-check-circle-fill me-1" style="color:var(--color-receita);"></i>Categoria aplicada!';
+            setTimeout(() => { badge.style.display = 'none'; }, 2500);
+        }
+    }
+};
+
+if (descInput) descInput.addEventListener('blur', () => setTimeout(sugerirCategoria, 80));
+if (fornecedorInput) fornecedorInput.addEventListener('blur', () => setTimeout(sugerirCategoria, 80));
+</script>
+
+<script>
+// ── FIX I02: Lógica de checkboxes para pagamento em lote ─────────────────
+(function () {
+  const checkAll  = document.getElementById('check-all');
+  const barraLote = document.getElementById('barra-lote');
+  const loteCount = document.getElementById('lote-count');
+  const btnDesel  = document.getElementById('btn-deselect-all');
+
+  function atualizarBarra() {
+    const checks = document.querySelectorAll('.lote-check:checked');
+    const n = checks.length;
+    if (barraLote)  barraLote.classList.toggle('d-none', n === 0);
+    if (barraLote)  barraLote.classList.toggle('d-flex', n > 0);
+    if (loteCount)  loteCount.textContent = n + ' selecionado' + (n !== 1 ? 's' : '');
+  }
+
+  document.querySelectorAll('.lote-check').forEach(cb => {
+    cb.addEventListener('change', atualizarBarra);
+  });
+
+  if (checkAll) {
+    checkAll.addEventListener('change', function () {
+      document.querySelectorAll('.lote-check').forEach(cb => {
+        cb.checked = this.checked;
+      });
+      atualizarBarra();
+    });
+  }
+
+  if (btnDesel) {
+    btnDesel.addEventListener('click', function () {
+      document.querySelectorAll('.lote-check').forEach(cb => { cb.checked = false; });
+      if (checkAll) checkAll.checked = false;
+      atualizarBarra();
+    });
+  }
+
+  // Confirmar antes de enviar lote
+  const formLote = document.getElementById('form-pagar-lote');
+  if (formLote) {
+    formLote.addEventListener('submit', function (e) {
+      const n = document.querySelectorAll('.lote-check:checked').length;
+      if (n === 0) { e.preventDefault(); return; }
+      if (!confirm(`Marcar ${n} lançamento(s) como pagos?`)) e.preventDefault();
+    });
+  }
+})();
+</script>
+
+{% endblock %}

@@ -1,0 +1,251 @@
+{% extends "base.html" %}
+{% block title %}Configurar Telegram — FinançasPro{% endblock %}
+{% block content %}
+<div class="container py-4" style="max-width:700px">
+
+  <!-- Header -->
+  <div class="d-flex align-items-center gap-3 mb-4">
+    <div style="font-size:2.5rem;line-height:1">✈️</div>
+    <div>
+      <h4 class="fw-bold mb-0">Integração com Telegram</h4>
+      <p class="text-muted small mb-0">Gerencie suas finanças sem sair do Telegram</p>
+    </div>
+    <span id="bot-status-badge" class="badge bg-secondary ms-auto">Verificando...</span>
+  </div>
+
+  <!-- O que o bot faz -->
+  <div class="card border-0 shadow-sm mb-4 p-4">
+    <h6 class="fw-bold mb-3">🤖 O que você pode fazer no Telegram</h6>
+    <div class="row g-3">
+      {% set recursos = [
+        ('✍️', '/lancar paguei 45 no mercado', 'Registra lançamento por texto natural'),
+        ('💳', '/saldo', 'Saldo atual de todas as contas e cartões'),
+        ('📊', '/resumo', 'Resumo financeiro do mês com top categorias'),
+        ('⏳', '/pendentes', 'Lista de pagamentos pendentes'),
+        ('🎯', '/metas', 'Progresso de todas as metas ativas'),
+        ('📈', '/orcamento', 'Status do orçamento com barras de progresso'),
+        ('🔔', 'Alertas automáticos', 'Vencimentos, orçamento e resumo semanal'),
+        ('💬', 'Texto livre', 'Digite qualquer coisa e o bot registra como lançamento'),
+      ] %}
+      {% for icon, cmd, desc in recursos %}
+      <div class="col-12 col-md-6">
+        <div class="d-flex gap-2 align-items-start">
+          <span style="font-size:1.2rem;flex-shrink:0">{{ icon }}</span>
+          <div>
+            <code class="small">{{ cmd }}</code>
+            <div class="text-muted" style="font-size:0.8rem">{{ desc }}</div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Passo a passo de vinculação -->
+  <div class="card border-0 shadow-sm mb-4 p-4" id="card-vincular">
+    <h6 class="fw-bold mb-3">🔗 Vincular sua conta</h6>
+
+    <div class="d-flex flex-column gap-3">
+      <!-- Passo 1 -->
+      <div class="d-flex gap-3 align-items-start">
+        <div class="rounded-circle bg-danger text-white d-flex align-items-center justify-content-center fw-bold flex-shrink-0"
+             style="width:28px;height:28px;font-size:0.85rem">1</div>
+        <div>
+          <div class="fw-semibold">Abra o Telegram e procure pelo bot</div>
+          <div class="text-muted small mb-2">Pesquise por <code id="bot-username">@FinancasProBot</code> ou clique no link abaixo</div>
+          <a id="bot-link" href="https://t.me/FinancasProBot" target="_blank" rel="noopener"
+             class="btn btn-sm btn-outline-primary">
+            ✈️ Abrir bot no Telegram
+          </a>
+        </div>
+      </div>
+
+      <!-- Passo 2 -->
+      <div class="d-flex gap-3 align-items-start">
+        <div class="rounded-circle bg-danger text-white d-flex align-items-center justify-content-center fw-bold flex-shrink-0"
+             style="width:28px;height:28px;font-size:0.85rem">2</div>
+        <div>
+          <div class="fw-semibold">Inicie o bot com /start</div>
+          <div class="text-muted small">O bot vai pedir um código de vinculação.</div>
+        </div>
+      </div>
+
+      <!-- Passo 3 -->
+      <div class="d-flex gap-3 align-items-start">
+        <div class="rounded-circle bg-danger text-white d-flex align-items-center justify-content-center fw-bold flex-shrink-0"
+             style="width:28px;height:28px;font-size:0.85rem">3</div>
+        <div class="flex-grow-1">
+          <div class="fw-semibold">Gere seu código e envie para o bot</div>
+          <div class="text-muted small mb-2">O código é válido por <strong>10 minutos</strong> e de uso único.</div>
+          <button class="btn btn-danger fw-bold" id="btn-gerar-codigo" onclick="gerarCodigo()">
+            🔑 Gerar código de vinculação
+          </button>
+          <div id="codigo-display" class="d-none mt-3">
+            <div class="bg-light border rounded-3 p-3 text-center">
+              <div class="text-muted small mb-1">Envie este comando no Telegram:</div>
+              <div class="fw-bold fs-4 font-monospace" id="codigo-valor" style="letter-spacing:4px;color:#FF385C"></div>
+              <div class="text-muted small mt-1" id="codigo-cmd"></div>
+              <button class="btn btn-sm btn-outline-secondary mt-2" onclick="copiarCodigo()">📋 Copiar comando</button>
+            </div>
+            <div class="d-flex align-items-center gap-2 mt-2 text-muted small">
+              <div class="spinner-border spinner-border-sm text-danger" id="aguardando-spinner"></div>
+              <span>Aguardando vinculação...</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chats vinculados -->
+  <div class="card border-0 shadow-sm mb-4 p-4" id="card-chats">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h6 class="fw-bold mb-0">✅ Chats vinculados</h6>
+      <button class="btn btn-sm btn-outline-secondary" onclick="carregarStatus()">🔄 Atualizar</button>
+    </div>
+    <div id="chats-lista">
+      <div class="text-center text-muted py-3 small">Carregando...</div>
+    </div>
+  </div>
+
+  <!-- Instruções para o admin: configurar o bot -->
+  {% if is_admin %}
+  <div class="card border-warning border p-4 mb-4">
+    <h6 class="fw-bold mb-2">⚙️ Configuração do Bot (Admin)</h6>
+    <p class="text-muted small mb-3">Após definir as variáveis de ambiente, registre o webhook:</p>
+    <button class="btn btn-warning fw-bold" onclick="registrarWebhook()">📡 Registrar Webhook no Telegram</button>
+    <div id="webhook-result" class="mt-2 small"></div>
+  </div>
+  {% endif %}
+
+</div>
+
+<script>
+let _codigoAtual = null;
+let _pollingInterval = null;
+
+async function carregarStatus() {
+  try {
+    const r = await fetch('/telegram/status');
+    const d = await r.json();
+
+    // Badge de status do bot
+    const badge = document.getElementById('bot-status-badge');
+    if (d.bot_ok && d.bot_info.username) {
+      badge.className = 'badge bg-success ms-auto';
+      badge.textContent = '✅ Bot ativo: @' + d.bot_info.username;
+      // Atualizar link e username
+      document.getElementById('bot-username').textContent = '@' + d.bot_info.username;
+      document.getElementById('bot-link').href = 'https://t.me/' + d.bot_info.username;
+      document.getElementById('bot-link').textContent = '✈️ Abrir @' + d.bot_info.username;
+    } else if (d.bot_ok) {
+      badge.className = 'badge bg-success ms-auto';
+      badge.textContent = '✅ Bot configurado';
+    } else {
+      badge.className = 'badge bg-warning text-dark ms-auto';
+      badge.textContent = '⚠️ Token não configurado';
+    }
+
+    // Lista de chats
+    const lista = document.getElementById('chats-lista');
+    if (!d.chats || d.chats.length === 0) {
+      lista.innerHTML = '<div class="text-muted small text-center py-2">Nenhum chat vinculado ainda.</div>';
+      return;
+    }
+    lista.innerHTML = d.chats.map(c => `
+      <div class="d-flex align-items-center justify-content-between border rounded-3 p-3 mb-2">
+        <div>
+          <div class="fw-semibold">✈️ Chat <code>${c.chat_id}</code></div>
+          <div class="text-muted small">Vinculado em ${c.vinculado_em?.substring(0,10)}</div>
+          <div class="mt-1 d-flex gap-2 flex-wrap">
+            ${c.notif_vencimentos ? '<span class="badge bg-success-subtle text-success border border-success-subtle">⏰ Vencimentos</span>' : ''}
+            ${c.notif_semanal ? '<span class="badge bg-info-subtle text-info border border-info-subtle">📅 Resumo semanal</span>' : ''}
+            ${c.notif_lancamento ? '<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">✍️ Confirmações</span>' : ''}
+          </div>
+        </div>
+        <button class="btn btn-sm btn-outline-danger" onclick="desvincular('${c.chat_id}')">Desvincular</button>
+      </div>`).join('');
+
+    // Verificar se chegou nova vinculação
+    if (_pollingInterval && d.chats.length > 0) {
+      clearInterval(_pollingInterval);
+      _pollingInterval = null;
+      document.getElementById('codigo-display')?.classList.add('d-none');
+      document.getElementById('aguardando-spinner')?.parentElement?.classList.add('d-none');
+      showToast('✅ Telegram vinculado com sucesso!', 'success');
+    }
+  } catch(e) {
+    console.error(e);
+  }
+}
+
+async function gerarCodigo() {
+  const btn = document.getElementById('btn-gerar-codigo');
+  btn.disabled = true;
+  btn.textContent = '⏳ Gerando...';
+  try {
+    const r = await fetch('/api/telegram/gerar-codigo', { method: 'POST' });
+    const d = await r.json();
+    if (d.ok) {
+      _codigoAtual = d.codigo;
+      document.getElementById('codigo-valor').textContent = d.codigo;
+      document.getElementById('codigo-cmd').textContent = `/vincular ${d.codigo}`;
+      document.getElementById('codigo-display').classList.remove('d-none');
+      btn.textContent = '🔄 Gerar novo código';
+
+      // Polling para detectar vinculação
+      if (_pollingInterval) clearInterval(_pollingInterval);
+      _pollingInterval = setInterval(carregarStatus, 3000);
+      setTimeout(() => {
+        if (_pollingInterval) { clearInterval(_pollingInterval); _pollingInterval = null; }
+      }, 620000); // 10 min + margem
+    } else {
+      alert('Erro ao gerar código: ' + (d.erro || 'tente novamente'));
+    }
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function copiarCodigo() {
+  if (_codigoAtual) {
+    navigator.clipboard.writeText(`/vincular ${_codigoAtual}`)
+      .then(() => showToast('📋 Copiado!'))
+      .catch(() => {});
+  }
+}
+
+async function desvincular(chatId) {
+  if (!confirm('Desvincular este chat do Telegram?')) return;
+  const r = await fetch('/api/telegram/desvincular', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({chat_id: chatId})
+  });
+  const d = await r.json();
+  if (d.ok) { carregarStatus(); showToast('Chat desvinculado.', 'info'); }
+}
+
+async function registrarWebhook() {
+  const btn = event.target;
+  btn.disabled = true; btn.textContent = '⏳ Registrando...';
+  const r = await fetch('/telegram/registrar-webhook', {method:'POST'});
+  const d = await r.json();
+  document.getElementById('webhook-result').innerHTML = d.ok
+    ? '<span class="text-success">✅ Webhook registrado!</span>'
+    : `<span class="text-danger">❌ Erro: ${JSON.stringify(d)}</span>`;
+  btn.disabled = false; btn.textContent = '📡 Registrar Webhook';
+}
+
+function showToast(msg, type = 'success') {
+  const t = document.createElement('div');
+  t.className = `alert alert-${type} position-fixed bottom-0 end-0 m-3 shadow`;
+  t.style.zIndex = 9999; t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3000);
+}
+
+// Carregar ao abrir
+carregarStatus();
+</script>
+{% endblock %}

@@ -1,0 +1,454 @@
+{% extends "base.html" %}
+{% block title %}Lançar por Texto — Finanças Pro{% endblock %}
+
+{% block content %}
+<div class="py-3">
+
+  <!-- Header -->
+  <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+    <div>
+      <h4 class="fw-bold mb-0">
+        <i class="bi bi-chat-dots-fill me-2" style="color:var(--ab-rausch);"></i>Lançamento por Texto
+      </h4>
+      <div class="text-muted small">Digite em português e a IA extrai os dados automaticamente</div>
+    </div>
+    <a href="{{ url_for('lancamentos.lancamentos') }}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-journal-text me-1"></i>Ver todos
+    </a>
+  </div>
+
+  <div class="row g-4">
+
+    <!-- Coluna esquerda: Chat / Input -->
+    <div class="col-12 col-lg-7">
+      <div class="card shadow-sm h-100">
+        <div class="card-header d-flex align-items-center gap-2">
+          <div class="rounded-circle d-flex align-items-center justify-content-center"
+               style="width:32px;height:32px;background:var(--ab-rausch);color:white;font-size:.85rem;">
+            <i class="bi bi-robot"></i>
+          </div>
+          <span class="fw-bold">Assistente de Lançamentos</span>
+        </div>
+        <div class="card-body d-flex flex-column" style="min-height:400px;">
+
+          <!-- Área de mensagens -->
+          <div id="chatArea" class="flex-fill overflow-auto mb-3 pe-2" 
+               style="max-height:400px;min-height:200px;scrollbar-width:thin;">
+
+            <!-- Mensagem inicial do bot -->
+            <div class="d-flex gap-2 mb-3">
+              <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+                   style="width:32px;height:32px;background:var(--ab-rausch-lt);color:var(--ab-rausch);">
+                <i class="bi bi-robot"></i>
+              </div>
+              <div class="p-3 rounded-3" style="background:var(--ab-bg);max-width:85%;border:1px solid var(--ab-border);">
+                <p class="mb-2">Olá! Descreva seu gasto em texto livre. Por exemplo:</p>
+                <ul class="mb-0 ps-3 small text-muted">
+                  <li><em>"Comprei R$ 120 de mercado hoje no débito"</em></li>
+                  <li><em>"Paguei 50 reais de gasolina ontem"</em></li>
+                  <li><em>"Conta de luz 189,90 no débito"</em></li>
+                  <li><em>"Salário 3200 reais recebido hoje"</em></li>
+                  <li><em>"Pizza 45 reais no cartão"</em></li>
+                </ul>
+              </div>
+            </div>
+
+          </div><!-- /chatArea -->
+
+          <!-- Input -->
+          <div class="mt-auto">
+            <div class="input-group">
+              <input type="text" id="inputTexto" class="form-control"
+                     placeholder="Ex: Comprei 40 reais de pão hoje no débito..."
+                     style="border-radius:var(--radius-pill) 0 0 var(--radius-pill);"
+                     autocomplete="off">
+              <button class="btn btn-airbnb" id="btnAnalisar"
+                      style="border-radius:0 var(--radius-pill) var(--radius-pill) 0;">
+                <i class="bi bi-send-fill"></i>
+              </button>
+            </div>
+            <div class="d-flex flex-wrap gap-1 mt-2">
+              <span class="text-muted small me-1">Exemplos:</span>
+              {% for ex in [
+                'Almoço 25 reais hoje',
+                'Uber 18 reais no débito',
+                'Farmácia R$ 45,00 ontem',
+                'Netflix 55 reais cartão',
+                'Salário 3000 hoje'
+              ] %}
+              <button class="btn btn-sm" style="background:var(--ab-bg);border:1px solid var(--ab-border);border-radius:20px;font-size:.75rem;"
+                      onclick="preencherExemplo('{{ ex }}')">{{ ex }}</button>
+              {% endfor %}
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div><!-- /col -->
+
+    <!-- Coluna direita: Últimos lançamentos -->
+    <div class="col-12 col-lg-5">
+      <div class="card shadow-sm">
+        <div class="card-header">
+          <span class="fw-bold"><i class="bi bi-clock-history me-2"></i>Últimos lançamentos</span>
+        </div>
+        {% if historico %}
+        <ul class="list-group list-group-flush">
+          {% for h in historico %}
+          <li class="list-group-item d-flex justify-content-between align-items-center py-2">
+            <div>
+              <div class="fw-semibold small">{{ h.descricao }}</div>
+              <div class="text-muted" style="font-size:.75rem;">
+                {{ h.data_competencia }}
+                {% if h.cat_nome %} · {{ h.cat_nome }}{% endif %}
+              </div>
+            </div>
+            <span class="fw-bold small {% if h.valor < 0 %}text-danger{% else %}text-success{% endif %}">
+              {{ h.valor | brl }}
+            </span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <div class="card-body text-center text-muted py-4">
+          <i class="bi bi-clock-history fs-3 d-block mb-2"></i>
+          Nenhum lançamento ainda.
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Card de dicas -->
+      <div class="card shadow-sm mt-3" style="border-left:4px solid var(--ab-rausch);">
+        <div class="card-body">
+          <div class="fw-bold mb-2"><i class="bi bi-lightbulb me-2 text-warning"></i>Dicas de uso</div>
+          <ul class="small text-muted mb-0 ps-3">
+            <li>Mencione o <strong>valor</strong> (R$, reais)</li>
+            <li>Diga <strong>quando</strong> foi (hoje, ontem, 15/03)</li>
+            <li>Mencione o <strong>meio</strong> (débito, cartão, pix)</li>
+            <li>A <strong>categoria</strong> é detectada automaticamente</li>
+            <li>Você pode <strong>confirmar ou corrigir</strong> antes de salvar</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ── Modal de confirmação ──────────────────────────────────────── -->
+<div class="modal fade" id="modalConfirmar" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold"><i class="bi bi-check-circle me-2 text-success"></i>Confirmar Lançamento</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <!-- Preview -->
+        <div id="previewCard" class="p-3 rounded-3 mb-3" style="background:var(--ab-bg);border:1px solid var(--ab-border);">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="fw-bold" id="previewDesc">—</span>
+            <span class="fw-bold fs-5" id="previewValor" style="color:var(--color-despesa);">R$ 0,00</span>
+          </div>
+          <div class="d-flex gap-2 flex-wrap">
+            <span class="badge" style="background:var(--ab-bg);border:1px solid var(--ab-border);color:var(--ab-dark);">
+              <i class="bi bi-calendar3 me-1"></i><span id="previewData">—</span>
+            </span>
+            <span class="badge" style="background:var(--ab-rausch-lt);color:var(--ab-rausch);" id="previewCat">—</span>
+            <span class="badge" style="background:var(--ab-bg);border:1px solid var(--ab-border);color:var(--ab-dark);" id="previewMeio">—</span>
+          </div>
+          <div class="mt-2">
+            <div class="d-flex align-items-center gap-2">
+              <span class="small text-muted">Confiança:</span>
+              <div class="progress flex-fill" style="height:6px;">
+                <div class="progress-bar" id="previewConfiancaBar" style="width:0%;"></div>
+              </div>
+              <span class="small fw-bold" id="previewConfianca">0%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Formulário de correção -->
+        <div class="accordion" id="accordionCorrecao">
+          <div class="accordion-item border-0">
+            <h2 class="accordion-header">
+              <button class="accordion-button collapsed fw-semibold py-2" type="button" data-bs-toggle="collapse" data-bs-target="#correcaoCollapse" style="background:transparent;box-shadow:none;">
+                <i class="bi bi-pencil me-2"></i>Corrigir dados
+              </button>
+            </h2>
+            <div id="correcaoCollapse" class="accordion-collapse collapse">
+              <div class="accordion-body pt-2 px-0">
+                <div class="row g-2">
+                  <div class="col-12">
+                    <label class="form-label fw-semibold small mb-1">Descrição</label>
+                    <input type="text" id="confDesc" class="form-control form-control-sm">
+                  </div>
+                  <div class="col-6">
+                    <label class="form-label fw-semibold small mb-1">Valor</label>
+                    <input type="text" id="confValor" class="form-control form-control-sm" placeholder="0,00">
+                  </div>
+                  <div class="col-6">
+                    <label class="form-label fw-semibold small mb-1">Data</label>
+                    <input type="date" id="confData" class="form-control form-control-sm">
+                  </div>
+                  <div class="col-12">
+                    <label class="form-label fw-semibold small mb-1">Categoria</label>
+                    <select id="confCat" class="form-select form-select-sm">
+                      <option value="">Sem categoria</option>
+                      {% for cat in categorias %}
+                      <option value="{{ cat.id }}">{{ cat.tipo }}: {{ cat.nome }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="col-12">
+                    <label class="form-label fw-semibold small mb-1">Meio de Pagamento</label>
+                    <select id="confMeio" class="form-select form-select-sm">
+                      <option value="dinheiro">Dinheiro</option>
+                      {% for c in contas %}
+                      <option value="conta_{{ c.id }}">Conta: {{ c.nome }}</option>
+                      {% endfor %}
+                      {% for ca in cartoes %}
+                      <option value="cartao_{{ ca.id }}">Cartão: {{ ca.nome }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn btn-airbnb" id="btnSalvar">
+          <i class="bi bi-check-lg me-1"></i>Salvar Lançamento
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
+let dadosExtraidos = {};
+
+function preencherExemplo(texto) {
+    document.getElementById('inputTexto').value = texto;
+    document.getElementById('inputTexto').focus();
+}
+
+function formatarBRL(valor) {
+    const v = parseFloat(valor) || 0;
+    const abs = Math.abs(v);
+    const s = abs.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return (v < 0 ? '-' : '') + 'R$ ' + s;
+}
+
+function adicionarMensagem(tipo, conteudo, html = false) {
+    const area = document.getElementById('chatArea');
+    const isUser = tipo === 'usuario';
+    const div = document.createElement('div');
+    div.className = 'd-flex gap-2 mb-3' + (isUser ? ' flex-row-reverse' : '');
+    const avatar = document.createElement('div');
+    avatar.className = 'rounded-circle d-flex align-items-center justify-content-center flex-shrink-0';
+    avatar.style.cssText = `width:32px;height:32px;background:${isUser ? 'var(--ab-dark)' : 'var(--ab-rausch-lt)'};color:${isUser ? 'white' : 'var(--ab-rausch)'};font-size:.85rem;`;
+    avatar.innerHTML = isUser ? '<i class="bi bi-person-fill"></i>' : '<i class="bi bi-robot"></i>';
+    const bubble = document.createElement('div');
+    bubble.className = 'p-3 rounded-3';
+    bubble.style.cssText = `background:${isUser ? 'var(--ab-rausch)' : 'var(--ab-bg)'};color:${isUser ? 'white' : 'inherit'};max-width:85%;border:${isUser ? 'none' : '1px solid var(--ab-border)'};`;
+    if(html) bubble.innerHTML = conteudo;
+    else bubble.textContent = conteudo;
+    div.appendChild(avatar);
+    div.appendChild(bubble);
+    area.appendChild(div);
+    area.scrollTop = area.scrollHeight;
+}
+
+async function analisarTexto() {
+    const texto = document.getElementById('inputTexto').value.trim();
+    if(!texto) return;
+
+    adicionarMensagem('usuario', texto);
+    document.getElementById('inputTexto').value = '';
+    document.getElementById('btnAnalisar').disabled = true;
+
+    // Indicador de carregamento
+    adicionarMensagem('bot', '<div class="d-flex gap-1 align-items-center"><span class="spinner-border spinner-border-sm"></span> Analisando...</div>', true);
+
+    try {
+        const resp = await fetch('/api/lancar-texto/analisar', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken,
+            },
+            body: JSON.stringify({texto}),
+        });
+
+        // Remove indicador de loading
+        document.getElementById('chatArea').lastChild.remove();
+
+        const data = await resp.json();
+
+        if(data.erro) {
+            adicionarMensagem('bot', `❌ ${data.erro}`);
+            return;
+        }
+
+        dadosExtraidos = data;
+
+        // Monta preview HTML
+        const sinal = data.valor < 0 ? '-' : '+';
+        const cor = data.valor < 0 ? 'var(--color-despesa)' : 'var(--color-receita)';
+        const html = `
+            <div class="mb-2">
+                <strong>Entendi! Veja o que extraí:</strong>
+            </div>
+            <div style="background:var(--ab-white);border-radius:8px;padding:12px;border:1px solid var(--ab-border);">
+                <div class="d-flex justify-content-between mb-2">
+                    <span class="fw-bold">${data.descricao}</span>
+                    <span class="fw-bold" style="color:${cor};">${formatarBRL(data.valor_reais)}</span>
+                </div>
+                <div class="d-flex flex-wrap gap-1 mb-2">
+                    <span class="badge" style="background:rgba(0,0,0,.06);color:inherit;">📅 ${data.data}</span>
+                    ${data.cat_nome ? `<span class="badge" style="background:var(--ab-rausch-lt);color:var(--ab-rausch);">🏷️ ${data.cat_nome}</span>` : ''}
+                    <span class="badge" style="background:rgba(0,0,0,.06);color:inherit;">💳 ${data.meio_nome}</span>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <small class="text-muted">Confiança: ${data.confianca}%</small>
+                    <div class="progress flex-fill" style="height:5px;">
+                        <div class="progress-bar ${data.confianca >= 70 ? 'bg-success' : data.confianca >= 40 ? 'bg-warning' : 'bg-danger'}"
+                             style="width:${data.confianca}%"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="mt-2">
+                <button class="btn btn-sm btn-airbnb me-2" onclick="abrirConfirmacao()">
+                    <i class="bi bi-check-lg me-1"></i>Confirmar
+                </button>
+                <button class="btn btn-sm btn-outline-secondary" onclick="this.closest('.d-flex.gap-2.mb-3').remove()">
+                    Cancelar
+                </button>
+            </div>`;
+        adicionarMensagem('bot', html, true);
+
+        // Preenche o modal de confirmação com os dados extraídos
+        document.getElementById('confDesc').value = data.descricao || '';
+        document.getElementById('confData').value = data.data || '';
+
+        // Valor (converte centavos para reais formatado)
+        const valorAbs = Math.abs(data.valor || 0) / 100;
+        document.getElementById('confValor').value = valorAbs.toFixed(2).replace('.', ',');
+
+        // Categoria
+        const catSel = document.getElementById('confCat');
+        catSel.value = data.id_categoria || '';
+
+        // Meio de pagamento
+        const meioSel = document.getElementById('confMeio');
+        meioSel.value = data.meio_pagamento || 'dinheiro';
+
+    } catch(e) {
+        document.getElementById('chatArea').lastChild?.remove();
+        adicionarMensagem('bot', '❌ Erro ao processar. Tente novamente.');
+    } finally {
+        document.getElementById('btnAnalisar').disabled = false;
+    }
+}
+
+function abrirConfirmacao() {
+    // Preview no modal
+    document.getElementById('previewDesc').textContent = dadosExtraidos.descricao || '—';
+    const valorR = (dadosExtraidos.valor_reais || 0);
+    const valorEl = document.getElementById('previewValor');
+    valorEl.textContent = formatarBRL(valorR);
+    valorEl.style.color = valorR < 0 ? 'var(--color-despesa)' : 'var(--color-receita)';
+    document.getElementById('previewData').textContent = dadosExtraidos.data || '—';
+    document.getElementById('previewCat').textContent = dadosExtraidos.cat_nome ? `🏷️ ${dadosExtraidos.cat_nome}` : '🏷️ Sem categoria';
+    document.getElementById('previewMeio').textContent = `💳 ${dadosExtraidos.meio_nome || '—'}`;
+    const conf = dadosExtraidos.confianca || 0;
+    document.getElementById('previewConfianca').textContent = `${conf}%`;
+    const bar = document.getElementById('previewConfiancaBar');
+    bar.style.width = `${conf}%`;
+    bar.className = `progress-bar ${conf >= 70 ? 'bg-success' : conf >= 40 ? 'bg-warning' : 'bg-danger'}`;
+
+    new bootstrap.Modal(document.getElementById('modalConfirmar')).show();
+}
+
+document.getElementById('btnSalvar').addEventListener('click', async () => {
+    const desc = document.getElementById('confDesc').value.trim();
+    const valorStr = document.getElementById('confValor').value.replace(',', '.').replace(/[^\d.]/g, '');
+    const valorFloat = parseFloat(valorStr) || 0;
+    // Mantém o sinal original (despesa = negativo, receita = positivo)
+    const e_receita = dadosExtraidos.e_receita;
+    const valorCentavos = Math.round(valorFloat * 100) * (e_receita ? 1 : -1);
+    const dataVal = document.getElementById('confData').value;
+    const catId = document.getElementById('confCat').value || null;
+    const meio = document.getElementById('confMeio').value;
+
+    if(!desc) { alert('Descrição obrigatória.'); return; }
+    if(!valorCentavos) { alert('Valor inválido.'); return; }
+
+    const btn = document.getElementById('btnSalvar');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Salvando...';
+
+    try {
+        const resp = await fetch('/api/lancar-texto/salvar', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken,
+            },
+            body: JSON.stringify({
+                descricao: desc,
+                valor: valorCentavos,
+                data: dataVal,
+                id_categoria: catId,
+                meio_pagamento: meio,
+            }),
+        });
+        const data = await resp.json();
+
+        bootstrap.Modal.getInstance(document.getElementById('modalConfirmar')).hide();
+
+        if(data.ok) {
+            adicionarMensagem('bot', `✅ ${data.mensagem}`);
+            // Atualiza histórico
+            atualizarHistorico();
+        } else {
+            adicionarMensagem('bot', `❌ ${data.erro || 'Erro ao salvar.'}`);
+        }
+    } catch(e) {
+        adicionarMensagem('bot', '❌ Erro ao salvar. Tente novamente.');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-check-lg me-1"></i>Salvar Lançamento';
+    }
+});
+
+async function atualizarHistorico() {
+    try {
+        const resp = await fetch('/api/lancar-texto/historico');
+        const data = await resp.json();
+        const lista = document.querySelector('.card .list-group');
+        if(!lista || !data.length) return;
+        lista.innerHTML = data.slice(0,10).map(h => `
+            <li class="list-group-item d-flex justify-content-between align-items-center py-2">
+                <div>
+                    <div class="fw-semibold small">${h.descricao}</div>
+                    <div class="text-muted" style="font-size:.75rem;">${h.data_competencia}${h.cat_nome ? ' · ' + h.cat_nome : ''}</div>
+                </div>
+                <span class="fw-bold small ${h.valor < 0 ? 'text-danger' : 'text-success'}">${formatarBRL(h.valor)}</span>
+            </li>
+        `).join('');
+    } catch(e) {}
+}
+
+// Enter para analisar
+document.getElementById('inputTexto').addEventListener('keypress', e => {
+    if(e.key === 'Enter') analisarTexto();
+});
+document.getElementById('btnAnalisar').addEventListener('click', analisarTexto);
+</script>
+{% endblock %}

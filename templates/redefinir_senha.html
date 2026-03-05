@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Redefinir Senha — FinançasPro{% endblock %}
+{% block content %}
+<div class="container" style="max-width:420px;margin-top:80px">
+  <div class="card shadow-sm p-4">
+    <div class="text-center mb-4">
+      <div style="font-size:2.5rem">🔒</div>
+      <h5 class="mt-2 fw-bold">Nova senha</h5>
+    </div>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="mb-3">
+        <label class="form-label fw-semibold">Nova senha</label>
+        <input type="password" name="senha" class="form-control" required minlength="8" autofocus placeholder="Mínimo 8 caracteres">
+      </div>
+      <button class="btn btn-danger w-100 fw-bold">Redefinir senha</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

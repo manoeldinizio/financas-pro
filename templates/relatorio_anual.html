@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Relatório Anual {{ ano }} — FinançasPro{% endblock %}
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="d-flex align-items-center gap-3 mb-4 flex-wrap">
+    <h4 class="fw-bold mb-0">📈 Relatório Anual</h4>
+    <form method="get" class="d-flex gap-2 align-items-center ms-auto">
+      <select name="ano" class="form-select form-select-sm" style="width:auto" onchange="this.form.submit()">
+        {% for a in anos_disponiveis %}
+        <option value="{{ a }}" {% if a|int == ano %}selected{% endif %}>{{ a }}</option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+
+  {# KPIs anuais #}
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+      <div class="card p-3 h-100 border-0 shadow-sm">
+        <div class="text-muted small">Total Receitas</div>
+        <div class="fs-5 fw-bold text-success">{{ total_rec | brl }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card p-3 h-100 border-0 shadow-sm">
+        <div class="text-muted small">Total Despesas</div>
+        <div class="fs-5 fw-bold text-danger">{{ total_desp | brl }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card p-3 h-100 border-0 shadow-sm">
+        <div class="text-muted small">Saldo Anual</div>
+        <div class="fs-5 fw-bold {% if saldo_anual >= 0 %}text-success{% else %}text-danger{% endif %}">{{ saldo_anual | brl }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card p-3 h-100 border-0 shadow-sm">
+        <div class="text-muted small">Média Mensal</div>
+        <div class="fs-5 fw-bold text-warning">{{ media_desp | brl }}</div>
+      </div>
+    </div>
+  </div>
+
+  {# Gráfico barras mensais #}
+  <div class="card p-4 shadow-sm mb-4">
+    <h6 class="fw-bold mb-3">Receitas vs Despesas por mês</h6>
+    <canvas id="chartAnual" height="90"></canvas>
+  </div>
+
+  {# Top categorias #}
+  <div class="row g-4">
+    <div class="col-md-6">
+      <div class="card p-4 shadow-sm">
+        <h6 class="fw-bold mb-3">Top Categorias de Gastos</h6>
+        {% for c in top_cats %}
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-muted small">{{ c.cat or 'Sem categoria' }}</span>
+          <span class="fw-semibold">{{ (c.total / 100) | round(2) | brl }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="card p-4 shadow-sm">
+        <h6 class="fw-bold mb-3">Evolução mensal</h6>
+        <table class="table table-sm table-hover">
+          <thead><tr><th>Mês</th><th class="text-end">Receitas</th><th class="text-end">Despesas</th><th class="text-end">Saldo</th></tr></thead>
+          <tbody>
+          {% for m in meses_data %}
+          <tr>
+            <td>{{ m.mes_nome }}</td>
+            <td class="text-end text-success small">{{ m.receitas | brl }}</td>
+            <td class="text-end text-danger small">{{ m.despesas | brl }}</td>
+            <td class="text-end fw-semibold {% if m.saldo >= 0 %}text-success{% else %}text-danger{% endif %} small">{{ m.saldo | brl }}</td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const meses = {{ meses_data | tojson }};
+new Chart(document.getElementById('chartAnual'), {
+  type: 'bar',
+  data: {
+    labels: meses.map(m => m.mes_nome),
+    datasets: [
+      { label: 'Receitas', data: meses.map(m => m.receitas), backgroundColor: 'rgba(16,185,129,0.7)', borderRadius: 4 },
+      { label: 'Despesas', data: meses.map(m => m.despesas), backgroundColor: 'rgba(239,68,68,0.7)', borderRadius: 4 },
+    ]
+  },
+  options: { responsive: true, plugins: { legend: { position: 'top' } }, scales: { y: { beginAtZero: true } } }
+});
+</script>
+{% endblock %}

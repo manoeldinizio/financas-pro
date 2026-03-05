@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Recuperar Senha — FinançasPro{% endblock %}
+{% block content %}
+<div class="container" style="max-width:420px;margin-top:80px">
+  <div class="card shadow-sm p-4">
+    <div class="text-center mb-4">
+      <div style="font-size:2.5rem">🔑</div>
+      <h5 class="mt-2 fw-bold">Recuperar senha</h5>
+      <p class="text-muted small">Informe seu e-mail e enviaremos um link para redefinir a senha.</p>
+    </div>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="mb-3">
+        <label class="form-label fw-semibold">E-mail</label>
+        <input type="email" name="email" class="form-control" required autofocus placeholder="seu@email.com">
+      </div>
+      <button class="btn btn-danger w-100 fw-bold">Enviar link de recuperação</button>
+      <div class="text-center mt-3">
+        <a href="{{ url_for('auth.login') }}" class="text-muted small">← Voltar ao login</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

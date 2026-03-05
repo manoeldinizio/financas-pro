@@ -1,0 +1,456 @@
+from __future__ import annotations
+
+import calendar
+import secrets
+import sqlite3
+from datetime import date, datetime, timedelta
+import uuid
+from typing import Any, Dict, List, Optional, Tuple
+
+from flask import session
+
+from services import (
+    _normalizar_valor_por_categoria,
+    _conta_id_from_meio,
+    _cartao_id_from_meio,
+    _ajustar_saldo_conta,
+    _centavos_to_reais,
+    _safe_ymd,
+    _ym_from_date,
+    _month_last_day,
+    _ym_add,
+    _calcular_ano_mes_fatura,
+    _calcular_ano_mes_ciclo,
+)
+
+# =============================================================================
+# MODO CASA (ISOLAMENTO POR CASA_ID)
+# =============================================================================
+
+def _get_user_casa_id(conn: sqlite3.Connection, uid: int) -> Optional[str]:
+    try:
+        row = conn.execute("SELECT casa_id FROM usuarios WHERE id = ?", (uid,)).fetchone()
+        if row and row["casa_id"]:
+            return str(row["casa_id"])
+    except Exception:
+        pass
+    return None
+
+def _visao_where(conn: sqlite3.Connection, uid: int, alias: Optional[str] = None) -> Tuple[str, List[Any], bool, Optional[str]]:
+    """Retorna (where_sql, params, modo_casa_efetivo, casa_id).
+
+    Observação: usamos a conexão já aberta (conn) para evitar abrir uma nova
+    conexão SQLite a cada chamada (performance e simplicidade).
+    """
+    modo_casa = bool(session.get("modo_casa", False))
+    casa_id = _get_user_casa_id(conn, uid)
+    p = f"{alias}." if alias else ""
+
+    if (not modo_casa) or (not casa_id):
+        return f"{p}usuario_id = ?", [uid], False, casa_id
+
+    return f"({p}usuario_id = ? OR ({p}compartilhada = 1 AND {p}casa_id = ?))", [uid, casa_id], True, casa_id
+
+def _gerar_codigo_casa(conn: sqlite3.Connection) -> str:
+    # Código curto, fácil de digitar (ex.: CASA-482931)
+    for _ in range(30):
+        codigo = f"CASA-{secrets.randbelow(900000) + 100000}"
+        row = conn.execute("SELECT 1 FROM casas WHERE codigo = ?", (codigo,)).fetchone()
+        if not row:
+            return codigo
+    # fallback (muito raro)
+    return f"CASA-{uuid.uuid4().hex[:8].upper()}"
+
+
+# =============================================================================
+# FUNÇÕES AUXILIARES DE ORÇAMENTO E LANÇAMENTO
+# =============================================================================
+
+def _fetch_categorias_com_subs(conn: sqlite3.Connection, uid: int) -> List[Dict[str, Any]]:
+    cats = conn.execute("SELECT id, nome, tipo FROM categorias WHERE (usuario_id = ? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1 ORDER BY tipo, nome", (uid,)).fetchall()
+    subs = conn.execute("SELECT s.id, s.nome, s.id_categoria FROM subcategorias s JOIN categorias c ON c.id = s.id_categoria WHERE (s.usuario_id = ? OR s.usuario_id IS NULL) AND COALESCE(s.ativo,1)=1 AND COALESCE(c.ativo,1)=1 ORDER BY s.nome", (uid,)).fetchall()
+    subs_by_cat: Dict[int, List[Dict[str, Any]]] = {}
+    for s in subs:
+        subs_by_cat.setdefault(int(s["id_categoria"]), []).append({"id": int(s["id"]), "nome": s["nome"]})
+    return [{"id": int(c["id"]), "nome": c["nome"], "tipo": c["tipo"], "subs": subs_by_cat.get(int(c["id"]), [])} for c in cats]
+
+def _validar_categoria_subcategoria(conn: sqlite3.Connection, uid: int, id_categoria_raw: Any, id_subcategoria_raw: Any) -> Tuple[Optional[int], Optional[int]]:
+    """Garante integridade Categoria/Subcategoria no backend.
+
+    Regras:
+    - A categoria precisa existir e ser do usuário (usuario_id=uid) ou global (usuario_id IS NULL).
+    - A subcategoria, se informada, precisa existir, ser do usuário ou global, e *pertencer* à categoria.
+
+    Retorna (id_categoria, id_subcategoria) já saneados.
+    Se a categoria for inválida, retorna (None, None).
+    Se a subcategoria for inválida, retorna (id_categoria, None).
+    """
+    # Categoria
+    try:
+        cid = int(id_categoria_raw) if id_categoria_raw not in (None, '', 'None') else None
+    except Exception:
+        cid = None
+
+    if cid is None:
+        return None, None
+
+    cat = conn.execute(
+        "SELECT id FROM categorias WHERE id = ? AND (usuario_id = ? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1",
+        (cid, uid),
+    ).fetchone()
+    if not cat:
+        return None, None
+
+    # Subcategoria
+    try:
+        sid = int(id_subcategoria_raw) if id_subcategoria_raw not in (None, '', 'None') else None
+    except Exception:
+        sid = None
+
+    if sid is None:
+        return cid, None
+
+    sub = conn.execute(
+        """
+        SELECT s.id
+          FROM subcategorias s
+          JOIN categorias c ON c.id = s.id_categoria
+         WHERE s.id = ?
+           AND s.id_categoria = ?
+           AND (s.usuario_id = ? OR s.usuario_id IS NULL)
+           AND COALESCE(s.ativo,1)=1
+           AND COALESCE(c.ativo,1)=1
+        """,
+        (sid, cid, uid),
+    ).fetchone()
+
+    return (cid, sid) if sub else (cid, None)
+
+
+def _fetch_orcamentos_map(conn: sqlite3.Connection, uid: int, ano_mes: str) -> Dict[Tuple[int, Optional[int]], float]:
+    rows = conn.execute("SELECT id_categoria, id_subcategoria, valor FROM orcamentos WHERE usuario_id = ? AND ano_mes = ?", (uid, ano_mes)).fetchall()
+    return {
+        (int(r["id_categoria"]), int(r["id_subcategoria"]) if r["id_subcategoria"] is not None else None): _centavos_to_reais(r["valor"], 0.0)
+        for r in rows
+    }
+
+def _fetch_realizado_map(conn: sqlite3.Connection, uid: int, ano_mes: str, incluir_pendentes: bool, casa_id: Optional[str]) -> Dict[Tuple[int, Optional[int]], float]:
+    extra = "" if incluir_pendentes else " AND COALESCE(realizado,'SIM') = 'SIM' "
+    if casa_id:
+        where = "(usuario_id = ? OR (compartilhada = 1 AND casa_id = ?))"
+        params = (uid, casa_id, ano_mes)
+    else:
+        where = "usuario_id = ?"
+        params = (uid, ano_mes)
+
+    rows = conn.execute(
+        f"SELECT id_categoria, id_subcategoria, SUM(valor) AS total FROM lancamentos "
+        f"WHERE {where} AND id_categoria IS NOT NULL AND strftime('%Y-%m', data_competencia) = ? {extra} "
+        f"GROUP BY id_categoria, id_subcategoria",
+        params
+    ).fetchall()
+
+    cat_tipos = {int(r["id"]): r["tipo"] for r in conn.execute("SELECT id, tipo FROM categorias WHERE (usuario_id = ? OR usuario_id IS NULL)", (uid,)).fetchall()}
+
+    out: Dict[Tuple[int, Optional[int]], float] = {}
+    for r in rows:
+        cid = int(r["id_categoria"])
+        sid = int(r["id_subcategoria"]) if r["id_subcategoria"] is not None else None
+        total_cent = int(r["total"] or 0)
+        total = _centavos_to_reais(total_cent, 0.0)
+        out[(cid, sid)] = abs(total) if cat_tipos.get(cid) == "Despesa" else total
+    return out
+
+def _orcamento_total_por_categoria(categorias: List[Dict[str, Any]], orc_map: Dict[Tuple[int, Optional[int]], float]) -> Dict[int, float]:
+    out = {}
+    for c in categorias:
+        cid = int(c["id"])
+        sub_ids = [int(s["id"]) for s in c.get("subs", [])]
+        subs_vals = [float(orc_map.get((cid, sid), 0.0)) for sid in sub_ids]
+        out[cid] = float(sum(subs_vals)) if any(v > 0 for v in subs_vals) else float(orc_map.get((cid, None), 0.0))
+    return out
+
+def _inserir_lancamento(conn, usuario_id, valor_centavos, descricao, cliente_fornecedor, id_categoria, id_subcategoria, meio_pagamento, data_competencia, vencimento, data_pagamento, realizado, compartilhada=0, grupo_parcelas=None, parcela_atual=None, parcelas_total=None, notas=None, tags=None):
+    # FIX #09: lançamentos de cartão SEMPRE começam como pendentes (NAO).
+    # O valor 'SIM' só deve ser definido ao pagar a fatura via /faturas.
+    cartao_id = _cartao_id_from_meio(meio_pagamento)
+    if cartao_id and str(realizado or "SIM").upper() != "NAO":
+        realizado = "NAO"
+        data_pagamento = None  # sem data de pagamento enquanto pendente
+    ano_mes_fatura = None
+    ano_mes_ciclo = None
+    if cartao_id:
+        try:
+            c = conn.execute("SELECT dia_fechamento, dia_vencimento FROM cartoes WHERE id = ?", (cartao_id,)).fetchone()
+            if c:
+                dcomp = _safe_ymd(data_competencia)
+                ano_mes_fatura = _calcular_ano_mes_fatura(dcomp, int(c["dia_fechamento"] or 1), int(c["dia_vencimento"] or 10))
+                ano_mes_ciclo = _calcular_ano_mes_ciclo(dcomp, int(c["dia_fechamento"] or 1))
+        except Exception:
+            ano_mes_fatura = _ym_from_date(data_competencia)
+            ano_mes_ciclo = _ym_from_date(data_competencia)
+
+    casa_id = None
+    try:
+        if int(compartilhada or 0) == 1:
+            r = conn.execute("SELECT casa_id FROM usuarios WHERE id = ?", (usuario_id,)).fetchone()
+            if r and r["casa_id"]:
+                casa_id = str(r["casa_id"])
+    except Exception:
+        casa_id = None
+
+    cur = conn.execute(
+        """
+        INSERT INTO lancamentos
+            (usuario_id, casa_id, valor, descricao, cliente_fornecedor, id_categoria, id_subcategoria, meio_pagamento, ano_mes_fatura, ano_mes_ciclo,
+             data_competencia, vencimento, data_pagamento, realizado, compartilhada, parcelas, grupo_parcelas, parcela_atual, parcelas_total, notas, tags)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (usuario_id, casa_id, int(valor_centavos or 0), descricao, cliente_fornecedor, id_categoria, id_subcategoria, meio_pagamento, ano_mes_fatura, ano_mes_ciclo, data_competencia, vencimento, data_pagamento, realizado, compartilhada, parcelas_total or 1, grupo_parcelas, parcela_atual, parcelas_total, notas, tags)
+    )
+    lanc_id = int(cur.lastrowid)
+
+    conta_id = _conta_id_from_meio(meio_pagamento)
+    if conta_id and (realizado or "SIM") == "SIM":
+        _ajustar_saldo_conta(conn, conta_id, int(valor_centavos or 0), usuario_id)
+
+    return lanc_id
+
+def _ajustar_saldo_por_edicao_lancamento(conn: sqlite3.Connection, usuario_id: int, lanc_antigo: sqlite3.Row, meio_novo: str, valor_novo_cent: int, realizado_novo: str) -> None:
+    """Mantém `contas.saldo_atual` consistente ao editar lançamentos.
+
+    Regras:
+    - Apenas lançamentos com meio_pagamento conta_* impactam saldo_atual.
+    - Só contam quando realizado == 'SIM'.
+    - Ao editar, removemos o efeito do lançamento antigo e aplicamos o novo.
+    """
+
+    def _efeito(meio: Any, realizado: Any, valor: Any) -> Tuple[Optional[int], int]:
+        conta_id = _conta_id_from_meio(str(meio or ""))
+        if conta_id and str(realizado or "SIM").upper() == "SIM":
+            try:
+                return conta_id, int(valor or 0)
+            except Exception:
+                return conta_id, 0
+        return None, 0
+
+    conta_old, val_old = _efeito(lanc_antigo["meio_pagamento"], lanc_antigo["realizado"], lanc_antigo["valor"])
+    conta_new, val_new = _efeito(meio_novo, realizado_novo, valor_novo_cent)
+
+    # Remove efeito antigo
+    if conta_old:
+        _ajustar_saldo_conta(conn, int(conta_old), -int(val_old), usuario_id)
+
+    # Aplica efeito novo
+    if conta_new:
+        _ajustar_saldo_conta(conn, int(conta_new), +int(val_new), usuario_id)
+
+def _date_for_ano_mes_dia(ano_mes: str, dia: int) -> str:
+    y, m = (int(x) for x in ano_mes.split("-"))
+    dia_ok = max(1, min(int(dia), _month_last_day(y, m)))
+    return f"{y:04d}-{m:02d}-{dia_ok:02d}"
+
+def _ym_to_year_month(ano_mes: str) -> Tuple[int, int]:
+    y, m = (int(x) for x in ano_mes.split("-"))
+    return y, m
+
+def _card_cycle_info(ano_mes_fatura: str, dia_fechamento: int, dia_vencimento: int) -> Dict[str, str]:
+    y_due, m_due = _ym_to_year_month(ano_mes_fatura)
+    dia_fechamento = int(dia_fechamento or 1)
+    dia_vencimento = int(dia_vencimento or 10)
+
+    due_day = min(dia_vencimento, _month_last_day(y_due, m_due))
+    dt_venc = date(y_due, m_due, due_day)
+
+    if dia_vencimento > dia_fechamento:
+        y_close, m_close = y_due, m_due
+    else:
+        y_close, m_close = _ym_add(y_due, m_due, -1)
+
+    close_day = min(dia_fechamento, _month_last_day(y_close, m_close))
+    dt_fech = date(y_close, m_close, close_day)
+
+    y_prev, m_prev = _ym_add(y_close, m_close, -1)
+    prev_day = min(dia_fechamento, _month_last_day(y_prev, m_prev))
+    dt_prev_fech = date(y_prev, m_prev, prev_day)
+
+    dt_ini = dt_prev_fech + timedelta(days=1)
+    dt_fim = dt_fech
+
+    return {
+        "periodo_inicio": dt_ini.strftime("%Y-%m-%d"),
+        "periodo_fim": dt_fim.strftime("%Y-%m-%d"),
+        "data_fechamento": dt_fech.strftime("%Y-%m-%d"),
+        "data_vencimento": dt_venc.strftime("%Y-%m-%d"),
+    }
+
+def gerar_recorrentes_do_mes(conn: sqlite3.Connection, usuario_id: int, ano_mes: str) -> int:
+    recs = conn.execute("SELECT * FROM recorrentes WHERE usuario_id = ? AND ativo = 1", (usuario_id,)).fetchall()
+    criados = 0
+    for r in recs:
+        existe = conn.execute("SELECT 1 FROM recorrentes_execucoes WHERE recorrente_id = ? AND ano_mes = ? AND usuario_id = ?", (r["id"], ano_mes, usuario_id)).fetchone()
+        if existe: continue
+
+        y, m = (int(x) for x in ano_mes.split("-"))
+        dia_ok = max(1, min(int(r["dia_vencimento"]), calendar.monthrange(y, m)[1]))
+        data_comp = f"{y:04d}-{m:02d}-{dia_ok:02d}"
+
+        valor = _normalizar_valor_por_categoria(conn, r["id_categoria"], int(r["valor"] or 0))
+        meio = str(r["meio_pagamento"] or "")
+        realizado, data_pag = ("SIM", data_comp) if meio.startswith("conta_") else ("NAO", None)
+
+        lanc_id = _inserir_lancamento(
+            conn=conn, usuario_id=usuario_id, valor_centavos=valor, descricao=f"[REC] {r['descricao']}",
+            cliente_fornecedor=None,
+            id_categoria=r["id_categoria"], id_subcategoria=r["id_subcategoria"], meio_pagamento=meio,
+            data_competencia=data_comp, vencimento=data_comp, data_pagamento=data_pag,
+            realizado=realizado, compartilhada=0, parcelas_total=1
+        )
+        conn.execute("INSERT INTO recorrentes_execucoes (recorrente_id, ano_mes, lancamento_id, usuario_id) VALUES (?, ?, ?, ?)", (r["id"], ano_mes, lanc_id, usuario_id))
+        criados += 1
+    return criados
+
+
+# =============================================================================
+# ROTAS PÚBLICAS E AUTENTICAÇÃO
+# =============================================================================
+
+
+
+def _balance_conta_ate(conn: sqlite3.Connection, uid: int, conta_id: int, ymd: str, casa_id: Optional[str] = None) -> int:
+    """Calcula saldo de uma conta até (<=) a data `ymd`.
+
+    Se `casa_id` estiver definido, inclui lançamentos compartilhados da casa.
+    """
+    ymd = _safe_ymd(ymd)
+    conta = conn.execute("SELECT saldo_inicial FROM contas WHERE id = ? AND usuario_id = ?", (conta_id, uid)).fetchone()
+    if not conta:
+        return 0
+
+    saldo = int(conta["saldo_inicial"] or 0)
+
+    if casa_id:
+        saldo += int(
+            conn.execute(
+                "SELECT COALESCE(SUM(valor),0) AS total "
+                "FROM lancamentos "
+                "WHERE (usuario_id = ? OR (compartilhada = 1 AND casa_id = ?)) "
+                "AND meio_pagamento = ? "
+                "AND COALESCE(realizado,'SIM') = 'SIM' "
+                "AND date(COALESCE(data_pagamento, data_competencia)) <= date(?)",
+                (uid, casa_id, f"conta_{conta_id}", ymd),
+            ).fetchone()["total"]
+            or 0
+        )
+    else:
+        saldo += int(
+            conn.execute(
+                "SELECT COALESCE(SUM(valor),0) AS total "
+                "FROM lancamentos "
+                "WHERE usuario_id = ? "
+                "AND meio_pagamento = ? "
+                "AND COALESCE(realizado,'SIM') = 'SIM' "
+                "AND date(COALESCE(data_pagamento, data_competencia)) <= date(?)",
+                (uid, f"conta_{conta_id}", ymd),
+            ).fetchone()["total"]
+            or 0
+        )
+
+    saldo += int(
+        conn.execute(
+            "SELECT COALESCE(SUM(valor),0) AS total FROM transferencias "
+            "WHERE usuario_id = ? AND conta_destino = ? AND date(data_competencia) <= date(?)",
+            (uid, conta_id, ymd),
+        ).fetchone()["total"]
+        or 0
+    )
+    saldo -= int(
+        conn.execute(
+            "SELECT COALESCE(SUM(valor),0) AS total FROM transferencias "
+            "WHERE usuario_id = ? AND conta_origem = ? AND date(data_competencia) <= date(?)",
+            (uid, conta_id, ymd),
+        ).fetchone()["total"]
+        or 0
+    )
+    saldo -= int(
+        conn.execute(
+            "SELECT COALESCE(SUM(valor),0) AS total FROM pagamentos_fatura "
+            "WHERE usuario_id = ? AND conta_id = ? AND date(data_pagamento) <= date(?)",
+            (uid, conta_id, ymd),
+        ).fetchone()["total"]
+        or 0
+    )
+    return int(saldo)
+
+
+# =============================================================================
+# Segurança — Export XLSX (proteção contra formula injection)
+# =============================================================================
+
+_EXCEL_FORMULA_PREFIXES = ("=", "+", "-", "@")
+
+def sanitize_excel_value(value: Any) -> Any:
+    """Evita formula injection em Excel/Sheets (cells iniciando com =, +, -, @)."""
+    if isinstance(value, str) and value:
+        if value[0] in _EXCEL_FORMULA_PREFIXES:
+            return "'" + value
+    return value
+
+
+def sanitize_excel_dataframe(df: Any) -> Any:
+    """Sanitiza colunas de texto de um DataFrame antes de exportar para XLSX."""
+    try:
+        import pandas as pd  # lazy import
+        if not isinstance(df, pd.DataFrame):
+            return df
+        out = df.copy()
+        for col in out.columns:
+            if out[col].dtype == object:
+                out[col] = out[col].map(sanitize_excel_value)
+        return out
+    except Exception:
+        return df
+
+
+# ── v26: Auditoria ────────────────────────────────────────────────────────
+
+def registrar_auditoria(conn, usuario_id: int, acao: str,
+                        tabela: str = None, registro_id: int = None,
+                        detalhes: str = None, request=None) -> None:
+    """Registra uma ação de auditoria no banco de dados."""
+    ip = ua = None
+    if request:
+        try:
+            ip = request.environ.get('HTTP_X_FORWARDED_FOR', request.remote_addr)
+            ua = (request.headers.get('User-Agent') or '')[:200]
+        except Exception:
+            pass
+    try:
+        conn.execute(
+            """INSERT INTO audit_log (usuario_id, acao, tabela, registro_id, detalhes, ip, user_agent)
+               VALUES (?,?,?,?,?,?,?)""",
+            (usuario_id, acao, tabela, registro_id, detalhes, ip, ua)
+        )
+    except Exception:
+        pass
+
+
+def criar_notificacao(conn, usuario_id: int, tipo: str,
+                      titulo: str, mensagem: str, url: str = None) -> None:
+    """Cria uma notificação in-app para o usuário."""
+    try:
+        conn.execute(
+            """INSERT INTO notificacoes (usuario_id, tipo, titulo, mensagem, url)
+               VALUES (?,?,?,?,?)""",
+            (usuario_id, tipo, titulo, mensagem, url)
+        )
+        # Mantém no máx 100 notificações por usuário
+        conn.execute(
+            """DELETE FROM notificacoes WHERE id NOT IN (
+                SELECT id FROM notificacoes WHERE usuario_id=?
+                ORDER BY criado_em DESC LIMIT 100
+               ) AND usuario_id=?""",
+            (usuario_id, usuario_id)
+        )
+    except Exception:
+        pass

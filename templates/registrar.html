@@ -1,0 +1,32 @@
+{% extends "login.html" %}
+
+{% block title %}Criar Conta — FinançasPro{% endblock %}
+{% block heading %}Criar sua conta{% endblock %}
+{% block subheading %}Comece a controlar suas finanças agora{% endblock %}
+
+{% block auth_content %}
+<form method="POST" action="{{ url_for('auth.registrar') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+    <div class="mb-3">
+        <label class="form-label">NOME COMPLETO</label>
+        <input type="text" name="nome" class="form-control" placeholder="Ex: João Silva" required autofocus>
+    </div>
+    <div class="mb-3">
+        <label class="form-label">E-MAIL</label>
+        <input type="email" name="email" class="form-control" placeholder="seu@email.com" required>
+    </div>
+    <div class="mb-4">
+        <label class="form-label">SENHA</label>
+        <input type="password" name="senha" class="form-control" minlength="8" placeholder="Mín. 8 chars, 1 maiúscula e 1 número" required>
+        <div class="mt-1" style="font-size:.75rem;color:#999;"><i class="bi bi-lock-fill me-1"></i>Mínimo 8 caracteres, 1 maiúscula e 1 número</div>
+    </div>
+
+    <button type="submit" class="btn-auth">Criar conta gratuitamente</button>
+</form>
+{% endblock %}
+
+{% block auth_footer %}
+Já tem conta?
+<a href="{{ url_for('auth.login') }}">Entrar agora</a>
+{% endblock %}
