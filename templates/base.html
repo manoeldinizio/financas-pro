@@ -55,6 +55,9 @@ body{font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI'
 .nav-link:hover{background:var(--surface-3);color:var(--brand)!important;}
 .nav-link.active{background:var(--brand-lt);color:var(--brand)!important;font-weight:700;}
 .dropdown-menu{z-index:1050!important;border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow-xl);background:var(--surface);padding:6px;min-width:220px;}
+.dropdown-menu-scroll{max-height:calc(100vh - 90px);overflow-y:auto;overscroll-behavior:contain;}
+.dropdown-menu-scroll::-webkit-scrollbar{width:4px;}
+.dropdown-menu-scroll::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px;}
 .dropdown-item{border-radius:var(--r-sm);font-size:.875rem;font-weight:500;padding:.5rem .9rem;color:var(--text-1);transition:background .12s;display:flex;align-items:center;}
 .dropdown-item:hover{background:var(--surface-2);color:var(--text-1);}
 .dropdown-item:active{background:var(--brand-lt);color:var(--brand);}
@@ -229,7 +232,7 @@ html[data-theme="dark"] .progress{background:rgba(255,255,255,.08);}
       <a href="{{ url_for('orcamento.orcamento') }}" class="nav-link {% if request.endpoint == 'orcamento.orcamento' %}active{% endif %}"><i class="bi bi-bullseye"></i> Orçamento</a>
       <div class="dropdown">
         <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown"><i class="bi bi-grid-3x3-gap"></i> Mais</a>
-        <ul class="dropdown-menu shadow">
+        <ul class="dropdown-menu shadow dropdown-menu-scroll">
           <li><h6 class="dropdown-header">Planejamento</h6></li>
           <li><a class="dropdown-item" href="{{ url_for('metas.metas') }}"><i class="bi bi-star-fill me-2" style="color:var(--pendente);"></i>Metas Financeiras</a></li>
           <li><a class="dropdown-item" href="{{ url_for('envelopes.envelopes') }}"><i class="bi bi-envelope-fill me-2" style="color:var(--brand);"></i>Carteiras Virtuais</a></li>
@@ -297,9 +300,6 @@ html[data-theme="dark"] .progress{background:rgba(255,255,255,.08);}
           <li class="px-3 py-2"><div style="font-size:.8rem;color:var(--text-2);">Sessão ativa</div><div style="font-weight:700;">{{ current_user.nome }}</div><div style="font-size:.8rem;color:var(--text-2);">Visão: <b>{% if session.get('modo_casa') %}CASA{% else %}SOLO{% endif %}</b></div></li>
           <li><hr class="dropdown-divider"></li>
           <li><form action="{{ url_for('casa.toggle_modo_casa') }}" method="POST" class="m-0 px-2"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="btn btn-sm w-100 btn-outline-secondary" {% if not session.get('modo_casa') %}onclick="return verificarCasa(event)"{% endif %}><i class="bi bi-house-door me-1"></i>{% if session.get('modo_casa') %}Alternar para Solo{% else %}Alternar para Casa{% endif %}</button></form></li>
-          <li><hr class="dropdown-divider"></li>
-          <li><a class="dropdown-item" href="{{ url_for('telegram_bot.pagina_configurar') }}" style="color:#229ED9;font-weight:600;"><i class="bi bi-telegram me-2"></i>Telegram Bot</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('config.config') }}"><i class="bi bi-gear-fill me-2"></i>Configurações</a></li>
           <li><hr class="dropdown-divider"></li>
           <li class="px-2 mt-1 pb-1"><button type="button" class="dark-toggle" id="darkToggleDesktop"><i class="bi bi-moon-stars-fill me-1"></i><span class="dark-toggle-label">Modo Escuro</span></button></li>
           <li><hr class="dropdown-divider"></li>
