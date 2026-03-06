@@ -14,6 +14,7 @@ except Exception:  # pragma: no cover
 from common import _visao_where
 from services import _centavos_to_reais, _score_saude_financeira, _add_months
 from services_v21_additions import burn_rate_info
+from constants import ConfiguracoesPadrao
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -610,8 +611,8 @@ def _resposta_gemini(pergunta: str, snapshot: Dict[str, Any], api_key: str, mode
         "generationConfig": {"temperature": 0.2, "maxOutputTokens": 500},
     }
 
-    # FIX-429 v36: retry exponencial com backoff — 3s, 8s, 20s
-    _RETRY_DELAYS = [3, 8, 20]
+    # FIX-429 v36: retry exponencial com backoff — usa constantes centralizadas (constants.py)
+    _RETRY_DELAYS = ConfiguracoesPadrao.GEMINI_RETRY_DELAYS
 
     def _chamar_modelo(nome_modelo: str):
         _url = url_base.format(modelo=nome_modelo, key=api_key)
@@ -701,16 +702,16 @@ def _fmt_brl(v: Any) -> str:
 
 
 def _resposta_claude(pergunta: str, snapshot: Dict[str, Any], api_key: str, model: str = "") -> str:
-    """Chama a API da Anthropic (Claude). BUG-A03 FIX v34: modelo padrão correto."""
-    import requests as _r, json as _json
-    m = model or os.getenv("CLAUDE_MODEL", "claude-3-haiku-20240307")
+    """Chama a API da Anthropic (Claude). BUG-A03 FIX v34: modelo padrão correto. FIX MODEL-001 v37: atualizado para claude-haiku-4-5."""
+    # FIX CODE-005: usa o 'requests' já importado no topo do módulo (era importado novamente aqui)
+    m = model or os.getenv("CLAUDE_MODEL", "claude-haiku-4-5-20251001")
     url = "https://api.anthropic.com/v1/messages"
     user_content = (
-        f"SNAPSHOT_JSON:\n{_json.dumps(snapshot, ensure_ascii=False)}\n\n"
+        f"SNAPSHOT_JSON:\n{json.dumps(snapshot, ensure_ascii=False)}\n\n"
         f"PERGUNTA: {pergunta}"
     )
     try:
-        r = _r.post(url, json={
+        r = requests.post(url, json={
             "model": m,
             "max_tokens": 1024,
             "system": _SYSTEM_PROMPT_BASE,

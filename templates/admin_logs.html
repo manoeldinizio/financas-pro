@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+{% block title %}Logs do Sistema — FinançasPro{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+
+  <!-- Cabeçalho -->
+  <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+    <div>
+      <h4 class="mb-0 fw-bold"><i class="bi bi-terminal me-2 text-danger"></i>Logs do Sistema</h4>
+      <small class="text-muted">{{ log_path }}</small>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <a href="{{ url_for('admin.logs_download') }}" class="btn btn-sm btn-outline-secondary">
+        <i class="bi bi-download me-1"></i>Baixar log atual
+      </a>
+      <a href="{{ url_for('admin.index') }}" class="btn btn-sm btn-outline-primary">
+        <i class="bi bi-arrow-left me-1"></i>Painel Admin
+      </a>
+    </div>
+  </div>
+
+  <!-- Contadores por nível -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm text-center py-3">
+        <div class="fs-3 fw-bold text-danger">{{ stats_nivel.ERROR }}</div>
+        <div class="small text-muted">ERRORS</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm text-center py-3">
+        <div class="fs-3 fw-bold text-warning">{{ stats_nivel.WARNING }}</div>
+        <div class="small text-muted">WARNINGS</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm text-center py-3">
+        <div class="fs-3 fw-bold text-info">{{ stats_nivel.INFO }}</div>
+        <div class="small text-muted">INFO</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm text-center py-3">
+        <div class="fs-3 fw-bold text-secondary">{{ stats_nivel.DEBUG }}</div>
+        <div class="small text-muted">DEBUG</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Painel principal de logs -->
+    <div class="col-lg-9">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-dark text-white d-flex align-items-center justify-content-between flex-wrap gap-2">
+          <div class="d-flex align-items-center gap-3">
+            <span class="fw-bold"><i class="bi bi-list-ul me-1"></i>Últimas {{ total_linhas }} linhas</span>
+            <!-- Auto-refresh toggle -->
+            <div class="form-check form-switch mb-0 ms-2">
+              <input class="form-check-input" type="checkbox" id="autoRefresh">
+              <label class="form-check-label text-white-50 small" for="autoRefresh">Auto-refresh (5s)</label>
+            </div>
+          </div>
+          <!-- Filtros -->
+          <form method="get" class="d-flex gap-2 align-items-center flex-wrap">
+            <select name="nivel" class="form-select form-select-sm" style="width:auto">
+              {% for lvl in ['ALL','ERROR','WARNING','INFO','DEBUG'] %}
+              <option value="{{ lvl }}" {% if nivel_filtro == lvl %}selected{% endif %}>{{ lvl }}</option>
+              {% endfor %}
+            </select>
+            <select name="n" class="form-select form-select-sm" style="width:auto">
+              {% for n in [100, 250, 500, 1000, 2000] %}
+              <option value="{{ n }}" {% if n_linhas == n %}selected{% endif %}>{{ n }} linhas</option>
+              {% endfor %}
+            </select>
+            <button type="submit" class="btn btn-sm btn-primary">Filtrar</button>
+          </form>
+        </div>
+        <div class="card-body p-0">
+          <div id="logContainer" style="height:65vh;overflow-y:auto;background:#0d1117;font-family:monospace;font-size:0.78rem;padding:0.75rem 1rem;">
+            {% if linhas %}
+              {% for linha in linhas %}
+                <div class="log-line {% if '| ERROR' in linha %}text-danger{% elif '| WARNING' in linha %}text-warning{% elif '| INFO' in linha %}text-info{% elif '| DEBUG' in linha %}text-secondary{% else %}text-light{% endif %}">{{ linha }}</div>
+              {% endfor %}
+            {% else %}
+              <div class="text-muted fst-italic">Nenhuma linha de log disponível.</div>
+            {% endif %}
+          </div>
+        </div>
+        <div class="card-footer bg-dark text-white-50 d-flex justify-content-between small">
+          <span id="lastUpdate">Atualizado agora</span>
+          <span>
+            <button class="btn btn-sm btn-outline-light py-0 px-2" onclick="scrollToBottom()"><i class="bi bi-arrow-down-circle"></i> Final</button>
+            <button class="btn btn-sm btn-outline-light py-0 px-2 ms-1" onclick="scrollToTop()"><i class="bi bi-arrow-up-circle"></i> Topo</button>
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sidebar: arquivos de log -->
+    <div class="col-lg-3">
+      <div class="card border-0 shadow-sm mb-3">
+        <div class="card-header fw-semibold"><i class="bi bi-archive me-1"></i>Arquivos de Log</div>
+        <div class="card-body p-0">
+          <ul class="list-group list-group-flush">
+            {% for arq in arquivos %}
+            <li class="list-group-item d-flex justify-content-between align-items-start py-2 px-3">
+              <div>
+                <div class="small fw-semibold text-truncate" style="max-width:160px" title="{{ arq.nome }}">
+                  {% if arq.nome == 'financas.log' %}
+                    <span class="badge bg-success me-1">atual</span>
+                  {% endif %}
+                  {{ arq.nome }}
+                </div>
+                <div class="text-muted" style="font-size:0.7rem">{{ arq.tamanho_kb }} KB · {{ arq.modificado_em }}</div>
+              </div>
+              <a href="{{ url_for('admin.logs_download_arquivo', nome_arquivo=arq.nome) }}" class="btn btn-sm btn-outline-secondary py-0 px-1" title="Baixar">
+                <i class="bi bi-download"></i>
+              </a>
+            </li>
+            {% else %}
+            <li class="list-group-item text-muted small">Nenhum arquivo de log encontrado.</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+
+      <!-- Dica rápida -->
+      <div class="card border-0 shadow-sm bg-light">
+        <div class="card-body small">
+          <p class="mb-1 fw-semibold"><i class="bi bi-info-circle text-primary me-1"></i>Como enviar para suporte</p>
+          <ol class="mb-0 ps-3">
+            <li>Clique em <strong>Baixar log atual</strong></li>
+            <li>Envie o arquivo <code>.log</code> junto com a descrição do erro</li>
+            <li>Informe data/hora aproximada do problema</li>
+          </ol>
+          <hr class="my-2">
+          <p class="mb-0 text-muted">Localização: <code>logs/financas.log</code></p>
+          <p class="mb-0 text-muted">Rotação: diária, retenção 30 dias</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // Scroll automático para o final ao carregar
+  function scrollToBottom() {
+    const c = document.getElementById('logContainer');
+    if (c) c.scrollTop = c.scrollHeight;
+  }
+  function scrollToTop() {
+    const c = document.getElementById('logContainer');
+    if (c) c.scrollTop = 0;
+  }
+  scrollToBottom();
+
+  // Auto-refresh via polling
+  let refreshTimer = null;
+  document.getElementById('autoRefresh').addEventListener('change', function() {
+    if (this.checked) startRefresh();
+    else stopRefresh();
+  });
+
+  function startRefresh() {
+    refreshTimer = setInterval(fetchLogs, 5000);
+  }
+  function stopRefresh() {
+    clearInterval(refreshTimer);
+    refreshTimer = null;
+  }
+
+  function fetchLogs() {
+    const nivel = document.querySelector('select[name=nivel]').value;
+    const n     = document.querySelector('select[name=n]').value;
+    fetch(`{{ url_for('admin.logs_api') }}?nivel=${nivel}&n=${n}`)
+      .then(r => r.json())
+      .then(data => {
+        const c = document.getElementById('logContainer');
+        const atBottom = c.scrollTop + c.clientHeight >= c.scrollHeight - 20;
+        c.innerHTML = data.linhas.map(l => {
+          let cls = 'text-light';
+          if (l.includes('| ERROR'))   cls = 'text-danger';
+          else if (l.includes('| WARNING')) cls = 'text-warning';
+          else if (l.includes('| INFO'))    cls = 'text-info';
+          else if (l.includes('| DEBUG'))   cls = 'text-secondary';
+          return `<div class="log-line ${cls}">${escapeHtml(l)}</div>`;
+        }).join('');
+        if (atBottom) scrollToBottom();
+        document.getElementById('lastUpdate').textContent = 'Atualizado ' + new Date().toLocaleTimeString('pt-BR');
+      }).catch(() => {});
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+</script>
+{% endblock %}

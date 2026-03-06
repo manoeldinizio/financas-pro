@@ -1,11 +1,12 @@
 """
-blueprints/admin.py  —  FinançasPro v35
+blueprints/admin.py  —  FinançasPro v38
 Painel de administração completo:
   - Gerenciamento de usuários
   - Status das APIs (IA, Telegram, email)
   - Configurações do sistema (variáveis de ambiente)
   - Estatísticas globais
   - Configuração do bot Telegram
+  - Visualizador e download de logs do sistema (FIX LOG-001 v38)
 
 Acesso restrito a usuários com is_admin = 1.
 """
@@ -15,7 +16,7 @@ import logging
 import os
 from functools import wraps
 
-from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for, abort
+from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for, abort, send_file, Response
 from flask_login import current_user, login_required
 
 from database import get_db_connection
@@ -61,7 +62,7 @@ def _vars_sistema() -> dict:
         "APP_BASE_URL":         os.getenv("APP_BASE_URL", "—"),
         "GEMINI_MODEL":         os.getenv("GEMINI_MODEL", "gemini-2.0-flash (padrão)"),
         "OPENAI_MODEL":         os.getenv("OPENAI_MODEL", "gpt-4o-mini (padrão)"),
-        "CLAUDE_MODEL":         os.getenv("CLAUDE_MODEL", "claude-3-haiku-20240307 (padrão)"),
+        "CLAUDE_MODEL":         os.getenv("CLAUDE_MODEL", "claude-haiku-4-5-20251001 (padrão)"),
         "MAX_UPLOAD_MB":        os.getenv("MAX_UPLOAD_MB", "8"),
         "REGISTRO_ABERTO":      os.getenv("REGISTRO_ABERTO", "true"),
         "INVITE_CODE":          "***" if os.getenv("INVITE_CODE", "") else "(não definido)",
@@ -120,6 +121,7 @@ def index():
         stats=stats,
         chaves=chaves,
         vars_sis=vars_sis,
+        logs_url=url_for("admin.logs"),
     )
 
 
@@ -237,3 +239,105 @@ def resetar_gemini():
         qtd = r.rowcount
     flash(f"✅ {qtd} configuração(ões) de modelo Gemini atualizadas para gemini-2.0-flash.", "success")
     return redirect(url_for("admin.index"))
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# FIX LOG-001 v38 — Visualizador de logs do sistema
+# ─────────────────────────────────────────────────────────────────────────────
+
+@bp.route("/logs")
+@login_required
+@admin_required
+def logs():
+    """Exibe as últimas linhas do log do sistema em tempo real."""
+    from blueprints.app_logger import listar_arquivos_log, ler_ultimas_linhas, get_log_path
+
+    nivel_filtro = (request.args.get("nivel") or "ALL").upper()
+    n_linhas = max(50, min(2000, int(request.args.get("n", 500))))
+
+    linhas = ler_ultimas_linhas(n=n_linhas, nivel_filtro=nivel_filtro if nivel_filtro != "ALL" else None)
+    arquivos = listar_arquivos_log()
+    log_path = get_log_path()
+
+    # Estatísticas rápidas das linhas carregadas
+    stats_nivel = {"ERROR": 0, "WARNING": 0, "INFO": 0, "DEBUG": 0}
+    for linha in linhas:
+        for lvl in stats_nivel:
+            if f"| {lvl}" in linha:
+                stats_nivel[lvl] += 1
+                break
+
+    return render_template(
+        "admin_logs.html",
+        linhas=linhas,
+        arquivos=arquivos,
+        log_path=log_path,
+        nivel_filtro=nivel_filtro,
+        n_linhas=n_linhas,
+        stats_nivel=stats_nivel,
+        total_linhas=len(linhas),
+    )
+
+
+@bp.route("/logs/download")
+@login_required
+@admin_required
+def logs_download():
+    """Download do arquivo de log atual."""
+    from blueprints.app_logger import get_log_path
+    import os
+
+    log_path = get_log_path()
+    if not os.path.exists(log_path):
+        flash("Arquivo de log não encontrado.", "warning")
+        return redirect(url_for("admin.logs"))
+
+    return send_file(
+        log_path,
+        as_attachment=True,
+        download_name="financas_pro_sistema.log",
+        mimetype="text/plain; charset=utf-8",
+    )
+
+
+@bp.route("/logs/download/<nome_arquivo>")
+@login_required
+@admin_required
+def logs_download_arquivo(nome_arquivo: str):
+    """Download de um arquivo de log rotacionado específico."""
+    from blueprints.app_logger import get_log_dir
+    import os
+
+    # Sanitiza o nome do arquivo (só permite nomes simples, sem /)
+    nome_seguro = os.path.basename(nome_arquivo)
+    if ".." in nome_seguro or "/" in nome_seguro or "\\" in nome_seguro:
+        abort(400)
+    if not nome_seguro.startswith("financas.log"):
+        abort(400)
+
+    log_dir = get_log_dir()
+    path = os.path.join(log_dir, nome_seguro)
+    if not os.path.exists(path):
+        flash("Arquivo não encontrado.", "warning")
+        return redirect(url_for("admin.logs"))
+
+    return send_file(
+        path,
+        as_attachment=True,
+        download_name=nome_seguro,
+        mimetype="text/plain; charset=utf-8",
+    )
+
+
+@bp.route("/logs/api")
+@login_required
+@admin_required
+def logs_api():
+    """API JSON para polling de novas linhas (usado pelo frontend para auto-refresh)."""
+    from blueprints.app_logger import ler_ultimas_linhas
+
+    nivel = (request.args.get("nivel") or "ALL").upper()
+    n = max(10, min(500, int(request.args.get("n", 100))))
+    linhas = ler_ultimas_linhas(n=n, nivel_filtro=nivel if nivel != "ALL" else None)
+    return jsonify({"linhas": linhas, "total": len(linhas)})
+

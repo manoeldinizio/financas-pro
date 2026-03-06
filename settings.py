@@ -31,7 +31,7 @@ else:
         except Exception:
             pass  # se não conseguir salvar, usa o gerado (comportamento anterior)
 
-APP_VERSION = "v36"
+APP_VERSION = "v38"
 
 # ── Cache ──────────────────────────────────────────────────────────────────
 CACHE_TYPE = os.environ.get("CACHE_TYPE", "SimpleCache")
@@ -81,7 +81,13 @@ OPENAI_API_KEY     = os.environ.get("OPENAI_API_KEY", "").strip()
 GEMINI_API_KEY     = os.environ.get("GEMINI_API_KEY", "").strip()
 ANTHROPIC_API_KEY  = os.environ.get("ANTHROPIC_API_KEY", "").strip()
 
-# ── v32: Controle de Registro ─────────────────────────────────────────────
+# ── v38: Logging do sistema ───────────────────────────────────────────────
+# LOG_DIR: pasta onde os arquivos .log são gerados (padrão: ./logs/ na raiz do projeto)
+LOG_DIR       = os.environ.get("LOG_DIR", "")
+# LOG_LEVEL: DEBUG | INFO | WARNING | ERROR (padrão: INFO em prod, DEBUG em dev)
+LOG_LEVEL     = os.environ.get("LOG_LEVEL", "DEBUG" if not os.environ.get("PRODUCTION") else "INFO")
+# LOG_MAX_DAYS: quantos dias de arquivos rotativos manter (padrão: 30)
+LOG_MAX_DAYS  = int(os.environ.get("LOG_MAX_DAYS", "30"))
 # INVITE_CODE: se definido, o formulário de cadastro exigirá este código.
 # Deixe vazio ("") para desabilitar a verificação (qualquer um pode se cadastrar).
 INVITE_CODE     = os.environ.get("INVITE_CODE", "").strip()

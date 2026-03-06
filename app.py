@@ -18,6 +18,9 @@ from database import get_db_connection, iniciar_banco_automatico
 from models import User
 from settings import APP_SECRET
 
+# ── Sistema de logging centralizado (deve ser init antes dos blueprints) ──
+from blueprints.app_logger import init_logging
+
 # Blueprints originais
 from blueprints.auth import bp as auth_bp, _init_limiter
 from blueprints.casa import bp as casa_bp
@@ -51,6 +54,9 @@ from blueprints.admin import bp as admin_bp  # v34: painel admin
 
 app = Flask(__name__)
 app.secret_key = APP_SECRET
+
+# ── Logging estruturado (arquivo rotativo + console) ─────────────────────
+init_logging(app)
 
 # ── Cache Flask-Caching (Fase 4) ─────────────────────────────────────────────
 try:
@@ -108,7 +114,7 @@ def _fmt_pct(value, dec=1):
             return "—"
         v = float(value)
     except Exception:
-        v = 0.0
+        return "—"
     return _fmt_num(v, dec) + "%"
 
 
@@ -154,12 +160,14 @@ def _security_headers(resp):
         "frame-ancestors 'none';"
     )
     # FIX SEC-004: HSTS em produção
-    from settings import _is_production as _is_prod_check
-    if _is_prod_check():
+    if _is_prod():
         resp.headers.setdefault(
             "Strict-Transport-Security",
             "max-age=31536000; includeSubDomains; preload"
         )
+    # Evita indexação de instâncias privadas em produção
+    if _is_prod():
+        resp.headers.setdefault("X-Robots-Tag", "noindex, nofollow")
     return resp
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -212,8 +220,15 @@ def _csrf_protect():
         )
         if not token or token != session.get("_csrf_token"):
             abort(400, description="CSRF token inválido ou ausente.")
+        # FIX SEC-006 v38: para endpoints JSON (Content-Type: application/json),
+        # verificar que o token veio pelo header e não pelo form body.
+        # Isso garante que requests cross-origin sem credenciais (CORS simples)
+        # não consigam submeter dados mesmo que obtenham o token de alguma forma.
+        if request.is_json and not (
+            request.headers.get("X-CSRFToken") or request.headers.get("X-CSRF-Token")
+        ):
+            abort(400, description="Endpoints JSON requerem o token CSRF via header X-CSRFToken.")
         # FIX ERRO-004: Rotacionar o token CSRF após cada POST válido
-        # (aumenta a janela de proteção contra CSRF fixo na sessão)
         session["_csrf_token"] = secrets.token_hex(16)
 
 

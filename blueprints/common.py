@@ -285,6 +285,14 @@ def _card_cycle_info(ano_mes_fatura: str, dia_fechamento: int, dia_vencimento: i
     }
 
 def gerar_recorrentes_do_mes(conn: sqlite3.Connection, usuario_id: int, ano_mes: str) -> int:
+    """Gera lançamentos recorrentes para o mês indicado, se ainda não existirem.
+
+    FIX ERRO-006 v38: uso de INSERT OR IGNORE na tabela recorrentes_execucoes
+    previne IntegrityError em ambientes com múltiplos workers Gunicorn.
+    """
+    import logging as _logging
+    _log = _logging.getLogger(__name__)
+
     recs = conn.execute("SELECT * FROM recorrentes WHERE usuario_id = ? AND ativo = 1", (usuario_id,)).fetchall()
     criados = 0
     for r in recs:
@@ -306,7 +314,19 @@ def gerar_recorrentes_do_mes(conn: sqlite3.Connection, usuario_id: int, ano_mes:
             data_competencia=data_comp, vencimento=data_comp, data_pagamento=data_pag,
             realizado=realizado, compartilhada=0, parcelas_total=1
         )
-        conn.execute("INSERT INTO recorrentes_execucoes (recorrente_id, ano_mes, lancamento_id, usuario_id) VALUES (?, ?, ?, ?)", (r["id"], ano_mes, lanc_id, usuario_id))
+        # FIX ERRO-006: INSERT OR IGNORE previne IntegrityError em concorrência (múltiplos workers)
+        try:
+            conn.execute(
+                "INSERT OR IGNORE INTO recorrentes_execucoes (recorrente_id, ano_mes, lancamento_id, usuario_id) VALUES (?, ?, ?, ?)",
+                (r["id"], ano_mes, lanc_id, usuario_id)
+            )
+            if conn.execute("SELECT changes() AS c").fetchone()["c"] == 0:
+                # Linha ignorada = colisão de concorrência — lançamento duplicado, desfaz
+                _log.warning("[Recorrentes] Colisão de concorrência ignorada para recorrente_id=%s, ano_mes=%s, uid=%s", r["id"], ano_mes, usuario_id)
+                continue
+        except sqlite3.IntegrityError:
+            _log.warning("[Recorrentes] IntegrityError (concorrência) para recorrente_id=%s, ano_mes=%s, uid=%s", r["id"], ano_mes, usuario_id)
+            continue
         criados += 1
     return criados
 

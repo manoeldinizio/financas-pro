@@ -10,6 +10,8 @@ import pyotp
 import qrcode
 import io, base64
 
+from urllib.parse import urlparse, urljoin
+
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for, jsonify
 from flask_login import login_required, login_user, logout_user, current_user
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -48,6 +50,20 @@ def _validar_email(email: str) -> bool:
     """FIX ERRO-009: Valida formato de e-mail com regex."""
     import re as _re
     return bool(_re.match(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$', email))
+
+
+def _url_next_segura(next_url: str | None) -> str:
+    """FIX SEC-005: Valida que o parâmetro 'next' é uma URL relativa ao mesmo host.
+    Previne Open Redirect (ex.: next=//evil.com ou next=https://phishing.site).
+    Retorna a URL apenas se for segura (relativa e sem esquema externo).
+    """
+    if not next_url:
+        return url_for("dashboard.dashboard")
+    parsed = urlparse(next_url)
+    # Rejeita qualquer URL com esquema (http/https) ou netloc (//evil.com)
+    if parsed.scheme or parsed.netloc:
+        return url_for("dashboard.dashboard")
+    return next_url
 
 
 # FIX ERRO-005: Validação de senha robusta (maiúscula, minúscula, número, especial)
@@ -105,7 +121,7 @@ def login():
             from common import registrar_auditoria
             registrar_auditoria(conn, u["id"], "login", request=request)
             conn.commit()
-        return redirect(request.args.get("next") or url_for("dashboard.dashboard"))
+        return redirect(_url_next_segura(request.args.get("next")))
     return render_template("login.html")
 
 
@@ -189,6 +205,9 @@ def registrar():
             user = User(u["id"], u["nome"], u["email"],
                         is_admin=bool(novo_is_admin), ativo=True)
             login_user(user)
+            from common import registrar_auditoria
+            registrar_auditoria(conn, u["id"], "registro", request=request)
+            conn.commit()
             if novo_is_admin:
                 flash("👑 Você é o primeiro usuário — sua conta recebeu privilégios de administrador.", "info")
         return redirect(url_for("dashboard.dashboard"))

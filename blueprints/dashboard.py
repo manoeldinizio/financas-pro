@@ -67,8 +67,16 @@ def dashboard():
         disponivel_total = round(sum(float(c.get("saldo_atual") or 0.0) for c in contas), 2)
 
         date_expr = "COALESCE(data_pagamento, data_competencia)"
+        # FIX PERF-004: _visao_where faz query SQL interna; calculado UMA VEZ e reutilizado
         where_visao, params_visao, modo_casa, casa_id = _visao_where(conn, uid)
-        where_visao_l, params_visao_l, _, _ = _visao_where(conn, uid, alias="l")
+        # Variante com alias "l" derivada sem nova query SQL
+        p_l = "l."
+        if modo_casa and casa_id:
+            where_visao_l = f"(l.usuario_id = ? OR (l.compartilhada = 1 AND l.casa_id = ?))"
+            params_visao_l = [uid, casa_id]
+        else:
+            where_visao_l = "l.usuario_id = ?"
+            params_visao_l = [uid]
 
         receitas_mes = _centavos_to_reais(conn.execute(
             f"SELECT COALESCE(SUM(valor),0) AS total FROM lancamentos WHERE {where_visao} AND strftime('%Y-%m', {date_expr}) = ? AND valor > 0",
