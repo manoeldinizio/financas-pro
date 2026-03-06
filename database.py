@@ -1,4 +1,6 @@
+import logging
 import os
+import re
 import sqlite3
 import shutil
 from contextlib import contextmanager
@@ -7,6 +9,14 @@ from datetime import datetime
 
 import tempfile
 from pathlib import Path
+
+
+
+_logger_db = logging.getLogger(__name__)
+
+def _validar_identificador(nome: str) -> bool:
+    """FIX ERRO-001: Valida nomes de tabelas/colunas para prevenir SQL injection em ALTER TABLE."""
+    return bool(re.match(r'^[a-zA-Z_][a-zA-Z0-9_]*$', nome))
 
 def _resolve_db_path() -> str:
     """Escolhe um caminho de DB gravável.
@@ -650,10 +660,16 @@ def iniciar_banco_automatico() -> None:
         for tabela, cols in legacy_add.items():
             for col, coltype in cols.items():
                 if not _col_exists(conn, tabela, col):
+                    # FIX ERRO-001: Validar identificadores antes de usar em SQL dinâmico
+                    if not (_validar_identificador(tabela) and _validar_identificador(col)):
+                        _logger_db.warning("[Migração] Identificador inválido ignorado: %s.%s", tabela, col)
+                        continue
                     try:
                         conn.execute(f"ALTER TABLE {tabela} ADD COLUMN {col} {coltype};")
-                    except sqlite3.OperationalError:
-                        pass
+                    # FIX ERRO-002: Logar erros que não sejam "duplicate column"
+                    except sqlite3.OperationalError as _e:
+                        if "duplicate column name" not in str(_e).lower():
+                            _logger_db.warning("[Migração] Erro ao adicionar coluna %s.%s: %s", tabela, col, _e)
 
         # === MIGRAÇÃO: MODO CASA (CASA_ID) ===================================
         if not _col_exists(conn, "usuarios", "casa_id"):
@@ -1008,8 +1024,10 @@ def iniciar_banco_automatico() -> None:
         for _sql in _v34_cols:
             try:
                 conn.execute(_sql)
-            except Exception:
-                pass
+            except Exception as _e:
+                # FIX ERRO-002: Logar erros que não sejam "duplicate column"
+                if "duplicate column name" not in str(_e).lower():
+                    _logger_db.warning("[Migração v34] %s: %s", _sql[:60], _e)
 
         # Promove automaticamente o usuário id=1 como admin se ainda não tiver nenhum admin
         try:
@@ -1030,6 +1048,13 @@ def iniciar_banco_automatico() -> None:
 
         conn.commit()
 
+
+        # FIX PERF-003: Índices adicionais para queries frequentes
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_lanc_data ON lancamentos(data_competencia);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_lanc_desc ON lancamentos(descricao);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_lanc_cat ON lancamentos(id_categoria, data_competencia);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_lanc_realizado ON lancamentos(usuario_id, realizado, data_competencia);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_extrato_fp ON extrato_itens(usuario_id, fingerprint);")
         # === MIGRAÇÃO v35: corrigir ai_model obsoleto (gemini-1.5-flash → gemini-2.0-flash) ====
         # BUG-G03 FIX v35: usuários que salvaram 'gemini-1.5-flash' antes do fix v33
         # ainda tinham o modelo antigo no banco, causando HTTP 404 no Gemini.

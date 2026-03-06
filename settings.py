@@ -1,5 +1,6 @@
 import os
 import secrets
+from pathlib import Path
 
 
 def _is_production() -> bool:
@@ -19,9 +20,18 @@ else:
             "SECRET_KEY não configurada. Em produção, defina a variável de "
             "ambiente SECRET_KEY para garantir sessões/CSRF estáveis."
         )
-    APP_SECRET = secrets.token_hex(32)
+    # FIX ERRO-003: persiste a chave em arquivo para dev (evita invalidar sessões a cada restart)
+    _SECRET_FILE = Path(__file__).parent / ".secret_key"
+    if _SECRET_FILE.exists():
+        APP_SECRET = _SECRET_FILE.read_text(encoding="utf-8").strip()
+    else:
+        APP_SECRET = secrets.token_hex(32)
+        try:
+            _SECRET_FILE.write_text(APP_SECRET, encoding="utf-8")
+        except Exception:
+            pass  # se não conseguir salvar, usa o gerado (comportamento anterior)
 
-APP_VERSION = "v35"
+APP_VERSION = "v36"
 
 # ── Cache ──────────────────────────────────────────────────────────────────
 CACHE_TYPE = os.environ.get("CACHE_TYPE", "SimpleCache")

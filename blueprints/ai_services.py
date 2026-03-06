@@ -582,17 +582,23 @@ def _resposta_openai(pergunta: str, snapshot: Dict[str, Any], api_key: str, mode
 
 
 def _resposta_gemini(pergunta: str, snapshot: Dict[str, Any], api_key: str, model: str = "") -> str:
-    """Chama a API Gemini. BUG-G01/G02/G03 FIX v33/v35: modelo padrão gemini-2.0-flash."""
+    """Chama a API Gemini. FIX-429 v36: retry exponencial (3s→8s→20s) + fallback inteligente."""
     import time
+    import logging as _logging
+    _log_ai = _logging.getLogger(__name__)
+
     if requests is None:
         return "⚠️ Biblioteca 'requests' não está disponível no ambiente."
-    # BUG-G01 FIX v33: modelo padrão atualizado para gemini-2.0-flash
-    # BUG-G03 FIX v35: se model ainda vier com valor antigo, forçar o novo
+
+    # FIX BUG-G01/G03: modelo padrão e substituição de obsoletos
     _modelos_obsoletos = {"gemini-1.5-flash", "gemini-1.5-flash-latest", "gemini-1.5-pro", "gemini-pro"}
     m = model or os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
     if m in _modelos_obsoletos:
         m = "gemini-2.0-flash"
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={api_key}"
+
+    # FIX-429 v36: lista de fallback de modelos (tenta o próximo se 429 persistir)
+    _modelo_fallback = "gemini-2.0-flash-lite"
+    url_base = "https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent?key={key}"
 
     prompt = (
         _SYSTEM_PROMPT_BASE + "\n\n"
@@ -604,18 +610,53 @@ def _resposta_gemini(pergunta: str, snapshot: Dict[str, Any], api_key: str, mode
         "generationConfig": {"temperature": 0.2, "maxOutputTokens": 500},
     }
 
-    def _fazer_chamada():
-        return requests.post(url, json=payload, timeout=20)
+    # FIX-429 v36: retry exponencial com backoff — 3s, 8s, 20s
+    _RETRY_DELAYS = [3, 8, 20]
+
+    def _chamar_modelo(nome_modelo: str):
+        _url = url_base.format(modelo=nome_modelo, key=api_key)
+        return requests.post(_url, json=payload, timeout=25)
+
+    def _executar_com_retry(nome_modelo: str):
+        """Tenta até 3 vezes com backoff exponencial antes de desistir."""
+        for tentativa, delay in enumerate(_RETRY_DELAYS, 1):
+            try:
+                r = _chamar_modelo(nome_modelo)
+                if r.status_code == 429:
+                    _log_ai.warning(
+                        "[Gemini] 429 Too Many Requests (modelo=%s, tentativa=%d/%d). "
+                        "Aguardando %ds antes de tentar novamente...",
+                        nome_modelo, tentativa, len(_RETRY_DELAYS), delay
+                    )
+                    if tentativa < len(_RETRY_DELAYS):
+                        time.sleep(delay)
+                        continue
+                    return None  # Esgotou tentativas
+                return r
+            except Exception as _exc:
+                _log_ai.warning("[Gemini] Exceção na tentativa %d: %s", tentativa, _exc)
+                if tentativa < len(_RETRY_DELAYS):
+                    time.sleep(delay)
+        return None
 
     try:
-        r = _fazer_chamada()
-        if r.status_code == 429:
-            time.sleep(3)
-            r = _fazer_chamada()
-        if r.status_code == 429:
+        # Primeira tentativa com modelo principal
+        r = _executar_com_retry(m)
+
+        # FIX-429 v36: se esgotou retries no modelo principal, tenta modelo lite como fallback
+        if r is None and m != _modelo_fallback:
+            _log_ai.warning("[Gemini] Limite persistente no modelo '%s'. Tentando fallback '%s'.", m, _modelo_fallback)
+            r = _executar_com_retry(_modelo_fallback)
+
+        # Se ainda None, usa resposta local enriquecida
+        if r is None:
+            _log_ai.error("[Gemini] Todos os modelos atingiram o limite de requisições (429). Usando resumo local.")
             return _resposta_local(pergunta, snapshot) + (
-                "<hr class='my-2'><small class='text-muted'>⚠️ Limite Gemini atingido — resumo local.</small>"
+                "<hr class='my-2'><small class='text-muted'>"
+                "⚠️ Limite da API Gemini atingido — exibindo resumo local. "
+                "Aguarde alguns minutos e tente novamente.</small>"
             )
+
         if r.status_code == 404:
             return (
                 f"⚠️ Modelo Gemini '<b>{m}</b>' não encontrado (HTTP 404). "
@@ -625,13 +666,28 @@ def _resposta_gemini(pergunta: str, snapshot: Dict[str, Any], api_key: str, mode
         if r.status_code in (401, 403):
             return f"⚠️ Chave da API Gemini inválida (HTTP {r.status_code}). Verifique GEMINI_API_KEY."
         if r.status_code >= 400:
+            _log_ai.error("[Gemini] Erro HTTP %d na resposta.", r.status_code)
             return f"⚠️ Erro no provedor Gemini (HTTP {r.status_code})."
+
         data = r.json()
+        # FIX-429 v36: checar se a resposta tem promptFeedback com SAFETY block
+        if data.get("promptFeedback", {}).get("blockReason"):
+            _log_ai.warning("[Gemini] Prompt bloqueado por safety: %s", data["promptFeedback"])
+            return _resposta_local(pergunta, snapshot)
+
         cand = (data.get("candidates") or [{}])[0]
+        # Checar finishReason para detectar recusa
+        finish_reason = cand.get("finishReason", "")
+        if finish_reason in ("SAFETY", "RECITATION", "OTHER"):
+            _log_ai.warning("[Gemini] Resposta recusada (finishReason=%s).", finish_reason)
+            return _resposta_local(pergunta, snapshot)
+
         parts = ((cand.get("content") or {}).get("parts") or [])
         text = " ".join((p.get("text") or "") for p in parts).strip()
         return text or _resposta_local(pergunta, snapshot)
-    except Exception:
+
+    except Exception as _exc:
+        _log_ai.error("[Gemini] Exceção inesperada: %s", _exc)
         return _resposta_local(pergunta, snapshot)
 
 

@@ -44,9 +44,28 @@ def _rate_limit(limit_str: str):
         return f
     return decorator
 
+def _validar_email(email: str) -> bool:
+    """FIX ERRO-009: Valida formato de e-mail com regex."""
+    import re as _re
+    return bool(_re.match(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$', email))
+
+
+# FIX ERRO-005: Validação de senha robusta (maiúscula, minúscula, número, especial)
 def _validar_senha(senha: str):
+    import re as _re
     if not senha or len(senha) < 8:
         return "A senha deve ter pelo menos 8 caracteres."
+    if not _re.search(r'[A-Z]', senha):
+        return "A senha deve conter pelo menos uma letra maiúscula."
+    if not _re.search(r'[a-z]', senha):
+        return "A senha deve conter pelo menos uma letra minúscula."
+    if not _re.search(r'[0-9]', senha):
+        return "A senha deve conter pelo menos um número."
+    if not _re.search(r'[!@#$%^&*(),.?":{}|<>\-_=+\[\]\\;'`~/]', senha):
+        return "A senha deve conter pelo menos um caractere especial (!@#$%...)."
+    _senhas_comuns = {'password', '12345678', 'qwerty123', 'admin123', '87654321', 'password1', 'abc12345'}
+    if senha.lower() in _senhas_comuns:
+        return "Esta senha é muito comum. Escolha uma mais segura."
     return None
 
 
@@ -59,6 +78,10 @@ def login():
     if request.method == "POST":
         email = (request.form.get("email") or "").strip().lower()
         senha = request.form.get("senha") or ""
+        # FIX ERRO-009: validar formato de e-mail antes de consultar o banco
+        if not _validar_email(email):
+            flash("E-mail ou senha incorretos.", "danger")
+            return redirect(url_for("auth.login"))
         with get_db_connection() as conn:
             u = conn.execute("SELECT * FROM usuarios WHERE LOWER(email)=?", (email,)).fetchone()
             if not u or not check_password_hash(u["senha"], senha):
@@ -131,6 +154,11 @@ def registrar():
         nome  = (request.form.get("nome")  or "").strip()
         email = (request.form.get("email") or "").strip().lower()
         senha = request.form.get("senha") or ""
+
+        # FIX ERRO-009: validar formato de e-mail
+        if not _validar_email(email):
+            flash("E-mail inválido. Verifique o endereço informado.", "warning")
+            return redirect(url_for("auth.registrar"))
 
         # BUG-S01 FIX v32: Validar código de convite quando INVITE_CODE está definido
         if INVITE_CODE:
@@ -284,7 +312,9 @@ def _enviar_email_recuperacao(email: str, token: str) -> None:
             SMTP_HOST, SMTP_PORT
         )
     except Exception as exc:
-        logger.error("[SMTP] Erro inesperado ao enviar e-mail para %s: %s", email, exc)
+        # FIX ERRO-007: Não logar o exc completo no nível error (pode conter info sensível)
+        logger.error("[SMTP] Erro inesperado ao enviar e-mail para %s: %s", email, type(exc).__name__)
+        logger.debug("[SMTP] Stack trace completo:", exc_info=True)
 
 
 # ── 2FA Setup ─────────────────────────────────────────────────────────────

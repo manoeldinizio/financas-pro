@@ -726,7 +726,8 @@ def _importar_arquivo_via_telegram(tmp_path: str, ext: str, uid: int, nome_origi
                     continue
 
                 total += 1
-                fp = hashlib.md5(f"{uid}|{data}|{descricao}|{valor_cent}".encode()).hexdigest()
+                # FIX ERRO-010: SHA-256 em vez de MD5 (MD5 é criptograficamente inseguro)
+                fp = hashlib.sha256(f"{uid}|{data}|{descricao}|{valor_cent}".encode()).hexdigest()[:32]
 
                 # Verificar duplicata
                 existe = conn.execute(

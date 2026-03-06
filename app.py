@@ -142,6 +142,24 @@ def _security_headers(resp):
     resp.headers.setdefault("X-Frame-Options", "DENY")
     resp.headers.setdefault("Referrer-Policy", "same-origin")
     resp.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+    # FIX SEC-002: Content Security Policy
+    resp.headers.setdefault(
+        "Content-Security-Policy",
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; "
+        "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com https://cdnjs.cloudflare.com; "
+        "font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:; "
+        "img-src 'self' data: blob: https:; "
+        "connect-src 'self'; "
+        "frame-ancestors 'none';"
+    )
+    # FIX SEC-004: HSTS em produção
+    from settings import _is_production as _is_prod_check
+    if _is_prod_check():
+        resp.headers.setdefault(
+            "Strict-Transport-Security",
+            "max-age=31536000; includeSubDomains; preload"
+        )
     return resp
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -194,6 +212,9 @@ def _csrf_protect():
         )
         if not token or token != session.get("_csrf_token"):
             abort(400, description="CSRF token inválido ou ausente.")
+        # FIX ERRO-004: Rotacionar o token CSRF após cada POST válido
+        # (aumenta a janela de proteção contra CSRF fixo na sessão)
+        session["_csrf_token"] = secrets.token_hex(16)
 
 
 @app.context_processor
