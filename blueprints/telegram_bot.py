@@ -25,10 +25,12 @@ import hashlib
 import hmac
 import json
 import logging
+import os
+import re
 import secrets
 import sqlite3
 from datetime import date, datetime
-from typing import Optional
+from typing import Optional, List
 
 import requests as _req
 from flask import Blueprint, jsonify, request, url_for
@@ -39,6 +41,23 @@ from settings import TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, APP_BASE_URL, 
 
 log = logging.getLogger(__name__)
 bp = Blueprint("telegram_bot", __name__)
+
+# TG-009: rate limiting em memória {chat_id: [timestamps]}
+_rate_limit: dict = {}
+_RATE_LIMIT_MAX = 20  # mensagens por minuto
+
+def _verificar_rate_limit(chat_id: str) -> bool:
+    """Retorna False se o chat_id excedeu o limite de mensagens."""
+    import time
+    agora = time.time()
+    janela = [t for t in _rate_limit.get(chat_id, []) if agora - t < 60]
+    if len(janela) >= _RATE_LIMIT_MAX:
+        return False
+    _rate_limit[chat_id] = janela + [agora]
+    return True
+
+# TG-003: lançamentos aguardando confirmação {temp_id: {uid, dados}}
+_pendentes_confirmacao: dict = {}
 
 # ── Helpers de envio ─────────────────────────────────────────────────────────
 
@@ -136,16 +155,20 @@ def _get_usuario_id(chat_id: str) -> Optional[int]:
 
 
 def _kpis_mes(conn, uid: int, mes_ym: str) -> dict:
-    """Retorna KPIs do mês: receitas, despesas, saldo."""
+    """Retorna KPIs do mês: receitas, despesas, saldo.
+    TG-006: usa _visao_where para incluir casas compartilhadas (igual ao app web)."""
+    from common import _visao_where
+    where_v, params_v, _, _ = _visao_where(conn, uid)
+    date_expr = "COALESCE(data_pagamento, data_competencia)"
     rec = conn.execute(
-        """SELECT COALESCE(SUM(valor),0) AS t FROM lancamentos
-           WHERE usuario_id=? AND strftime('%Y-%m', COALESCE(data_pagamento,data_competencia))=?
-           AND valor>0""", (uid, mes_ym)
+        f"SELECT COALESCE(SUM(valor),0) AS t FROM lancamentos "
+        f"WHERE {where_v} AND strftime('%Y-%m',{date_expr})=? AND valor>0",
+        (*params_v, mes_ym)
     ).fetchone()["t"]
     desp = conn.execute(
-        """SELECT COALESCE(SUM(valor),0) AS t FROM lancamentos
-           WHERE usuario_id=? AND strftime('%Y-%m', COALESCE(data_pagamento,data_competencia))=?
-           AND valor<0""", (uid, mes_ym)
+        f"SELECT COALESCE(SUM(valor),0) AS t FROM lancamentos "
+        f"WHERE {where_v} AND strftime('%Y-%m',{date_expr})=? AND valor<0",
+        (*params_v, mes_ym)
     ).fetchone()["t"]
     return {
         "receitas": float(rec or 0) / 100,
@@ -157,6 +180,10 @@ def _kpis_mes(conn, uid: int, mes_ym: str) -> dict:
 # ── Handlers de comando ──────────────────────────────────────────────────────
 
 def cmd_start(chat_id: str, uid: Optional[int], args: str) -> None:
+    # TG-005: se veio com código via deep link, vincula automaticamente
+    if args.strip() and not uid:
+        cmd_vincular(chat_id, uid, args.strip())
+        return
     if uid:
         enviar_mensagem(chat_id, (
             "👋 Olá! Você já está vinculado ao <b>FinançasPro</b>.\n\n"
@@ -280,9 +307,16 @@ def cmd_saldo(chat_id: str, uid: int) -> None:
         enviar_mensagem(chat_id, f"❌ Erro ao buscar saldos: {type(e).__name__}")
 
 
-def cmd_resumo(chat_id: str, uid: int) -> None:
+def cmd_resumo(chat_id: str, uid: int, args: str = "") -> None:
+    """TG-007: aceita mês opcional ex: /resumo 2026-01 ou /resumo 01"""
     try:
         mes_ym = date.today().strftime("%Y-%m")
+        arg = args.strip()
+        if arg:
+            if re.match(r"^\d{4}-\d{2}$", arg):
+                mes_ym = arg
+            elif re.match(r"^\d{1,2}$", arg):
+                mes_ym = f"{date.today().year}-{int(arg):02d}"
         with get_db_connection() as conn:
             kpis = _kpis_mes(conn, uid, mes_ym)
             # Top 3 categorias de despesa
@@ -337,7 +371,6 @@ def cmd_lancar(chat_id: str, uid: int, texto: str) -> None:
         return
     try:
         from blueprints.lancar_texto import _parse_linguagem_natural
-        from blueprints.common import _inserir_lancamento
         with get_db_connection() as conn:
             parsed = _parse_linguagem_natural(texto, conn, uid)
             if not parsed.get("valor"):
@@ -348,28 +381,34 @@ def cmd_lancar(chat_id: str, uid: int, texto: str) -> None:
             descricao = parsed.get("descricao") or texto[:60]
             data_comp = parsed.get("data") or date.today().isoformat()
             cat_id = parsed.get("id_categoria")
-            meio = parsed.get("meio_pagamento") or ""
-
-            _inserir_lancamento(
-                conn, uid, valor, descricao, None,
-                cat_id, None, meio, data_comp,
-                None, None, "SIM", 0
-            )
-            conn.commit()
-
-            tipo = "📥 Receita" if valor > 0 else "📤 Despesa"
+            meio = parsed.get("meio_pagamento") or "dinheiro"
             cat_nome = parsed.get("cat_nome") or "Sem categoria"
+            tipo = "📥 Receita" if valor > 0 else "📤 Despesa"
+
+            # TG-003: guardar pendente e pedir confirmação via inline keyboard
+            import secrets as _sec
+            temp_id = _sec.token_hex(6)
+            _pendentes_confirmacao[temp_id] = {
+                "uid": uid, "valor": valor, "descricao": descricao,
+                "data": data_comp, "cat_id": cat_id, "meio": meio,
+            }
+            teclado = {
+                "inline_keyboard": [[
+                    {"text": "✅ Confirmar", "callback_data": f"confirm_lancar:{temp_id}"},
+                    {"text": "❌ Cancelar",  "callback_data": f"cancel_lancar:{temp_id}"},
+                ]]
+            }
             enviar_mensagem(chat_id, (
-                f"✅ <b>Lançamento registrado!</b>\n\n"
+                f"📋 <b>Confirma o lançamento?</b>\n\n"
                 f"{tipo}: <b>{_brl(abs(valor))}</b>\n"
                 f"📝 {descricao}\n"
                 f"📁 {cat_nome}\n"
                 f"📅 {data_comp}\n"
-                f"💳 {meio or 'Não identificado'}"
-            ))
+                f"💳 {meio}"
+            ), reply_markup=teclado)
     except Exception as e:
         log.error("[Telegram] cmd_lancar: %s", e)
-        enviar_mensagem(chat_id, "❌ Erro ao registrar lançamento.")
+        enviar_mensagem(chat_id, "❌ Erro ao processar lançamento.")
 
 
 def cmd_pendentes(chat_id: str, uid: int) -> None:
@@ -509,27 +548,203 @@ def cmd_alertas(chat_id: str, uid: int) -> None:
         enviar_mensagem(chat_id, "❌ Erro ao buscar configurações.")
 
 
+def cmd_extrato(chat_id: str, uid: int, args: str = "") -> None:
+    """TG-004: últimas N transações (padrão 7, max 15)."""
+    try:
+        n = min(int(args.strip()) if args.strip().isdigit() else 7, 15)
+        with get_db_connection() as conn:
+            rows = conn.execute(
+                """SELECT l.descricao, l.valor, l.data_competencia, c.nome AS cat
+                   FROM lancamentos l
+                   LEFT JOIN categorias c ON c.id = l.id_categoria
+                   WHERE l.usuario_id=?
+                   ORDER BY date(COALESCE(l.data_pagamento,l.data_competencia)) DESC
+                   LIMIT ?""", (uid, n)
+            ).fetchall()
+        if not rows:
+            enviar_mensagem(chat_id, "📋 Nenhum lançamento encontrado.")
+            return
+        linhas = [f"📋 <b>Últimos {n} lançamentos</b>\n"]
+        for r in rows:
+            emoji = "📤" if r["valor"] < 0 else "📥"
+            linhas.append(f"{emoji} {(r['data_competencia'] or '')[:10]} · {(r['descricao'] or '')[:25]} · <b>{_brl(abs(r['valor']))}</b>")
+        enviar_mensagem(chat_id, "\n".join(linhas))
+    except Exception as e:
+        log.error("[Telegram] cmd_extrato: %s", e)
+        enviar_mensagem(chat_id, "❌ Erro ao buscar extrato.")
+
+
+def cmd_categorias(chat_id: str, uid: int) -> None:
+    """TG-010: lista categorias com gasto do mês atual."""
+    try:
+        mes_ym = date.today().strftime("%Y-%m")
+        with get_db_connection() as conn:
+            rows = conn.execute(
+                """SELECT c.nome,
+                          ABS(COALESCE((
+                              SELECT SUM(l.valor) FROM lancamentos l
+                              WHERE l.id_categoria=c.id AND l.usuario_id=c.usuario_id
+                              AND strftime('%Y-%m', COALESCE(l.data_pagamento,l.data_competencia))=?
+                              AND l.valor<0
+                          ), 0)) AS gasto_cent,
+                          COALESCE((
+                              SELECT o.valor FROM orcamentos o
+                              WHERE o.id_categoria=c.id AND o.usuario_id=c.usuario_id AND o.ano_mes=?
+                          ), 0) AS orc_cent
+                   FROM categorias c
+                   WHERE c.usuario_id=? AND c.ativo=1 AND c.tipo='Despesa'
+                   ORDER BY gasto_cent DESC LIMIT 12""",
+                (mes_ym, mes_ym, uid)
+            ).fetchall()
+        if not rows:
+            enviar_mensagem(chat_id, "📂 Nenhuma categoria encontrada.")
+            return
+        linhas = [f"📂 <b>Categorias — {mes_ym}</b>\n"]
+        for r in rows:
+            gasto = float(r["gasto_cent"]) / 100
+            orc = float(r["orc_cent"]) / 100
+            if orc > 0:
+                pct = min(gasto / orc * 100, 100)
+                status = "🔴" if pct >= 100 else "🟠" if pct >= 80 else "🟢"
+                linhas.append(f"{status} {r['nome']}: {_barra(pct, 7)} {_brl_r(gasto)} / {_brl_r(orc)}")
+            elif gasto > 0:
+                linhas.append(f"⚪ {r['nome']}: {_brl_r(gasto)}")
+        enviar_mensagem(chat_id, "\n".join(linhas))
+    except Exception as e:
+        log.error("[Telegram] cmd_categorias: %s", e)
+        enviar_mensagem(chat_id, "❌ Erro ao buscar categorias.")
+
+
+def _html_para_texto(html: str) -> str:
+    """TG-001: converte HTML simples para texto do Telegram."""
+    import re as _re
+    txt = _re.sub(r"<b>(.*?)</b>", r"\1", html, flags=_re.IGNORECASE | _re.DOTALL)
+    txt = _re.sub(r"<i>(.*?)</i>", r"\1", txt, flags=_re.IGNORECASE | _re.DOTALL)
+    txt = _re.sub(r"<br\s*/?>", "\n", txt, flags=_re.IGNORECASE)
+    txt = _re.sub(r"<hr[^>]*>", "\n" + "─" * 20 + "\n", txt, flags=_re.IGNORECASE)
+    txt = _re.sub(r"<[^>]+>", "", txt)
+    return txt.strip()[:3800]  # Telegram: limite de 4096 chars
+
+
+def _get_cfg_usuario(conn, uid: int) -> dict:
+    """Retorna config do usuário para uso no Telegram."""
+    try:
+        from database import _ensure_user_config
+        return _ensure_user_config(conn, uid)
+    except Exception:
+        return {}
+
+
+def cmd_ia(chat_id: str, uid: int, pergunta: str) -> None:
+    """TG-001: assistente IA disponível pelo Telegram."""
+    if not pergunta.strip():
+        enviar_mensagem(chat_id, (
+            "💬 <b>Assistente IA</b>\n\n"
+            "Use: <code>/ia &lt;pergunta&gt;</code>\n\n"
+            "Exemplos:\n"
+            "• <code>/ia quanto gastei em alimentação?</code>\n"
+            "• <code>/ia como está minha reserva de emergência?</code>\n"
+            "• <code>/ia estourei o orçamento esse mês?</code>\n\n"
+            "Ou <b>escreva livremente</b> para lançar gastos:\n"
+            "<code>gastei 45 reais no mercado</code>"
+        ))
+        return
+    enviar_mensagem(chat_id, "🤔 Consultando o assistente...")
+    try:
+        from blueprints.ai_services import build_ai_snapshot, gerar_resposta_assistente
+        from common import _visao_where
+        with get_db_connection() as conn:
+            cfg = _get_cfg_usuario(conn, uid)
+            mes = date.today().strftime("%Y-%m")
+            _, _, modo_casa, casa_id = _visao_where(conn, uid)
+            snapshot = build_ai_snapshot(conn, uid, mes, cfg, casa_id if modo_casa else None)
+            resultado = gerar_resposta_assistente(pergunta, snapshot, cfg, conn=conn, uid=uid)
+        resposta = _html_para_texto(resultado["resposta"])
+        enviar_mensagem(chat_id, resposta)
+    except Exception as e:
+        log.error("[Telegram] cmd_ia: %s", e)
+        enviar_mensagem(chat_id, "❌ Erro ao consultar o assistente. Verifique se a IA está configurada.")
+
+
+def _e_pergunta(texto: str) -> bool:
+    """TG-002: detecta se texto livre é pergunta (→ IA) ou lançamento."""
+    t = texto.lower().strip()
+    interrogativas = ("qual", "quanto", "quando", "como", "onde", "por que", "o que", "me mostra", "me diz")
+    verbos_consulta = ("mostra", "lista", "ver", "saldo", "resumo", "extrato", "quanto tenho", "como estou")
+    tem_numero = bool(re.search(r"\d", t))
+    if t.endswith("?"): return True
+    if any(t.startswith(i) for i in interrogativas): return True
+    if any(v in t for v in verbos_consulta) and not tem_numero: return True
+    return False
+
+
+def _processar_callback(cb: dict) -> None:
+    """TG-003: processa callbacks de inline keyboard (confirmação de lançamento)."""
+    chat_id = str((cb.get("message") or {}).get("chat", {}).get("id", ""))
+    data = cb.get("data", "")
+    callback_query_id = cb.get("id", "")
+
+    # Responder ao callback para remover o "loading" do botão
+    _api("answerCallbackQuery", callback_query_id=callback_query_id)
+
+    if data.startswith("confirm_lancar:"):
+        temp_id = data.split(":", 1)[1]
+        pendente = _pendentes_confirmacao.pop(temp_id, None)
+        if not pendente:
+            enviar_mensagem(chat_id, "⚠️ Confirmação expirada. Use /lancar novamente.")
+            return
+        try:
+            from blueprints.common import _inserir_lancamento
+            uid = pendente["uid"]
+            with get_db_connection() as conn:
+                _inserir_lancamento(
+                    conn, uid, pendente["valor"], pendente["descricao"], None,
+                    pendente["cat_id"], None, pendente["meio"], pendente["data"],
+                    None, None, "SIM", 0
+                )
+                conn.commit()
+            tipo = "📥 Receita" if pendente["valor"] > 0 else "📤 Despesa"
+            enviar_mensagem(chat_id, (
+                f"✅ <b>Lançamento registrado!</b>\n\n"
+                f"{tipo}: <b>{_brl_r(abs(pendente['valor'])/100)}</b>\n"
+                f"📝 {pendente['descricao']}\n"
+                f"📅 {pendente['data']}"
+            ))
+        except Exception as e:
+            log.error("[Telegram] confirm_lancar: %s", e)
+            enviar_mensagem(chat_id, "❌ Erro ao salvar lançamento.")
+
+    elif data.startswith("cancel_lancar:"):
+        temp_id = data.split(":", 1)[1]
+        _pendentes_confirmacao.pop(temp_id, None)
+        enviar_mensagem(chat_id, "❌ Lançamento cancelado.")
+
+
 def cmd_ajuda(chat_id: str, uid: Optional[int]) -> None:
     vinculado = "✅ Conta vinculada" if uid else "⚠️ <i>Conta não vinculada — use /vincular</i>"
     enviar_mensagem(chat_id, (
         f"💰 <b>FinançasPro Bot {APP_VERSION}</b>\n{vinculado}\n\n"
+        "<b>🤖 Inteligência Artificial (NOVO v42)</b>\n"
+        "/ia &lt;pergunta&gt; — Pergunte ao assistente\n"
+        "  Ex: <code>/ia quanto gastei em alimentação?</code>\n\n"
         "<b>💳 Consultas</b>\n"
         "/saldo — Saldo de todas as contas\n"
-        "/resumo — Resumo financeiro do mês\n"
+        "/resumo [mes] — Resumo financeiro (ex: /resumo 2026-01)\n"
+        "/extrato [n] — Últimas n transações (ex: /extrato 10)\n"
+        "/categorias — Gastos por categoria\n"
         "/pendentes — Pagamentos pendentes\n"
         "/metas — Progresso das metas\n"
         "/orcamento — Status do orçamento\n\n"
         "<b>✍️ Lançamentos</b>\n"
-        "/lancar &lt;texto&gt; — Registrar lançamento\n"
+        "/lancar &lt;texto&gt; — Registrar lançamento (com confirmação)\n"
         "  Ex: <code>/lancar paguei 45 no mercado</code>\n\n"
-        "<b>📂 Importação (NOVO v35)</b>\n"
-        "Envie um arquivo CSV, OFX ou OFC diretamente no chat\n"
-        "para importar seu extrato bancário ou fatura de cartão.\n\n"
+        "<b>📂 Importação</b>\n"
+        "Envie um arquivo CSV, OFX ou OFC diretamente no chat.\n\n"
         "<b>⚙️ Configurações</b>\n"
         "/alertas — Ver configurações de notificação\n"
         "/vincular &lt;código&gt; — Vincular conta\n\n"
-        "<b>💡 Dica:</b> Você também pode digitar livremente!\n"
-        "  Ex: <code>gastei 30 reais no almoço</code>"
+        "<b>💡 Dica:</b> Escreva livremente para lançar gastos ou fazer perguntas!\n"
+        "  Ex: <code>gastei 30 reais no almoço</code> ou <code>qual meu saldo?</code>"
     ))
 
 
@@ -817,13 +1032,26 @@ def _parse_ofx_simples(content: str) -> list:
 
 def processar_update(update: dict) -> None:
     """Processa um update recebido do Telegram.
-    v35: suporte a documentos (PDF/CSV/OFX) para importação de faturas e extratos.
+    v42: rate limiting, callback_query, texto livre inteligente, novos comandos.
     """
+    # TG-003: handler de callback_query (confirmação inline)
+    cb = update.get("callback_query")
+    if cb:
+        try:
+            _processar_callback(cb)
+        except Exception as e:
+            log.error("[Telegram] callback_query error: %s", e)
+        return
+
     msg = update.get("message") or update.get("edited_message")
     if not msg:
         return
 
     chat_id = str(msg["chat"]["id"])
+
+    # TG-009: rate limiting
+    if not _verificar_rate_limit(chat_id):
+        return  # silenciosamente ignorar flood
 
     # ── v35: Handler de documentos (fatura/extrato) ───────────────────────────
     doc = msg.get("document")
@@ -863,9 +1091,12 @@ def processar_update(update: dict) -> None:
         cmd = partes[0].lower().split("@")[0]  # ignora @nomebot
         args = partes[1] if len(partes) > 1 else ""
     else:
-        # Texto livre → tentar lançar
+        # TG-002: texto livre → detectar se é pergunta (→ IA) ou lançamento
         if uid:
-            cmd, args = "lancar", texto_raw
+            if _e_pergunta(texto_raw):
+                cmd, args = "ia", texto_raw
+            else:
+                cmd, args = "lancar", texto_raw
         else:
             cmd, args = "start", ""
 
@@ -880,17 +1111,21 @@ def processar_update(update: dict) -> None:
 
     # Dispatch
     dispatch = {
-        "start":     lambda: cmd_start(chat_id, uid, args),
-        "vincular":  lambda: cmd_vincular(chat_id, uid, args),
-        "saldo":     lambda: cmd_saldo(chat_id, uid),
-        "resumo":    lambda: cmd_resumo(chat_id, uid),
-        "lancar":    lambda: cmd_lancar(chat_id, uid, args),
-        "pendentes": lambda: cmd_pendentes(chat_id, uid),
-        "metas":     lambda: cmd_metas(chat_id, uid),
-        "orcamento": lambda: cmd_orcamento(chat_id, uid),
-        "alertas":   lambda: cmd_alertas(chat_id, uid),
-        "ajuda":     lambda: cmd_ajuda(chat_id, uid),
-        "help":      lambda: cmd_ajuda(chat_id, uid),
+        "start":       lambda: cmd_start(chat_id, uid, args),
+        "vincular":    lambda: cmd_vincular(chat_id, uid, args),
+        "saldo":       lambda: cmd_saldo(chat_id, uid),
+        "resumo":      lambda: cmd_resumo(chat_id, uid, args),        # TG-007: args = mês
+        "extrato":     lambda: cmd_extrato(chat_id, uid, args),       # TG-004
+        "categorias":  lambda: cmd_categorias(chat_id, uid),          # TG-010
+        "ia":          lambda: cmd_ia(chat_id, uid, args),            # TG-001
+        "perguntar":   lambda: cmd_ia(chat_id, uid, args),            # alias
+        "lancar":      lambda: cmd_lancar(chat_id, uid, args),
+        "pendentes":   lambda: cmd_pendentes(chat_id, uid),
+        "metas":       lambda: cmd_metas(chat_id, uid),
+        "orcamento":   lambda: cmd_orcamento(chat_id, uid),
+        "alertas":     lambda: cmd_alertas(chat_id, uid),
+        "ajuda":       lambda: cmd_ajuda(chat_id, uid),
+        "help":        lambda: cmd_ajuda(chat_id, uid),
     }
     handler = dispatch.get(cmd)
     if handler:
@@ -900,10 +1135,7 @@ def processar_update(update: dict) -> None:
             log.error("[Telegram] Erro no handler %s: %s", cmd, e)
             enviar_mensagem(chat_id, "❌ Erro interno. Tente novamente em instantes.")
     else:
-        # Comando desconhecido com texto → tentar lancar
-        if uid and not texto_raw.startswith("/"):
-            cmd_lancar(chat_id, uid, texto_raw)
-        elif uid:
+        if uid:
             enviar_mensagem(chat_id, f"❓ Comando /{cmd} não reconhecido. Use /ajuda.")
 
 
@@ -959,12 +1191,12 @@ def api_status():
 @bp.route("/api/telegram/gerar-codigo", methods=["POST"])
 @login_required
 def api_gerar_codigo():
-    """Gera um código temporário de vinculação (válido por 10 minutos)."""
+    """Gera um código temporário de vinculação (válido por 10 minutos).
+    TG-005: retorna deep_link para vinculação em 1 clique."""
     uid = int(current_user.id)
     codigo = secrets.token_hex(4).upper()
     try:
         with get_db_connection() as conn:
-            # Garantir que a tabela existe
             conn.execute("""
                 CREATE TABLE IF NOT EXISTS telegram_codigos (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -975,7 +1207,6 @@ def api_gerar_codigo():
                     FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
                 )
             """)
-            # Invalidar códigos antigos do mesmo usuário
             conn.execute(
                 "UPDATE telegram_codigos SET usado=1 WHERE usuario_id=? AND usado=0",
                 (uid,)
@@ -985,7 +1216,12 @@ def api_gerar_codigo():
                 (uid, codigo)
             )
             conn.commit()
-        return jsonify({"ok": True, "codigo": codigo})
+
+        # TG-005: gerar deep link t.me/BOT_USERNAME?start=CODIGO
+        bot_username = os.getenv("TELEGRAM_BOT_USERNAME", "").strip().lstrip("@")
+        deep_link = f"https://t.me/{bot_username}?start={codigo}" if bot_username else None
+
+        return jsonify({"ok": True, "codigo": codigo, "deep_link": deep_link})
     except Exception as e:
         return jsonify({"ok": False, "erro": str(e)}), 500
 
@@ -1066,8 +1302,11 @@ def notificar_vencimentos_telegram() -> None:
 
 
 def notificar_resumo_semanal_telegram() -> None:
-    """Envia resumo semanal via Telegram."""
+    """Envia resumo semanal via Telegram. TG-008: só executa às segundas-feiras."""
     if not TELEGRAM_BOT_TOKEN:
+        return
+    # TG-008: guard — segunda-feira = weekday() == 0
+    if date.today().weekday() != 0:
         return
     from datetime import timedelta
     hoje = date.today()

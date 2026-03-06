@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from datetime import date, datetime, timedelta
 
-from flask import Blueprint, jsonify, render_template, request
+from flask import Blueprint, jsonify, render_template, request, Response, stream_with_context
 from flask_login import current_user, login_required
 
 from database import get_db_connection, _ensure_user_config
@@ -11,7 +11,8 @@ from common import _visao_where
 from services import _centavos_to_reais
 from services_v21_additions import burn_rate_info
 
-from ai_services import build_ai_snapshot, gerar_resposta_assistente
+from ai_services import (build_ai_snapshot, gerar_resposta_assistente,
+                          gerar_stream_openai, gerar_stream_claude)
 
 
 bp = Blueprint("assistente", __name__)
@@ -45,6 +46,10 @@ def api_assistente():
     data = request.get_json(silent=True) or {}
     pergunta = (data.get("mensagem") or "").strip()
     mes = (data.get("mes") or datetime.now().strftime("%Y-%m")).strip()
+    # IA-001: receber histórico de conversa do frontend
+    historico = data.get("historico") or []
+    if not isinstance(historico, list):
+        historico = []
 
     if not pergunta:
         return jsonify({"error": "Mensagem vazia."}), 400
@@ -53,13 +58,62 @@ def api_assistente():
         where_visao, params_visao, modo_casa, casa_id = _visao_where(conn, uid)
         cfg = _ensure_user_config(conn, uid)
         snapshot = build_ai_snapshot(conn, uid, mes, cfg, casa_id if modo_casa else None)
-        # v35: passa conn e uid para suporte a ações agênticas
-        resultado = gerar_resposta_assistente(pergunta, snapshot, cfg, conn=conn, uid=uid)
+        # v42: passa historico para suporte multi-turn (IA-001)
+        resultado = gerar_resposta_assistente(pergunta, snapshot, cfg, conn=conn, uid=uid,
+                                              historico=historico)
 
     return jsonify({
         "answer": resultado["resposta"],
         "acao_executada": resultado.get("acao_executada", False),
     })
+
+
+@bp.route("/api/assistente/stream", methods=["POST"])
+@login_required
+def api_assistente_stream():
+    """IA-006: endpoint SSE para streaming de resposta — efeito digitando."""
+    import os as _os
+    uid = int(current_user.id)
+    data = request.get_json(silent=True) or {}
+    pergunta = (data.get("mensagem") or "").strip()
+    mes = (data.get("mes") or datetime.now().strftime("%Y-%m")).strip()
+    historico = data.get("historico") or []
+
+    if not pergunta:
+        return jsonify({"error": "Mensagem vazia."}), 400
+
+    with get_db_connection() as conn:
+        where_visao, params_visao, modo_casa, casa_id = _visao_where(conn, uid)
+        cfg = _ensure_user_config(conn, uid)
+        snapshot = build_ai_snapshot(conn, uid, mes, cfg, casa_id if modo_casa else None)
+
+    provider = (cfg.get("ai_provider") or "off").strip().lower()
+    model    = (cfg.get("ai_model") or "").strip()
+
+    def _generate():
+        if provider == "openai":
+            key = _os.getenv("OPENAI_API_KEY", "").strip()
+            if key:
+                for chunk in gerar_stream_openai(pergunta, snapshot, key, model, historico):
+                    yield f"data: {json.dumps({'chunk': chunk})}\n\n"
+                yield "data: [DONE]\n\n"
+                return
+        elif provider == "anthropic":
+            key = _os.getenv("ANTHROPIC_API_KEY", "").strip()
+            if key:
+                for chunk in gerar_stream_claude(pergunta, snapshot, key, model, historico):
+                    yield f"data: {json.dumps({'chunk': chunk})}\n\n"
+                yield "data: [DONE]\n\n"
+                return
+        # Fallback: resposta local via SSE em bloco único
+        from ai_services import _resposta_local
+        resposta = _resposta_local(pergunta, snapshot)
+        yield f"data: {json.dumps({'chunk': resposta})}\n\n"
+        yield "data: [DONE]\n\n"
+
+    return Response(stream_with_context(_generate()),
+                    mimetype="text/event-stream",
+                    headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 @bp.route("/api/cabe_no_bolso", methods=["POST"])

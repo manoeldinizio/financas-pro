@@ -173,6 +173,25 @@ def build_ai_snapshot(conn, uid: int, mes: str, cfg: dict, casa_id: Optional[str
         "categorias_disponiveis": lista_categorias[:30],
     }
 
+    # IA-004: últimas 10 transações sempre disponíveis no contexto da IA
+    where_visao_ctx, params_visao_ctx, _, _ = _visao_where(conn, uid, alias="l")
+    rows_ult = conn.execute(
+        f"SELECT l.data_competencia, l.descricao, l.valor, c.nome AS categoria "
+        f"FROM lancamentos l LEFT JOIN categorias c ON l.id_categoria = c.id "
+        f"WHERE {where_visao_ctx} "
+        f"ORDER BY date(COALESCE(l.data_pagamento, l.data_competencia)) DESC LIMIT 10",
+        params_visao_ctx,
+    ).fetchall()
+    snap["ultimas_transacoes"] = [
+        {
+            "data": (r["data_competencia"] or "")[:10],
+            "descricao": (r["descricao"] or "")[:80],
+            "valor": round(_centavos_to_reais(r["valor"], 0.0), 2),
+            "categoria": (r["categoria"] or "Sem categoria")[:60],
+        }
+        for r in rows_ult
+    ]
+
     scope = (cfg.get("ai_scope") or "aggregates").strip().lower()
     if scope in ("transactions_last_30", "transactions_last_90"):
         dias = 30 if scope == "transactions_last_30" else 90
@@ -205,14 +224,32 @@ def build_ai_snapshot(conn, uid: int, mes: str, cfg: dict, casa_id: Optional[str
 _RE_VALOR = re.compile(r"R?\$?\s*([\d]{1,3}(?:[.,\d]*))", re.IGNORECASE)
 _RE_DIA   = re.compile(r"\b(\d{1,2})\b")
 
+# IA-003: valores por extenso (pt-BR)
+_VALORES_EXTENSO: Dict[str, float] = {
+    "um": 1, "dois": 2, "tres": 3, "três": 3, "quatro": 4, "cinco": 5,
+    "seis": 6, "sete": 7, "oito": 8, "nove": 9, "dez": 10,
+    "vinte": 20, "trinta": 30, "quarenta": 40, "cinquenta": 50,
+    "sessenta": 60, "setenta": 70, "oitenta": 80, "noventa": 90,
+    "cem": 100, "cento": 100, "duzentos": 200, "duzentas": 200,
+    "trezentos": 300, "quatrocentos": 400, "quinhentos": 500,
+    "seiscentos": 600, "setecentos": 700, "oitocentos": 800, "novecentos": 900,
+    "mil": 1000,
+}
+
 def _extrair_valor_reais(texto: str) -> Optional[float]:
-    """Extrai o primeiro valor monetário encontrado no texto."""
+    """Extrai o primeiro valor monetário encontrado no texto.
+    IA-003: suporta valores por extenso (cinquenta, cem, etc.)."""
     for m in _RE_VALOR.finditer(texto):
         raw = m.group(1).replace(".", "").replace(",", ".")
         try:
             return float(raw)
         except Exception:
             pass
+    # Tentar por extenso (ex: "cinquenta reais", "cem conto")
+    t = texto.lower()
+    for palavra, valor in sorted(_VALORES_EXTENSO.items(), key=lambda x: -x[1]):
+        if re.search(r"\b" + palavra + r"\b", t):
+            return float(valor)
     return None
 
 
@@ -220,16 +257,62 @@ def _detectar_intencao(texto: str, snapshot: Dict[str, Any]) -> Optional[Dict[st
     """
     Detecta se o usuário quer executar uma ação no sistema.
     Retorna dict com {acao, params} ou None se for apenas consulta.
-    v35: Suporte a criar conta, cartão, lançamento, meta, orçamento, categoria, recorrente.
+    v42: editar_lancamento, excluir_lancamento (confirmação), criar_recorrente, marcar_pago.
     """
     t = texto.lower().strip()
+
+    # ── CONFIRMAR EXCLUSÃO ────────────────────────────────────────────────────
+    if re.search(r"\bconfirm[ao]\b|\bsim\b|\bpode\s+excluir\b|\bpode\s+apagar\b", t):
+        if snapshot.get("_pendente_exclusao"):
+            return {"acao": "confirmar_exclusao", "params": snapshot["_pendente_exclusao"]}
+
+    # ── EXCLUIR LANÇAMENTO ────────────────────────────────────────────────────
+    if re.search(r"(excluir|apagar|deletar|remover|cancela[r]?)\s.*(lançamento|gasto|despesa|receita)", t):
+        desc_m = re.search(r"(?:excluir|apagar|deletar|remover|cancelar)\s+(?:o\s+|a\s+)?(?:lançamento\s+(?:de\s+)?)?(.{3,60})", texto, re.IGNORECASE)
+        descricao_hint = desc_m.group(1).strip() if desc_m else ""
+        return {"acao": "excluir_lancamento", "params": {"descricao_hint": descricao_hint}}
+
+    # ── EDITAR LANÇAMENTO ────────────────────────────────────────────────────
+    if re.search(r"(editar|alterar|corrigir|mudar|atualizar)\s.*(lançamento|gasto|despesa|valor|descrição)", t):
+        valor = _extrair_valor_reais(texto)
+        desc_m = re.search(r"(?:editar|alterar|corrigir|mudar|atualizar)\s+(?:o\s+|a\s+)?(?:lançamento\s+)?(.{3,60})", texto, re.IGNORECASE)
+        descricao_hint = desc_m.group(1).strip() if desc_m else ""
+        return {"acao": "editar_lancamento", "params": {
+            "descricao_hint": descricao_hint,
+            "novo_valor": valor,
+        }}
+
+    # ── MARCAR COMO PAGO ────────────────────────────────────────────────────
+    if re.search(r"(marcar?\s+(?:como\s+)?pag[oa]|paguei\s+a\s+conta|efetivar|realizei?\s+o\s+pagamento)", t):
+        desc_m = re.search(r"(?:marcar?|paguei|efetivar)\s+(?:como\s+pago\s+)?(?:a\s+)?(.{3,60})", texto, re.IGNORECASE)
+        descricao_hint = desc_m.group(1).strip() if desc_m else ""
+        return {"acao": "marcar_pago", "params": {"descricao_hint": descricao_hint}}
+
+    # ── CRIAR RECORRENTE ─────────────────────────────────────────────────────
+    if re.search(r"(recorrente|todo\s+m[eê]s|mensalmente|todo\s+dia|todo\s+ano|anualmente|toda\s+semana|semanalmente)", t):
+        valor = _extrair_valor_reais(texto)
+        if valor:
+            eh_despesa = bool(re.search(r"(pago|pagar|despesa|gasto|conta|aluguel|mensalidade)", t))
+            sinal = -1 if eh_despesa else 1
+            desc_m = re.search(r"(?:recorrente\s+de\s+|todo\s+m[eê]s\s+)?(?:R?\$?\s*[\d.,]+\s+(?:reais?\s+)?)?(?:de\s+|para\s+)?(.{3,50})", texto, re.IGNORECASE)
+            descricao = desc_m.group(1).strip() if desc_m else texto[:60]
+            dia_m = re.search(r"\b(?:dia\s+)?(\d{1,2})\b", t)
+            dia = int(dia_m.group(1)) if dia_m and 1 <= int(dia_m.group(1)) <= 31 else 1
+            periodicidade = "mensal"
+            if re.search(r"semanal|toda\s+semana", t): periodicidade = "semanal"
+            elif re.search(r"anual|todo\s+ano", t): periodicidade = "anual"
+            return {"acao": "criar_recorrente", "params": {
+                "valor_reais": round(valor * sinal, 2),
+                "descricao": descricao,
+                "dia": dia,
+                "periodicidade": periodicidade,
+            }}
 
     # ── CRIAR CONTA ──────────────────────────────────────────────────────────
     if re.search(r"(criar|adicionar|cadastrar|nova?)\s+conta", t):
         valor = _extrair_valor_reais(texto) or 0.0
         nome_match = re.search(r"conta\s+(?:corrente|poupança|poupanca|investimento|digital)?\s*(?:no?|na|do?|da|em)?\s*([A-Za-zÀ-ú\s]{2,30})", texto, re.IGNORECASE)
         nome = nome_match.group(1).strip() if nome_match else "Nova Conta"
-        # Detectar tipo
         tipo = "corrente"
         if re.search(r"poupan[çc]a", t): tipo = "poupança"
         elif re.search(r"investimento", t): tipo = "investimento"
@@ -253,17 +336,15 @@ def _detectar_intencao(texto: str, snapshot: Dict[str, Any]) -> Optional[Dict[st
         }}
 
     # ── CRIAR LANÇAMENTO ─────────────────────────────────────────────────────
-    if re.search(r"(lançar|registrar|adicionar|anotar|paguei|recebi|gastei)\s", t):
+    if re.search(r"(lançar|registrar|adicionar|anotar|paguei|recebi|gastei|comprei)\s", t):
         valor = _extrair_valor_reais(texto)
         if valor:
             eh_despesa = bool(re.search(r"(paguei|gastei|despesa|comprei|lancei|registre?\s+despesa)", t))
             eh_receita = bool(re.search(r"(recebi|salário|renda|receita|entrou)", t))
             sinal = -1 if (eh_despesa or not eh_receita) else 1
-            # Tentar extrair descrição
-            desc_m = re.search(r"(?:lançar?|registrar?|paguei|recebi|gastei)\s+(?:R?\$?\s*[\d.,]+\s+(?:reais?\s+)?)?(?:de?\s+|no?\s+|na?\s+|para\s+|com\s+)?(.{3,50})", texto, re.IGNORECASE)
+            desc_m = re.search(r"(?:lançar?|registrar?|paguei|recebi|gastei|comprei)\s+(?:R?\$?\s*[\d.,]+\s+(?:reais?\s+)?)?(?:de?\s+|no?\s+|na?\s+|para\s+|com\s+)?(.{3,50})", texto, re.IGNORECASE)
             descricao = desc_m.group(1).strip() if desc_m else texto[:60]
             descricao = re.sub(r"\s+(hoje|ontem|amanhã)\s*$", "", descricao, flags=re.IGNORECASE).strip()
-            # Data
             data = date.today().isoformat()
             if re.search(r"\bontem\b", t):
                 data = (date.today() - timedelta(days=1)).isoformat()
@@ -311,10 +392,216 @@ def executar_acao_ia(intencao: Dict[str, Any], conn, uid: int) -> Dict[str, Any]
     """
     Executa a ação detectada pela IA no banco de dados.
     Retorna {ok: bool, mensagem: str, dados: dict}.
-    v35: criar_conta, criar_cartao, criar_lancamento, criar_meta, criar_orcamento, criar_categoria.
+    v42: editar_lancamento, excluir_lancamento (com confirmação), criar_recorrente, marcar_pago.
     """
     acao = intencao.get("acao")
     params = intencao.get("params", {})
+
+    try:
+        if acao == "excluir_lancamento":
+            hint = (params.get("descricao_hint") or "").strip()
+            rows = conn.execute(
+                "SELECT id, descricao, valor, data_competencia FROM lancamentos "
+                "WHERE usuario_id=? AND descricao LIKE ? ORDER BY data_competencia DESC LIMIT 3",
+                (uid, f"%{hint[:40]}%")
+            ).fetchall()
+            if not rows:
+                return {"ok": False, "mensagem": f"⚠️ Nenhum lançamento encontrado com '{hint}'. Verifique o nome e tente novamente."}
+            r = rows[0]
+            tipo = "📤 Despesa" if r["valor"] < 0 else "📥 Receita"
+            return {
+                "ok": True,
+                "mensagem": (
+                    f"⚠️ <b>Confirmar exclusão?</b><br><br>"
+                    f"{tipo}: <b>{r['descricao']}</b> — {_fmt_brl(abs(r['valor'])/100)}<br>"
+                    f"Data: {r['data_competencia']}<br><br>"
+                    f"👉 Responda <b>confirmar exclusão</b> para deletar permanentemente ou <b>cancelar</b> para desistir."
+                ),
+                "dados": {"_pendente_exclusao": {"id": r["id"], "descricao": r["descricao"]}},
+                "requer_confirmacao": True,
+            }
+
+        elif acao == "confirmar_exclusao":
+            id_lanc = params.get("id")
+            desc = params.get("descricao", "lançamento")
+            if not id_lanc:
+                return {"ok": False, "mensagem": "⚠️ Nenhuma exclusão pendente encontrada."}
+            conn.execute("DELETE FROM lancamentos WHERE id=? AND usuario_id=?", (id_lanc, uid))
+            conn.commit()
+            return {"ok": True, "mensagem": f"✅ Lançamento <b>{desc}</b> excluído com sucesso.", "dados": {}}
+
+        elif acao == "editar_lancamento":
+            hint = (params.get("descricao_hint") or "").strip()
+            novo_valor = params.get("novo_valor")
+            rows = conn.execute(
+                "SELECT id, descricao, valor, data_competencia FROM lancamentos "
+                "WHERE usuario_id=? AND descricao LIKE ? ORDER BY data_competencia DESC LIMIT 1",
+                (uid, f"%{hint[:40]}%")
+            ).fetchall()
+            if not rows:
+                return {"ok": False, "mensagem": f"⚠️ Nenhum lançamento encontrado com '{hint}'."}
+            r = rows[0]
+            if novo_valor is not None:
+                sinal = -1 if r["valor"] < 0 else 1
+                novo_cent = int(round(abs(float(novo_valor)) * 100 * sinal))
+                conn.execute("UPDATE lancamentos SET valor=? WHERE id=? AND usuario_id=?", (novo_cent, r["id"], uid))
+                conn.commit()
+                return {"ok": True, "mensagem": (
+                    f"✅ Lançamento <b>{r['descricao']}</b> atualizado!<br>"
+                    f"Valor: {_fmt_brl(abs(r['valor'])/100)} → <b>{_fmt_brl(abs(novo_valor))}</b>"
+                ), "dados": {}}
+            return {"ok": False, "mensagem": "⚠️ Informe o novo valor. Ex: 'alterar almoço para R$45'"}
+
+        elif acao == "marcar_pago":
+            hint = (params.get("descricao_hint") or "").strip()
+            rows = conn.execute(
+                "SELECT id, descricao, valor FROM lancamentos "
+                "WHERE usuario_id=? AND COALESCE(realizado,'SIM')='NAO' AND descricao LIKE ? "
+                "ORDER BY vencimento ASC LIMIT 1",
+                (uid, f"%{hint[:40]}%")
+            ).fetchall()
+            if not rows:
+                rows = conn.execute(
+                    "SELECT id, descricao, valor FROM lancamentos "
+                    "WHERE usuario_id=? AND COALESCE(realizado,'SIM')='NAO' ORDER BY vencimento ASC LIMIT 1",
+                    (uid,)
+                ).fetchall()
+            if not rows:
+                return {"ok": False, "mensagem": "⚠️ Nenhum lançamento pendente encontrado."}
+            r = rows[0]
+            conn.execute(
+                "UPDATE lancamentos SET realizado='SIM', data_pagamento=? WHERE id=? AND usuario_id=?",
+                (date.today().isoformat(), r["id"], uid)
+            )
+            conn.commit()
+            return {"ok": True, "mensagem": (
+                f"✅ <b>{r['descricao']}</b> marcado como pago!<br>"
+                f"Valor: {_fmt_brl(abs(r['valor'])/100)}"
+            ), "dados": {}}
+
+        elif acao == "criar_recorrente":
+            valor_reais = float(params.get("valor_reais") or 0)
+            valor_cent = int(round(valor_reais * 100))
+            descricao = (params.get("descricao") or "Lançamento Recorrente")[:200].strip()
+            dia = max(1, min(int(params.get("dia") or 1), 31))
+            periodicidade = params.get("periodicidade") or "mensal"
+            # Inserir na tabela de recorrentes (ou em lancamentos com flag)
+            conn.execute(
+                "INSERT INTO lancamentos (valor, descricao, data_competencia, meio_pagamento, usuario_id, realizado, recorrente, periodicidade) "
+                "VALUES (?,?,?,?,?,?,?,?)",
+                (valor_cent, descricao, date.today().replace(day=min(dia, 28)).isoformat(), "dinheiro", uid, "NAO", 1, periodicidade)
+            )
+            conn.commit()
+            tipo = "📥 Receita" if valor_cent > 0 else "📤 Despesa"
+            return {"ok": True, "mensagem": (
+                f"✅ Lançamento recorrente criado!<br>"
+                f"{tipo}: <b>{_fmt_brl(abs(valor_reais))}</b> — {descricao}<br>"
+                f"Periodicidade: {periodicidade} · Dia: {dia}"
+            ), "dados": {}}
+
+        elif acao == "criar_conta":
+            nome = (params.get("nome") or "Nova Conta")[:60].strip()
+            saldo_cent = int(round(float(params.get("saldo_inicial") or 0) * 100))
+            conn.execute(
+                "INSERT INTO contas (nome, saldo_inicial, saldo_atual, usuario_id) VALUES (?,?,?,?)",
+                (nome, saldo_cent, saldo_cent, uid)
+            )
+            conn.commit()
+            return {"ok": True, "mensagem": f"✅ Conta <b>{nome}</b> criada com saldo inicial de {_fmt_brl(saldo_cent/100)}.", "dados": {"nome": nome}}
+
+        elif acao == "criar_cartao":
+            nome = (params.get("nome") or "Novo Cartão")[:60].strip()
+            limite_cent = int(round(float(params.get("limite") or 0) * 100))
+            dia_fech = max(1, min(int(params.get("dia_fechamento") or 5), 31))
+            dia_venc  = max(1, min(int(params.get("dia_vencimento") or 12), 31))
+            id_conta = params.get("id_conta")
+            if not id_conta:
+                c = conn.execute("SELECT id FROM contas WHERE usuario_id=? LIMIT 1", (uid,)).fetchone()
+                if not c:
+                    return {"ok": False, "mensagem": "⚠️ Você precisa criar uma conta bancária antes de adicionar um cartão."}
+                id_conta = c["id"]
+            conn.execute(
+                "INSERT INTO cartoes (nome, limite, dia_fechamento, dia_vencimento, id_conta, usuario_id) VALUES (?,?,?,?,?,?)",
+                (nome, limite_cent, dia_fech, dia_venc, id_conta, uid)
+            )
+            conn.commit()
+            return {"ok": True, "mensagem": (
+                f"✅ Cartão <b>{nome}</b> criado!<br>"
+                f"Limite: {_fmt_brl(limite_cent/100)} | Fechamento: dia {dia_fech} | Vencimento: dia {dia_venc}"
+            ), "dados": {"nome": nome}}
+
+        elif acao == "criar_lancamento":
+            valor_reais = float(params.get("valor_reais") or 0)
+            valor_cent = int(round(valor_reais * 100))
+            descricao = (params.get("descricao") or "Lançamento via IA")[:200].strip()
+            data_comp = params.get("data") or date.today().isoformat()
+            realizado = "SIM"
+            conn.execute(
+                "INSERT INTO lancamentos (valor, descricao, data_competencia, meio_pagamento, usuario_id, realizado) VALUES (?,?,?,?,?,?)",
+                (valor_cent, descricao, data_comp, "dinheiro", uid, realizado)
+            )
+            conn.commit()
+            tipo = "📥 Receita" if valor_cent > 0 else "📤 Despesa"
+            return {"ok": True, "mensagem": (
+                f"✅ Lançamento registrado!<br>"
+                f"{tipo}: <b>{_fmt_brl(abs(valor_reais))}</b><br>"
+                f"Descrição: {descricao}<br>Data: {data_comp}"
+            ), "dados": {"valor": valor_reais, "descricao": descricao}}
+
+        elif acao == "criar_meta":
+            nome = (params.get("nome") or "Nova Meta")[:100].strip()
+            valor_cent = int(round(float(params.get("valor_alvo") or 0) * 100))
+            prazo = params.get("data_prazo")
+            conn.execute(
+                "INSERT INTO metas (usuario_id, nome, valor_alvo, valor_atual, data_prazo, ativa) VALUES (?,?,?,0,?,1)",
+                (uid, nome, valor_cent, prazo)
+            )
+            conn.commit()
+            return {"ok": True, "mensagem": (
+                f"✅ Meta <b>{nome}</b> criada!<br>"
+                f"Valor alvo: {_fmt_brl(valor_cent/100)}"
+                + (f"<br>Prazo: {prazo}" if prazo else "")
+            ), "dados": {"nome": nome}}
+
+        elif acao == "criar_orcamento":
+            valor_cent = int(round(float(params.get("valor") or 0) * 100))
+            id_cat = params.get("id_categoria")
+            cat_nome = params.get("cat_nome") or "Geral"
+            ano_mes = params.get("ano_mes") or datetime.now().strftime("%Y-%m")
+            if not id_cat:
+                return {"ok": False, "mensagem": f"⚠️ Categoria '<b>{cat_nome}</b>' não encontrada. Verifique o nome ou crie a categoria primeiro."}
+            conn.execute(
+                "INSERT INTO orcamentos (usuario_id, ano_mes, id_categoria, valor) VALUES (?,?,?,?) "
+                "ON CONFLICT(usuario_id, ano_mes, id_categoria, id_subcategoria) DO UPDATE SET valor=excluded.valor",
+                (uid, ano_mes, id_cat, valor_cent)
+            )
+            conn.commit()
+            return {"ok": True, "mensagem": f"✅ Orçamento de <b>{_fmt_brl(valor_cent/100)}</b> definido para <b>{cat_nome}</b> em {ano_mes}.", "dados": {}}
+
+        elif acao == "criar_categoria":
+            nome = (params.get("nome") or "Nova Categoria")[:80].strip()
+            tipo = params.get("tipo") or "Despesa"
+            if tipo not in ("Receita", "Despesa"):
+                tipo = "Despesa"
+            existente = conn.execute(
+                "SELECT id FROM categorias WHERE LOWER(nome)=? AND usuario_id=?",
+                (nome.lower(), uid)
+            ).fetchone()
+            if existente:
+                return {"ok": False, "mensagem": f"⚠️ Categoria <b>{nome}</b> já existe."}
+            conn.execute(
+                "INSERT INTO categorias (nome, tipo, usuario_id, ativo) VALUES (?,?,?,1)",
+                (nome, tipo, uid)
+            )
+            conn.commit()
+            return {"ok": True, "mensagem": f"✅ Categoria <b>{nome}</b> ({tipo}) criada com sucesso!", "dados": {}}
+
+    except Exception as e:
+        import logging
+        logging.getLogger(__name__).error("[IA Ação] %s: %s", acao, e)
+        return {"ok": False, "mensagem": f"❌ Erro ao executar ação '{acao}': {e}"}
+
+    return {"ok": False, "mensagem": "Ação não reconhecida."}
 
     try:
         if acao == "criar_conta":
@@ -422,22 +709,140 @@ def executar_acao_ia(intencao: Dict[str, Any], conn, uid: int) -> Dict[str, Any]
     return {"ok": False, "mensagem": "Ação não reconhecida."}
 
 
+def _detectar_intencao_llm(pergunta: str, snapshot: Dict[str, Any], provider: str,
+                            api_key: str, model: str) -> Optional[Dict[str, Any]]:
+    """
+    IA-002: usa o próprio LLM para classificar intenção via JSON mode.
+    Mais robusto que regex para variações do português.
+    Retorna dict {acao, params} ou None.
+    """
+    if requests is None:
+        return None
+    import logging as _log
+    _intent_prompt = (
+        "Analise a mensagem do usuário e retorne APENAS um objeto JSON válido, sem markdown.\n"
+        "Se for uma AÇÃO, retorne: {\"acao\": \"<tipo>\", \"params\": {...}}\n"
+        "Se for uma CONSULTA/PERGUNTA, retorne: {\"acao\": null}\n\n"
+        "Tipos de ação:\n"
+        "- criar_lancamento: {\"valor_reais\": float (negativo=despesa), \"descricao\": str, \"data\": \"YYYY-MM-DD\"}\n"
+        "- criar_recorrente: {\"valor_reais\": float, \"descricao\": str, \"dia\": int, \"periodicidade\": \"mensal|semanal|anual\"}\n"
+        "- criar_meta: {\"nome\": str, \"valor_alvo\": float, \"data_prazo\": str|null}\n"
+        "- criar_orcamento: {\"valor\": float, \"cat_nome\": str, \"ano_mes\": \"YYYY-MM\"}\n"
+        "- criar_conta: {\"nome\": str, \"tipo\": str, \"saldo_inicial\": float}\n"
+        "- criar_cartao: {\"nome\": str, \"limite\": float, \"dia_fechamento\": int, \"dia_vencimento\": int}\n"
+        "- criar_categoria: {\"nome\": str, \"tipo\": \"Despesa|Receita\"}\n"
+        "- marcar_pago: {\"descricao_hint\": str}\n"
+        "- excluir_lancamento: {\"descricao_hint\": str}\n"
+        "- editar_lancamento: {\"descricao_hint\": str, \"novo_valor\": float|null}\n\n"
+        f"Hoje: {date.today().isoformat()}\n"
+        "Responda SOMENTE com o JSON, sem nenhum texto adicional."
+    )
+    user_msg = f"Mensagem: {pergunta}"
+    try:
+        if provider == "openai":
+            url = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1/chat/completions")
+            r = requests.post(url, headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+                json={"model": model or "gpt-4o-mini", "messages": [
+                    {"role": "system", "content": _intent_prompt},
+                    {"role": "user", "content": user_msg}
+                ], "temperature": 0, "max_tokens": 200, "response_format": {"type": "json_object"}},
+                timeout=10)
+            if r.status_code == 200:
+                raw = (r.json().get("choices") or [{}])[0].get("message", {}).get("content", "")
+                data = json.loads(raw or "{}")
+                return data if data.get("acao") else None
+        elif provider == "anthropic":
+            url = "https://api.anthropic.com/v1/messages"
+            r = requests.post(url, headers={"x-api-key": api_key, "anthropic-version": "2023-06-01",
+                "content-type": "application/json"},
+                json={"model": model or "claude-haiku-4-5-20251001", "max_tokens": 200,
+                    "system": _intent_prompt, "messages": [{"role": "user", "content": user_msg}]},
+                timeout=10)
+            if r.status_code == 200:
+                raw = (r.json().get("content") or [{}])[0].get("text", "")
+                data = json.loads(raw or "{}")
+                return data if data.get("acao") else None
+        elif provider == "gemini":
+            m = model or os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={api_key}"
+            r = requests.post(url, json={"contents": [{"parts": [{"text": f"{_intent_prompt}\n\n{user_msg}"}]}],
+                "generationConfig": {"temperature": 0, "maxOutputTokens": 200}}, timeout=10)
+            if r.status_code == 200:
+                cand = (r.json().get("candidates") or [{}])[0]
+                raw = " ".join(p.get("text", "") for p in ((cand.get("content") or {}).get("parts") or []))
+                raw = raw.strip().lstrip("```json").lstrip("```").rstrip("```").strip()
+                data = json.loads(raw or "{}")
+                return data if data.get("acao") else None
+    except Exception as e:
+        _log.getLogger(__name__).debug("[IA-002] intent LLM falhou: %s", e)
+    return None
+
+
+def _log_interacao_ia(conn, uid: int, pergunta: str, resposta: str,
+                       acao_executada: bool, provider: str, ms: int) -> None:
+    """IA-007: registra interação com a IA para auditoria e melhoria contínua."""
+    try:
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS ai_logs ("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+            "usuario_id INTEGER NOT NULL, "
+            "pergunta TEXT, resposta TEXT, "
+            "acao_executada INTEGER DEFAULT 0, "
+            "provider TEXT, ms_resposta INTEGER, "
+            "criado_em TEXT NOT NULL DEFAULT (datetime('now')))"
+        )
+        conn.execute(
+            "INSERT INTO ai_logs (usuario_id, pergunta, resposta, acao_executada, provider, ms_resposta) "
+            "VALUES (?,?,?,?,?,?)",
+            (uid, pergunta[:500], resposta[:1000], int(acao_executada), provider, ms)
+        )
+        conn.commit()
+    except Exception:
+        pass  # Log nunca deve quebrar o fluxo principal
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Resposta principal do Assistente (com suporte a ações)
 # ─────────────────────────────────────────────────────────────────────────────
 
 def gerar_resposta_assistente(pergunta: str, snapshot: Dict[str, Any], cfg: dict,
-                               conn=None, uid: int = 0) -> Dict[str, Any]:
+                               conn=None, uid: int = 0,
+                               historico: Optional[List[Dict]] = None) -> Dict[str, Any]:
     """
     Decide se usa provedor externo ou resposta local.
-    v35: suporte a ações (conn + uid obrigatórios para execução de ações).
+    v42: historico multi-turn (IA-001), LLM intent (IA-002), logging (IA-007).
     Retorna dict {resposta: str, acao_executada: bool, resultado_acao: dict|None}.
     """
-    # 1. Detectar intenção de ação
+    import time as _time
+    _t0 = _time.monotonic()
+    historico = historico or []
+
+    habil = bool(int(cfg.get("ai_habilitada", 0)) == 1)
+    provider = (cfg.get("ai_provider") or "off").strip().lower()
+    model = (cfg.get("ai_model") or "").strip()
+    key = ""
+    if provider == "openai":   key = os.getenv("OPENAI_API_KEY", "").strip()
+    elif provider == "gemini":  key = os.getenv("GEMINI_API_KEY", "").strip()
+    elif provider == "anthropic": key = os.getenv("ANTHROPIC_API_KEY", "").strip()
+
+    # 1. Detectar intenção de ação — IA-002: usa LLM quando disponível
     if conn is not None and uid:
-        intencao = _detectar_intencao(pergunta, snapshot)
+        intencao = None
+        if habil and provider not in ("off", "local") and key:
+            intencao = _detectar_intencao_llm(pergunta, snapshot, provider, key, model)
+        if intencao is None:
+            intencao = _detectar_intencao(pergunta, snapshot)
+
         if intencao:
             resultado = executar_acao_ia(intencao, conn, uid)
+            # Se a ação gera estado pendente (ex: exclusão aguardando confirmação),
+            # propagar os dados ao snapshot para a próxima chamada
+            if resultado.get("dados"):
+                for k_snap, v_snap in resultado["dados"].items():
+                    snapshot[k_snap] = v_snap
+            ms = int((_time.monotonic() - _t0) * 1000)
+            if conn:
+                _log_interacao_ia(conn, uid, pergunta, resultado["mensagem"], resultado["ok"], f"acao:{intencao.get('acao')}", ms)
             return {
                 "resposta": resultado["mensagem"],
                 "acao_executada": resultado["ok"],
@@ -445,33 +850,31 @@ def gerar_resposta_assistente(pergunta: str, snapshot: Dict[str, Any], cfg: dict
             }
 
     # 2. Resposta informativa (LLM ou local)
-    habil = bool(int(cfg.get("ai_habilitada", 0)) == 1)
-    provider = (cfg.get("ai_provider") or "off").strip().lower()
-    model = (cfg.get("ai_model") or "").strip()
     if not habil or provider == "off":
         resposta = _resposta_local(pergunta, snapshot)
     elif provider == "local":
         resposta = _resposta_local(pergunta, snapshot)
     elif provider == "openai":
-        key = os.getenv("OPENAI_API_KEY", "").strip()
         if not key:
             resposta = "⚠️ O Assistente está ligado, mas falta a variável de ambiente OPENAI_API_KEY no servidor."
         else:
-            resposta = _resposta_openai(pergunta, snapshot, key, model=model)
+            resposta = _resposta_openai(pergunta, snapshot, key, model=model, historico=historico)
     elif provider == "gemini":
-        key = os.getenv("GEMINI_API_KEY", "").strip()
         if not key:
             resposta = "⚠️ O Assistente está ligado, mas falta a variável de ambiente GEMINI_API_KEY no servidor."
         else:
             resposta = _resposta_gemini(pergunta, snapshot, key, model=model)
     elif provider == "anthropic":
-        key = os.getenv("ANTHROPIC_API_KEY", "").strip()
         if not key:
             resposta = "⚠️ O Assistente está ligado, mas falta a variável de ambiente ANTHROPIC_API_KEY no servidor."
         else:
-            resposta = _resposta_claude(pergunta, snapshot, key, model=model)
+            resposta = _resposta_claude(pergunta, snapshot, key, model=model, historico=historico)
     else:
         resposta = _resposta_local(pergunta, snapshot)
+
+    ms = int((_time.monotonic() - _t0) * 1000)
+    if conn and uid:
+        _log_interacao_ia(conn, uid, pergunta, resposta, False, provider, ms)
 
     return {"resposta": resposta, "acao_executada": False, "resultado_acao": None}
 
@@ -481,23 +884,82 @@ def gerar_resposta_assistente(pergunta: str, snapshot: Dict[str, Any], cfg: dict
 # ─────────────────────────────────────────────────────────────────────────────
 
 def _resposta_local(pergunta: str, snapshot: Dict[str, Any]) -> str:
+    """IA-005: resposta local com roteamento por tópico."""
     p = (pergunta or "").lower()
     k = snapshot.get("kpis", {}) or {}
     saude = snapshot.get("saude_financeira", {}) or {}
+    out_partes: List[str] = []
 
-    linhas = []
-    linhas.append("Aqui vai um resumo do seu mês (baseado nos dados do sistema):")
-    linhas.append(f"• Receitas: {_fmt_brl(k.get('receitas_mes', 0))}")
-    linhas.append(f"• Despesas: {_fmt_brl(k.get('despesas_mes', 0))}")
-    linhas.append(f"• Saldo: {_fmt_brl(k.get('saldo_mes', 0))} (poupança: {k.get('taxa_poupanca_pct', 0)}%)")
-    linhas.append(f"• Disponível (contas): {_fmt_brl(k.get('disponivel', 0))} | Investido: {_fmt_brl(k.get('investido', 0))}")
-    linhas.append(f"• Reserva: {_fmt_brl(k.get('reserva_atual', 0))} de {_fmt_brl(k.get('reserva_alvo', 0))} (gap: {_fmt_brl(k.get('reserva_gap', 0))})")
-    if k.get("orcamento_total_despesas", 0) > 0:
-        linhas.append(f"• Orçamento (despesas): {k.get('orcamento_pct', 0)}% usado — restante {_fmt_brl(k.get('orcamento_restante', 0))}")
+    # ── Roteamento por tópico (IA-005) ────────────────────────────────────
+    if re.search(r"\bmeta[s]?\b|\bobjetivo[s]?\b|\bpoupan[cç]a\b", p):
+        # Tópico: metas
+        out_partes.append("<b>🎯 Suas metas</b>")
+        reserva_pct = (k.get("reserva_atual", 0) / k.get("reserva_alvo", 1) * 100) if k.get("reserva_alvo", 0) > 0 else 0
+        out_partes.append(f"• Reserva de emergência: {_fmt_brl(k.get('reserva_atual', 0))} de {_fmt_brl(k.get('reserva_alvo', 0))} ({reserva_pct:.0f}%)")
+        taxa = k.get("taxa_poupanca_pct", 0)
+        out_partes.append(f"• Taxa de poupança no mês: <b>{taxa}%</b>")
+        if k.get("reserva_gap", 0) > 0:
+            out_partes.append(f"• Faltam {_fmt_brl(k.get('reserva_gap', 0))} para completar a reserva.")
+        if saude:
+            out_partes.append(f"• Saúde financeira: {saude.get('nivel', '—')} ({saude.get('score', '—')}/100)")
+        out_partes.append("<small class='text-muted'>Para metas específicas, acesse <b>Metas</b> no menu.</small>")
 
-    if saude:
-        linhas.append(f"• Saúde financeira: {saude.get('nivel', '—')} ({saude.get('score', '—')}/100)")
+    elif re.search(r"\breserva\b|\bemerg[eê]ncia\b|\bcushion\b", p):
+        # Tópico: reserva de emergência
+        reserva_pct = (k.get("reserva_atual", 0) / k.get("reserva_alvo", 1) * 100) if k.get("reserva_alvo", 0) > 0 else 0
+        out_partes.append("<b>🛡️ Reserva de Emergência</b>")
+        out_partes.append(f"• Atual: <b>{_fmt_brl(k.get('reserva_atual', 0))}</b>")
+        out_partes.append(f"• Alvo ({k.get('reserva_meses', 6)} meses de despesas): {_fmt_brl(k.get('reserva_alvo', 0))}")
+        out_partes.append(f"• Progresso: <b>{reserva_pct:.0f}%</b>")
+        if k.get("reserva_gap", 0) > 0:
+            out_partes.append(f"• Gap: {_fmt_brl(k.get('reserva_gap', 0))} — tente automatizar aportes mensais.")
+        else:
+            out_partes.append("• ✅ Reserva completa!")
 
+    elif re.search(r"\bor[çc]amento\b|\bestourou\b|\blimite\b|\btermômetro\b", p):
+        # Tópico: orçamento
+        out_partes.append("<b>📊 Status do Orçamento</b>")
+        out_partes.append(f"• Despesas realizadas: {_fmt_brl(k.get('orcamento_realizado_despesas', 0))} de {_fmt_brl(k.get('orcamento_total_despesas', 0))}")
+        out_partes.append(f"• Uso: <b>{k.get('orcamento_pct', 0)}%</b> · Restante: {_fmt_brl(k.get('orcamento_restante', 0))}")
+        br = snapshot.get("burn_rate", {}) or {}
+        if br.get("top_categorias_pct"):
+            out_partes.append("<br><b>Top categorias</b>")
+            for c in br["top_categorias_pct"][:5]:
+                status_emoji = "🔴" if c.get("status") == "critical" else "🟠" if c.get("status") == "warning" else "🟢"
+                out_partes.append(f"  {status_emoji} {c.get('nome')}: {c.get('pct', 0):.0f}%")
+
+    elif re.search(r"\bsaldo\b|\bdispon[ií]vel\b|\bconta[s]?\b|\bdinheiro\b", p):
+        # Tópico: saldo e contas
+        out_partes.append("<b>💰 Saldo e Disponível</b>")
+        out_partes.append(f"• Disponível em contas: <b>{_fmt_brl(k.get('disponivel', 0))}</b>")
+        out_partes.append(f"• Investido: {_fmt_brl(k.get('investido', 0))}")
+        out_partes.append(f"• Saldo do mês: {_fmt_brl(k.get('saldo_mes', 0))} (poupança: {k.get('taxa_poupanca_pct', 0)}%)")
+
+    elif re.search(r"\búltim[ao][s]?\s*(gasto|transa|lançamento|despesa|receita)\b|\brecente[s]?\b", p):
+        # Tópico: transações recentes
+        txs = snapshot.get("ultimas_transacoes") or snapshot.get("transacoes_recentes") or []
+        if txs:
+            out_partes.append("<b>📋 Últimas transações</b>")
+            for tx in txs[:7]:
+                emoji = "📤" if tx.get("valor", 0) < 0 else "📥"
+                out_partes.append(f"  {emoji} {tx.get('data','')[:10]} · {tx.get('descricao','')[:30]} · <b>{_fmt_brl(abs(tx.get('valor', 0)))}</b>")
+        else:
+            out_partes.append("Nenhuma transação recente encontrada no contexto atual.")
+
+    # ── Bloco geral (sempre aparece ou quando nenhum tópico foi detectado) ─
+    if not out_partes:
+        out_partes.append("Aqui vai um resumo do seu mês:")
+        out_partes.append(f"• Receitas: {_fmt_brl(k.get('receitas_mes', 0))}")
+        out_partes.append(f"• Despesas: {_fmt_brl(k.get('despesas_mes', 0))}")
+        out_partes.append(f"• Saldo: {_fmt_brl(k.get('saldo_mes', 0))} (poupança: {k.get('taxa_poupanca_pct', 0)}%)")
+        out_partes.append(f"• Disponível (contas): {_fmt_brl(k.get('disponivel', 0))} | Investido: {_fmt_brl(k.get('investido', 0))}")
+        out_partes.append(f"• Reserva: {_fmt_brl(k.get('reserva_atual', 0))} de {_fmt_brl(k.get('reserva_alvo', 0))} (gap: {_fmt_brl(k.get('reserva_gap', 0))})")
+        if k.get("orcamento_total_despesas", 0) > 0:
+            out_partes.append(f"• Orçamento (despesas): {k.get('orcamento_pct', 0)}% usado — restante {_fmt_brl(k.get('orcamento_restante', 0))}")
+        if saude:
+            out_partes.append(f"• Saúde financeira: {saude.get('nivel', '—')} ({saude.get('score', '—')}/100)")
+
+    # ── Dicas contextuais ────────────────────────────────────────────────────
     dicas = []
     if k.get("saldo_mes", 0) < 0:
         dicas.append("Você está no negativo no mês — priorize cortar gastos variáveis e revisar assinaturas.")
@@ -507,17 +969,15 @@ def _resposta_local(pergunta: str, snapshot: Dict[str, Any]) -> str:
         dicas.append("Orçamento quase estourando — revise categorias com maior % no termômetro de gasto.")
     if not dicas and saude.get("score", 0) >= 70:
         dicas.append("Seu mês parece equilibrado — mantenha a disciplina e revise metas trimestralmente.")
-
     if "cabe" in p or "posso comprar" in p or "consigo comprar" in p:
         dicas.insert(0, 'Para uma resposta objetiva de compra, use o simulador "Cabe no bolso?" (ele considera orçamento, recorrentes e reserva).')
 
-    # Dica sobre ações disponíveis
-    dicas.append("💡 <b>Dica:</b> Você também pode me pedir para criar contas, cartões, lançamentos, metas e orçamentos diretamente por aqui!")
+    dicas.append("💡 <b>Dica:</b> Você pode me pedir para criar contas, cartões, lançamentos, metas, orçamentos, lançamentos recorrentes e até <b>editar ou excluir</b> registros!")
 
-    out = "<br>".join(linhas)
+    out = "<br>".join(out_partes)
     if dicas:
         out += "<hr class='my-2' style='border-color:var(--ab-border);'>"
-        out += "<b>Sugestões rápidas</b><br>" + "<br>".join("• " + d for d in dicas[:5])
+        out += "<b>Sugestões rápidas</b><br>" + "<br>".join("• " + d for d in dicas[:4])
 
     return out
 
@@ -543,27 +1003,31 @@ _SYSTEM_PROMPT_BASE = (
 )
 
 
-def _resposta_openai(pergunta: str, snapshot: Dict[str, Any], api_key: str, model: str = "") -> str:
-    """Chama a API OpenAI. BUG-A02 FIX v34: retry 1x após 429."""
+def _resposta_openai(pergunta: str, snapshot: Dict[str, Any], api_key: str,
+                     model: str = "", historico: Optional[List[Dict]] = None) -> str:
+    """Chama a API OpenAI. IA-001: suporte a historico multi-turn. Retry 1x após 429."""
     import time
     if requests is None:
         return "⚠️ Biblioteca 'requests' não está disponível no ambiente."
     m = model or os.getenv("OPENAI_MODEL", "gpt-4o-mini")
     url = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1/chat/completions")
-    payload = {
-        "model": m,
-        "messages": [
-            {"role": "system", "content": _SYSTEM_PROMPT_BASE},
-            {"role": "user", "content": "SNAPSHOT_JSON:\n" + json.dumps(snapshot, ensure_ascii=False)},
-            {"role": "user", "content": "PERGUNTA:\n" + pergunta},
-        ],
-        "temperature": 0.2,
-        "max_tokens": 500,
-    }
+
+    # IA-001: construir histórico de mensagens
+    messages: List[Dict] = [
+        {"role": "system", "content": _SYSTEM_PROMPT_BASE},
+        {"role": "user", "content": "SNAPSHOT_JSON:\n" + json.dumps(snapshot, ensure_ascii=False)},
+    ]
+    for h in (historico or [])[-10:]:
+        role = h.get("role", "user")
+        if role in ("user", "assistant"):
+            messages.append({"role": role, "content": str(h.get("content", ""))[:800]})
+    messages.append({"role": "user", "content": "PERGUNTA:\n" + pergunta})
+
+    payload = {"model": m, "messages": messages, "temperature": 0.2, "max_tokens": 600}
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
 
     def _fazer_chamada():
-        return requests.post(url, headers=headers, json=payload, timeout=20)
+        return requests.post(url, headers=headers, json=payload, timeout=25)
 
     try:
         r = _fazer_chamada()
@@ -580,6 +1044,43 @@ def _resposta_openai(pergunta: str, snapshot: Dict[str, Any], api_key: str, mode
         return (data.get("choices") or [{}])[0].get("message", {}).get("content", "").strip() or _resposta_local(pergunta, snapshot)
     except Exception:
         return _resposta_local(pergunta, snapshot)
+
+
+def gerar_stream_openai(pergunta: str, snapshot: Dict[str, Any], api_key: str,
+                        model: str = "", historico: Optional[List[Dict]] = None):
+    """IA-006: stream SSE para OpenAI. Yields chunks de texto."""
+    if requests is None:
+        yield _resposta_local(pergunta, snapshot)
+        return
+    m = model or os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+    url = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1/chat/completions")
+    messages = [
+        {"role": "system", "content": _SYSTEM_PROMPT_BASE},
+        {"role": "user", "content": "SNAPSHOT_JSON:\n" + json.dumps(snapshot, ensure_ascii=False)},
+    ]
+    for h in (historico or [])[-10:]:
+        if h.get("role") in ("user", "assistant"):
+            messages.append({"role": h["role"], "content": str(h.get("content", ""))[:800]})
+    messages.append({"role": "user", "content": pergunta})
+    try:
+        resp = requests.post(url,
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            json={"model": m, "messages": messages, "temperature": 0.2, "max_tokens": 600, "stream": True},
+            stream=True, timeout=30)
+        for line in resp.iter_lines():
+            if line and line.startswith(b"data: "):
+                data_str = line[6:]
+                if data_str == b"[DONE]":
+                    break
+                try:
+                    chunk = json.loads(data_str)
+                    delta = (chunk.get("choices") or [{}])[0].get("delta", {}).get("content", "")
+                    if delta:
+                        yield delta
+                except Exception:
+                    pass
+    except Exception:
+        yield _resposta_local(pergunta, snapshot)
 
 
 def _resposta_gemini(pergunta: str, snapshot: Dict[str, Any], api_key: str, model: str = "") -> str:
@@ -701,21 +1202,25 @@ def _fmt_brl(v: Any) -> str:
     return f"R$ {s}"
 
 
-def _resposta_claude(pergunta: str, snapshot: Dict[str, Any], api_key: str, model: str = "") -> str:
-    """Chama a API da Anthropic (Claude). BUG-A03 FIX v34: modelo padrão correto. FIX MODEL-001 v37: atualizado para claude-haiku-4-5."""
-    # FIX CODE-005: usa o 'requests' já importado no topo do módulo (era importado novamente aqui)
+def _resposta_claude(pergunta: str, snapshot: Dict[str, Any], api_key: str,
+                     model: str = "", historico: Optional[List[Dict]] = None) -> str:
+    """Chama a API Anthropic (Claude). IA-001: suporte a historico multi-turn."""
     m = model or os.getenv("CLAUDE_MODEL", "claude-haiku-4-5-20251001")
     url = "https://api.anthropic.com/v1/messages"
-    user_content = (
-        f"SNAPSHOT_JSON:\n{json.dumps(snapshot, ensure_ascii=False)}\n\n"
-        f"PERGUNTA: {pergunta}"
-    )
+
+    # IA-001: construir mensagens com histórico
+    msgs: List[Dict] = [{"role": "user", "content": "SNAPSHOT_JSON:\n" + json.dumps(snapshot, ensure_ascii=False)}]
+    msgs.append({"role": "assistant", "content": "Entendido. Analisei os dados financeiros. Pode fazer sua pergunta."})
+    for h in (historico or [])[-10:]:
+        if h.get("role") in ("user", "assistant"):
+            msgs.append({"role": h["role"], "content": str(h.get("content", ""))[:800]})
+    msgs.append({"role": "user", "content": pergunta})
+
     try:
         r = requests.post(url, json={
-            "model": m,
-            "max_tokens": 1024,
+            "model": m, "max_tokens": 1024,
             "system": _SYSTEM_PROMPT_BASE,
-            "messages": [{"role": "user", "content": user_content}],
+            "messages": msgs,
         }, headers={
             "x-api-key": api_key,
             "anthropic-version": "2023-06-01",
@@ -727,3 +1232,37 @@ def _resposta_claude(pergunta: str, snapshot: Dict[str, Any], api_key: str, mode
         return (data.get("content") or [{}])[0].get("text", "").strip() or _resposta_local(pergunta, snapshot)
     except Exception:
         return _resposta_local(pergunta, snapshot)
+
+
+def gerar_stream_claude(pergunta: str, snapshot: Dict[str, Any], api_key: str,
+                        model: str = "", historico: Optional[List[Dict]] = None):
+    """IA-006: stream SSE para Claude. Yields chunks de texto."""
+    m = model or os.getenv("CLAUDE_MODEL", "claude-haiku-4-5-20251001")
+    url = "https://api.anthropic.com/v1/messages"
+    msgs = [{"role": "user", "content": "SNAPSHOT_JSON:\n" + json.dumps(snapshot, ensure_ascii=False)}]
+    msgs.append({"role": "assistant", "content": "Entendido. Pode perguntar."})
+    for h in (historico or [])[-10:]:
+        if h.get("role") in ("user", "assistant"):
+            msgs.append({"role": h["role"], "content": str(h.get("content", ""))[:800]})
+    msgs.append({"role": "user", "content": pergunta})
+    try:
+        resp = requests.post(url,
+            headers={"x-api-key": api_key, "anthropic-version": "2023-06-01",
+                     "content-type": "application/json"},
+            json={"model": m, "max_tokens": 1024, "system": _SYSTEM_PROMPT_BASE,
+                  "messages": msgs, "stream": True},
+            stream=True, timeout=35)
+        for line in resp.iter_lines():
+            if not line:
+                continue
+            if line.startswith(b"data: "):
+                try:
+                    ev = json.loads(line[6:])
+                    if ev.get("type") == "content_block_delta":
+                        delta = ev.get("delta", {}).get("text", "")
+                        if delta:
+                            yield delta
+                except Exception:
+                    pass
+    except Exception:
+        yield _resposta_local(pergunta, snapshot)
