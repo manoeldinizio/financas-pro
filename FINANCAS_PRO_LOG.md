@@ -199,6 +199,21 @@ orcamento, regras, conta_cartao, importar_mapear, recorrentes, metas, lancamento
 
 ---
 
+## v42.1 — Hotfix CSP + Chart.js (06/03/2026)
+
+### SEC-008 — `connect-src` bloqueando source maps do Bootstrap
+**Arquivo:** `app.py`
+- `connect-src` da CSP só permitia `'self'`, bloqueando a busca do `bootstrap.min.css.map` pelo navegador
+- Adicionado `https://cdn.jsdelivr.net` ao `connect-src`
+
+### FIX-001 — `Chart is not defined` no dashboard e relatório mensal
+**Arquivo:** `templates/base.html`
+- Chart.js carregado com `defer`, o que adiava sua execução para depois do parsing do HTML
+- Scripts inline nos `{% block scripts %}` de `dashboard.html` e `relatorio_mes.html` tentavam instanciar `Chart` antes dele estar disponível
+- Removido `defer` do `<script>` do Chart.js para garantir disponibilidade global antes dos blocos filhos
+
+---
+
 ## Backlog v42 (próximas prioridades)
 - PERF-001: Cache do dashboard (flask_caching, 60s)
 - PERF-002: Paginação em lançamentos (LIMIT 50 OFFSET ?)
