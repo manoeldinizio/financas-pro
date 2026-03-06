@@ -37,20 +37,21 @@
   {% endif %}
 </div>
 <script>
+const _csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
 async function marcarLida(id, el) {
   await fetch('/api/notificacoes/marcar-lida', {
-    method:'POST', headers:{'Content-Type':'application/json'},
+    method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':_csrf},
     body: JSON.stringify({id})
   });
   el.classList.remove('border-danger','bg-danger','bg-opacity-10');
   el.querySelector('.badge')?.remove();
 }
 document.getElementById('btn-marcar-todas')?.addEventListener('click', async () => {
-  await fetch('/api/notificacoes/marcar-lida', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
+  await fetch('/api/notificacoes/marcar-lida', {method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':_csrf}, body:'{}'});
   location.reload();
 });
 document.getElementById('btn-limpar')?.addEventListener('click', async () => {
-  await fetch('/api/notificacoes/limpar', {method:'POST'});
+  await fetch('/api/notificacoes/limpar', {method:'POST', headers:{'X-CSRFToken':_csrf}});
   location.reload();
 });
 </script>

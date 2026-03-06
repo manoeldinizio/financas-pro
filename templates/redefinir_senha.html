@@ -5,7 +5,7 @@
 
 {% block auth_content %}
 <form method="POST" id="redefinirForm">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <div class="mb-4">
         <label class="form-label" for="nova-senha">Nova senha</label>
         <div class="input-group-pass">

@@ -7,7 +7,7 @@
   {% if fa_ativo %}
   <div class="alert alert-success">✅ 2FA está <strong>ativado</strong> na sua conta.</div>
   <form method="post">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="acao" value="desativar">
     <button class="btn btn-outline-danger">Desativar 2FA</button>
   </form>
@@ -23,7 +23,7 @@
     <hr>
     <h6 class="fw-bold mt-3 mb-2">Passo 2 — Confirme com o código gerado</h6>
     <form method="post">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="acao" value="ativar">
       <input type="hidden" name="secret" value="{{ secret }}">
       <div class="input-group">

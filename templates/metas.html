@@ -51,7 +51,7 @@ document.getElementById('form-aporte-auto')?.addEventListener('submit', async fu
   const fd = new FormData(this);
   const r = await fetch('/api/metas/aporte-auto', {
     method: 'POST',
-    headers: {'Content-Type': 'application/json'},
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('meta[name="csrf-token"]')?.content || ''},
     body: JSON.stringify(Object.fromEntries(fd))
   });
   const d = await r.json();

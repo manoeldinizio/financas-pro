@@ -186,11 +186,12 @@ def redefinir_senha(token: str):
 
 
 def _enviar_email_recuperacao(email: str, token: str) -> None:
-    from settings import SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM
+    from settings import SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM, APP_BASE_URL
     if not SMTP_HOST or not SMTP_USER:
         return
     try:
-        link = f"/redefinir-senha/{token}"
+        base = (APP_BASE_URL or "").rstrip("/")
+        link = f"{base}/redefinir-senha/{token}"
         msg = MIMEText(
             f"Clique no link para redefinir sua senha:\n\n{link}\n\n"
             f"O link expira em 1 hora. Se não solicitou, ignore este e-mail.",
