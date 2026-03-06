@@ -226,6 +226,15 @@ def cmd_vincular(chat_id: str, uid: Optional[int], args: str) -> None:
 def cmd_saldo(chat_id: str, uid: int) -> None:
     try:
         with get_db_connection() as conn:
+            # BUG-T04 FIX: verificação defensiva de schema (compatibilidade com DBs antigos)
+            try:
+                conn.execute("SELECT saldo_atual FROM contas LIMIT 1")
+            except Exception:
+                try:
+                    conn.execute("ALTER TABLE contas ADD COLUMN saldo_atual INTEGER NOT NULL DEFAULT 0")
+                    conn.commit()
+                except Exception:
+                    pass
             contas = conn.execute(
                 "SELECT nome, saldo_atual FROM contas WHERE usuario_id=? ORDER BY nome",
                 (uid,)
@@ -238,7 +247,7 @@ def cmd_saldo(chat_id: str, uid: int) -> None:
                           COALESCE((
                               SELECT ABS(SUM(l.valor))
                               FROM lancamentos l
-                              WHERE l.meio_pagamento = 'cartao_' || c.id
+                              WHERE l.meio_pagamento = 'cartao_' || CAST(c.id AS TEXT)
                                 AND l.usuario_id = c.usuario_id
                                 AND l.ano_mes_fatura = ?
                           ), 0) AS gasto_atual
@@ -266,8 +275,9 @@ def cmd_saldo(chat_id: str, uid: int) -> None:
         linhas.append(f"\n💰 <b>Total disponível: {_brl_r(total)}</b>")
         enviar_mensagem(chat_id, "\n".join(linhas))
     except Exception as e:
-        log.error("[Telegram] cmd_saldo: %s", e)
-        enviar_mensagem(chat_id, "❌ Erro ao buscar saldos.")
+        import traceback
+        log.error("[Telegram] cmd_saldo erro: %s\n%s", e, traceback.format_exc())
+        enviar_mensagem(chat_id, f"❌ Erro ao buscar saldos: {type(e).__name__}")
 
 
 def cmd_resumo(chat_id: str, uid: int) -> None:
@@ -348,7 +358,7 @@ def cmd_lancar(chat_id: str, uid: int, texto: str) -> None:
             conn.commit()
 
             tipo = "📥 Receita" if valor > 0 else "📤 Despesa"
-            cat_nome = parsed.get("categoria_nome") or "Sem categoria"
+            cat_nome = parsed.get("cat_nome") or "Sem categoria"
             enviar_mensagem(chat_id, (
                 f"✅ <b>Lançamento registrado!</b>\n\n"
                 f"{tipo}: <b>{_brl(abs(valor))}</b>\n"
@@ -446,12 +456,7 @@ def cmd_orcamento(chat_id: str, uid: int) -> None:
                    FROM orcamentos o
                    LEFT JOIN categorias c ON c.id = o.id_categoria
                    WHERE o.usuario_id=? AND o.ano_mes=?
-                   ORDER BY (CAST(COALESCE((
-                       SELECT ABS(SUM(l2.valor)) FROM lancamentos l2
-                       WHERE l2.id_categoria = o.id_categoria AND l2.usuario_id = o.usuario_id
-                         AND strftime('%Y-%m', COALESCE(l2.data_pagamento, l2.data_competencia)) = o.ano_mes
-                         AND l2.valor < 0
-                   ), 0) AS REAL)/NULLIF(o.valor,0)) DESC LIMIT 8""",
+                   ORDER BY valor_atual DESC LIMIT 8""",
                 (uid, mes_ym)
             ).fetchall()
             kpis = _kpis_mes(conn, uid, mes_ym)
@@ -476,8 +481,9 @@ def cmd_orcamento(chat_id: str, uid: int) -> None:
 
         enviar_mensagem(chat_id, "\n".join(linhas))
     except Exception as e:
-        log.error("[Telegram] cmd_orcamento: %s", e)
-        enviar_mensagem(chat_id, "❌ Erro ao buscar orçamentos.")
+        import traceback
+        log.error("[Telegram] cmd_orcamento erro: %s\n%s", e, traceback.format_exc())
+        enviar_mensagem(chat_id, f"❌ Erro ao buscar orçamentos: {type(e).__name__}")
 
 
 def cmd_alertas(chat_id: str, uid: int) -> None:
