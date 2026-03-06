@@ -255,7 +255,7 @@ def config():
         if request.method == "POST":
             # ── IA (Assistente) ───────────────────────────────────────────────
             ai_provider = (request.form.get("ai_provider") or "off").strip().lower()
-            if ai_provider not in ("off", "openai", "gemini", "local"):
+            if ai_provider not in ("off", "openai", "gemini", "local", "anthropic"):
                 ai_provider = "off"
             ai_scope = (request.form.get("ai_scope") or "aggregates").strip().lower()
             if ai_scope not in ("aggregates", "transactions_last_30", "transactions_last_90"):

@@ -308,7 +308,7 @@ if os.environ.get("RUN_SCHEDULER", "0") == "1" and \
     except Exception as _e:
         import logging
         logging.getLogger(__name__).warning(
-            "[v31] Scheduler não iniciado: %s", _e
+            "[v32] Scheduler não iniciado: %s", _e
         )
 elif os.environ.get("FLASK_DEBUG", "0") == "1" and \
      os.environ.get("DISABLE_SCHEDULER", "0") != "1":
@@ -319,7 +319,7 @@ elif os.environ.get("FLASK_DEBUG", "0") == "1" and \
     except Exception as _e:
         import logging
         logging.getLogger(__name__).warning(
-            "[v31] Scheduler não iniciado (dev): %s", _e
+            "[v32] Scheduler não iniciado (dev): %s", _e
         )
 
 

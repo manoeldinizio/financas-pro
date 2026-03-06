@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import logging
 import smtplib
+import ssl
 from email.mime.text import MIMEText
 from datetime import datetime, timedelta
 
@@ -16,6 +18,7 @@ from database import get_db_connection
 from models import User
 
 bp = Blueprint("auth", __name__)
+logger = logging.getLogger(__name__)
 
 # ── Rate limiter ──────────────────────────────────────────────────────────
 _limiter = None
@@ -98,10 +101,26 @@ def login_2fa():
 @bp.route("/registrar", methods=["GET", "POST"])
 @_rate_limit("5 per minute")
 def registrar():
+    from settings import INVITE_CODE, REGISTRO_ABERTO
+
+    # BUG-S01 FIX v32: Verificação de registro aberto / código de convite
+    # Se REGISTRO_ABERTO=false e não há INVITE_CODE, bloqueia qualquer cadastro
+    if not REGISTRO_ABERTO and not INVITE_CODE:
+        flash("O cadastro de novos usuários está desabilitado. Entre em contato com o administrador.", "warning")
+        return redirect(url_for("auth.login"))
+
     if request.method == "POST":
         nome  = (request.form.get("nome")  or "").strip()
         email = (request.form.get("email") or "").strip().lower()
         senha = request.form.get("senha") or ""
+
+        # BUG-S01 FIX v32: Validar código de convite quando INVITE_CODE está definido
+        if INVITE_CODE:
+            codigo_informado = (request.form.get("invite_code") or "").strip()
+            if codigo_informado != INVITE_CODE:
+                flash("Código de convite inválido.", "danger")
+                return redirect(url_for("auth.registrar"))
+
         err = _validar_senha(senha)
         if err:
             flash(err, "warning")
@@ -119,7 +138,7 @@ def registrar():
             user = User(u["id"], u["nome"], u["email"])
             login_user(user)
         return redirect(url_for("dashboard.dashboard"))
-    return render_template("registrar.html")
+    return render_template("registrar.html", invite_obrigatorio=bool(INVITE_CODE))
 
 
 # ── Logout ────────────────────────────────────────────────────────────────
@@ -186,8 +205,19 @@ def redefinir_senha(token: str):
 
 
 def _enviar_email_recuperacao(email: str, token: str) -> None:
-    from settings import SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM, APP_BASE_URL
+    """
+    BUG-S02 FIX v32:
+    - Adicionado suporte a SSL direto (SMTP_USE_SSL=true, porta 465)
+    - Erros de SMTP agora são logados em vez de descartados silenciosamente
+    - Verificação prévia de configuração com mensagem de erro clara no log
+    """
+    from settings import SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM, APP_BASE_URL, SMTP_USE_SSL
     if not SMTP_HOST or not SMTP_USER:
+        logger.error(
+            "[SMTP] Recuperação de senha: SMTP_HOST ou SMTP_USER não configurados. "
+            "Defina as variáveis SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS e SMTP_FROM "
+            "nas variáveis de ambiente do Railway (ou .env local)."
+        )
         return
     try:
         base = (APP_BASE_URL or "").rstrip("/")
@@ -200,12 +230,37 @@ def _enviar_email_recuperacao(email: str, token: str) -> None:
         msg["Subject"] = "FinançasPro — Recuperação de senha"
         msg["From"]    = SMTP_FROM
         msg["To"]      = email
-        with smtplib.SMTP(SMTP_HOST, SMTP_PORT) as s:
-            s.starttls()
-            s.login(SMTP_USER, SMTP_PASS)
-            s.sendmail(SMTP_FROM, [email], msg.as_string())
-    except Exception:
-        pass
+
+        if SMTP_USE_SSL:
+            # SSL direto (porta 465)
+            context = ssl.create_default_context()
+            with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, context=context) as s:
+                s.login(SMTP_USER, SMTP_PASS)
+                s.sendmail(SMTP_FROM, [email], msg.as_string())
+        else:
+            # STARTTLS (porta 587 — padrão Gmail/Outlook)
+            with smtplib.SMTP(SMTP_HOST, SMTP_PORT) as s:
+                s.ehlo()
+                s.starttls()
+                s.ehlo()
+                s.login(SMTP_USER, SMTP_PASS)
+                s.sendmail(SMTP_FROM, [email], msg.as_string())
+
+        logger.info("[SMTP] E-mail de recuperação enviado para %s", email)
+    except smtplib.SMTPAuthenticationError:
+        logger.error(
+            "[SMTP] Falha de autenticação ao enviar e-mail para %s. "
+            "Verifique SMTP_USER e SMTP_PASS. Para Gmail, use uma Senha de App "
+            "(https://myaccount.google.com/apppasswords).", email
+        )
+    except smtplib.SMTPConnectError:
+        logger.error(
+            "[SMTP] Não foi possível conectar ao servidor %s:%s. "
+            "Verifique SMTP_HOST e SMTP_PORT. Para SSL direto, defina SMTP_USE_SSL=true e SMTP_PORT=465.",
+            SMTP_HOST, SMTP_PORT
+        )
+    except Exception as exc:
+        logger.error("[SMTP] Erro inesperado ao enviar e-mail para %s: %s", email, exc)
 
 
 # ── 2FA Setup ─────────────────────────────────────────────────────────────

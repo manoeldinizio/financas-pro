@@ -215,6 +215,13 @@ def gerar_resposta_assistente(pergunta: str, snapshot: Dict[str, Any], cfg: dict
             return "⚠️ O Assistente está ligado, mas falta a variável de ambiente GEMINI_API_KEY no servidor."
         return _resposta_gemini(pergunta, snapshot, key, model=model)
 
+    # BUG-S03 FIX v32: Anthropic Claude estava definido mas nunca chamado
+    if provider == "anthropic":
+        key = os.getenv("ANTHROPIC_API_KEY", "").strip()
+        if not key:
+            return "⚠️ O Assistente está ligado, mas falta a variável de ambiente ANTHROPIC_API_KEY no servidor."
+        return _resposta_claude(pergunta, snapshot, key, model=model)
+
     return _resposta_local(pergunta, snapshot)
 
 

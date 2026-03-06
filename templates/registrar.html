@@ -17,7 +17,7 @@
         <input type="email" id="reg-email" name="email" class="form-control"
                placeholder="seu@email.com" required autocomplete="email">
     </div>
-    <div class="mb-4">
+    <div class="mb-{% if invite_obrigatorio %}3{% else %}4{% endif %}">
         <label class="form-label" for="reg-senha">Senha</label>
         <div class="input-group-pass">
             <input type="password" id="reg-senha" name="senha" class="form-control"
@@ -30,6 +30,18 @@
             <i class="bi bi-shield-check me-1" style="color:#00A699;"></i>Mínimo 8 caracteres, 1 maiúscula e 1 número
         </div>
     </div>
+
+    {# BUG-S01 FIX v32: Campo de código de convite — exibido apenas quando INVITE_CODE está ativo #}
+    {% if invite_obrigatorio %}
+    <div class="mb-4">
+        <label class="form-label" for="invite_code">Código de Convite</label>
+        <input type="text" id="invite_code" name="invite_code" class="form-control"
+               placeholder="Digite o código fornecido pelo administrador" required autocomplete="off">
+        <div style="font-size:.75rem;color:var(--text-3);margin-top:5px;">
+            <i class="bi bi-key me-1" style="color:#F5A623;"></i>Este sistema exige código de convite para novos cadastros.
+        </div>
+    </div>
+    {% endif %}
 
     <button type="submit" class="btn-auth" id="btnRegister">
         <i class="bi bi-person-plus-fill"></i>

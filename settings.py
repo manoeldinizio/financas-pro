@@ -21,7 +21,7 @@ else:
         )
     APP_SECRET = secrets.token_hex(32)
 
-APP_VERSION = "v31"
+APP_VERSION = "v32"
 
 # ── Cache ──────────────────────────────────────────────────────────────────
 CACHE_TYPE = os.environ.get("CACHE_TYPE", "SimpleCache")
@@ -46,6 +46,8 @@ SMTP_PORT     = int(os.environ.get("SMTP_PORT", "587"))
 SMTP_USER     = os.environ.get("SMTP_USER", "")
 SMTP_PASS     = os.environ.get("SMTP_PASS", "")
 SMTP_FROM     = os.environ.get("SMTP_FROM", "noreply@financaspro.app")
+# SMTP_USE_SSL=true → conexão SSL direta (porta 465); false → STARTTLS (porta 587)
+SMTP_USE_SSL  = os.environ.get("SMTP_USE_SSL", "false").strip().lower() in ("1", "true", "yes")
 
 # ── v26: Múltiplas moedas ─────────────────────────────────────────────────
 MOEDA_PADRAO  = os.environ.get("MOEDA_PADRAO", "BRL")
@@ -63,3 +65,11 @@ TELEGRAM_BOT_TOKEN  = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_WEBHOOK_SECRET = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "")
 # URL base do app (necessária para registrar o webhook no Telegram)
 APP_BASE_URL = os.environ.get("APP_BASE_URL", "")
+
+# ── v32: Controle de Registro ─────────────────────────────────────────────
+# INVITE_CODE: se definido, o formulário de cadastro exigirá este código.
+# Deixe vazio ("") para desabilitar a verificação (qualquer um pode se cadastrar).
+INVITE_CODE     = os.environ.get("INVITE_CODE", "").strip()
+# REGISTRO_ABERTO: se "false" E INVITE_CODE vazio, o cadastro fica completamente bloqueado.
+# Se INVITE_CODE estiver definido, esta variável é ignorada (o código funciona como porta).
+REGISTRO_ABERTO = os.environ.get("REGISTRO_ABERTO", "true").strip().lower() in ("1", "true", "yes")

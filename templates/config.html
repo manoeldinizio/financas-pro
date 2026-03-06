@@ -133,7 +133,7 @@
                 <option value="off" {% if cfg.ai_provider == "off" %}selected{% endif %}>Desligado</option>
                 <option value="local" {% if cfg.ai_provider == "local" %}selected{% endif %}>Local (heurístico)</option>
                 <option value="openai" {% if cfg.ai_provider == "openai" %}selected{% endif %}>OpenAI</option>
-                <option value="claude">Claude (Anthropic)</option>
+                <option value="anthropic" {% if cfg.ai_provider == "anthropic" %}selected{% endif %}>Claude (Anthropic)</option>
               <option value="gemini" {% if cfg.ai_provider == "gemini" %}selected{% endif %}>Google Gemini</option>
               </select>
             </div>
