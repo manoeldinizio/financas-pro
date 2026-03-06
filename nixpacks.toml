@@ -7,32 +7,3 @@ cmds = ["pip3 install -r requirements.txt"]
 [start]
 cmd = "gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --timeout 120 --log-level info"
 ```
-
-5. Clique em **Commit changes** → **Commit changes** (botão verde)
-
----
-
-## Passo 2 — Atualizar o `requirements.txt`
-
-1. Volte para a página principal do repositório
-2. Clique no arquivo **`requirements.txt`**
-3. Clique no lápis ✏️
-4. **Apague tudo** e cole isso:
-```
-flask>=3.0.0,<4.0.0
-flask-login>=0.6.3,<1.0.0
-flask-limiter>=3.5.0,<5.0.0
-flask-wtf>=1.2.0,<2.0.0
-werkzeug>=3.0.0,<4.0.0
-itsdangerous>=2.1.0
-openpyxl>=3.1.0
-reportlab>=4.0.0
-pandas>=2.0.0
-regex>=2023.12.25
-requests>=2.31.0
-flask-caching>=2.1.0
-apscheduler>=3.10.0,<4.0.0
-pyotp>=2.9.0
-qrcode[pil]>=7.4.0
-gunicorn>=21.2.0,<23.0.0
-pywebpush>=2.0.0
