@@ -174,6 +174,9 @@ def _csrf_protect():
     if "_csrf_token" not in session:
         session["_csrf_token"] = secrets.token_hex(16)
     if request.method == "POST":
+        # Webhook do Telegram não tem sessão — isenta de CSRF
+        if request.path == "/telegram/webhook":
+            return
         # APIs JSON usam header X-CSRFToken
         token = (
             request.form.get("csrf_token")

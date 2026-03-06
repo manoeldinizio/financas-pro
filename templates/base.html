@@ -293,7 +293,7 @@ html[data-theme="dark"] .progress{background:rgba(255,255,255,.08);}
         <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:260px;">
           <li class="px-3 py-2"><div style="font-size:.8rem;color:var(--text-2);">Sessão ativa</div><div style="font-weight:700;">{{ current_user.nome }}</div><div style="font-size:.8rem;color:var(--text-2);">Visão: <b>{% if session.get('modo_casa') %}CASA{% else %}SOLO{% endif %}</b></div></li>
           <li><hr class="dropdown-divider"></li>
-          <li><form action="{{ url_for('casa.toggle_modo_casa') }}" method="POST" class="m-0 px-2"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="btn btn-sm w-100 btn-outline-secondary"><i class="bi bi-house-door me-1"></i>{% if session.get('modo_casa') %}Alternar para Solo{% else %}Alternar para Casa{% endif %}</button></form></li>
+          <li><form action="{{ url_for('casa.toggle_modo_casa') }}" method="POST" class="m-0 px-2"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="btn btn-sm w-100 btn-outline-secondary" {% if not session.get('modo_casa') %}onclick="return verificarCasa(event)"{% endif %}><i class="bi bi-house-door me-1"></i>{% if session.get('modo_casa') %}Alternar para Solo{% else %}Alternar para Casa{% endif %}</button></form></li>
           <li><hr class="dropdown-divider"></li>
           <li><a class="dropdown-item" href="{{ url_for('telegram_bot.pagina_configurar') }}" style="color:#229ED9;font-weight:600;"><i class="bi bi-telegram me-2"></i>Telegram Bot</a></li>
           <li><a class="dropdown-item" href="{{ url_for('config.index') }}"><i class="bi bi-gear-fill me-2"></i>Configurações</a></li>
@@ -355,7 +355,7 @@ html[data-theme="dark"] .progress{background:rgba(255,255,255,.08);}
         <div><div style="font-weight:700;font-size:.9rem;">{{ current_user.nome }}</div><div style="font-size:.75rem;color:var(--text-2);">Visão: <b>{% if session.get('modo_casa') %}CASA{% else %}SOLO{% endif %}</b></div></div>
       </div>
       <div class="d-flex gap-2">
-        <form action="{{ url_for('casa.toggle_modo_casa') }}" method="POST" class="flex-fill"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="btn btn-sm w-100 btn-outline-secondary" style="font-size:.78rem;"><i class="bi bi-house-door me-1"></i>{% if session.get('modo_casa') %}Privado{% else %}Casa{% endif %}</button></form>
+        <form action="{{ url_for('casa.toggle_modo_casa') }}" method="POST" class="flex-fill"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="btn btn-sm w-100 btn-outline-secondary" style="font-size:.78rem;" {% if not session.get('modo_casa') %}onclick="return verificarCasa(event)"{% endif %}><i class="bi bi-house-door me-1"></i>{% if session.get('modo_casa') %}Privado{% else %}Casa{% endif %}</button></form>
         <form action="{{ url_for('auth.logout') }}" method="POST" class="flex-fill"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="btn btn-sm w-100 fw-bold" style="background:var(--brand-lt);color:var(--brand);border:1px solid var(--brand-border);font-size:.78rem;"><i class="bi bi-box-arrow-right me-1"></i>Sair</button></form>
       </div>
       <button type="button" id="darkToggleMobile" class="dark-toggle mt-2" style="border:1px solid var(--border);border-radius:12px;justify-content:center;font-size:.85rem;"><i class="bi bi-moon-stars-fill me-1"></i><span class="dark-toggle-label">Modo Escuro</span></button>
@@ -426,6 +426,59 @@ async function marcarTodasLidas(){try{await fetch('/api/notificacoes/marcar-toda
 document.addEventListener('DOMContentLoaded',async function(){try{var r=await fetch('/api/notificacoes?limit=1'),d=await r.json(),nl=(d.notificacoes||[]).filter(function(n){return!n.lida;}).length+(d.total_nao_lidas||0),badge=document.getElementById('notif-badge');if(badge&&nl>0){badge.textContent=nl>9?'9+':nl;badge.classList.remove('d-none');}}catch(e){}});
 /* PWA */
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js',{scope:'/'}).catch(function(){});
+/* Casa modal */
+function verificarCasa(e){var modal=document.getElementById('modalCriarCasa');if(modal){e.preventDefault();new bootstrap.Modal(modal).show();return false;}return true;}
+</script>
+
+<!-- Modal Casa -->
+<div class="modal fade" id="modalCriarCasa" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content" style="border-radius:20px;border:none;">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title fw-bold"><i class="bi bi-house-heart-fill me-2 text-warning"></i>Modo Casa</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body pt-2">
+        <p class="text-muted small mb-3">Compartilhe lançamentos marcados como <b>"Compartilhada"</b> com sua família.</p>
+        <div class="d-flex gap-2 mb-3">
+          <div class="flex-fill p-3 rounded-3 border text-center tab-casa-btn active-tab" id="btn-tab-criar" onclick="switchTabCasa('criar')" style="cursor:pointer;border-color:var(--brand)!important;background:var(--brand-lt);">
+            <i class="bi bi-plus-circle-fill" style="font-size:1.4rem;color:var(--brand);"></i>
+            <div class="fw-bold mt-1" style="font-size:.85rem;">Criar Casa</div>
+            <div class="text-muted" style="font-size:.75rem;">Você administra</div>
+          </div>
+          <div class="flex-fill p-3 rounded-3 border text-center tab-casa-btn" id="btn-tab-entrar" onclick="switchTabCasa('entrar')" style="cursor:pointer;">
+            <i class="bi bi-door-open-fill" style="font-size:1.4rem;color:var(--receita);"></i>
+            <div class="fw-bold mt-1" style="font-size:.85rem;">Entrar com código</div>
+            <div class="text-muted" style="font-size:.75rem;">Já tem um convite</div>
+          </div>
+        </div>
+        <div id="tab-criar">
+          <form method="POST" action="{{ url_for('casa.casa_criar') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <label class="form-label fw-semibold small">Nome da Casa <span class="text-muted fw-normal">(opcional)</span></label>
+            <input type="text" class="form-control mb-3" name="nome" placeholder="Ex.: Casa João & Maria">
+            <button class="btn w-100 fw-bold" type="submit" style="background:var(--brand);color:#fff;border-radius:12px;padding:.6rem;"><i class="bi bi-house-add me-2"></i>Criar Casa</button>
+          </form>
+        </div>
+        <div id="tab-entrar" class="d-none">
+          <form method="POST" action="{{ url_for('casa.casa_entrar') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <label class="form-label fw-semibold small">Código de convite</label>
+            <input type="text" class="form-control mb-3" name="codigo" placeholder="Ex.: CASA-482931" style="text-transform:uppercase;letter-spacing:2px;">
+            <button class="btn w-100 fw-bold" type="submit" style="background:var(--receita);color:#fff;border-radius:12px;padding:.6rem;"><i class="bi bi-door-open me-2"></i>Entrar na Casa</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+function switchTabCasa(tab){
+  var criar=document.getElementById('tab-criar'),entrar=document.getElementById('tab-entrar');
+  var btnCriar=document.getElementById('btn-tab-criar'),btnEntrar=document.getElementById('btn-tab-entrar');
+  if(tab==='criar'){criar.classList.remove('d-none');entrar.classList.add('d-none');btnCriar.style.borderColor='var(--brand)';btnCriar.style.background='var(--brand-lt)';btnEntrar.style.borderColor='';btnEntrar.style.background='';}
+  else{entrar.classList.remove('d-none');criar.classList.add('d-none');btnEntrar.style.borderColor='var(--receita)';btnEntrar.style.background='rgba(0,166,153,.08)';btnCriar.style.borderColor='';btnCriar.style.background='';}
+}
 </script>
 {% block scripts %}{% endblock %}
 </body>
