@@ -18,6 +18,16 @@ bp = Blueprint("config", __name__)
 @bp.route("/configuracoes", methods=["GET", "POST"])
 @login_required
 def index():
+    """Redireciona para a página de configurações principal.
+    Mantido por compatibilidade com links antigos.
+    """
+    return redirect(url_for("config.config"), code=301)
+
+
+@bp.route("/configuracoes/contas", methods=["GET", "POST"])
+@login_required
+def index_contas():
+    """Página de configuração inicial de contas e cartões."""
     uid = int(current_user.id)
     with get_db_connection() as conn:
         if request.method == "POST":
@@ -27,7 +37,7 @@ def index():
                 nome = (request.form.get("nome") or "").strip()
                 if not nome:
                     flash("Informe o nome da conta.", "warning")
-                    return redirect(url_for("config.index"))
+                    return redirect(url_for("config.index_contas"))
 
                 saldo_ini = _parse_centavos(request.form.get("saldo_inicial"))
                 conn.execute(
@@ -39,7 +49,7 @@ def index():
                 nome_cartao = (request.form.get("nome_cartao") or "").strip()
                 if not nome_cartao:
                     flash("Informe o nome do cartão.", "warning")
-                    return redirect(url_for("config.index"))
+                    return redirect(url_for("config.index_contas"))
 
                 limite = _parse_centavos(request.form.get("limite"))
 
@@ -64,7 +74,7 @@ def index():
                 ok = conn.execute("SELECT id FROM contas WHERE id = ? AND usuario_id = ?", (id_conta, uid)).fetchone()
                 if not ok:
                     flash("Conta inválida para vincular o cartão.", "warning")
-                    return redirect(url_for("config.index"))
+                    return redirect(url_for("config.index_contas"))
 
                 conn.execute(
                     "INSERT INTO cartoes (nome, limite, dia_fechamento, dia_vencimento, id_conta, usuario_id) VALUES (?, ?, ?, ?, ?, ?)",
@@ -73,10 +83,10 @@ def index():
 
             else:
                 flash("Ação inválida.", "warning")
-                return redirect(url_for("config.index"))
+                return redirect(url_for("config.index_contas"))
 
             conn.commit()
-            return redirect(url_for("config.index"))
+            return redirect(url_for("config.index_contas"))
         
         contas = [dict(c) for c in conn.execute("SELECT * FROM contas WHERE usuario_id = ?", (uid,)).fetchall()]
         for c in contas:

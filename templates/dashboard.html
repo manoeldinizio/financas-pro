@@ -470,7 +470,7 @@
         <div class="card p-4 h-100">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <h6 class="fw-bold mb-0"><i class="bi bi-bank me-1" style="color:var(--brand);"></i>Saldo das Contas</h6>
-                <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('config.index') }}">Gerenciar</a>
+                <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('config.index_contas') }}">Gerenciar</a>
             </div>
             {% for c in contas %}
                 <div class="conta-row">
@@ -480,7 +480,7 @@
                     </div>
                 </div>
             {% else %}
-                <div class="text-muted small py-3">Nenhuma conta cadastrada. <a href="{{ url_for('config.index') }}" style="color:var(--brand);">Criar conta →</a></div>
+                <div class="text-muted small py-3">Nenhuma conta cadastrada. <a href="{{ url_for('config.index_contas') }}" style="color:var(--brand);">Criar conta →</a></div>
             {% endfor %}
             {% if contas|length > 0 %}
                 <div class="d-flex justify-content-between align-items-center pt-2 mt-1" style="border-top:2px solid var(--border);">

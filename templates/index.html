@@ -9,7 +9,7 @@
     <div class="col-md-6 mb-4">
         <div class="card p-4 mb-4 border-top border-primary border-4">
             <h5 class="fw-bold text-primary mb-3"><i class="bi bi-bank me-1 text-primary"></i>Nova Conta Bancária</h5>
-            <form method="POST">
+            <form method="POST" action="{{ url_for('config.index_contas') }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <input type="hidden" name="tipo_form" value="conta">
                 <div class="mb-3">
@@ -74,7 +74,7 @@
     <div class="col-md-6 mb-4">
         <div class="card p-4 mb-4 border-top border-danger border-4">
             <h5 class="fw-bold text-danger mb-3"><i class="bi bi-credit-card-2-front me-1 text-primary"></i>Novo Cartão de Crédito</h5>
-            <form method="POST">
+            <form method="POST" action="{{ url_for('config.index_contas') }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <input type="hidden" name="tipo_form" value="cartao">
                 <div class="mb-3">

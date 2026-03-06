@@ -242,7 +242,7 @@ def deletar_conta(id: int):
     with get_db_connection() as conn:
         try: conn.execute("DELETE FROM contas WHERE id = ? AND usuario_id = ?", (id, int(current_user.id))); conn.commit(); flash("Conta removida.", "success")
         except sqlite3.IntegrityError: flash("Erro: Conta em uso.", "warning")
-    return redirect(url_for("config.index"))
+    return redirect(url_for("config.index_contas"))
 
 
 # FIX #13 / FIX #20: Rota para editar conta existente (nome e saldo inicial)
@@ -256,13 +256,13 @@ def editar_conta(id: int):
     nome = (request.form.get("nome") or "").strip()
     if not nome:
         flash("Nome da conta não pode ser vazio.", "warning")
-        return redirect(url_for("config.index"))
+        return redirect(url_for("config.index_contas"))
     with get_db_connection() as conn:
         saldo_ini = _parse_centavos(request.form.get("saldo_inicial"))
         ok = conn.execute("SELECT id FROM contas WHERE id = ? AND usuario_id = ?", (id, uid)).fetchone()
         if not ok:
             flash("Conta não encontrada.", "warning")
-            return redirect(url_for("config.index"))
+            return redirect(url_for("config.index_contas"))
         # Passo 1: persiste nome e novo saldo_inicial
         conn.execute(
             "UPDATE contas SET nome = ?, saldo_inicial = ? WHERE id = ? AND usuario_id = ?",
@@ -279,7 +279,7 @@ def editar_conta(id: int):
         )
         conn.commit()
         flash("Conta atualizada com sucesso.", "success")
-    return redirect(url_for("config.index"))
+    return redirect(url_for("config.index_contas"))
 
 
 @bp.route("/deletar_cartao/<int:id>", methods=["POST"])
@@ -288,7 +288,7 @@ def deletar_cartao(id: int):
     with get_db_connection() as conn:
         try: conn.execute("DELETE FROM cartoes WHERE id = ? AND usuario_id = ?", (id, int(current_user.id))); conn.commit(); flash("Cartão removido.", "success")
         except sqlite3.IntegrityError: flash("Erro: Cartão em uso.", "warning")
-    return redirect(url_for("config.index"))
+    return redirect(url_for("config.index_contas"))
 
 
 # FIX #13: Rota para editar cartão existente (nome, limite, datas, conta vinculada)
@@ -299,12 +299,12 @@ def editar_cartao(id: int):
     nome = (request.form.get("nome") or "").strip()
     if not nome:
         flash("Nome do cartão não pode ser vazio.", "warning")
-        return redirect(url_for("config.index"))
+        return redirect(url_for("config.index_contas"))
     with get_db_connection() as conn:
         ok = conn.execute("SELECT id FROM cartoes WHERE id = ? AND usuario_id = ?", (id, uid)).fetchone()
         if not ok:
             flash("Cartão não encontrado.", "warning")
-            return redirect(url_for("config.index"))
+            return redirect(url_for("config.index_contas"))
         limite = _parse_centavos(request.form.get("limite"))
         try:
             dia_fech = max(1, min(28, int(request.form.get("dia_fechamento") or 1)))
@@ -312,11 +312,11 @@ def editar_cartao(id: int):
             id_conta = int(request.form.get("id_conta") or 0)
         except (ValueError, TypeError):
             flash("Valores inválidos.", "warning")
-            return redirect(url_for("config.index"))
+            return redirect(url_for("config.index_contas"))
         conta_ok = conn.execute("SELECT id FROM contas WHERE id = ? AND usuario_id = ?", (id_conta, uid)).fetchone()
         if not conta_ok:
             flash("Conta inválida para vincular o cartão.", "warning")
-            return redirect(url_for("config.index"))
+            return redirect(url_for("config.index_contas"))
         conn.execute(
             "UPDATE cartoes SET nome = ?, limite = ?, dia_fechamento = ?, dia_vencimento = ?, id_conta = ? "
             "WHERE id = ? AND usuario_id = ?",
@@ -324,7 +324,7 @@ def editar_cartao(id: int):
         )
         conn.commit()
         flash("Cartão atualizado com sucesso.", "success")
-    return redirect(url_for("config.index"))
+    return redirect(url_for("config.index_contas"))
 
 
 @bp.route("/exportar_relatorio")

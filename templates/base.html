@@ -238,6 +238,7 @@ html[data-theme="dark"] .progress{background:rgba(255,255,255,.08);}
           <li><hr class="dropdown-divider"></li>
           <li><h6 class="dropdown-header">Movimentações</h6></li>
           <li><a class="dropdown-item" href="{{ url_for('contas.conta_cartao') }}"><i class="bi bi-bank2 me-2" style="color:var(--investido);"></i>Contas &amp; Cartões</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('config.index_contas') }}"><i class="bi bi-pencil-square me-2" style="color:var(--investido);"></i>Cadastrar Contas/Cartões</a></li>
           <li><a class="dropdown-item" href="{{ url_for('contas.transferencias') }}"><i class="bi bi-arrow-left-right me-2" style="color:var(--receita);"></i>Transferências</a></li>
           <li><a class="dropdown-item" href="{{ url_for('patrimonio.recorrentes') }}"><i class="bi bi-arrow-repeat me-2"></i>Assinaturas</a></li>
           <li><hr class="dropdown-divider"></li>
@@ -247,11 +248,13 @@ html[data-theme="dark"] .progress{background:rgba(255,255,255,.08);}
           <li><a class="dropdown-item" href="{{ url_for('importacao.importar') }}"><i class="bi bi-cloud-download me-2"></i>Importar Extrato</a></li>
           <li><a class="dropdown-item" href="{{ url_for('relatorio.relatorio_mes') }}"><i class="bi bi-file-earmark-bar-graph me-2"></i>Relatório Mensal</a></li>
           <li><a class="dropdown-item" href="{{ url_for('relatorio_anual.relatorio_anual') }}"><i class="bi bi-calendar3 me-2"></i>Relatório Anual</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('notificacoes.notificacoes') }}"><i class="bi bi-bell-fill me-2" style="color:var(--pendente);"></i>Notificações</a></li>
           <li><hr class="dropdown-divider"></li>
           <li><h6 class="dropdown-header">Sistema</h6></li>
-          <li><a class="dropdown-item" href="{{ url_for('config.index') }}"><i class="bi bi-gear-fill me-2"></i>Configurações</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('config.config') }}"><i class="bi bi-gear-fill me-2"></i>Configurações</a></li>
           <li><a class="dropdown-item" href="{{ url_for('telegram_bot.pagina_configurar') }}"><i class="bi bi-telegram me-2" style="color:#229ED9;"></i>Telegram Bot</a></li>
           <li><a class="dropdown-item" href="{{ url_for('config.categorias') }}"><i class="bi bi-tags-fill me-2"></i>Categorias</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('config.regras') }}"><i class="bi bi-cpu me-2"></i>Regras de Importação</a></li>
           <li><a class="dropdown-item" href="{{ url_for('dashboard.auditoria') }}"><i class="bi bi-clipboard-check me-2"></i>Auditoria</a></li>
         </ul>
       </div>
@@ -296,7 +299,7 @@ html[data-theme="dark"] .progress{background:rgba(255,255,255,.08);}
           <li><form action="{{ url_for('casa.toggle_modo_casa') }}" method="POST" class="m-0 px-2"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="btn btn-sm w-100 btn-outline-secondary" {% if not session.get('modo_casa') %}onclick="return verificarCasa(event)"{% endif %}><i class="bi bi-house-door me-1"></i>{% if session.get('modo_casa') %}Alternar para Solo{% else %}Alternar para Casa{% endif %}</button></form></li>
           <li><hr class="dropdown-divider"></li>
           <li><a class="dropdown-item" href="{{ url_for('telegram_bot.pagina_configurar') }}" style="color:#229ED9;font-weight:600;"><i class="bi bi-telegram me-2"></i>Telegram Bot</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('config.index') }}"><i class="bi bi-gear-fill me-2"></i>Configurações</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('config.config') }}"><i class="bi bi-gear-fill me-2"></i>Configurações</a></li>
           <li><hr class="dropdown-divider"></li>
           <li class="px-2 mt-1 pb-1"><button type="button" class="dark-toggle" id="darkToggleDesktop"><i class="bi bi-moon-stars-fill me-1"></i><span class="dark-toggle-label">Modo Escuro</span></button></li>
           <li><hr class="dropdown-divider"></li>
@@ -374,6 +377,7 @@ html[data-theme="dark"] .progress{background:rgba(255,255,255,.08);}
     <div style="height:1px;background:var(--border);margin:4px 0;"></div>
     <div style="font-size:.65rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);padding:12px 16px 4px;">Movimentações</div>
     <a href="{{ url_for('contas.conta_cartao') }}" class="menu-item" data-bs-dismiss="offcanvas"><span class="menu-icon" style="background:var(--investido-bg);color:var(--investido);"><i class="bi bi-bank2"></i></span>Contas &amp; Cartões</a>
+    <a href="{{ url_for('config.index_contas') }}" class="menu-item" data-bs-dismiss="offcanvas"><span class="menu-icon" style="background:var(--investido-bg);color:var(--investido);"><i class="bi bi-pencil-square"></i></span>Cadastrar Contas/Cartões</a>
     <a href="{{ url_for('contas.transferencias') }}" class="menu-item" data-bs-dismiss="offcanvas"><span class="menu-icon" style="background:var(--receita-bg);color:var(--receita);"><i class="bi bi-arrow-left-right"></i></span>Transferências</a>
     <a href="{{ url_for('patrimonio.recorrentes') }}" class="menu-item" data-bs-dismiss="offcanvas"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-arrow-repeat"></i></span>Assinaturas</a>
     <a href="{{ url_for('importacao.importar') }}" class="menu-item" data-bs-dismiss="offcanvas"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-cloud-download"></i></span>Importar Extrato</a>
@@ -386,7 +390,7 @@ html[data-theme="dark"] .progress{background:rgba(255,255,255,.08);}
     <a href="{{ url_for('notificacoes.notificacoes') }}" class="menu-item" data-bs-dismiss="offcanvas"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-bell-fill"></i></span>Notificações</a>
     <div style="height:1px;background:var(--border);margin:4px 0;"></div>
     <div style="font-size:.65rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);padding:12px 16px 4px;">Configurações</div>
-    <a href="{{ url_for('config.index') }}" class="menu-item" data-bs-dismiss="offcanvas"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-gear-fill"></i></span>Configurações</a>
+    <a href="{{ url_for('config.config') }}" class="menu-item" data-bs-dismiss="offcanvas"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-gear-fill"></i></span>Configurações</a>
     <a href="{{ url_for('config.categorias') }}" class="menu-item" data-bs-dismiss="offcanvas"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-tags-fill"></i></span>Categorias</a>
     <a href="{{ url_for('config.regras') }}" class="menu-item" data-bs-dismiss="offcanvas"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-cpu"></i></span>Regras de Importação</a>
     <a href="{{ url_for('dashboard.auditoria') }}" class="menu-item" data-bs-dismiss="offcanvas"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-clipboard-check"></i></span>Auditoria</a>
