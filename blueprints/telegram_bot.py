@@ -519,9 +519,12 @@ def cmd_ajuda(chat_id: str, uid: Optional[int]) -> None:
         "/pendentes — Pagamentos pendentes\n"
         "/metas — Progresso das metas\n"
         "/orcamento — Status do orçamento\n\n"
-        "<b>✍️ Ações</b>\n"
+        "<b>✍️ Lançamentos</b>\n"
         "/lancar &lt;texto&gt; — Registrar lançamento\n"
         "  Ex: <code>/lancar paguei 45 no mercado</code>\n\n"
+        "<b>📂 Importação (NOVO v35)</b>\n"
+        "Envie um arquivo CSV, OFX ou OFC diretamente no chat\n"
+        "para importar seu extrato bancário ou fatura de cartão.\n\n"
         "<b>⚙️ Configurações</b>\n"
         "/alertas — Ver configurações de notificação\n"
         "/vincular &lt;código&gt; — Vincular conta\n\n"
@@ -530,15 +533,310 @@ def cmd_ajuda(chat_id: str, uid: Optional[int]) -> None:
     ))
 
 
-# ── Dispatcher principal ─────────────────────────────────────────────────────
+# ── v35: Handler de documentos (fatura / extrato) ───────────────────────────
+
+_EXTS_SUPORTADAS = {".csv", ".ofx", ".ofc", ".pdf", ".xlsx", ".xls"}
+
+
+def _processar_documento(chat_id: str, uid: int, doc: dict) -> None:
+    """
+    Recebe um documento enviado pelo usuário no Telegram e tenta importar
+    como fatura de cartão ou extrato bancário.
+    v35: suporte a CSV, OFX, PDF (via /importar do app).
+    """
+    import os, tempfile, hashlib
+
+    file_name = (doc.get("file_name") or "arquivo").lower()
+    mime_type = (doc.get("mime_type") or "").lower()
+    file_id = doc.get("file_id", "")
+
+    # Verificar extensão suportada
+    ext = ""
+    for e in _EXTS_SUPORTADAS:
+        if file_name.endswith(e):
+            ext = e
+            break
+    if not ext:
+        # Tentar via mime_type
+        if "csv" in mime_type: ext = ".csv"
+        elif "ofx" in mime_type or "ofc" in mime_type: ext = ".ofx"
+        elif "pdf" in mime_type: ext = ".pdf"
+        else:
+            enviar_mensagem(chat_id, (
+                "⚠️ Formato de arquivo não suportado.\n\n"
+                "Formatos aceitos: <b>CSV, OFX, OFC, PDF, XLSX</b>\n\n"
+                "💡 Para importar sua fatura ou extrato, envie o arquivo diretamente neste chat."
+            ))
+            return
+
+    if not TELEGRAM_BOT_TOKEN:
+        enviar_mensagem(chat_id, "❌ Bot não configurado no servidor.")
+        return
+
+    try:
+        # 1. Obter URL do arquivo
+        r = _req.get(
+            f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/getFile",
+            params={"file_id": file_id}, timeout=10
+        )
+        result = r.json().get("result", {})
+        file_path_tg = result.get("file_path", "")
+        if not file_path_tg:
+            enviar_mensagem(chat_id, "❌ Não foi possível obter o arquivo do Telegram.")
+            return
+
+        file_url = f"https://api.telegram.org/file/bot{TELEGRAM_BOT_TOKEN}/{file_path_tg}"
+
+        # 2. Baixar o arquivo
+        resp = _req.get(file_url, timeout=30)
+        if resp.status_code != 200:
+            enviar_mensagem(chat_id, f"❌ Erro ao baixar arquivo (HTTP {resp.status_code}).")
+            return
+
+        conteudo = resp.content
+        tamanho_kb = len(conteudo) / 1024
+
+        if tamanho_kb > 8 * 1024:  # 8MB
+            enviar_mensagem(chat_id, "⚠️ Arquivo muito grande (máx 8 MB).")
+            return
+
+        # 3. Salvar em arquivo temporário e chamar importação
+        with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as tmp:
+            tmp.write(conteudo)
+            tmp_path = tmp.name
+
+        try:
+            resultado = _importar_arquivo_via_telegram(tmp_path, ext, uid, file_name)
+        finally:
+            try:
+                os.unlink(tmp_path)
+            except Exception:
+                pass
+
+        if resultado.get("ok"):
+            qtd = resultado.get("novos", 0)
+            enviados_app = resultado.get("link_app", "")
+            msg = (
+                f"✅ <b>Arquivo recebido: {file_name}</b>\n\n"
+                f"📊 Transações encontradas: <b>{resultado.get('total', 0)}</b>\n"
+                f"✨ Novas para importar: <b>{qtd}</b>\n"
+                f"🔄 Duplicadas ignoradas: <b>{resultado.get('duplicadas', 0)}</b>\n\n"
+            )
+            if qtd > 0:
+                msg += "Para revisar e confirmar, acesse <b>Menú → Importar → Revisar</b> no app."
+            else:
+                msg += "ℹ️ Todas as transações já estavam importadas."
+            enviar_mensagem(chat_id, msg)
+        else:
+            enviar_mensagem(chat_id, (
+                f"❌ <b>Erro ao processar o arquivo</b>\n\n"
+                f"{resultado.get('erro', 'Erro desconhecido')}\n\n"
+                "Tente exportar o extrato em formato CSV do seu banco e reenviar."
+            ))
+
+    except Exception as e:
+        log.error("[Telegram] _processar_documento: %s", e)
+        enviar_mensagem(chat_id, f"❌ Erro interno ao processar arquivo: {type(e).__name__}")
+
+
+def _importar_arquivo_via_telegram(tmp_path: str, ext: str, uid: int, nome_original: str) -> dict:
+    """
+    Tenta parsear o arquivo e inserir transações na fila de importação.
+    Suporta CSV (genérico) e OFX.
+    v35: importação via extrato_itens (mesma fila do app web).
+    """
+    import csv
+
+    rows_parsed = []
+
+    try:
+        if ext in (".csv", ".xlsx", ".xls"):
+            # Tentar ler como CSV
+            with open(tmp_path, "r", encoding="utf-8-sig", errors="replace") as f:
+                # Detectar delimitador
+                sample = f.read(2048)
+                f.seek(0)
+                dialect = csv.Sniffer().sniff(sample, delimiters=";,\t|")
+                reader = csv.DictReader(f, dialect=dialect)
+                for row in reader:
+                    rows_parsed.append(dict(row))
+
+        elif ext in (".ofx", ".ofc"):
+            # Parser OFX simples
+            with open(tmp_path, "r", encoding="latin-1", errors="replace") as f:
+                content = f.read()
+            rows_parsed = _parse_ofx_simples(content)
+
+        elif ext == ".pdf":
+            return {"ok": False, "erro": (
+                "Importação de PDF não é automática via Telegram.\n"
+                "Por favor, exporte o extrato em <b>CSV ou OFX</b> no seu banco "
+                "e reenvie o arquivo."
+            )}
+
+    except Exception as e:
+        return {"ok": False, "erro": f"Erro ao ler arquivo: {e}"}
+
+    if not rows_parsed:
+        return {"ok": False, "erro": "Arquivo vazio ou formato não reconhecido."}
+
+    # Tentar mapear colunas comuns de CSV bancário brasileiro
+    total = 0
+    novos = 0
+    duplicadas = 0
+    erros_parse = 0
+
+    import hashlib
+    from datetime import date as _date
+
+    with get_db_connection() as conn:
+        # Criar importação
+        try:
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS importacoes (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    usuario_id INTEGER NOT NULL,
+                    nome_arquivo TEXT,
+                    criado_em TEXT NOT NULL DEFAULT (datetime('now'))
+                )
+            """)
+        except Exception:
+            pass
+
+        conn.execute(
+            "INSERT INTO importacoes (usuario_id, nome_arquivo) VALUES (?, ?)",
+            (uid, nome_original)
+        )
+        importacao_id = conn.execute("SELECT last_insert_rowid() AS id").fetchone()["id"]
+
+        for row in rows_parsed:
+            try:
+                # Mapear colunas (varios formatos brasileiros)
+                data = _mapear_data(row)
+                descricao = _mapear_descricao(row)
+                valor_str = _mapear_valor(row)
+                if not data or not descricao or valor_str is None:
+                    erros_parse += 1
+                    continue
+
+                try:
+                    valor_cent = int(round(float(str(valor_str).replace(".","").replace(",",".")) * 100))
+                except Exception:
+                    erros_parse += 1
+                    continue
+
+                total += 1
+                fp = hashlib.md5(f"{uid}|{data}|{descricao}|{valor_cent}".encode()).hexdigest()
+
+                # Verificar duplicata
+                existe = conn.execute(
+                    "SELECT id FROM extrato_itens WHERE usuario_id=? AND fingerprint=?",
+                    (uid, fp)
+                ).fetchone()
+                if existe:
+                    duplicadas += 1
+                    continue
+
+                conn.execute(
+                    "INSERT INTO extrato_itens (usuario_id, importacao_id, data, descricao, valor, fingerprint) "
+                    "VALUES (?,?,?,?,?,?)",
+                    (uid, importacao_id, data, descricao[:200], valor_cent, fp)
+                )
+                novos += 1
+
+            except Exception:
+                erros_parse += 1
+
+        conn.commit()
+
+    return {"ok": True, "total": total, "novos": novos, "duplicadas": duplicadas}
+
+
+def _mapear_data(row: dict) -> str:
+    """Tenta extrair data de colunas comuns de CSV brasileiro."""
+    import re
+    for col in ["data", "Data", "DATA", "date", "Date", "Lançamento", "Data lançamento",
+                "DataTransacao", "data_transacao", "Data Compra", "Data Transação"]:
+        v = row.get(col, "")
+        if v:
+            # dd/mm/yyyy
+            m = re.match(r"(\d{2})/(\d{2})/(\d{4})", str(v).strip())
+            if m: return f"{m.group(3)}-{m.group(2)}-{m.group(1)}"
+            # yyyy-mm-dd
+            m = re.match(r"(\d{4})-(\d{2})-(\d{2})", str(v).strip())
+            if m: return str(v).strip()[:10]
+    return ""
+
+
+def _mapear_descricao(row: dict) -> str:
+    for col in ["descricao", "Descrição", "Descricao", "DESCRICAO", "Histórico",
+                "historico", "Memo", "memo", "Estabelecimento", "Comercio",
+                "Nome do estabelecimento", "description", "Description"]:
+        v = row.get(col, "")
+        if v: return str(v).strip()[:200]
+    # fallback: primeira coluna str com >3 chars
+    for v in row.values():
+        s = str(v or "").strip()
+        if len(s) > 3 and not s.replace(",","").replace(".","").replace("-","").isdigit():
+            return s[:200]
+    return ""
+
+
+def _mapear_valor(row: dict):
+    for col in ["valor", "Valor", "VALOR", "amount", "Amount", "Montante",
+                "Crédito", "Débito", "credito", "debito", "Valor (R$)",
+                "Valor Transação", "ValorTransacao"]:
+        v = row.get(col, "")
+        if v and str(v).strip() not in ("", "-", "0"):
+            return str(v).strip().replace("R$", "").replace(" ", "")
+    return None
+
+
+def _parse_ofx_simples(content: str) -> list:
+    """Parser OFX simples (sem biblioteca externa)."""
+    import re
+    rows = []
+    transactions = re.findall(r"<STMTTRN>(.*?)</STMTTRN>", content, re.DOTALL | re.IGNORECASE)
+    for t in transactions:
+        data_m = re.search(r"<DTPOSTED>(\d{8})", t, re.IGNORECASE)
+        valor_m = re.search(r"<TRNAMT>([\-\d.,]+)", t, re.IGNORECASE)
+        memo_m  = re.search(r"<MEMO>(.*?)(?:<|\n)", t, re.IGNORECASE)
+        name_m  = re.search(r"<NAME>(.*?)(?:<|\n)", t, re.IGNORECASE)
+        if data_m and valor_m:
+            d = data_m.group(1)
+            rows.append({
+                "data": f"{d[:4]}-{d[4:6]}-{d[6:8]}",
+                "descricao": (memo_m.group(1) if memo_m else (name_m.group(1) if name_m else "OFX")).strip(),
+                "valor": valor_m.group(1).replace(",", "."),
+            })
+    return rows
+
+
+# ── Dispatcher principal ────────────────────────────────────────────────
 
 def processar_update(update: dict) -> None:
-    """Processa um update recebido do Telegram."""
+    """Processa um update recebido do Telegram.
+    v35: suporte a documentos (PDF/CSV/OFX) para importação de faturas e extratos.
+    """
     msg = update.get("message") or update.get("edited_message")
     if not msg:
         return
 
     chat_id = str(msg["chat"]["id"])
+
+    # ── v35: Handler de documentos (fatura/extrato) ───────────────────────────
+    doc = msg.get("document")
+    if doc:
+        uid = _get_usuario_id(chat_id)
+        if not uid:
+            enviar_mensagem(chat_id, (
+                "🔒 Você precisa vincular sua conta antes de enviar arquivos.\n"
+                "Use /start para ver as instruções."
+            ))
+            return
+        _processar_documento(chat_id, uid, doc)
+        return
+
     texto_raw = (msg.get("text") or "").strip()
     if not texto_raw:
         return

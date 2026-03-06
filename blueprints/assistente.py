@@ -53,9 +53,13 @@ def api_assistente():
         where_visao, params_visao, modo_casa, casa_id = _visao_where(conn, uid)
         cfg = _ensure_user_config(conn, uid)
         snapshot = build_ai_snapshot(conn, uid, mes, cfg, casa_id if modo_casa else None)
-        resposta = gerar_resposta_assistente(pergunta, snapshot, cfg)
+        # v35: passa conn e uid para suporte a ações agênticas
+        resultado = gerar_resposta_assistente(pergunta, snapshot, cfg, conn=conn, uid=uid)
 
-    return jsonify({"answer": resposta})
+    return jsonify({
+        "answer": resultado["resposta"],
+        "acao_executada": resultado.get("acao_executada", False),
+    })
 
 
 @bp.route("/api/cabe_no_bolso", methods=["POST"])

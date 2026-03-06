@@ -21,7 +21,7 @@ else:
         )
     APP_SECRET = secrets.token_hex(32)
 
-APP_VERSION = "v34"
+APP_VERSION = "v35"
 
 # ── Cache ──────────────────────────────────────────────────────────────────
 CACHE_TYPE = os.environ.get("CACHE_TYPE", "SimpleCache")
@@ -65,6 +65,11 @@ TELEGRAM_BOT_TOKEN  = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_WEBHOOK_SECRET = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "")
 # URL base do app (necessária para registrar o webhook no Telegram)
 APP_BASE_URL = os.environ.get("APP_BASE_URL", "")
+
+# ── IA: Chaves de API (lidas centralizadamente para status no painel) ────────
+OPENAI_API_KEY     = os.environ.get("OPENAI_API_KEY", "").strip()
+GEMINI_API_KEY     = os.environ.get("GEMINI_API_KEY", "").strip()
+ANTHROPIC_API_KEY  = os.environ.get("ANTHROPIC_API_KEY", "").strip()
 
 # ── v32: Controle de Registro ─────────────────────────────────────────────
 # INVITE_CODE: se definido, o formulário de cadastro exigirá este código.

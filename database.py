@@ -1029,3 +1029,16 @@ def iniciar_banco_automatico() -> None:
             pass
 
         conn.commit()
+
+        # === MIGRAÇÃO v35: corrigir ai_model obsoleto (gemini-1.5-flash → gemini-2.0-flash) ====
+        # BUG-G03 FIX v35: usuários que salvaram 'gemini-1.5-flash' antes do fix v33
+        # ainda tinham o modelo antigo no banco, causando HTTP 404 no Gemini.
+        try:
+            conn.execute(
+                "UPDATE configuracoes SET ai_model = 'gemini-2.0-flash' "
+                "WHERE (ai_model IN ('gemini-1.5-flash', 'gemini-1.5-flash-latest', "
+                "'gemini-1.5-pro', 'gemini-pro')) AND ai_provider = 'gemini'"
+            )
+        except Exception:
+            pass
+        conn.commit()

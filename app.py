@@ -154,12 +154,20 @@ login_manager.login_view = "auth.login"
 
 @login_manager.user_loader
 def load_user(user_id: str):
+    # BUG-A04 FIX v35: load_user deve carregar is_admin e ativo para que
+    # current_user.is_admin funcione em todos os requests (não só no login).
+    # Sem isso, o link "Painel Admin" nunca aparecia após reload de página.
     with get_db_connection() as conn:
         row = conn.execute(
-            "SELECT id, nome, email FROM usuarios WHERE id = ?", (user_id,)
+            "SELECT id, nome, email, is_admin, ativo FROM usuarios WHERE id = ?",
+            (user_id,)
         ).fetchone()
     if row:
-        return User(row["id"], row["nome"], row["email"])
+        return User(
+            row["id"], row["nome"], row["email"],
+            is_admin=bool(int(row["is_admin"] or 0)),
+            ativo=bool(int(row["ativo"] or 1)),
+        )
     return None
 
 

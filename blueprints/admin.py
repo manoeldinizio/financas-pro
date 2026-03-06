@@ -1,16 +1,21 @@
 """
-blueprints/admin.py  —  FinançasPro v34
-Painel de administração: listagem, ativação/desativação e promoção de usuários.
+blueprints/admin.py  —  FinançasPro v35
+Painel de administração completo:
+  - Gerenciamento de usuários
+  - Status das APIs (IA, Telegram, email)
+  - Configurações do sistema (variáveis de ambiente)
+  - Estatísticas globais
+  - Configuração do bot Telegram
 
 Acesso restrito a usuários com is_admin = 1.
-O primeiro usuário cadastrado recebe is_admin = 1 automaticamente (ver auth.py).
 """
 from __future__ import annotations
 
 import logging
+import os
 from functools import wraps
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for, abort
+from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for, abort
 from flask_login import current_user, login_required
 
 from database import get_db_connection
@@ -36,6 +41,38 @@ def admin_required(f):
     return decorated
 
 
+def _status_chaves() -> dict:
+    """Retorna status das chaves de API sem expor os valores."""
+    return {
+        "gemini":    bool(os.getenv("GEMINI_API_KEY", "").strip()),
+        "openai":    bool(os.getenv("OPENAI_API_KEY", "").strip()),
+        "anthropic": bool(os.getenv("ANTHROPIC_API_KEY", "").strip()),
+        "telegram":  bool(os.getenv("TELEGRAM_BOT_TOKEN", "").strip()),
+        "smtp":      bool(os.getenv("SMTP_HOST", "").strip()),
+        "brapi":     bool(os.getenv("BRAPI_TOKEN", "").strip()),
+        "gdrive":    bool(os.getenv("GDRIVE_CREDENTIALS_JSON", "").strip()),
+        "pluggy":    bool(os.getenv("PLUGGY_CLIENT_ID", "").strip()),
+    }
+
+
+def _vars_sistema() -> dict:
+    """Retorna variáveis de sistema não sensíveis para exibição."""
+    return {
+        "APP_BASE_URL":         os.getenv("APP_BASE_URL", "—"),
+        "GEMINI_MODEL":         os.getenv("GEMINI_MODEL", "gemini-2.0-flash (padrão)"),
+        "OPENAI_MODEL":         os.getenv("OPENAI_MODEL", "gpt-4o-mini (padrão)"),
+        "CLAUDE_MODEL":         os.getenv("CLAUDE_MODEL", "claude-3-haiku-20240307 (padrão)"),
+        "MAX_UPLOAD_MB":        os.getenv("MAX_UPLOAD_MB", "8"),
+        "REGISTRO_ABERTO":      os.getenv("REGISTRO_ABERTO", "true"),
+        "INVITE_CODE":          "***" if os.getenv("INVITE_CODE", "") else "(não definido)",
+        "MOEDA_PADRAO":         os.getenv("MOEDA_PADRAO", "BRL"),
+        "CACHE_TYPE":           os.getenv("CACHE_TYPE", "SimpleCache"),
+        "RUN_SCHEDULER":        os.getenv("RUN_SCHEDULER", "0"),
+        "PRODUCTION":           os.getenv("PRODUCTION", "—"),
+        "FLASK_ENV":            os.getenv("FLASK_ENV", "—"),
+    }
+
+
 # ── Painel principal ──────────────────────────────────────────────────────
 @bp.route("/")
 @login_required
@@ -55,7 +92,35 @@ def index():
             """
         ).fetchall()
         usuarios = [dict(u) for u in usuarios]
-    return render_template("admin.html", usuarios=usuarios)
+
+        # Estatísticas globais
+        stats = {}
+        try:
+            stats["total_lancamentos"] = conn.execute("SELECT COUNT(*) AS c FROM lancamentos").fetchone()["c"]
+            stats["total_contas"]     = conn.execute("SELECT COUNT(*) AS c FROM contas").fetchone()["c"]
+            stats["total_cartoes"]    = conn.execute("SELECT COUNT(*) AS c FROM cartoes").fetchone()["c"]
+            stats["total_metas"]      = conn.execute("SELECT COUNT(*) AS c FROM metas WHERE ativa=1").fetchone()["c"]
+            stats["total_telegram"]   = conn.execute("SELECT COUNT(*) AS c FROM telegram_usuarios WHERE ativo=1").fetchone()["c"]
+            # Auditoria recente
+            audit_recente = conn.execute(
+                "SELECT a.acao, a.criado_em, a.ip, u.nome FROM audit_log a "
+                "LEFT JOIN usuarios u ON u.id = a.usuario_id "
+                "ORDER BY a.criado_em DESC LIMIT 20"
+            ).fetchall()
+            stats["audit_recente"] = [dict(r) for r in audit_recente]
+        except Exception:
+            stats["audit_recente"] = []
+
+    chaves = _status_chaves()
+    vars_sis = _vars_sistema()
+
+    return render_template(
+        "admin.html",
+        usuarios=usuarios,
+        stats=stats,
+        chaves=chaves,
+        vars_sis=vars_sis,
+    )
 
 
 # ── Ativar / Desativar conta ──────────────────────────────────────────────
@@ -63,7 +128,6 @@ def index():
 @login_required
 @admin_required
 def toggle_ativo(uid: int):
-    """Ativa ou desativa a conta de um usuário (exceto o próprio admin)."""
     if uid == int(current_user.id):
         flash("Você não pode desativar sua própria conta.", "warning")
         return redirect(url_for("admin.index"))
@@ -89,7 +153,6 @@ def toggle_ativo(uid: int):
 @login_required
 @admin_required
 def toggle_admin(uid: int):
-    """Promove ou remove o nível admin de um usuário (exceto si mesmo)."""
     if uid == int(current_user.id):
         flash("Você não pode alterar seu próprio nível admin.", "warning")
         return redirect(url_for("admin.index"))
@@ -110,16 +173,11 @@ def toggle_admin(uid: int):
     return redirect(url_for("admin.index"))
 
 
-# ── Forçar logout (revogar sessão) ────────────────────────────────────────
+# ── Forçar logout ──────────────────────────────────────────────────────────
 @bp.route("/usuario/<int:uid>/revogar_sessao", methods=["POST"])
 @login_required
 @admin_required
 def revogar_sessao(uid: int):
-    """
-    Registra revogação de sessão no audit_log.
-    (O Flask-Login usa cookies do lado do cliente; para invalidação real,
-     seria necessário um store de sessão server-side como Redis.)
-    """
     if uid == int(current_user.id):
         flash("Use o logout normal para encerrar sua própria sessão.", "warning")
         return redirect(url_for("admin.index"))
@@ -137,4 +195,45 @@ def revogar_sessao(uid: int):
         conn.commit()
         flash(f"Revogação de sessão de '{row['nome']}' registrada no audit_log.", "info")
 
+    return redirect(url_for("admin.index"))
+
+
+# ── Registrar webhook Telegram (acesso admin) ─────────────────────────────
+@bp.route("/telegram/registrar-webhook", methods=["POST"])
+@login_required
+@admin_required
+def admin_registrar_webhook():
+    """Registra o webhook do Telegram (acesso exclusivo de admin)."""
+    from blueprints.telegram_bot import registrar_webhook
+    result = registrar_webhook()
+    if result.get("ok"):
+        flash("✅ Webhook do Telegram registrado com sucesso!", "success")
+    else:
+        flash(f"❌ Falha ao registrar webhook: {result.get('description', result)}", "danger")
+    return redirect(url_for("admin.index"))
+
+
+# ── API: status das chaves (JSON) ─────────────────────────────────────────
+@bp.route("/api/status-chaves")
+@login_required
+@admin_required
+def api_status_chaves():
+    return jsonify(_status_chaves())
+
+
+# ── Resetar modelo Gemini de todos os usuários ─────────────────────────────
+@bp.route("/acoes/resetar-gemini", methods=["POST"])
+@login_required
+@admin_required
+def resetar_gemini():
+    """Força todos os usuários com gemini-1.5-flash para gemini-2.0-flash."""
+    with get_db_connection() as conn:
+        r = conn.execute(
+            "UPDATE configuracoes SET ai_model = 'gemini-2.0-flash' "
+            "WHERE ai_provider = 'gemini' AND ai_model IN "
+            "('gemini-1.5-flash', 'gemini-1.5-flash-latest', 'gemini-1.5-pro', 'gemini-pro')"
+        )
+        conn.commit()
+        qtd = r.rowcount
+    flash(f"✅ {qtd} configuração(ões) de modelo Gemini atualizadas para gemini-2.0-flash.", "success")
     return redirect(url_for("admin.index"))

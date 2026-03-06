@@ -7,11 +7,10 @@
     <span class="fs-3">🛡️</span>
     <div>
       <h1 class="h3 mb-0 fw-bold">Painel de Administração</h1>
-      <small class="text-muted">Gerencie os usuários do sistema</small>
+      <small class="text-muted">Gerencie usuários, APIs e configurações do sistema</small>
     </div>
   </div>
 
-  {# Flash messages #}
   {% with msgs = get_flashed_messages(with_categories=true) %}
     {% for cat, msg in msgs %}
       <div class="alert alert-{{ cat }} alert-dismissible fade show" role="alert">
@@ -21,146 +20,301 @@
     {% endfor %}
   {% endwith %}
 
-  {# Cards de resumo #}
-  <div class="row g-3 mb-4">
-    <div class="col-6 col-md-3">
-      <div class="card border-0 shadow-sm h-100">
-        <div class="card-body text-center">
-          <div class="fs-2 fw-bold text-primary">{{ usuarios | length }}</div>
-          <div class="text-muted small">Total de usuários</div>
-        </div>
-      </div>
-    </div>
-    <div class="col-6 col-md-3">
-      <div class="card border-0 shadow-sm h-100">
-        <div class="card-body text-center">
-          <div class="fs-2 fw-bold text-success">{{ usuarios | selectattr('ativo', 'eq', 1) | list | length }}</div>
-          <div class="text-muted small">Ativos</div>
-        </div>
-      </div>
-    </div>
-    <div class="col-6 col-md-3">
-      <div class="card border-0 shadow-sm h-100">
-        <div class="card-body text-center">
-          <div class="fs-2 fw-bold text-danger">{{ usuarios | selectattr('ativo', 'ne', 1) | list | length }}</div>
-          <div class="text-muted small">Desativados</div>
-        </div>
-      </div>
-    </div>
-    <div class="col-6 col-md-3">
-      <div class="card border-0 shadow-sm h-100">
-        <div class="card-body text-center">
-          <div class="fs-2 fw-bold text-warning">{{ usuarios | selectattr('is_admin', 'eq', 1) | list | length }}</div>
-          <div class="text-muted small">Admins</div>
-        </div>
-      </div>
-    </div>
-  </div>
+  {# ── Abas ──────────────────────────────────────────────────────────── #}
+  <ul class="nav nav-tabs mb-4" id="adminTabs" role="tablist">
+    <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-usuarios">👥 Usuários</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-sistema">⚙️ Sistema</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-apis">🔑 APIs</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-auditoria">📋 Auditoria</button></li>
+  </ul>
 
-  {# Tabela de usuários #}
-  <div class="card border-0 shadow-sm">
-    <div class="card-header bg-transparent fw-semibold border-bottom">
-      👥 Usuários cadastrados
-    </div>
-    <div class="card-body p-0">
-      <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-          <thead class="table-light">
-            <tr>
-              <th class="ps-3">#</th>
-              <th>Nome</th>
-              <th>E-mail</th>
-              <th class="text-center">Lançamentos</th>
-              <th class="text-center">Último acesso</th>
-              <th class="text-center">Status</th>
-              <th class="text-center">Admin</th>
-              <th class="text-end pe-3">Ações</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for u in usuarios %}
-            <tr class="{{ 'table-secondary opacity-50' if not u.ativo }}">
-              <td class="ps-3 text-muted small">{{ u.id }}</td>
-              <td>
-                <span class="fw-semibold">{{ u.nome }}</span>
-                {% if u.id == current_user.id %}
-                  <span class="badge bg-secondary ms-1">você</span>
-                {% endif %}
-              </td>
-              <td class="text-muted small">{{ u.email }}</td>
-              <td class="text-center">
-                <span class="badge bg-light text-dark border">{{ u.total_lancamentos or 0 }}</span>
-              </td>
-              <td class="text-center small text-muted">
-                {{ u.ultimo_acesso[:16] if u.ultimo_acesso else '—' }}
-              </td>
-              <td class="text-center">
-                {% if u.ativo %}
-                  <span class="badge bg-success-subtle text-success border border-success-subtle">✅ Ativo</span>
-                {% else %}
-                  <span class="badge bg-danger-subtle text-danger border border-danger-subtle">🚫 Desativado</span>
-                {% endif %}
-              </td>
-              <td class="text-center">
-                {% if u.is_admin %}
-                  <span class="badge bg-warning-subtle text-warning border border-warning-subtle">🛡️ Admin</span>
-                {% else %}
-                  <span class="text-muted small">—</span>
-                {% endif %}
-              </td>
-              <td class="text-end pe-3">
-                {% if u.id != current_user.id %}
-                <div class="d-flex gap-1 justify-content-end flex-wrap">
-                  {# Ativar / Desativar #}
-                  <form method="POST" action="{{ url_for('admin.toggle_ativo', uid=u.id) }}"
-                        onsubmit="return confirm('{{ 'Desativar' if u.ativo else 'Ativar' }} conta de {{ u.nome }}?')">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button class="btn btn-sm {{ 'btn-outline-danger' if u.ativo else 'btn-outline-success' }}"
-                            title="{{ 'Desativar conta' if u.ativo else 'Ativar conta' }}">
-                      {{ '🚫' if u.ativo else '✅' }}
-                    </button>
-                  </form>
+  <div class="tab-content">
 
-                  {# Promover / Rebaixar admin #}
-                  <form method="POST" action="{{ url_for('admin.toggle_admin', uid=u.id) }}"
-                        onsubmit="return confirm('{{ 'Remover admin de' if u.is_admin else 'Tornar admin' }} {{ u.nome }}?')">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button class="btn btn-sm {{ 'btn-outline-secondary' if u.is_admin else 'btn-outline-warning' }}"
-                            title="{{ 'Remover admin' if u.is_admin else 'Tornar admin' }}">
-                      🛡️
-                    </button>
-                  </form>
+    {# ══════════════════════════ ABA USUÁRIOS ══════════════════════════ #}
+    <div class="tab-pane fade show active" id="tab-usuarios">
 
-                  {# Revogar sessão #}
-                  <form method="POST" action="{{ url_for('admin.revogar_sessao', uid=u.id) }}"
-                        onsubmit="return confirm('Registrar revogação de sessão de {{ u.nome }}?')">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button class="btn btn-sm btn-outline-secondary" title="Revogar sessão">
-                      🔒
-                    </button>
-                  </form>
+      {# Cards de resumo #}
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-md-2">
+          <div class="card border-0 shadow-sm h-100 text-center">
+            <div class="card-body py-3">
+              <div class="fs-2 fw-bold text-primary">{{ usuarios | length }}</div>
+              <div class="text-muted small">Usuários</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-6 col-md-2">
+          <div class="card border-0 shadow-sm h-100 text-center">
+            <div class="card-body py-3">
+              <div class="fs-2 fw-bold text-success">{{ usuarios | selectattr('ativo', 'eq', 1) | list | length }}</div>
+              <div class="text-muted small">Ativos</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-6 col-md-2">
+          <div class="card border-0 shadow-sm h-100 text-center">
+            <div class="card-body py-3">
+              <div class="fs-2 fw-bold text-info">{{ stats.total_lancamentos or 0 }}</div>
+              <div class="text-muted small">Lançamentos</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-6 col-md-2">
+          <div class="card border-0 shadow-sm h-100 text-center">
+            <div class="card-body py-3">
+              <div class="fs-2 fw-bold text-secondary">{{ stats.total_contas or 0 }}</div>
+              <div class="text-muted small">Contas</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-6 col-md-2">
+          <div class="card border-0 shadow-sm h-100 text-center">
+            <div class="card-body py-3">
+              <div class="fs-2 fw-bold text-warning">{{ stats.total_metas or 0 }}</div>
+              <div class="text-muted small">Metas ativas</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-6 col-md-2">
+          <div class="card border-0 shadow-sm h-100 text-center">
+            <div class="card-body py-3">
+              <div class="fs-2 fw-bold" style="color:#29B5A8;">{{ stats.total_telegram or 0 }}</div>
+              <div class="text-muted small">Telegram</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {# Tabela de usuários #}
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-transparent fw-semibold border-bottom">👥 Usuários cadastrados</div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th class="ps-3">#</th>
+                  <th>Nome</th>
+                  <th>E-mail</th>
+                  <th class="text-center">Lançamentos</th>
+                  <th class="text-center">Último acesso</th>
+                  <th class="text-center">Status</th>
+                  <th class="text-center">Admin</th>
+                  <th class="text-end pe-3">Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for u in usuarios %}
+                <tr class="{{ 'table-secondary opacity-50' if not u.ativo }}">
+                  <td class="ps-3 text-muted small">{{ u.id }}</td>
+                  <td>
+                    <span class="fw-semibold">{{ u.nome }}</span>
+                    {% if u.id == current_user.id %}
+                      <span class="badge bg-secondary ms-1">você</span>
+                    {% endif %}
+                  </td>
+                  <td class="text-muted small">{{ u.email }}</td>
+                  <td class="text-center">
+                    <span class="badge bg-light text-dark border">{{ u.total_lancamentos or 0 }}</span>
+                  </td>
+                  <td class="text-center small text-muted">
+                    {{ u.ultimo_acesso[:16] if u.ultimo_acesso else '—' }}
+                  </td>
+                  <td class="text-center">
+                    {% if u.ativo %}
+                      <span class="badge bg-success-subtle text-success border border-success-subtle">✅ Ativo</span>
+                    {% else %}
+                      <span class="badge bg-danger-subtle text-danger border border-danger-subtle">🚫 Inativo</span>
+                    {% endif %}
+                  </td>
+                  <td class="text-center">
+                    {% if u.is_admin %}
+                      <span class="badge bg-warning-subtle text-warning border border-warning-subtle">👑 Admin</span>
+                    {% else %}
+                      <span class="text-muted small">—</span>
+                    {% endif %}
+                  </td>
+                  <td class="text-end pe-3">
+                    {% if u.id != current_user.id %}
+                    <div class="d-flex gap-1 justify-content-end">
+                      <form method="post" action="{{ url_for('admin.toggle_ativo', uid=u.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <button type="submit" class="btn btn-sm {{ 'btn-outline-danger' if u.ativo else 'btn-outline-success' }}" title="{{ 'Desativar' if u.ativo else 'Ativar' }}">
+                          {{ '🚫' if u.ativo else '✅' }}
+                        </button>
+                      </form>
+                      <form method="post" action="{{ url_for('admin.toggle_admin', uid=u.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <button type="submit" class="btn btn-sm {{ 'btn-outline-warning' if u.is_admin else 'btn-outline-secondary' }}" title="{{ 'Remover admin' if u.is_admin else 'Promover a admin' }}">
+                          {{ '⬇️' if u.is_admin else '👑' }}
+                        </button>
+                      </form>
+                      <form method="post" action="{{ url_for('admin.revogar_sessao', uid=u.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <button type="submit" class="btn btn-sm btn-outline-secondary" title="Revogar sessão">🔒</button>
+                      </form>
+                    </div>
+                    {% else %}
+                    <span class="text-muted small">—</span>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>{# /tab-usuarios #}
+
+    {# ══════════════════════════ ABA SISTEMA ══════════════════════════ #}
+    <div class="tab-pane fade" id="tab-sistema">
+      <div class="row g-3">
+
+        {# Variáveis do sistema #}
+        <div class="col-12 col-lg-6">
+          <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-transparent fw-semibold border-bottom">🌐 Variáveis de ambiente</div>
+            <div class="card-body p-0">
+              <table class="table table-sm mb-0">
+                <tbody>
+                  {% for k, v in vars_sis.items() %}
+                  <tr>
+                    <td class="ps-3 text-muted small fw-semibold" style="width:50%">{{ k }}</td>
+                    <td class="pe-3 small">{{ v }}</td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        {# Ações de manutenção #}
+        <div class="col-12 col-lg-6">
+          <div class="card border-0 shadow-sm">
+            <div class="card-header bg-transparent fw-semibold border-bottom">🔧 Ações de manutenção</div>
+            <div class="card-body d-flex flex-column gap-3">
+
+              {# Telegram webhook #}
+              <div class="d-flex align-items-center justify-content-between p-3 rounded border">
+                <div>
+                  <div class="fw-semibold">📡 Webhook Telegram</div>
+                  <div class="text-muted small">Registra ou atualiza o webhook do bot no Telegram</div>
                 </div>
-                {% else %}
-                  <span class="text-muted small">—</span>
-                {% endif %}
-              </td>
-            </tr>
-            {% else %}
-            <tr><td colspan="8" class="text-center text-muted py-4">Nenhum usuário encontrado.</td></tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </div>
+                <form method="post" action="{{ url_for('admin.admin_registrar_webhook') }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <button type="submit" class="btn btn-sm btn-outline-primary">Registrar</button>
+                </form>
+              </div>
 
-  {# Legenda #}
-  <div class="mt-3 text-muted small">
-    <strong>Ações:</strong>
-    🚫 Desativar — impede login da conta &nbsp;|&nbsp;
-    ✅ Reativar — restaura o acesso &nbsp;|&nbsp;
-    🛡️ Admin — concede/remove acesso ao painel admin &nbsp;|&nbsp;
-    🔒 Revogar sessão — registra no audit_log (requer Redis para invalidação real)
-  </div>
+              {# Resetar Gemini #}
+              <div class="d-flex align-items-center justify-content-between p-3 rounded border">
+                <div>
+                  <div class="fw-semibold">🤖 Corrigir modelo Gemini</div>
+                  <div class="text-muted small">Atualiza todos os usuários de gemini-1.5-flash → gemini-2.0-flash</div>
+                </div>
+                <form method="post" action="{{ url_for('admin.resetar_gemini') }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <button type="submit" class="btn btn-sm btn-outline-warning">Corrigir</button>
+                </form>
+              </div>
+
+              {# Configurações globais de registro #}
+              <div class="p-3 rounded border">
+                <div class="fw-semibold mb-2">🔐 Controle de registro</div>
+                <div class="row g-2 text-muted small">
+                  <div class="col-6">REGISTRO_ABERTO: <b>{{ vars_sis.REGISTRO_ABERTO }}</b></div>
+                  <div class="col-6">INVITE_CODE: <b>{{ vars_sis.INVITE_CODE }}</b></div>
+                </div>
+                <div class="text-muted small mt-1">Para alterar, edite as variáveis de ambiente no painel de deploy (Railway/Render).</div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>{# /tab-sistema #}
+
+    {# ══════════════════════════ ABA APIs ══════════════════════════ #}
+    <div class="tab-pane fade" id="tab-apis">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-transparent fw-semibold border-bottom">🔑 Status das chaves de API</div>
+        <div class="card-body">
+          <div class="row g-3">
+
+            {% set api_info = [
+              ('gemini',    '🤖 Google Gemini',    'GEMINI_API_KEY',    'Assistente IA (recomendado, gratuito)'),
+              ('openai',    '🧠 OpenAI',           'OPENAI_API_KEY',    'Assistente IA (pago, GPT-4o)'),
+              ('anthropic', '🎭 Anthropic Claude', 'ANTHROPIC_API_KEY', 'Assistente IA (pago, Claude 3)'),
+              ('telegram',  '💬 Telegram Bot',     'TELEGRAM_BOT_TOKEN','Notificações e comandos via Telegram'),
+              ('smtp',      '📧 SMTP E-mail',      'SMTP_HOST',         'Recuperação de senha por e-mail'),
+              ('brapi',     '📈 Brapi (Cotações)',  'BRAPI_TOKEN',       'Cotações de ações e fundos'),
+              ('gdrive',    '☁️ Google Drive',      'GDRIVE_CREDENTIALS_JSON', 'Backup automático'),
+              ('pluggy',    '🏦 Pluggy (Open Finance)', 'PLUGGY_CLIENT_ID', 'Importação bancária automática'),
+            ] %}
+
+            {% for key, label, env_var, descricao in api_info %}
+            <div class="col-12 col-md-6">
+              <div class="d-flex align-items-center gap-3 p-3 rounded border {{ 'border-success bg-success-subtle' if chaves[key] else 'border-danger bg-danger-subtle' }}">
+                <span class="fs-4">{{ '✅' if chaves[key] else '❌' }}</span>
+                <div class="flex-grow-1">
+                  <div class="fw-semibold">{{ label }}</div>
+                  <div class="text-muted small">{{ descricao }}</div>
+                  <code class="small text-muted">{{ env_var }}</code>
+                </div>
+                <span class="badge {{ 'bg-success' if chaves[key] else 'bg-danger' }}">
+                  {{ 'Configurada' if chaves[key] else 'Ausente' }}
+                </span>
+              </div>
+            </div>
+            {% endfor %}
+
+          </div>
+
+          <div class="alert alert-info mt-3 mb-0">
+            <strong>ℹ️ Como configurar:</strong> Acesse o painel de deploy (<b>Railway</b> ou <b>Render</b>),
+            vá em <b>Variables</b> e adicione as chaves. As chaves <b>nunca</b> são exibidas aqui por segurança.
+          </div>
+        </div>
+      </div>
+    </div>{# /tab-apis #}
+
+    {# ══════════════════════════ ABA AUDITORIA ══════════════════════════ #}
+    <div class="tab-pane fade" id="tab-auditoria">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-transparent fw-semibold border-bottom">📋 Últimos eventos (20)</div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th class="ps-3">Usuário</th>
+                  <th>Ação</th>
+                  <th>Data/Hora</th>
+                  <th class="pe-3">IP</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for ev in stats.audit_recente %}
+                <tr>
+                  <td class="ps-3 small">{{ ev.nome or '—' }}</td>
+                  <td><span class="badge bg-light text-dark border small">{{ ev.acao }}</span></td>
+                  <td class="text-muted small">{{ (ev.criado_em or '')[:16] }}</td>
+                  <td class="pe-3 text-muted small">{{ ev.ip or '—' }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" class="text-center text-muted py-4">Nenhum evento registrado.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>{# /tab-auditoria #}
+
+  </div>{# /tab-content #}
+
 </div>
 {% endblock %}
