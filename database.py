@@ -1066,4 +1066,16 @@ def iniciar_banco_automatico() -> None:
             )
         except Exception:
             pass
+
+        # === MIGRAÇÃO v37: corrigir ai_model Claude obsoleto (claude-3-haiku-20240307 → claude-haiku-4-5) ===
+        # FIX MODEL-001 v37: atualiza automaticamente usuários com o modelo antigo do Claude
+        try:
+            conn.execute(
+                "UPDATE configuracoes SET ai_model = 'claude-haiku-4-5-20251001' "
+                "WHERE ai_model IN ('claude-3-haiku-20240307', 'claude-3-haiku', "
+                "'claude-3-sonnet-20240229', 'claude-3-opus-20240229') "
+                "AND ai_provider = 'anthropic'"
+            )
+        except Exception:
+            pass
         conn.commit()
