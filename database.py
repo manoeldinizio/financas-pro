@@ -1078,4 +1078,16 @@ def iniciar_banco_automatico() -> None:
             )
         except Exception:
             pass
+
+        # === MIGRAÇÃO v42: colunas para lançamentos recorrentes (IA-003) ===
+        _v42_cols = [
+            "ALTER TABLE lancamentos ADD COLUMN recorrente INTEGER DEFAULT 0",
+            "ALTER TABLE lancamentos ADD COLUMN periodicidade TEXT",
+        ]
+        for _sql in _v42_cols:
+            try:
+                conn.execute(_sql)
+            except Exception:
+                pass  # coluna já existe — ignorar
+
         conn.commit()
