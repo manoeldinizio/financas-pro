@@ -678,7 +678,7 @@
         <div class="text-center py-4"><div class="spinner-border text-danger"></div></div>
       </div>
       <div class="modal-footer" style="border-top:1px solid var(--border);">
-        <a id="drilldownLink" href="/lancamentos" class="btn btn-sm btn-outline-secondary">Ver todos</a>
+        <a id="drilldownLink" href="{{ url_for('lancamentos.lancamentos') }}" class="btn btn-sm btn-outline-secondary">Ver todos</a>
         <button type="button" class="btn btn-sm" style="background:var(--brand);color:#fff;" data-bs-dismiss="modal">Fechar</button>
       </div>
     </div>
@@ -794,6 +794,8 @@ async function _drillDownCategoria(catNome, mes) {
         let html = '<div class="table-responsive"><table class="table table-sm align-middle mb-0">';
         html += '<thead><tr><th>Data</th><th>Descrição</th><th class="text-end">Valor</th></tr></thead><tbody>';
         let total = 0;
+        // FIX XSS-002 v39: escape HTML em dados de lançamentos antes de innerHTML
+        const _escD = s => String(s||'').replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
         items.forEach(l => {
             const v = parseFloat(l.valor || 0);
             total += Math.abs(v);
@@ -801,8 +803,8 @@ async function _drillDownCategoria(catNome, mes) {
                 { style: 'currency', currency: 'BRL' });
             const cor = v < 0 ? 'var(--color-despesa)' : 'var(--color-receita)';
             html += `<tr>
-                <td class="text-muted small">${l.data_competencia||''}</td>
-                <td class="small">${l.descricao||''}</td>
+                <td class="text-muted small">${_escD(l.data_competencia)}</td>
+                <td class="small">${_escD(l.descricao)}</td>
                 <td class="text-end fw-bold small" style="color:${cor}">${vFmt}</td>
             </tr>`;
         });
@@ -813,7 +815,7 @@ async function _drillDownCategoria(catNome, mes) {
         document.getElementById('drilldownBody').innerHTML = html;
     } catch (e) {
         document.getElementById('drilldownBody').innerHTML =
-            '<p class="text-muted text-center py-3">Erro ao carregar. <a href="/lancamentos">Ver lançamentos</a></p>';
+            '<p class="text-muted text-center py-3">Erro ao carregar lançamentos.</p>';
     }
 }
 

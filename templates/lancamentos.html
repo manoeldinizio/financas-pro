@@ -785,7 +785,9 @@ async function carregarSubcategorias() {
         const subs = await (await fetch(`/api/subcategorias/${idCat}`)).json();
         sel.innerHTML = '<option value="">Selecione a subcategoria...</option>';
         (subs || []).forEach(s => {
-            sel.innerHTML += `<option value="${s.id}">${s.nome}</option>`;
+            // FIX XSS-003b v39: escape nome da subcategoria
+            const _escO = s => String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+            sel.innerHTML += `<option value="${s.id}">${_escO(s.nome)}</option>`;
         });
         sel.disabled = false;
     } catch (e) {
@@ -810,7 +812,9 @@ async function sugerirCategoria() {
         if (!j?.id_categoria) { if (badge) badge.style.display = 'none'; return; }
         if (badge && j.id_categoria !== lastSuggested) {
             const conf = Math.round((j.confianca || 0) * 100);
-            badge.innerHTML = `<i class="bi bi-lightbulb me-1" style="color:var(--pendente);"></i> Sugestão: <strong>${j.nome_categoria || ''}</strong>${conf ? ' ('+conf+'%)' : ''} &nbsp;<a href="#" onclick="event.preventDefault();aplicarSugestao(${j.id_categoria},${j.id_subcategoria||'null'})" style="color:var(--brand);font-weight:700;text-decoration:none;">Aplicar →</a>`;
+            // FIX XSS-003 v39: escape nome_categoria (vem do banco) antes de innerHTML
+            const _escL = s => String(s||'').replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+            badge.innerHTML = `<i class="bi bi-lightbulb me-1" style="color:var(--pendente);"></i> Sugestão: <strong>${_escL(j.nome_categoria)}</strong>${conf ? ' ('+conf+'%)' : ''} &nbsp;<a href="#" onclick="event.preventDefault();aplicarSugestao(${j.id_categoria},${j.id_subcategoria||'null'})" style="color:var(--brand);font-weight:700;text-decoration:none;">Aplicar →</a>`;
             badge.style.display = 'block';
         }
     } catch (e) {}

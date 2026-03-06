@@ -19,7 +19,9 @@ if (originalForm) {
     if (!pergunta) return;
 
     // Adicionar mensagem do usuário no chat
-    chatDiv.innerHTML += `<div class="d-flex justify-content-end"><div class="bg-danger text-white rounded-3 px-3 py-2" style="max-width:80%;font-size:0.9rem">${pergunta}</div></div>`;
+    // FIX XSS-001 v39: escape HTML antes de injetar input do usuário no DOM
+    const _esc = s => s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    chatDiv.innerHTML += `<div class="d-flex justify-content-end"><div class="bg-danger text-white rounded-3 px-3 py-2" style="max-width:80%;font-size:0.9rem">${_esc(pergunta)}</div></div>`;
 
     const btn = this.querySelector('button[type="submit"]');
     if (btn) { btn.disabled = true; btn.textContent = '⏳ Pensando...'; }
