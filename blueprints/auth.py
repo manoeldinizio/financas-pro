@@ -61,7 +61,7 @@ def _validar_senha(senha: str):
         return "A senha deve conter pelo menos uma letra minúscula."
     if not _re.search(r'[0-9]', senha):
         return "A senha deve conter pelo menos um número."
-    if not _re.search(r'[!@#$%^&*(),.?":{}|<>\-_=+\[\]\\;'`~/]', senha):
+    if not _re.search(r"""[!@#$%^&*(),.?":{}|<>\-_=+\[\]\\;'`~/]""", senha):
         return "A senha deve conter pelo menos um caractere especial (!@#$%...)."
     _senhas_comuns = {'password', '12345678', 'qwerty123', 'admin123', '87654321', 'password1', 'abc12345'}
     if senha.lower() in _senhas_comuns:
