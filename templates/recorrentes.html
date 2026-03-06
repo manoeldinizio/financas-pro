@@ -12,7 +12,7 @@
 {% block content %}
 <div class="py-3 py-lg-4">
 <div class="d-flex justify-content-between align-items-center mb-4">
-    <h3 class="fw-bold text-light mb-0"><i class="bi bi-arrow-repeat me-1"></i> Assinaturas e Recorrentes</h3>
+    <h3 class="fw-bold text-body mb-0"><i class="bi bi-arrow-repeat me-1"></i> Assinaturas e Recorrentes</h3>
     <span class="text-muted small d-none d-md-block">Lançamentos gerados automaticamente todos os meses.</span>
 </div>
 
@@ -77,15 +77,15 @@
         </div>
         
         <div class="col-md-4 d-flex align-items-end mt-4 mt-md-3">
-            <button type="submit" class="btn btn-info w-100 fw-bold shadow-sm text-light">Registrar Assinatura</button>
+            <button type="submit" class="btn btn-info w-100 fw-bold shadow-sm text-body">Registrar Assinatura</button>
         </div>
     </form>
 </div>
 
-<h4 class="mb-3 fw-bold text-light">Serviços Ativos</h4>
+<h4 class="mb-3 fw-bold text-body">Serviços Ativos</h4>
 <div class="table-custom shadow-sm mb-5 p-2">
     <div class="table-responsive">
-        <table class="table table-dark table-hover mb-0 align-middle" style="min-width: 600px;">
+        <table class="table table-hover mb-0 align-middle" style="min-width: 600px;">
             <thead>
                 <tr>
                     <th>Dia Venc.</th>
@@ -113,8 +113,8 @@
                         {% endif %}
                     </td>
                     <td>
-                        <span class="badge bg-dark border border-secondary">{{ rec['cat_nome'] or '—' }}</span>
-                        {% if rec['sub_nome'] %}<span class="badge bg-dark border border-secondary">{{ rec['sub_nome'] }}</span>{% endif %}
+                        <span class="badge" style="background:var(--surface-3);color:var(--text-2);border:1px solid var(--border);">{{ rec['cat_nome'] or '—' }}</span>
+                        {% if rec['sub_nome'] %}<span class="badge" style="background:var(--surface-3);color:var(--text-2);border:1px solid var(--border);">{{ rec['sub_nome'] }}</span>{% endif %}
                     </td>
                     <td>
                         <span class="badge shadow-sm {% if rec['meio_tipo'] == 'Conta Bancária' %}bg-primary{% else %}bg-danger{% endif %}">

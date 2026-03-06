@@ -6,7 +6,7 @@
 <div class="py-3 py-lg-4">
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
   <div>
-    <h3 class="fw-bold text-light mb-0"><i class="bi bi-cloud-download me-1"></i>Importar extrato</h3>
+    <h3 class="fw-bold text-body mb-0"><i class="bi bi-cloud-download me-1"></i>Importar extrato</h3>
     <div class="text-muted small">CSV e OFX • deduplicação por fingerprint • aplica regras automaticamente.</div>
   </div>
   <a class="btn btn-sm btn-outline-info" href="{{ url_for('config.regras') }}"><i class="bi bi-cpu me-1"></i>Regras</a>
@@ -15,7 +15,7 @@
 <div class="row g-3">
   <div class="col-lg-7">
     <div class="card p-4 border-top border-info border-4">
-      <h5 class="fw-bold text-light mb-3">1) Enviar arquivo</h5>
+      <h5 class="fw-bold text-body mb-3">1) Enviar arquivo</h5>
 
       <form method="POST" enctype="multipart/form-data" class="row g-3">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -81,7 +81,7 @@
     <div class="card p-4 mt-3 border-top border-warning border-4">
       <div class="d-flex justify-content-between align-items-center">
         <div>
-          <h5 class="fw-bold text-light mb-0">2) Prévia</h5>
+          <h5 class="fw-bold text-body mb-0">2) Prévia</h5>
           <div class="text-muted small">
             {{ importacao['nome_arquivo'] }} • {{ importacao['tipo_arquivo'] }} • {{ importacao['meio_pagamento'] }}
           </div>
@@ -122,10 +122,10 @@
       </form>
       {% endif %}
 
-      <hr class="border-secondary my-3">
+      <hr class="border-theme my-3">
 
       <div class="table-responsive">
-        <table class="table table-dark table-hover align-middle mb-0" style="min-width: 850px;">
+        <table class="table table-hover align-middle mb-0" style="min-width: 850px;">
           <thead><tr><th>Data</th><th>Descrição</th><th class="text-end">Valor</th><th>Dup?</th></tr></thead>
           <tbody>
             {% for it in itens_preview %}
@@ -133,7 +133,7 @@
               <td class="text-muted">{{ it['data'] }}</td>
               <td class="fw-bold">{{ it['descricao'] }}</td>
               <td class="text-end">{% if it['valor']>=0 %}<span class="text-success">{% else %}<span class="text-danger">{% endif %}R$ {{ "%.2f"|format(it['valor']) }}</span></td>
-              <td>{% if it['duplicado'] %}<span class="badge bg-warning text-light">SIM</span>{% else %}<span class="badge bg-success">NÃO</span>{% endif %}</td>
+              <td>{% if it['duplicado'] %}<span class="badge bg-warning text-body">SIM</span>{% else %}<span class="badge bg-success">NÃO</span>{% endif %}</td>
             </tr>
             {% else %}
             <tr><td colspan="4" class="text-center text-muted py-3">Sem itens para mostrar.</td></tr>
@@ -146,12 +146,12 @@
   </div>
 
   <div class="col-lg-5">
-    <div class="card p-4 border-top border-secondary border-4">
-      <h5 class="fw-bold text-light mb-3"><i class="bi bi-folder2-open me-1"></i>Histórico recente</h5>
+    <div class="card p-4 border-top border-theme border-4">
+      <h5 class="fw-bold text-body mb-3"><i class="bi bi-folder2-open me-1"></i>Histórico recente</h5>
 
       <div class="list-group list-group-flush">
         {% for h in historico %}
-          <a class="list-group-item list-group-item-action bg-transparent border-secondary text-light" href="{{ url_for('importacao.importar', importacao_id=h['id']) }}">
+          <a class="list-group-item list-group-item-action" href="{{ url_for('importacao.importar', importacao_id=h['id']) }}">
             <div class="d-flex justify-content-between">
               <div>
                 <div class="fw-bold">{{ h['nome_arquivo'] or ('Importação #' ~ h['id']) }}</div>

@@ -167,7 +167,7 @@ async function carregarStatus() {
           <div class="mt-1 d-flex gap-2 flex-wrap">
             ${c.notif_vencimentos ? '<span class="badge bg-success-subtle text-success border border-success-subtle">⏰ Vencimentos</span>' : ''}
             ${c.notif_semanal ? '<span class="badge bg-info-subtle text-info border border-info-subtle">📅 Resumo semanal</span>' : ''}
-            ${c.notif_lancamento ? '<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">✍️ Confirmações</span>' : ''}
+            ${c.notif_lancamento ? '<span class="badge bg-secondary-subtle text-secondary border border-theme-subtle">✍️ Confirmações</span>' : ''}
           </div>
         </div>
         <button class="btn btn-sm btn-outline-danger" onclick="desvincular('${c.chat_id}')">Desvincular</button>

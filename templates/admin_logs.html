@@ -52,13 +52,13 @@
     <!-- Painel principal de logs -->
     <div class="col-lg-9">
       <div class="card border-0 shadow-sm">
-        <div class="card-header bg-dark text-white d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2" style="background:var(--surface-2);color:var(--text-1);">
           <div class="d-flex align-items-center gap-3">
             <span class="fw-bold"><i class="bi bi-list-ul me-1"></i>Últimas {{ total_linhas }} linhas</span>
             <!-- Auto-refresh toggle -->
             <div class="form-check form-switch mb-0 ms-2">
               <input class="form-check-input" type="checkbox" id="autoRefresh">
-              <label class="form-check-label text-white-50 small" for="autoRefresh">Auto-refresh (5s)</label>
+              <label class="form-check-label text-muted small" for="autoRefresh">Auto-refresh (5s)</label>
             </div>
           </div>
           <!-- Filtros -->
@@ -77,17 +77,17 @@
           </form>
         </div>
         <div class="card-body p-0">
-          <div id="logContainer" style="height:65vh;overflow-y:auto;background:#0d1117;font-family:monospace;font-size:0.78rem;padding:0.75rem 1rem;">
+          <div id="logContainer" class="log-container-theme" style="height:65vh;overflow-y:auto;font-size:0.78rem;padding:0.75rem 1rem;">
             {% if linhas %}
               {% for linha in linhas %}
-                <div class="log-line {% if '| ERROR' in linha %}text-danger{% elif '| WARNING' in linha %}text-warning{% elif '| INFO' in linha %}text-info{% elif '| DEBUG' in linha %}text-secondary{% else %}text-light{% endif %}">{{ linha }}</div>
+                <div class="log-line {% if '| ERROR' in linha %}text-danger{% elif '| WARNING' in linha %}text-warning{% elif '| INFO' in linha %}text-info{% elif '| DEBUG' in linha %}text-secondary{% else %}text-body{% endif %}">{{ linha }}</div>
               {% endfor %}
             {% else %}
               <div class="text-muted fst-italic">Nenhuma linha de log disponível.</div>
             {% endif %}
           </div>
         </div>
-        <div class="card-footer bg-dark text-white-50 d-flex justify-content-between small">
+        <div class="card-footer d-flex justify-content-between small" style="background:var(--surface-2);color:var(--text-2);">
           <span id="lastUpdate">Atualizado agora</span>
           <span>
             <button class="btn btn-sm btn-outline-light py-0 px-2" onclick="scrollToBottom()"><i class="bi bi-arrow-down-circle"></i> Final</button>
@@ -180,7 +180,7 @@
         const c = document.getElementById('logContainer');
         const atBottom = c.scrollTop + c.clientHeight >= c.scrollHeight - 20;
         c.innerHTML = data.linhas.map(l => {
-          let cls = 'text-light';
+          let cls = 'text-muted';
           if (l.includes('| ERROR'))   cls = 'text-danger';
           else if (l.includes('| WARNING')) cls = 'text-warning';
           else if (l.includes('| INFO'))    cls = 'text-info';

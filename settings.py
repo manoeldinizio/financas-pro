@@ -31,7 +31,7 @@ else:
         except Exception:
             pass  # se não conseguir salvar, usa o gerado (comportamento anterior)
 
-APP_VERSION = "v39"
+APP_VERSION = "v41"
 
 # ── Cache ──────────────────────────────────────────────────────────────────
 CACHE_TYPE = os.environ.get("CACHE_TYPE", "SimpleCache")

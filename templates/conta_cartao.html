@@ -7,7 +7,7 @@
 <div class="py-3 py-lg-4">
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
   <div>
-    <h3 class="fw-bold text-light mb-0"><i class="bi bi-bank me-1 text-primary"></i>Conta-Cartão</h3>
+    <h3 class="fw-bold text-body mb-0"><i class="bi bi-bank me-1 text-primary"></i>Conta-Cartão</h3>
     <div class="text-muted small">Acompanhe o saldo inicial e final do mês, uso de limite e status de faturas.</div>
   </div>
 
@@ -20,11 +20,11 @@
 
 <div class="card p-3 mb-4 border-top border-info border-4">
   <div class="d-flex justify-content-between align-items-center mb-2">
-    <h5 class="mb-0 fw-bold text-light"><i class="bi bi-bank me-1 text-primary"></i>Contas Bancárias</h5>
+    <h5 class="mb-0 fw-bold text-body"><i class="bi bi-bank me-1 text-primary"></i>Contas Bancárias</h5>
     <a class="btn btn-sm btn-outline-info" href="{{ url_for('config.index_contas') }}">Gerenciar contas</a>
   </div>
   <div class="table-responsive">
-    <table class="table table-dark table-hover align-middle mb-0">
+    <table class="table table-hover align-middle mb-0">
       <thead>
         <tr>
           <th>Conta</th>
@@ -41,7 +41,7 @@
             <td class="fw-bold">
               {{ c.nome }}
               {% if c.compartilhada %}
-                <span class="badge bg-warning text-light ms-1" title="Visível no modo Casa"><i class="bi bi-house-door me-1 text-warning"></i>Casa</span>
+                <span class="badge bg-warning text-body ms-1" title="Visível no modo Casa"><i class="bi bi-house-door me-1 text-warning"></i>Casa</span>
               {% endif %}
             </td>
             <td class="text-end text-muted">{{ c.saldo_ini|brl }}</td>
@@ -60,11 +60,11 @@
 
 <div class="card p-3 mb-4 border-top border-warning border-4">
   <div class="d-flex justify-content-between align-items-center mb-2">
-    <h5 class="mb-0 fw-bold text-light"><i class="bi bi-credit-card-2-front me-1 text-primary"></i>Cartões de Crédito</h5>
+    <h5 class="mb-0 fw-bold text-body"><i class="bi bi-credit-card-2-front me-1 text-primary"></i>Cartões de Crédito</h5>
     <a class="btn btn-sm btn-outline-warning" href="{{ url_for('config.index_contas') }}">Gerenciar cartões</a>
   </div>
   <div class="table-responsive">
-    <table class="table table-dark table-hover align-middle mb-0">
+    <table class="table table-hover align-middle mb-0">
       <thead>
         <tr>
           <th>Cartão</th>
@@ -90,7 +90,7 @@
                 <span class="badge bg-success">Fatura paga</span>
                 <div class="text-muted small">{{ c.fatura_pago_valor|brl }} em {{ c.fatura_pago_data }}</div>
               {% else %}
-                <span class="badge bg-warning text-light">Em aberto</span>
+                <span class="badge bg-warning text-body">Em aberto</span>
                 <div class="text-muted small">Fechamento: dia {{ c.fechamento }} • Vencimento: dia {{ c.vencimento }}</div>
               {% endif %}
             </td>

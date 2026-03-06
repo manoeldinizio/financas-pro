@@ -125,7 +125,7 @@ document.getElementById('form-aporte-auto')?.addEventListener('submit', async fu
                 <li>
                   <form method="POST" action="{{ url_for('metas.toggle_meta', meta_id=m.id) }}" class="m-0">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                    <button class="dropdown-item text-light">
+                    <button class="dropdown-item text-body">
                       {% if m.ativa %}<i class="bi bi-pause-fill me-1"></i>Pausar{% else %}<i class="bi bi-play-fill me-1"></i>Reativar{% endif %}
                     </button>
                   </form>
@@ -205,7 +205,7 @@ document.getElementById('form-aporte-auto')?.addEventListener('submit', async fu
             <form method="POST" action="{{ url_for('metas.aporte_meta', meta_id=m.id) }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
               <div class="input-group input-group-sm mb-1">
-                <span class="input-group-text bg-dark border-secondary text-muted">R$</span>
+                <span class="input-group-text  border-theme text-muted">R$</span>
                 <input type="text" inputmode="numeric" name="valor" class="form-control money-input" placeholder="0,00" required>
                 <input type="date" name="data" class="form-control"
                        value="{{ '' }}" style="max-width:140px;">
@@ -249,7 +249,7 @@ document.getElementById('form-aporte-auto')?.addEventListener('submit', async fu
 <div class="modal fade" id="modalNovaMeta" tabindex="-1">
   <div class="modal-dialog">
     <div class="modal-content" style="background:var(--surface); border-color:var(--border-color);">
-      <div class="modal-header border-secondary">
+      <div class="modal-header border-theme">
         <h5 class="modal-title fw-bold"><i class="bi bi-bullseye me-1"></i> Nova Meta Financeira</h5>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
       </div>
@@ -306,7 +306,7 @@ document.getElementById('form-aporte-auto')?.addEventListener('submit', async fu
             <textarea name="descricao" class="form-control" rows="2" placeholder="Detalhes da sua meta..."></textarea>
           </div>
         </div>
-        <div class="modal-footer border-secondary">
+        <div class="modal-footer border-theme">
           <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
           <button type="submit" class="btn btn-success fw-bold"><i class="bi bi-bullseye me-1"></i> Criar Meta</button>
         </div>

@@ -7,7 +7,7 @@
 <div class="py-3 py-lg-4">
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
   <div>
-    <h3 class="fw-bold text-light mb-0"><i class="bi bi-clipboard-check me-1"></i>Auditoria</h3>
+    <h3 class="fw-bold text-body mb-0"><i class="bi bi-clipboard-check me-1"></i>Auditoria</h3>
     <div class="text-muted small">Checklist rápido para encontrar furos: itens sem categoria, vencidos, duplicados e divergências de cartão.</div>
   </div>
 
@@ -29,13 +29,13 @@
   <div class="col-lg-6">
     <div class="card p-4 border-top border-warning border-4 h-100">
       <div class="d-flex justify-content-between align-items-center">
-        <h5 class="fw-bold text-light mb-0"><i class="bi bi-tag-x me-1 text-danger"></i>Itens sem categoria</h5>
+        <h5 class="fw-bold text-body mb-0"><i class="bi bi-tag-x me-1 text-danger"></i>Itens sem categoria</h5>
         <a class="btn btn-sm btn-outline-warning fw-bold" href="{{ url_for('lancamentos.lancamentos', sem_categoria=1) }}">Ver no extrato</a>
       </div>
       <div class="text-muted small mt-2">Últimos 60 dias (limite 200 itens).</div>
 
       <div class="table-responsive mt-3">
-        <table class="table table-dark table-hover align-middle mb-0" style="min-width: 760px;">
+        <table class="table table-hover align-middle mb-0" style="min-width: 760px;">
           <thead>
             <tr>
               <th>Data</th>
@@ -58,7 +58,7 @@
                   {% if (it.realizado or 'SIM') == 'SIM' %}
                     <span class="badge bg-success">Pago</span>
                   {% else %}
-                    <span class="badge bg-warning text-light">Pendente</span>
+                    <span class="badge bg-warning text-body">Pendente</span>
                   {% endif %}
                 </td>
               </tr>
@@ -74,13 +74,13 @@
   <div class="col-lg-6">
     <div class="card p-4 border-top border-danger border-4 h-100">
       <div class="d-flex justify-content-between align-items-center">
-        <h5 class="fw-bold text-light mb-0"><i class="bi bi-alarm me-1 text-warning"></i>Pendentes vencidos</h5>
+        <h5 class="fw-bold text-body mb-0"><i class="bi bi-alarm me-1 text-warning"></i>Pendentes vencidos</h5>
         <a class="btn btn-sm btn-outline-danger fw-bold" href="{{ url_for('lancamentos.lancamentos', pendentes_vencidos=1) }}">Ver no extrato</a>
       </div>
       <div class="text-muted small mt-2">Itens com <b>realizado = NAO</b> e vencimento anterior a hoje (limite 200).</div>
 
       <div class="table-responsive mt-3">
-        <table class="table table-dark table-hover align-middle mb-0" style="min-width: 760px;">
+        <table class="table table-hover align-middle mb-0" style="min-width: 760px;">
           <thead>
             <tr>
               <th>Venc.</th>
@@ -110,11 +110,11 @@
 
   <div class="col-lg-7">
     <div class="card p-4 border-top border-info border-4 h-100">
-      <h5 class="fw-bold text-light mb-2"><i class="bi bi-credit-card-2-front me-1 text-primary"></i>Check cartões</h5>
+      <h5 class="fw-bold text-body mb-2"><i class="bi bi-credit-card-2-front me-1 text-primary"></i>Check cartões</h5>
       <div class="text-muted small">Compara o valor total das compras do cartão no período com o pagamento registrado. Selecione o mês desejado no filtro acima.</div>
 
       <div class="table-responsive mt-3">
-        <table class="table table-dark table-hover align-middle mb-0" style="min-width: 760px;">
+        <table class="table table-hover align-middle mb-0" style="min-width: 760px;">
           <thead>
             <tr>
               <th>Cartão</th>
@@ -137,7 +137,7 @@
                   {% if c.ok %}
                     <span class="badge bg-success">OK</span>
                   {% else %}
-                    <span class="badge bg-warning text-light">Verificar</span>
+                    <span class="badge bg-warning text-body">Verificar</span>
                   {% endif %}
                 </td>
               </tr>
@@ -155,12 +155,12 @@
   </div>
 
   <div class="col-lg-5">
-    <div class="card p-4 border-top border-secondary border-4 h-100">
-      <h5 class="fw-bold text-light mb-2"><i class="bi bi-copy me-1 text-info"></i>Possíveis duplicados</h5>
+    <div class="card p-4 border-top border-theme border-4 h-100">
+      <h5 class="fw-bold text-body mb-2"><i class="bi bi-copy me-1 text-info"></i>Possíveis duplicados</h5>
       <div class="text-muted small">Detecta lançamentos possivelmente duplicados agrupando por similaridade de data, valor e descrição. Exibe os 50 maiores grupos.</div>
 
       <div class="table-responsive mt-3">
-        <table class="table table-dark table-hover align-middle mb-0">
+        <table class="table table-hover align-middle mb-0">
           <thead>
             <tr>
               <th>Qtd</th>
