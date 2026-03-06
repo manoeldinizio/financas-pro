@@ -1,4 +1,4 @@
-# FinançasPro v27 — requirements.txt
+# FinançasPro v31 — requirements.txt
 # ─────────────────────────────────────────────────────────────────────────────
 # Instalação básica:
 #   pip install -r requirements.txt

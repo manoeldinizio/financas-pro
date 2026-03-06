@@ -308,7 +308,7 @@ if os.environ.get("RUN_SCHEDULER", "0") == "1" and \
     except Exception as _e:
         import logging
         logging.getLogger(__name__).warning(
-            "[v28] Scheduler não iniciado: %s", _e
+            "[v31] Scheduler não iniciado: %s", _e
         )
 elif os.environ.get("FLASK_DEBUG", "0") == "1" and \
      os.environ.get("DISABLE_SCHEDULER", "0") != "1":
@@ -319,8 +319,24 @@ elif os.environ.get("FLASK_DEBUG", "0") == "1" and \
     except Exception as _e:
         import logging
         logging.getLogger(__name__).warning(
-            "[v28] Scheduler não iniciado (dev): %s", _e
+            "[v31] Scheduler não iniciado (dev): %s", _e
         )
+
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Endpoint de monitoramento (Railway health check)
+# ─────────────────────────────────────────────────────────────────────────────
+from settings import APP_VERSION as _APP_VERSION
+
+@app.route('/health')
+def health_check():
+    """Retorna status do app para monitoramento (Railway, UptimeRobot, etc.)"""
+    from flask import jsonify
+    return jsonify({
+        "status": "ok",
+        "version": _APP_VERSION,
+    })
 
 
 if __name__ == "__main__":

@@ -568,11 +568,7 @@ def _ensure_user_config(conn: sqlite3.Connection, usuario_id: int) -> Dict[str, 
         # BUG-T06 FIX: campos adicionados
         "tema_cor": _sval("tema_cor", "coral"),
         "notif_semanal": _ival("notif_semanal", 1),
-<<<<<<< HEAD
-        # BUG-N01 FIX: campos faltantes adicionados
-=======
-        # BUG-N01/N02 FIX: dashboard_widgets e moeda_padrao faltavam no retorno
->>>>>>> 7edfe9e1310fd5ceebbf03765b45aa5906ab50f4
+        # BUG-N01/N02 FIX: dashboard_widgets e moeda_padrao adicionados ao retorno
         "dashboard_widgets": _sval("dashboard_widgets", "saldo,burnrate,orcamento,metas,patrimonio,score,assinaturas"),
         "moeda_padrao": _sval("moeda_padrao", "BRL"),
     }

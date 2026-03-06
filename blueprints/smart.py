@@ -218,13 +218,8 @@ def parse_entrada_rapida(conn, uid: int, texto: str, *, default_mes: Optional[st
         "meio_pagamento": meio,
         "id_categoria": cat_id,
         "id_subcategoria": sub_id,
-<<<<<<< HEAD
-        "categoria_nome": cat_nome,  # legado
-        "cat_nome": cat_nome,  # BUG-N05 FIX: alias compatível com lancar_texto.py
-=======
         "categoria_nome": cat_nome,  # legado - mantido para compatibilidade
-        "cat_nome": cat_nome,          # BUG-N05 FIX: alias padrão (compatível com lancar_texto.py)
->>>>>>> 7edfe9e1310fd5ceebbf03765b45aa5906ab50f4
+        "cat_nome": cat_nome,            # BUG-N05 FIX: alias esperado por lancar_texto.py
         "fonte_categoria": fonte,
         "confianca_categoria": confianca,
     }

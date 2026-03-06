@@ -6,11 +6,7 @@ Usa APScheduler para:
   3. Disparo de lembretes push de vencimentos
 
 Ativação em app.py:
-<<<<<<< HEAD
-    from blueprints.backup_scheduler import init_scheduler  # BUG-N06 FIX
-=======
     from blueprints.backup_scheduler import init_scheduler
->>>>>>> 7edfe9e1310fd5ceebbf03765b45aa5906ab50f4
     init_scheduler(app)
 """
 from __future__ import annotations
