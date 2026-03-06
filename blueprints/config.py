@@ -266,7 +266,7 @@ def config():
 
             conn.execute(
                 # BUG-T05 FIX: tema_cor e notif_semanal estavam na query mas ausentes da tupla.
-                "UPDATE configuracoes SET reserva_meses=?, incluir_pendentes_orcamento=?, alerta_vencimentos_dias=?, alerta_orcamento_pct=?, alerta_limite_cartao_pct=?, importar_auto_criar=?, importar_inverter_sinal=?, importar_cartao_pendente=?, ai_habilitada=?, ai_provider=?, ai_model=?, ai_scope=?, tema_cor=?, notif_semanal=? WHERE usuario_id=?",
+                "UPDATE configuracoes SET reserva_meses=?, incluir_pendentes_orcamento=?, alerta_vencimentos_dias=?, alerta_orcamento_pct=?, alerta_limite_cartao_pct=?, importar_auto_criar=?, importar_inverter_sinal=?, importar_cartao_pendente=?, ai_habilitada=?, ai_provider=?, ai_model=?, ai_scope=?, tema_cor=?, notif_semanal=?, moeda_padrao=? WHERE usuario_id=?",
                 (
                     max(1, min(36, int(request.form.get("reserva_meses") or cfg.get("reserva_meses", 6)))),
                     1 if request.form.get("incluir_pendentes_orcamento") else 0,
@@ -282,6 +282,7 @@ def config():
                     ai_scope,
                     (request.form.get("tema_cor") or cfg.get("tema_cor", "coral")).strip()[:20],
                     1 if request.form.get("notif_semanal") else 0,
+                    (request.form.get("moeda_padrao") or cfg.get("moeda_padrao", "BRL")).strip()[:3].upper(),  # BUG-N02 FIX
                     uid
                 )
             )

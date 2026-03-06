@@ -530,7 +530,8 @@ def _ensure_user_config(conn: sqlite3.Connection, usuario_id: int) -> Dict[str, 
         """
         SELECT reserva_meses, incluir_pendentes_orcamento, alerta_vencimentos_dias, alerta_orcamento_pct, 
                alerta_limite_cartao_pct, importar_auto_criar, importar_inverter_sinal, importar_cartao_pendente,
-               ai_habilitada, ai_provider, ai_model, ai_scope, tema_cor, notif_semanal
+               ai_habilitada, ai_provider, ai_model, ai_scope, tema_cor, notif_semanal,
+               dashboard_widgets, moeda_padrao
         FROM configuracoes WHERE usuario_id = ?
         """, (usuario_id,),
     ).fetchone()
@@ -567,6 +568,9 @@ def _ensure_user_config(conn: sqlite3.Connection, usuario_id: int) -> Dict[str, 
         # BUG-T06 FIX: campos adicionados
         "tema_cor": _sval("tema_cor", "coral"),
         "notif_semanal": _ival("notif_semanal", 1),
+        # BUG-N01 FIX: campos faltantes adicionados
+        "dashboard_widgets": _sval("dashboard_widgets", "saldo,burnrate,orcamento,metas,patrimonio,score,assinaturas"),
+        "moeda_padrao": _sval("moeda_padrao", "BRL"),
     }
 
 def _col_exists(conn: sqlite3.Connection, table: str, col: str) -> bool:
