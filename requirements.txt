@@ -1,18 +1,77 @@
-```
+# FinançasPro v25 — requirements.txt
+# ─────────────────────────────────────────────────────────────────────────────
+# Instalação básica:
+#   pip install -r requirements.txt
+#
+# Para features opcionais, descomente as seções correspondentes.
+# ─────────────────────────────────────────────────────────────────────────────
+
+# ── Core Flask ────────────────────────────────────────────────────────────────
 flask>=3.0.0,<4.0.0
 flask-login>=0.6.3,<1.0.0
 flask-limiter>=3.5.0,<5.0.0
 flask-wtf>=1.2.0,<2.0.0
+
+# ── Segurança ──────────────────────────────────────────────────────────────
 werkzeug>=3.0.0,<4.0.0
 itsdangerous>=2.1.0
+
+# ── Banco de Dados ──────────────────────────────────────────────────────────
+# (SQLite vem built-in no Python)
+
+# ── Relatórios ──────────────────────────────────────────────────────────────
 openpyxl>=3.1.0
 reportlab>=4.0.0
 pandas>=2.0.0
+
+# ── Regex com timeout (proteção contra ReDoS em regras) ─────────────────────
 regex>=2023.12.25
+
+# ── HTTP client (Assistente IA: OpenAI/Gemini) ─────────────────────────────
 requests>=2.31.0
+
+# ── Cache (Fase 4) ───────────────────────────────────────────────────────────
 flask-caching>=2.1.0
+
+# ── Agendamento / Backup Automático (Fase 4) ─────────────────────────────────
 apscheduler>=3.10.0,<4.0.0
+
+# ── 2FA — Autenticação de Dois Fatores (Fase 4) ──────────────────────────────
 pyotp>=2.9.0
 qrcode[pil]>=7.4.0
+
+# ── Deploy (Render/Heroku/etc.) ──────────────────────────────────────────────
+# Gunicorn é obrigatório porque Procfile/render.yaml iniciam com `gunicorn ...`
+# (sem isso o deploy costuma falhar no start)
+
 gunicorn>=21.2.0,<23.0.0
+
+# ── Push Notifications VAPID (Fase 3) ─────────────────────────────────────────
+# Necessário para envio real de push (sem isso fica em graceful degradation)
 pywebpush>=2.0.0
+
+# ── Backup no Google Drive (Fase 4 — opcional) ───────────────────────────────
+# Descomente para habilitar envio ao GDrive:
+# google-api-python-client>=2.100.0
+# google-auth>=2.22.0
+
+# ── OCR de Recibos (Fase 2 — opcional) ───────────────────────────────────────
+# Descomente para habilitar leitura de notas fiscais:
+# pytesseract>=0.3.10
+# Pillow>=10.0.0
+
+# ── v26: OCR de Recibos ────────────────────────────────────────────────────
+# Descomente para habilitar leitura de recibos por foto:
+# pytesseract>=0.3.10
+# Pillow>=10.0.0
+
+# ── v26: Google Sheets ─────────────────────────────────────────────────────
+# Descomente para habilitar export para Google Sheets:
+# google-api-python-client>=2.100.0
+# google-auth>=2.22.0
+
+# ── v26: Open Finance (Pluggy) ─────────────────────────────────────────────
+# Descomente para habilitar importação via Open Finance:
+# requests>=2.31.0  # já incluído
+
+
