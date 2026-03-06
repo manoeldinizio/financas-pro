@@ -230,10 +230,20 @@ def cmd_saldo(chat_id: str, uid: int) -> None:
                 "SELECT nome, saldo_atual FROM contas WHERE usuario_id=? ORDER BY nome",
                 (uid,)
             ).fetchall()
+            # BUG-T01 FIX: colunas corretas são 'limite' (não limite_credito).
+            # gasto_atual é calculado dinamicamente via lançamentos do mês.
+            mes_ym_atual = date.today().strftime("%Y-%m")
             cartoes = conn.execute(
-                """SELECT c.nome, c.limite_credito, c.gasto_atual
+                """SELECT c.nome, c.limite,
+                          COALESCE((
+                              SELECT ABS(SUM(l.valor))
+                              FROM lancamentos l
+                              WHERE l.meio_pagamento = 'cartao_' || c.id
+                                AND l.usuario_id = c.usuario_id
+                                AND l.ano_mes_fatura = ?
+                          ), 0) AS gasto_atual
                    FROM cartoes c WHERE c.usuario_id=?""",
-                (uid,)
+                (mes_ym_atual, uid,)
             ).fetchall()
 
         linhas = ["💳 <b>Saldos das suas contas</b>\n"]
@@ -247,7 +257,7 @@ def cmd_saldo(chat_id: str, uid: int) -> None:
         if cartoes:
             linhas.append("\n💳 <b>Cartões de crédito</b>")
             for c in cartoes:
-                lim = float(c["limite_credito"] or 0) / 100
+                lim = float(c["limite"] or 0) / 100
                 gasto = float(c["gasto_atual"] or 0) / 100
                 disp = lim - gasto
                 pct = (gasto / lim * 100) if lim > 0 else 0
@@ -420,13 +430,28 @@ def cmd_orcamento(chat_id: str, uid: int) -> None:
     try:
         mes_ym = date.today().strftime("%Y-%m")
         with get_db_connection() as conn:
+            # BUG-T02 FIX: colunas corretas: 'valor' (limite), 'ano_mes' (não 'mes').
+            # 'valor_atual' (gasto real) deve ser calculado via lancamentos.
             orcamentos = conn.execute(
-                """SELECT o.valor_limite, o.valor_atual,
+                """SELECT o.valor AS valor_limite,
+                          COALESCE((
+                              SELECT ABS(SUM(l.valor))
+                              FROM lancamentos l
+                              WHERE l.id_categoria = o.id_categoria
+                                AND l.usuario_id = o.usuario_id
+                                AND strftime('%Y-%m', COALESCE(l.data_pagamento, l.data_competencia)) = o.ano_mes
+                                AND l.valor < 0
+                          ), 0) AS valor_atual,
                           c.nome AS cat
                    FROM orcamentos o
                    LEFT JOIN categorias c ON c.id = o.id_categoria
-                   WHERE o.usuario_id=? AND o.mes=?
-                   ORDER BY (CAST(o.valor_atual AS REAL)/NULLIF(o.valor_limite,0)) DESC LIMIT 8""",
+                   WHERE o.usuario_id=? AND o.ano_mes=?
+                   ORDER BY (CAST(COALESCE((
+                       SELECT ABS(SUM(l2.valor)) FROM lancamentos l2
+                       WHERE l2.id_categoria = o.id_categoria AND l2.usuario_id = o.usuario_id
+                         AND strftime('%Y-%m', COALESCE(l2.data_pagamento, l2.data_competencia)) = o.ano_mes
+                         AND l2.valor < 0
+                   ), 0) AS REAL)/NULLIF(o.valor,0)) DESC LIMIT 8""",
                 (uid, mes_ym)
             ).fetchall()
             kpis = _kpis_mes(conn, uid, mes_ym)

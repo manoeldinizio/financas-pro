@@ -524,11 +524,13 @@ def _seed_catalog_if_needed(conn: sqlite3.Connection) -> None:
                     )
 
 def _ensure_user_config(conn: sqlite3.Connection, usuario_id: int) -> Dict[str, Any]:
+    # BUG-T06 FIX: _ensure_user_config não retornava tema_cor e notif_semanal
     conn.execute("INSERT OR IGNORE INTO configuracoes (usuario_id) VALUES (?)", (usuario_id,))
     row = conn.execute(
         """
         SELECT reserva_meses, incluir_pendentes_orcamento, alerta_vencimentos_dias, alerta_orcamento_pct, 
-               alerta_limite_cartao_pct, importar_auto_criar, importar_inverter_sinal, importar_cartao_pendente, ai_habilitada, ai_provider, ai_model, ai_scope
+               alerta_limite_cartao_pct, importar_auto_criar, importar_inverter_sinal, importar_cartao_pendente,
+               ai_habilitada, ai_provider, ai_model, ai_scope, tema_cor, notif_semanal
         FROM configuracoes WHERE usuario_id = ?
         """, (usuario_id,),
     ).fetchone()
@@ -562,6 +564,9 @@ def _ensure_user_config(conn: sqlite3.Connection, usuario_id: int) -> Dict[str, 
         "ai_provider": _sval("ai_provider", "off"),
         "ai_model": _sval("ai_model", ""),
         "ai_scope": _sval("ai_scope", "aggregates"),
+        # BUG-T06 FIX: campos adicionados
+        "tema_cor": _sval("tema_cor", "coral"),
+        "notif_semanal": _ival("notif_semanal", 1),
     }
 
 def _col_exists(conn: sqlite3.Connection, table: str, col: str) -> bool:
