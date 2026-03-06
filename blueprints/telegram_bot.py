@@ -1,5 +1,5 @@
 """
-FinançasPro v27 — Integração com Telegram Bot
+FinançasPro v28+ — Integração com Telegram Bot
 
 Comandos disponíveis:
   /start         — Apresentação e instruções de vinculação
@@ -35,7 +35,7 @@ from flask import Blueprint, jsonify, request, url_for
 from flask_login import current_user, login_required
 
 from database import get_db_connection
-from settings import TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, APP_BASE_URL
+from settings import TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, APP_BASE_URL, APP_VERSION
 
 log = logging.getLogger(__name__)
 bp = Blueprint("telegram_bot", __name__)
@@ -512,7 +512,7 @@ def cmd_alertas(chat_id: str, uid: int) -> None:
 def cmd_ajuda(chat_id: str, uid: Optional[int]) -> None:
     vinculado = "✅ Conta vinculada" if uid else "⚠️ <i>Conta não vinculada — use /vincular</i>"
     enviar_mensagem(chat_id, (
-        f"💰 <b>FinançasPro Bot v27</b>\n{vinculado}\n\n"
+        f"💰 <b>FinançasPro Bot {APP_VERSION}</b>\n{vinculado}\n\n"
         "<b>💳 Consultas</b>\n"
         "/saldo — Saldo de todas as contas\n"
         "/resumo — Resumo financeiro do mês\n"
@@ -828,7 +828,6 @@ def notificar_orcamento_telegram(usuario_id: int, categoria: str, pct: float) ->
 @login_required
 def pagina_configurar():
     """Página de configuração do Telegram integrada ao sistema."""
-    from settings import APP_VERSION
     from flask_login import current_user
     # Admin = primeiro usuário (id=1) ou pode verificar de outro jeito
     uid = int(current_user.id)
