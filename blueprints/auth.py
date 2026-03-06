@@ -64,12 +64,18 @@ def login():
             if not u or not check_password_hash(u["senha"], senha):
                 flash("E-mail ou senha incorretos.", "danger")
                 return redirect(url_for("auth.login"))
+            # BUG-A01 FIX v34: bloquear login de contas desativadas pelo admin
+            if int(u["ativo"] if u["ativo"] is not None else 1) == 0:
+                flash("Sua conta está desativada. Entre em contato com o administrador.", "danger")
+                return redirect(url_for("auth.login"))
             # Verificar 2FA
             fa = conn.execute("SELECT * FROM usuario_2fa WHERE usuario_id=? AND ativo=1", (u["id"],)).fetchone()
             if fa:
                 session["2fa_uid"] = u["id"]
                 return redirect(url_for("auth.login_2fa"))
-            user = User(u["id"], u["nome"], u["email"])
+            user = User(u["id"], u["nome"], u["email"],
+                        is_admin=bool(int(u["is_admin"] if u["is_admin"] is not None else 0)),
+                        ativo=True)
             login_user(user, remember=bool(request.form.get("lembrar")))
             from common import registrar_auditoria
             registrar_auditoria(conn, u["id"], "login", request=request)
@@ -92,7 +98,14 @@ def login_2fa():
                 flash("Código inválido ou expirado.", "danger")
                 return redirect(url_for("auth.login_2fa"))
             u = conn.execute("SELECT * FROM usuarios WHERE id=?", (uid,)).fetchone()
-            user = User(u["id"], u["nome"], u["email"])
+            # BUG-A01 FIX v34: bloquear 2FA de contas desativadas
+            if int(u["ativo"] if u["ativo"] is not None else 1) == 0:
+                flash("Sua conta está desativada. Entre em contato com o administrador.", "danger")
+                session.pop("2fa_uid", None)
+                return redirect(url_for("auth.login"))
+            user = User(u["id"], u["nome"], u["email"],
+                        is_admin=bool(int(u["is_admin"] if u["is_admin"] is not None else 0)),
+                        ativo=True)
             login_user(user)
             from common import registrar_auditoria
             registrar_auditoria(conn, uid, "login_2fa", request=request)
@@ -134,14 +147,20 @@ def registrar():
             if conn.execute("SELECT id FROM usuarios WHERE LOWER(email)=?", (email,)).fetchone():
                 flash("E-mail já cadastrado.", "warning")
                 return redirect(url_for("auth.registrar"))
+            # BUG-A01 FIX v34: primeiro usuário cadastrado recebe is_admin=1 automaticamente
+            total_usuarios = conn.execute("SELECT COUNT(*) AS c FROM usuarios").fetchone()["c"]
+            novo_is_admin = 1 if total_usuarios == 0 else 0
             conn.execute(
-                "INSERT INTO usuarios (nome, email, senha) VALUES (?,?,?)",
-                (nome, email, generate_password_hash(senha))
+                "INSERT INTO usuarios (nome, email, senha, is_admin, ativo) VALUES (?,?,?,?,1)",
+                (nome, email, generate_password_hash(senha), novo_is_admin)
             )
             conn.commit()
             u = conn.execute("SELECT * FROM usuarios WHERE LOWER(email)=?", (email,)).fetchone()
-            user = User(u["id"], u["nome"], u["email"])
+            user = User(u["id"], u["nome"], u["email"],
+                        is_admin=bool(novo_is_admin), ativo=True)
             login_user(user)
+            if novo_is_admin:
+                flash("👑 Você é o primeiro usuário — sua conta recebeu privilégios de administrador.", "info")
         return redirect(url_for("dashboard.dashboard"))
     return render_template("registrar.html", invite_obrigatorio=bool(INVITE_CODE))
 

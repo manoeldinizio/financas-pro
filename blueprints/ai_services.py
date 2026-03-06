@@ -275,7 +275,10 @@ def _resposta_local(pergunta: str, snapshot: Dict[str, Any]) -> str:
 # ─────────────────────────────────────────────────────────────────────────────
 
 def _resposta_openai(pergunta: str, snapshot: Dict[str, Any], api_key: str, model: str = "") -> str:
-    """Chama a API OpenAI. Trata 429 (rate-limit) individualmente."""
+    """Chama a API OpenAI. Trata 429 (rate-limit) individualmente.
+    BUG-A02 FIX v34: retry automático 1x após 429 com backoff de 3 segundos.
+    """
+    import time
     if requests is None:
         return "⚠️ Biblioteca 'requests' não está disponível no ambiente."
     m = model or os.getenv("OPENAI_MODEL", "gpt-4o-mini")
@@ -297,13 +300,17 @@ def _resposta_openai(pergunta: str, snapshot: Dict[str, Any], api_key: str, mode
         "temperature": 0.2,
         "max_tokens": 450,
     }
+    headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+
+    def _fazer_chamada():
+        return requests.post(url, headers=headers, json=payload, timeout=20)
+
     try:
-        r = requests.post(
-            url,
-            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-            json=payload,
-            timeout=20,
-        )
+        r = _fazer_chamada()
+        # BUG-A02 FIX v34: retry 1x após 429 com espera de 3s
+        if r.status_code == 429:
+            time.sleep(3)
+            r = _fazer_chamada()
         # BUG-G02 FIX v33: tratamento granular de erros HTTP OpenAI
         if r.status_code == 429:
             local = _resposta_local(pergunta, snapshot)
@@ -322,7 +329,10 @@ def _resposta_openai(pergunta: str, snapshot: Dict[str, Any], api_key: str, mode
 
 
 def _resposta_gemini(pergunta: str, snapshot: Dict[str, Any], api_key: str, model: str = "") -> str:
-    """Chama a API Gemini. Trata 429 (rate-limit) e 404 (modelo não encontrado) individualmente."""
+    """Chama a API Gemini. Trata 429 (rate-limit) e 404 (modelo não encontrado) individualmente.
+    BUG-A02 FIX v34: retry automático 1x após 429 com backoff de 3 segundos antes de fallback local.
+    """
+    import time
     if requests is None:
         return "⚠️ Biblioteca 'requests' não está disponível no ambiente."
     # BUG-G01 FIX v33: modelo padrão atualizado para gemini-2.0-flash
@@ -340,11 +350,19 @@ def _resposta_gemini(pergunta: str, snapshot: Dict[str, Any], api_key: str, mode
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {"temperature": 0.2, "maxOutputTokens": 450},
     }
+
+    def _fazer_chamada():
+        return requests.post(url, json=payload, timeout=20)
+
     try:
-        r = requests.post(url, json=payload, timeout=20)
+        r = _fazer_chamada()
+        # BUG-A02 FIX v34: retry 1x após 429 com espera de 3s (backoff simples)
+        if r.status_code == 429:
+            time.sleep(3)
+            r = _fazer_chamada()
         # BUG-G02 FIX v33: tratamento granular de erros HTTP Gemini
         if r.status_code == 429:
-            # Cota/rate-limit atingida → fallback local silencioso com aviso amigável
+            # Ainda 429 após retry → fallback local com aviso
             local = _resposta_local(pergunta, snapshot)
             aviso = (
                 "<hr class='my-2' style='border-color:var(--ab-border);'>"
@@ -384,9 +402,12 @@ def _fmt_brl(v: Any) -> str:
 # ── v26: Provedor Anthropic Claude ────────────────────────────────────────
 
 def _resposta_claude(pergunta: str, snapshot: Dict[str, Any], api_key: str, model: str = "") -> str:
-    """Chama a API da Anthropic (Claude) para responder perguntas financeiras."""
+    """Chama a API da Anthropic (Claude) para responder perguntas financeiras.
+    BUG-A03 FIX v34: modelo padrão corrigido — claude-haiku-4-5-20251001 não existe;
+    usar claude-3-haiku-20240307 (estável) ou claude-haiku-3-5-20241022.
+    """
     import requests, json as _json
-    m = model or os.getenv("CLAUDE_MODEL", "claude-haiku-4-5-20251001")
+    m = model or os.getenv("CLAUDE_MODEL", "claude-3-haiku-20240307")
     url = "https://api.anthropic.com/v1/messages"
 
     system_prompt = (

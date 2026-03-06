@@ -46,6 +46,7 @@ from blueprints.ocr_recibo import bp as ocr_recibo_bp
 from blueprints.split import bp as split_bp
 from blueprints.envelopes import bp as envelopes_bp
 from blueprints.lancar_texto import bp as lancar_texto_bp
+from blueprints.admin import bp as admin_bp  # v34: painel admin
 
 
 app = Flask(__name__)
@@ -278,6 +279,7 @@ app.register_blueprint(cotacoes_bp)
 app.register_blueprint(split_bp)
 app.register_blueprint(envelopes_bp)
 app.register_blueprint(lancar_texto_bp)
+app.register_blueprint(admin_bp)  # v34: painel admin
 # v26
 app.register_blueprint(notificacoes_bp)
 

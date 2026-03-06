@@ -21,7 +21,7 @@ else:
         )
     APP_SECRET = secrets.token_hex(32)
 
-APP_VERSION = "v33"
+APP_VERSION = "v34"
 
 # ── Cache ──────────────────────────────────────────────────────────────────
 CACHE_TYPE = os.environ.get("CACHE_TYPE", "SimpleCache")

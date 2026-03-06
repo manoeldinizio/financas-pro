@@ -999,3 +999,33 @@ def iniciar_banco_automatico() -> None:
         """)
 
         conn.commit()
+        # === MIGRAÇÃO v34: is_admin e ativo na tabela usuarios =================
+        # BUG-A01 FIX v34: adiciona suporte a painel de admin e contas desativadas
+        _v34_cols = [
+            "ALTER TABLE usuarios ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE usuarios ADD COLUMN ativo INTEGER NOT NULL DEFAULT 1",
+        ]
+        for _sql in _v34_cols:
+            try:
+                conn.execute(_sql)
+            except Exception:
+                pass
+
+        # Promove automaticamente o usuário id=1 como admin se ainda não tiver nenhum admin
+        try:
+            admin_existe = conn.execute(
+                "SELECT 1 FROM usuarios WHERE is_admin = 1 LIMIT 1"
+            ).fetchone()
+            if not admin_existe:
+                primeiro = conn.execute(
+                    "SELECT id FROM usuarios ORDER BY id ASC LIMIT 1"
+                ).fetchone()
+                if primeiro:
+                    conn.execute(
+                        "UPDATE usuarios SET is_admin = 1 WHERE id = ?",
+                        (primeiro["id"],),
+                    )
+        except Exception:
+            pass
+
+        conn.commit()
