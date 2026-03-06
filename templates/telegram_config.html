@@ -54,7 +54,8 @@
         <div>
           <div class="fw-semibold">Abra o Telegram e procure pelo bot</div>
           <div class="text-muted small mb-2">Pesquise por <code id="bot-username">@FinancasProBot</code> ou clique no link abaixo</div>
-          <a id="bot-link" href="https://t.me/FinancasProBot" target="_blank" rel="noopener"
+          <a id="bot-link" href="https://t.me/FinancasProBot" 
+             onclick="window.open(this.href,'_blank','noopener,noreferrer');return false;"
              class="btn btn-sm btn-outline-primary">
             ✈️ Abrir bot no Telegram
           </a>

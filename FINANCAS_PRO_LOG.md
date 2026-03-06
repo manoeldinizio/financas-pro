@@ -1,5 +1,103 @@
 # FinançasPro — Log de Versões
 
+## v43 — UX, Segurança, Tema, PWA e Correções (06/03/2026)
+
+### TEMA-001 — Cor de tema não estava sendo aplicada
+**Arquivos:** `app.py`, `templates/base.html`
+- **Bug:** `tema_cor` era salvo no banco mas nunca injetado no CSS. O `:root` hardcodeava `--brand:#FF385C` sem ler o valor do usuário.
+- **Correção:** Novo `@app.context_processor` `inject_tema_cor()` em `app.py` — lê `configuracoes.tema_cor` do usuário autenticado e expõe `brand_color`, `brand_dk_color`, `brand_lt_color`, `brand_border_color` como variáveis Jinja.
+- `base.html`: `:root` agora usa `{{ brand_color|default('#FF385C') }}` etc. para os valores dinâmicos.
+- Suporte completo a 3 temas: `coral` (#FF385C), `azul` (#2563EB), `verde` (#00A699).
+
+---
+
+### LOGIN-001 — Textos da tela de login revisados
+**Arquivo:** `templates/login.html`, `templates/registrar.html`
+- Heading login: "Bem-vindo de volta 👋" com emoji amigável
+- Subtítulo: "Entre na sua conta para gerenciar suas finanças" (mais claro sobre o propósito)
+- Heading registro: "Crie sua conta gratuita"
+- Subtítulo registro: "Controle financeiro completo, direto no seu bolso"
+
+---
+
+### SENHA-001 — Critérios de senha exibidos na criação de conta
+**Arquivo:** `templates/registrar.html`
+- Substituído texto genérico "Mínimo 8 caracteres, 1 maiúscula e 1 número" por checklist visual com 5 requisitos:
+  - ✅ Mínimo de 8 caracteres
+  - ✅ Pelo menos 1 letra maiúscula (A-Z)
+  - ✅ Pelo menos 1 letra minúscula (a-z)
+  - ✅ Pelo menos 1 número (0-9)
+  - ✅ Pelo menos 1 caractere especial (!@#$%...)
+- Validação em tempo real: ícones mudam de ⚪ para ✅ verde conforme o usuário digita (listener `input` sem dependências).
+
+---
+
+### ACESSO-001 — Perfil de usuário comum com configurações exclusivas de admin
+**Arquivo:** `templates/config.html`
+- **Bug:** Seção "Assistente (IA)" exibia seletor de Provedor e campo de Modelo para todos os usuários. Essas configurações de infraestrutura são exclusivas do admin.
+- **Correção:** Campos `ai_provider` e `ai_model` (e dica de API key) envolvidos em `{% if current_user.is_admin %}`. Usuários comuns veem apenas o seletor de Escopo de dados.
+- Badge visual "Admin" nos labels protegidos para transparência.
+
+---
+
+### CASA-001 — Confirmação ao sair da Casa
+**Arquivo:** `templates/config.html`
+- Botão "Sair da Casa" agora exige confirmação JavaScript (`confirm()`) antes de submeter o formulário, prevenindo saída acidental da casa compartilhada.
+- Mensagem: "Tem certeza que deseja sair da Casa? Você perderá o acesso à visão compartilhada."
+
+---
+
+### LANCAMENTOS-001 — Card de lançamento rápido removido da lista
+**Arquivo:** `templates/lancamentos.html`
+- **Bug:** Card "Lançamento por texto" (✍️) aparecia na tela de listagem `/lancamentos`, onde não deveria ter ações de lançar.
+- **Correção:** Card envolvido em `{% if only_form %}` — aparece apenas na rota `/lancar` (formulário dedicado).
+
+---
+
+### PWA-001 — Botão de instalação do app (como no controle de frequência)
+**Arquivos:** `templates/login.html`, `templates/base.html`, `static/manifest.json`
+- Listener `beforeinstallprompt` adicionado na tela de login E no app (base.html).
+- Banner de instalação exibido automaticamente no primeiro acesso elegível (Android/Chrome).
+- Banner inclui ícone, nome, descrição e botão "Instalar" que chama `deferredPrompt.prompt()`.
+- Não reaparece se o usuário dispensar na sessão (`sessionStorage`).
+- `manifest.json`: adicionado `display_override: ['standalone', 'minimal-ui']` e shortcuts adicionais (Telegram Bot, Assistente IA).
+
+---
+
+### TG-MOBILE-001 — Atalho Telegram não funcionando no PWA mobile
+**Arquivo:** `templates/telegram_config.html`
+- **Bug:** Link `<a target="_blank">` para `t.me/` não abre o Telegram em modo PWA standalone no iOS — o contexto standalone bloqueia navegação externa pelo atributo `target`.
+- **Correção:** Adicionado `onclick="window.open(this.href,'_blank','noopener,noreferrer');return false;"` — força abertura via `window.open()` que funciona em standalone iOS e Android.
+
+---
+
+### IA-429-001 — Erro 429 exibe mensagem amigável ao usuário
+**Arquivo:** `templates/assistente.html`
+- **Bug:** Quando a API de IA retornava HTTP 429 (rate limit), o usuário via apenas "Erro ao responder." genérico.
+- **Correção:** Detecção de `resp.status === 429` exibe mensagem específica: "⏳ Limite de requisições atingido na API de IA. Aguarde alguns segundos e tente novamente, ou mude para o provedor 'Local (heurístico)' nas configurações."
+
+---
+
+### Melhorias do Controle de Frequência aplicadas ao FinançasPro
+Analisado o projeto `controle-frequencia-v2`. Melhorias já presentes/aplicadas:
+- `manifest.json` com `display_override`: aplicado (PWA-001)
+- `beforeinstallprompt` para instalação nativa: aplicado (PWA-001)
+- Roles/permissões por tipo de usuário: aplicado parcialmente (ACESSO-001, perfil admin vs comum)
+- Proteção de rotas com redirect para login: já existia no FinançasPro via `@login_required`
+
+---
+
+### Backlog v43 (próximas prioridades — não aplicadas neste patch)
+- **PERF-001:** Cache do dashboard com `flask_caching` (60s) — estava no backlog v42
+- **PERF-002:** Paginação em lançamentos (LIMIT 50 OFFSET) — estava no backlog v42
+- **ICONS-001:** Regenerar ícones PWA com fundo sólido sem halo/borda preta — requer ferramenta de imagem
+- **SEC-009:** Rate limiting por email no registro (além de IP) — estava no backlog v42
+- **ARQ-001:** Circular imports → blueprints/utils.py
+
+---
+
+
+
 ## v42 — IA Avançada + Telegram Completo (06/03/2026)
 
 Aplicação de todas as 17 melhorias identificadas na análise técnica dos módulos `ai_services.py`, `assistente.py` e `telegram_bot.py`.

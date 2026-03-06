@@ -1,7 +1,7 @@
 {% extends "login.html" %}
 {% block title %}Criar Conta — FinançasPro {% endblock %}
-{% block heading %}Crie sua conta{% endblock %}
-{% block subheading %}Controle financeiro gratuito, rápido e intuitivo{% endblock %}
+{% block heading %}Crie sua conta gratuita{% endblock %}
+{% block subheading %}Controle financeiro completo, direto no seu bolso{% endblock %}
 
 {% block auth_content %}
 <form method="POST" action="{{ url_for('auth.registrar') }}" id="registerForm">
@@ -26,8 +26,13 @@
                 <i class="bi bi-eye" id="regPassIcon"></i>
             </button>
         </div>
-        <div style="font-size:.75rem;color:var(--text-3);margin-top:5px;">
-            <i class="bi bi-shield-check me-1" style="color:#00A699;"></i>Mínimo 8 caracteres, 1 maiúscula e 1 número
+        <div style="font-size:.75rem;color:var(--text-3);margin-top:8px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;">
+            <div style="font-weight:700;color:var(--text-2);margin-bottom:6px;"><i class="bi bi-shield-check me-1" style="color:#00A699;"></i>A senha deve conter:</div>
+            <div id="req-len"  style="margin:2px 0;"><i class="bi bi-circle me-1"></i>Mínimo de 8 caracteres</div>
+            <div id="req-mai"  style="margin:2px 0;"><i class="bi bi-circle me-1"></i>Pelo menos 1 letra maiúscula (A-Z)</div>
+            <div id="req-min"  style="margin:2px 0;"><i class="bi bi-circle me-1"></i>Pelo menos 1 letra minúscula (a-z)</div>
+            <div id="req-num"  style="margin:2px 0;"><i class="bi bi-circle me-1"></i>Pelo menos 1 número (0-9)</div>
+            <div id="req-esp"  style="margin:2px 0;"><i class="bi bi-circle me-1"></i>Pelo menos 1 caractere especial (!@#$%...)</div>
         </div>
     </div>
 
@@ -51,6 +56,28 @@
 <script>
 function toggleRegSenha(){var i=document.getElementById('reg-senha'),ic=document.getElementById('regPassIcon');if(i.type==='password'){i.type='text';ic.className='bi bi-eye-slash';}else{i.type='password';ic.className='bi bi-eye';}}
 document.getElementById('registerForm')?.addEventListener('submit',function(){var b=document.getElementById('btnRegister');if(b){b.disabled=true;b.innerHTML='<span class="spinner-border spinner-border-sm me-2"></span>Criando conta...';}});
+
+// Live password strength checker
+(function(){
+  var inp = document.getElementById('reg-senha');
+  if(!inp) return;
+  var rules = [
+    {id:'req-len', test: function(v){return v.length >= 8;}},
+    {id:'req-mai', test: function(v){return /[A-Z]/.test(v);}},
+    {id:'req-min', test: function(v){return /[a-z]/.test(v);}},
+    {id:'req-num', test: function(v){return /[0-9]/.test(v);}},
+    {id:'req-esp', test: function(v){return /[^A-Za-z0-9]/.test(v);}},
+  ];
+  inp.addEventListener('input', function(){
+    rules.forEach(function(r){
+      var el = document.getElementById(r.id);
+      if(!el) return;
+      var ok = r.test(inp.value);
+      el.style.color = ok ? '#00A699' : 'var(--text-3)';
+      el.querySelector('i').className = ok ? 'bi bi-check-circle-fill me-1' : 'bi bi-circle me-1';
+    });
+  });
+})();
 </script>
 {% endblock %}
 

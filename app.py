@@ -237,6 +237,38 @@ def inject_csrf():
     return {"csrf_token": session.get("_csrf_token", "")}
 
 
+@app.context_processor
+def inject_tema_cor():
+    """TEMA-001 v43: injeta tema_cor do usuário em todos os templates."""
+    tema = "coral"
+    try:
+        from flask_login import current_user
+        if current_user and current_user.is_authenticated:
+            from database import get_db_connection
+            with get_db_connection() as conn:
+                row = conn.execute(
+                    "SELECT tema_cor FROM configuracoes WHERE usuario_id=?",
+                    (int(current_user.id),)
+                ).fetchone()
+                if row and row["tema_cor"]:
+                    tema = row["tema_cor"]
+    except Exception:
+        pass
+    _TEMAS = {
+        "coral": ("#FF385C", "#E31C5F", "rgba(255,56,92,.12)", "rgba(255,56,92,.25)"),
+        "azul":  ("#2563EB", "#1D4ED8", "rgba(37,99,235,.12)",  "rgba(37,99,235,.25)"),
+        "verde": ("#00A699", "#00877A", "rgba(0,166,153,.12)",  "rgba(0,166,153,.25)"),
+    }
+    brand, brand_dk, brand_lt, brand_border = _TEMAS.get(tema, _TEMAS["coral"])
+    return {
+        "tema_cor_nome": tema,
+        "brand_color": brand,
+        "brand_dk_color": brand_dk,
+        "brand_lt_color": brand_lt,
+        "brand_border_color": brand_border,
+    }
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Rotas PWA
 # ─────────────────────────────────────────────────────────────────────────────

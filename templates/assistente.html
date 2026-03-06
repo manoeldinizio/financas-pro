@@ -292,7 +292,10 @@ if (originalForm) {
       });
       const data = await resp.json();
       if(!resp.ok){
-        addMsg("bot", `<span class="text-danger">${data?.error || "Erro ao responder."}</span>`);
+        const errMsg = resp.status === 429
+          ? '⏳ Limite de requisições atingido na API de IA. Aguarde alguns segundos e tente novamente, ou mude para o provedor "Local (heurístico)" nas configurações.'
+          : (data?.error || "Erro ao responder.");
+        addMsg("bot", `<span class="text-danger">${errMsg}</span>`);
       } else {
         addMsg("bot", data.answer || "—");
       }

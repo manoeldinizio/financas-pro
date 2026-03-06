@@ -167,8 +167,8 @@
                 <span class="auth-logo-text">FinançasPro</span>
             </div>
 
-            <h2 class="auth-heading">{% block heading %}Bem-vindo de volta{% endblock %}</h2>
-            <p class="auth-subtitle">{% block subheading %}Acesse suas finanças com segurança{% endblock %}</p>
+            <h2 class="auth-heading">{% block heading %}Bem-vindo de volta 👋{% endblock %}</h2>
+            <p class="auth-subtitle">{% block subheading %}Entre na sua conta para gerenciar suas finanças{% endblock %}</p>
 
             {% block auth_content %}
             <form method="POST" id="loginForm">
@@ -231,6 +231,16 @@
             </div>
         </div>
 
+        <!-- Banner de instalação PWA (apenas Android/Chrome) -->
+        <div id="install-banner" class="d-none mt-3" style="background:var(--surface);border:1.5px solid var(--brand);border-radius:16px;padding:14px 18px;display:flex;align-items:center;gap:12px;box-shadow:0 4px 16px rgba(255,56,92,.12);">
+            <img src="/static/icons/icon-96.png" width="40" height="40" style="border-radius:10px;" alt="">
+            <div style="flex:1;">
+                <div style="font-weight:700;font-size:.9rem;">Instalar FinançasPro</div>
+                <div style="font-size:.78rem;color:var(--text-2);">Acesse direto da tela inicial, sem browser</div>
+            </div>
+            <button onclick="installPWA()" class="btn-auth" style="width:auto;padding:.5rem 1rem;font-size:.85rem;">Instalar</button>
+        </div>
+
     </div>
 </main>
 
@@ -286,6 +296,20 @@ if(loginForm){
 
 // PWA SW
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js',{scope:'/'}).catch(function(){});
+
+// PWA Install prompt
+var _deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', function(e){
+  e.preventDefault();
+  _deferredInstallPrompt = e;
+  var banner = document.getElementById('install-banner');
+  if(banner) banner.classList.remove('d-none');
+});
+function installPWA(){
+  if(!_deferredInstallPrompt) return;
+  _deferredInstallPrompt.prompt();
+  _deferredInstallPrompt.userChoice.then(function(){ _deferredInstallPrompt = null; document.getElementById('install-banner').classList.add('d-none'); });
+}
 </script>
 </body>
 </html>
