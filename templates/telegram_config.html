@@ -124,6 +124,12 @@
 let _codigoAtual = null;
 let _pollingInterval = null;
 
+function _csrfHeaders(extra) {
+  return Object.assign({
+    'X-CSRFToken': (document.querySelector('meta[name="csrf-token"]') || {}).content || ''
+  }, extra || {});
+}
+
 async function carregarStatus() {
   try {
     const r = await fetch('/telegram/status');
@@ -184,7 +190,11 @@ async function gerarCodigo() {
   btn.disabled = true;
   btn.textContent = '⏳ Gerando...';
   try {
-    const r = await fetch('/api/telegram/gerar-codigo', { method: 'POST' });
+    const r = await fetch('/api/telegram/gerar-codigo', {
+      method: 'POST',
+      headers: _csrfHeaders()
+    });
+    if (!r.ok) { throw new Error('HTTP ' + r.status); }
     const d = await r.json();
     if (d.ok) {
       _codigoAtual = d.codigo;
@@ -202,6 +212,8 @@ async function gerarCodigo() {
     } else {
       alert('Erro ao gerar código: ' + (d.erro || 'tente novamente'));
     }
+  } catch(err) {
+    alert('Erro ao gerar código: ' + err.message);
   } finally {
     btn.disabled = false;
   }
@@ -219,7 +231,7 @@ async function desvincular(chatId) {
   if (!confirm('Desvincular este chat do Telegram?')) return;
   const r = await fetch('/api/telegram/desvincular', {
     method: 'POST',
-    headers: {'Content-Type': 'application/json'},
+    headers: _csrfHeaders({'Content-Type': 'application/json'}),
     body: JSON.stringify({chat_id: chatId})
   });
   const d = await r.json();
@@ -229,20 +241,15 @@ async function desvincular(chatId) {
 async function registrarWebhook() {
   const btn = event.target;
   btn.disabled = true; btn.textContent = '⏳ Registrando...';
-  const r = await fetch('/telegram/registrar-webhook', {method:'POST'});
+  const r = await fetch('/telegram/registrar-webhook', {
+    method: 'POST',
+    headers: _csrfHeaders()
+  });
   const d = await r.json();
   document.getElementById('webhook-result').innerHTML = d.ok
     ? '<span class="text-success">✅ Webhook registrado!</span>'
     : `<span class="text-danger">❌ Erro: ${JSON.stringify(d)}</span>`;
   btn.disabled = false; btn.textContent = '📡 Registrar Webhook';
-}
-
-function showToast(msg, type = 'success') {
-  const t = document.createElement('div');
-  t.className = `alert alert-${type} position-fixed bottom-0 end-0 m-3 shadow`;
-  t.style.zIndex = 9999; t.textContent = msg;
-  document.body.appendChild(t);
-  setTimeout(() => t.remove(), 3000);
 }
 
 // Carregar ao abrir

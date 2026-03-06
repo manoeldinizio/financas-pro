@@ -1,5 +1,5 @@
 # =============================================================================
-# wsgi.py — PythonAnywhere WSGI — FinançasPro v27
+# wsgi.py — PythonAnywhere WSGI — FinançasPro v28
 # =============================================================================
 import sys, os
 

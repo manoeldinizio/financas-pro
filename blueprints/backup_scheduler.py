@@ -199,14 +199,14 @@ def init_scheduler(app):
         replace_existing=True,
     )
 
-    # v27: Telegram — vencimentos diários às 8h
+    # Telegram — vencimentos diários às 8h
     scheduler.add_job(
         func=job_telegram_vencimentos,
         trigger="cron", hour=8, minute=5,
         id="telegram_vencimentos", replace_existing=True,
     )
 
-    # v27: Telegram — resumo semanal (segunda 8h, junto com push)
+    # Telegram — resumo semanal (segunda 8h)
     scheduler.add_job(
         func=job_telegram_resumo_semanal,
         trigger="cron", day_of_week="mon", hour=8, minute=10,
@@ -324,7 +324,7 @@ def job_aporte_automatico_metas():
         log.error("[Scheduler] Erro no aporte automático: %s", e)
 
 
-# ── v27: Jobs do Telegram ─────────────────────────────────────────────────
+# ── Jobs do Telegram ─────────────────────────────────────────────────
 
 def job_telegram_vencimentos():
     """Roda diariamente às 8h: avisa sobre vencimentos do dia e próximos 3 dias."""

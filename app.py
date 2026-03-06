@@ -278,7 +278,7 @@ app.register_blueprint(lancar_texto_bp)
 # v26
 app.register_blueprint(notificacoes_bp)
 
-# v27: Telegram
+# Telegram Bot
 from blueprints.telegram_bot import bp as telegram_bp
 app.register_blueprint(telegram_bp)
 app.register_blueprint(relatorio_anual_bp)
@@ -305,7 +305,7 @@ if os.environ.get("RUN_SCHEDULER", "0") == "1" and \
     except Exception as _e:
         import logging
         logging.getLogger(__name__).warning(
-            "[v27] Scheduler não iniciado: %s", _e
+            "[v28] Scheduler não iniciado: %s", _e
         )
 elif os.environ.get("FLASK_DEBUG", "0") == "1" and \
      os.environ.get("DISABLE_SCHEDULER", "0") != "1":
@@ -316,7 +316,7 @@ elif os.environ.get("FLASK_DEBUG", "0") == "1" and \
     except Exception as _e:
         import logging
         logging.getLogger(__name__).warning(
-            "[v27] Scheduler não iniciado (dev): %s", _e
+            "[v28] Scheduler não iniciado (dev): %s", _e
         )
 
 
