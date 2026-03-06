@@ -27,20 +27,27 @@ from typing import Optional
 from flask import Flask, g, jsonify, request
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Configurações
+# Configurações — usando dict mutável para evitar `global` dentro de funções
+# (global após uso no escopo do módulo é SyntaxError no Python 3.11)
 # ─────────────────────────────────────────────────────────────────────────────
 
-LOG_DIR = os.environ.get("LOG_DIR") or os.path.join(
+_LOG_LEVEL_STR = os.environ.get("LOG_LEVEL", "").strip().upper() or "INFO"
+_LOG_MAX_DAYS  = int(os.environ.get("LOG_MAX_DAYS", "30"))
+_LOG_TO_CONSOLE = os.environ.get("LOG_TO_CONSOLE", "true").strip().lower() not in ("0", "false", "no")
+
+_DEFAULT_LOG_DIR = os.environ.get("LOG_DIR") or os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "logs"
 )
-LOG_LEVEL_STR = os.environ.get("LOG_LEVEL", "").strip().upper() or "INFO"
-LOG_MAX_DAYS  = int(os.environ.get("LOG_MAX_DAYS", "30"))
-LOG_TO_CONSOLE = os.environ.get("LOG_TO_CONSOLE", "true").strip().lower() not in ("0", "false", "no")
 
-_LOG_FILE = os.path.join(LOG_DIR, "financas.log")
+# Estado mutável (permite que _garantir_pasta_logs altere sem `global`)
+_cfg: dict = {
+    "log_dir":  _DEFAULT_LOG_DIR,
+    "log_file": os.path.join(_DEFAULT_LOG_DIR, "financas.log"),
+}
 
 # Limiar de requisição lenta (ms)
 _SLOW_REQUEST_MS = 500
+
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Formatter customizado
@@ -50,19 +57,17 @@ class _FinancasFormatter(logging.Formatter):
     """Formato fixo e legível para diagnóstico rápido.
 
     Exemplo de linha:
-      2026-03-06 19:45:00,123 | ERROR   | auth          | 189.2.3.4 | uid=5 | POST /login | Senha inválida para user@email.com
+      2026-03-06 19:45:00,123 | ERROR   | auth          | 189.2.3.4 | uid=5 | POST /login | Senha inválida
     """
     _FMT = "{asctime} | {levelname:<7} | {name:<20} | {ip:<15} | uid={uid:<4} | {method} {path} | {message}"
 
     def format(self, record: logging.LogRecord) -> str:
-        # Injeta campos de contexto de request (disponíveis dentro do request context)
         try:
             record.ip     = getattr(g, "_log_ip", "—")
             record.uid    = getattr(g, "_log_uid", "—")
             record.method = getattr(g, "_log_method", "—")
             record.path   = getattr(g, "_log_path", "—")
         except RuntimeError:
-            # Fora do contexto de request (scheduler, startup etc.)
             record.ip     = "—"
             record.uid    = "—"
             record.method = "—"
@@ -77,49 +82,40 @@ class _FinancasFormatter(logging.Formatter):
 # ─────────────────────────────────────────────────────────────────────────────
 
 def init_logging(app: Flask) -> None:
-    """Configura handlers e integra ao ciclo de vida do Flask.
-
-    Deve ser chamado UMA vez em app.py, antes de qualquer blueprint.
-    """
+    """Configura handlers e integra ao ciclo de vida do Flask."""
     _garantir_pasta_logs()
 
-    nivel = getattr(logging, LOG_LEVEL_STR, logging.INFO)
+    nivel = getattr(logging, _LOG_LEVEL_STR, logging.INFO)
     formatter = _FinancasFormatter(style="{")
 
-    # ── Handler de arquivo rotativo (diário, 30 dias) ────────────────────
     file_handler = TimedRotatingFileHandler(
-        _LOG_FILE,
+        _cfg["log_file"],
         when="midnight",
         interval=1,
-        backupCount=LOG_MAX_DAYS,
+        backupCount=_LOG_MAX_DAYS,
         encoding="utf-8",
         utc=False,
     )
     file_handler.setFormatter(formatter)
     file_handler.setLevel(nivel)
 
-    # ── Handler de console ───────────────────────────────────────────────
     handlers = [file_handler]
-    if LOG_TO_CONSOLE:
+    if _LOG_TO_CONSOLE:
         console_handler = logging.StreamHandler()
         console_handler.setFormatter(formatter)
         console_handler.setLevel(nivel)
         handlers.append(console_handler)
 
-    # ── Configura root logger ────────────────────────────────────────────
     root = logging.getLogger()
     root.setLevel(nivel)
-    # Remove handlers duplicados (evita problema ao reiniciar em dev)
     for h in root.handlers[:]:
         root.removeHandler(h)
     for h in handlers:
         root.addHandler(h)
 
-    # Suprime logs muito verbosos de terceiros
     for lib in ("werkzeug", "urllib3", "apscheduler.executors", "apscheduler.scheduler"):
         logging.getLogger(lib).setLevel(logging.WARNING)
 
-    # ── Middleware de request ────────────────────────────────────────────
     @app.before_request
     def _log_request_start() -> None:
         g._log_start   = time.perf_counter()
@@ -128,7 +124,6 @@ def init_logging(app: Flask) -> None:
         ).split(",")[0].strip()
         g._log_method  = request.method
         g._log_path    = request.path
-        # user_id injetado após autenticação (ver abaixo)
         g._log_uid     = "—"
 
     @app.after_request
@@ -141,11 +136,9 @@ def init_logging(app: Flask) -> None:
             pass
 
         elapsed_ms = int((time.perf_counter() - getattr(g, "_log_start", time.perf_counter())) * 1000)
-
         log = logging.getLogger("request")
         nivel_req = logging.WARNING if elapsed_ms >= _SLOW_REQUEST_MS else logging.DEBUG
 
-        # Não logar /health (muito frequente no Railway) nem assets
         if request.path not in ("/health",) and not request.path.startswith("/static"):
             log.log(
                 nivel_req,
@@ -154,11 +147,9 @@ def init_logging(app: Flask) -> None:
             )
         return resp
 
-    # ── Error handlers ───────────────────────────────────────────────────
     @app.errorhandler(404)
     def _handle_404(e):
-        _log = logging.getLogger("http")
-        _log.info("404 — %s %s", request.method, request.path)
+        logging.getLogger("http").info("404 — %s %s", request.method, request.path)
         from flask import render_template as _rt
         try:
             return _rt("404.html"), 404
@@ -167,35 +158,38 @@ def init_logging(app: Flask) -> None:
 
     @app.errorhandler(500)
     def _handle_500(e):
-        _log = logging.getLogger("http")
-        _log.exception("500 — %s %s | Exceção: %s", request.method, request.path, e)
+        logging.getLogger("http").exception("500 — %s %s | %s", request.method, request.path, e)
         from flask import render_template as _rt
         try:
             return _rt("500.html"), 500
         except Exception:
-            return jsonify({"erro": "Erro interno no servidor. Verifique os logs."}), 500
+            return jsonify({"erro": "Erro interno. Verifique os logs."}), 500
 
     @app.errorhandler(403)
     def _handle_403(e):
-        logging.getLogger("http").warning("403 — acesso negado: %s %s", request.method, request.path)
+        logging.getLogger("http").warning("403 — %s %s", request.method, request.path)
         from flask import render_template as _rt
         try:
             return _rt("403.html"), 403
         except Exception:
             return jsonify({"erro": "Acesso negado."}), 403
 
-    app.logger.info("[Logger] Sistema de logs iniciado → %s (nível: %s)", _LOG_FILE, LOG_LEVEL_STR)
+    app.logger.info("[Logger] Sistema de logs iniciado → %s (nível: %s)", _cfg["log_file"], _LOG_LEVEL_STR)
 
 
 def _garantir_pasta_logs() -> None:
+    """Garante que a pasta de logs existe; faz fallback para /tmp em caso de erro."""
     try:
-        Path(LOG_DIR).mkdir(parents=True, exist_ok=True)
-    except Exception as e:
-        # Fallback para /tmp se não conseguir criar a pasta
-        global LOG_DIR, _LOG_FILE
-        LOG_DIR = os.path.join(os.path.join(os.sep, "tmp"), "financas_logs")
-        Path(LOG_DIR).mkdir(parents=True, exist_ok=True)
-        _LOG_FILE = os.path.join(LOG_DIR, "financas.log")
+        Path(_cfg["log_dir"]).mkdir(parents=True, exist_ok=True)
+    except Exception:
+        # Fallback — atualiza _cfg sem precisar de `global`
+        fallback_dir = os.path.join(os.sep, "tmp", "financas_logs")
+        try:
+            Path(fallback_dir).mkdir(parents=True, exist_ok=True)
+        except Exception:
+            pass
+        _cfg["log_dir"]  = fallback_dir
+        _cfg["log_file"] = os.path.join(fallback_dir, "financas.log")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -203,27 +197,25 @@ def _garantir_pasta_logs() -> None:
 # ─────────────────────────────────────────────────────────────────────────────
 
 def get_log_path() -> str:
-    """Retorna o caminho completo do arquivo de log atual."""
-    return _LOG_FILE
+    return _cfg["log_file"]
 
 
 def get_log_dir() -> str:
-    return LOG_DIR
+    return _cfg["log_dir"]
 
 
-def listar_arquivos_log() -> list[dict]:
-    """Retorna lista de arquivos de log existentes com metadados."""
+def listar_arquivos_log() -> list:
     import glob
     from datetime import datetime as _dt
 
     arquivos = []
-    for path in sorted(glob.glob(os.path.join(LOG_DIR, "financas.log*")), reverse=True):
+    for path in sorted(glob.glob(os.path.join(_cfg["log_dir"], "financas.log*")), reverse=True):
         try:
             stat = os.stat(path)
             arquivos.append({
-                "nome":         os.path.basename(path),
-                "path":         path,
-                "tamanho_kb":   round(stat.st_size / 1024, 1),
+                "nome":          os.path.basename(path),
+                "path":          path,
+                "tamanho_kb":    round(stat.st_size / 1024, 1),
                 "modificado_em": _dt.fromtimestamp(stat.st_mtime).strftime("%d/%m/%Y %H:%M"),
             })
         except Exception:
@@ -231,14 +223,13 @@ def listar_arquivos_log() -> list[dict]:
     return arquivos
 
 
-def ler_ultimas_linhas(n: int = 500, nivel_filtro: Optional[str] = None) -> list[str]:
-    """Lê as últimas N linhas do log atual, com filtro opcional por nível."""
+def ler_ultimas_linhas(n: int = 500, nivel_filtro: Optional[str] = None) -> list:
     try:
-        with open(_LOG_FILE, "r", encoding="utf-8", errors="replace") as f:
+        with open(_cfg["log_file"], "r", encoding="utf-8", errors="replace") as f:
             linhas = f.readlines()
         if nivel_filtro:
             nivel_filtro = nivel_filtro.upper()
-            linhas = [l for l in linhas if f"| {nivel_filtro}" in l or nivel_filtro == "ALL"]
+            linhas = [l for l in linhas if f"| {nivel_filtro}" in l]
         return [l.rstrip() for l in linhas[-n:]]
     except FileNotFoundError:
         return ["(arquivo de log ainda não foi criado — nenhum evento registrado)"]
