@@ -115,10 +115,8 @@ def registrar():
                 (nome, email, generate_password_hash(senha))
             )
             conn.commit()
-            u = conn.execute("SELECT * FROM usuarios WHERE LOWER(email)=?", (email,)).fetchone()
-            user = User(u["id"], u["nome"], u["email"])
-            login_user(user)
-        return redirect(url_for("dashboard.dashboard"))
+        flash("Conta criada com sucesso! Faça login para continuar.", "success")
+        return redirect(url_for("auth.login"))
     return render_template("registrar.html")
 
 
