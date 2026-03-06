@@ -297,6 +297,9 @@ if ('serviceWorker' in navigator) {
     applyTheme();
   }
 
+  // Aplica imediatamente para evitar flash de tema errado
+  applyTheme();
+
   document.addEventListener('DOMContentLoaded', () => {
     const btn = document.getElementById('darkToggleLogin');
     if (btn) btn.addEventListener('click', toggleTheme);
