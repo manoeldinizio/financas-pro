@@ -199,6 +199,21 @@ orcamento, regras, conta_cartao, importar_mapear, recorrentes, metas, lancamento
 
 ---
 
+## v42.2 — Correção de Layout Responsivo Mobile (06/03/2026)
+
+### LAYOUT-001 — `overflow:hidden` no `.card` quebrando grid em mobile (Safari/iOS)
+**Arquivo:** `templates/base.html`
+- `.card`, `.table-custom` e `.table-wrapper` usavam `overflow:hidden`, que cria um Block Formatting Context (BFC) e interfere com o reflow do grid Bootstrap em navegadores mobile, especialmente Safari iOS
+- Trocado para `overflow:clip`: mantém o clipping visual do `border-radius` sem criar BFC nem afetar scroll/wrap de elementos filhos
+
+### LAYOUT-002 — `col-md-*` sem fallback `col-12` explícito
+**Arquivos:** `dashboard.html`, `lancamentos.html`, `relatorio_mes.html`, `orcamento.html`, `patrimonio.html`, `metas.html`, `relatorio_anual.html`
+- 66 colunas com apenas `col-md-*` sem `col-*` base explícito
+- Adicionado `col-12` como classe base em todas elas
+- Bootstrap 5 implicitamente tratava como 100% abaixo de `md`, mas a ausência da classe explícita causava comportamento inconsistente quando o pai tinha BFC ativo (`overflow:hidden`)
+
+---
+
 ## v42.1 — Hotfix CSP + Chart.js (06/03/2026)
 
 ### SEC-008 — `connect-src` bloqueando source maps do Bootstrap

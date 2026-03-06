@@ -83,7 +83,7 @@ body{font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI'
 .section-title{font-size:1.35rem;font-weight:800;letter-spacing:-.4px;color:var(--text-1);}
 .section-subtitle{font-size:.875rem;color:var(--text-2);}
 /* Cards */
-.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-xl);box-shadow:var(--shadow-sm);transition:box-shadow .2s,transform .15s;overflow:hidden;}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-xl);box-shadow:var(--shadow-sm);transition:box-shadow .2s,transform .15s;overflow:clip;}
 .card:hover{box-shadow:var(--shadow-md);}
 .card-header{background:var(--surface);border-bottom:1px solid var(--border);padding:1rem 1.25rem;font-weight:700;}
 .card-body{padding:1.25rem;}
@@ -136,13 +136,13 @@ textarea.form-control{resize:vertical;min-height:70px;}
 .btn-sm{padding:.35rem .8rem;font-size:.8rem;}
 .btn-lg{padding:.7rem 1.4rem;font-size:1rem;border-radius:var(--r-lg);}
 /* Tabelas */
-.table-wrapper{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-xl);box-shadow:var(--shadow-sm);overflow:hidden;}
+.table-wrapper{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-xl);box-shadow:var(--shadow-sm);overflow:clip;}
 .table-responsive{overflow-x:auto;-webkit-overflow-scrolling:touch;}
 .table{--bs-table-bg:transparent;--bs-table-color:var(--text-1);--bs-table-border-color:var(--border);--bs-table-striped-bg:rgba(0,0,0,.015);--bs-table-hover-bg:rgba(255,56,92,.04);margin-bottom:0;}
 .table thead th{background:var(--surface-2);border-bottom:1px solid var(--border)!important;color:var(--text-3);font-size:.68rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;padding:.75rem 1rem;white-space:nowrap;}
 .table td{padding:.7rem 1rem;vertical-align:middle;border-color:var(--border);}
 .table tbody tr:hover{background:rgba(255,56,92,.025)!important;}
-.table-custom{background:var(--surface);border-radius:var(--r-xl);border:1px solid var(--border);overflow:hidden;}
+.table-custom{background:var(--surface);border-radius:var(--r-xl);border:1px solid var(--border);overflow:clip;}
 .table-dark{--bs-table-bg:transparent!important;--bs-table-color:var(--text-1)!important;--bs-table-border-color:var(--border)!important;}
 .table-dark thead th{background:var(--surface-2)!important;color:var(--text-3)!important;}
 .tr-receita{border-left:3px solid var(--receita)!important;}.tr-despesa{border-left:3px solid var(--despesa)!important;}

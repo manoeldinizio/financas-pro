@@ -231,13 +231,13 @@ if (valorInput) {
             <small class="text-muted" style="font-size:.68rem;">Ex: 150000 → R$ 1.500,00</small>
         </div>
 
-        <div class="col-md-3">
+        <div class="col-12 col-md-3">
             <label class="form-label">DESCRIÇÃO</label>
             <input type="text" class="form-control" name="descricao" id="inputDescricao"
                    placeholder="Ex: Supermercado, Salário..." required>
         </div>
 
-        <div class="col-md-3">
+        <div class="col-12 col-md-3">
             <label class="form-label">CLIENTE / FORNECEDOR</label>
             <input type="text" class="form-control" name="cliente_fornecedor"
                    id="cliente_fornecedor" list="datalist_fornecedores"
@@ -245,14 +245,14 @@ if (valorInput) {
             <datalist id="datalist_fornecedores"></datalist>
         </div>
 
-        <div class="col-md-2">
+        <div class="col-12 col-md-2">
             <label class="form-label">PARCELAS</label>
             <input type="number" class="form-control" name="parcelas" id="inputParcelas" value="1" min="1">
             <small class="text-muted" style="font-size:.68rem;">Só para cartão</small>
         </div>
 
         <!-- Linha 2: Meio pagamento, Categoria, Subcategoria, Estado -->
-        <div class="col-md-3">
+        <div class="col-12 col-md-3">
             <label class="form-label">MEIO DE PAGAMENTO</label>
             <select class="form-select" name="meio_pagamento" id="meio_pagamento"
                     required onchange="autoConfigurarEstado()">
@@ -270,7 +270,7 @@ if (valorInput) {
             </select>
         </div>
 
-        <div class="col-md-3">
+        <div class="col-12 col-md-3">
             <label class="form-label">CATEGORIA</label>
             <select class="form-select" name="id_categoria" id="id_categoria"
                     required onchange="carregarSubcategorias()">
@@ -296,14 +296,14 @@ if (valorInput) {
             <div id="cat-sugestao-badge" style="display:none;margin-top:5px;"></div>
         </div>
 
-        <div class="col-md-3">
+        <div class="col-12 col-md-3">
             <label class="form-label">SUBCATEGORIA</label>
             <select class="form-select" name="id_subcategoria" id="id_subcategoria" disabled>
                 <option value="">Aguardando categoria...</option>
             </select>
         </div>
 
-        <div class="col-md-3">
+        <div class="col-12 col-md-3">
             <label class="form-label">ESTADO</label>
             <select class="form-select" name="realizado" id="selectRealizado"
                     required onchange="toggleDataPagamento()">
@@ -321,15 +321,15 @@ if (valorInput) {
         </div>
         <div id="boxDatasAvancadas" class="col-12" style="display:none;">
             <div class="row g-3 p-3 rounded-3" style="background:var(--surface-2);border:1px solid var(--border);">
-                <div class="col-md-3">
+                <div class="col-12 col-md-3">
                     <label class="form-label">VENCIMENTO</label>
                     <input type="date" class="form-control" name="vencimento" id="inputVencimento">
                 </div>
-                <div class="col-md-3" id="divDataPagamento">
+                <div class="col-12 col-md-3" id="divDataPagamento">
                     <label class="form-label">DATA PAGAMENTO</label>
                     <input type="date" class="form-control" name="data_pagamento" id="inputDataPagamento">
                 </div>
-                <div class="col-md-6">
+                <div class="col-12 col-md-6">
                     <label class="form-label">TAGS (separadas por vírgula)</label>
                     <input type="text" class="form-control" name="tags" placeholder="Ex: viagem, trabalho, família">
                 </div>
@@ -374,7 +374,7 @@ if (valorInput) {
      ================================================================ -->
 <div class="filtro-box mb-3 shadow-sm">
     <form method="GET" action="/lancamentos" class="row g-2 align-items-end">
-        <div class="col-md-2">
+        <div class="col-12 col-md-2">
             <label class="form-label">MÊS</label>
             <select name="mes" class="form-select form-select-sm">
                 <option value="ANO" {% if periodo_tipo=='ANO' %}selected{% endif %}>ANO COMPLETO</option>
@@ -384,17 +384,17 @@ if (valorInput) {
                 {% endfor %}
             </select>
         </div>
-        <div class="col-md-1">
+        <div class="col-12 col-md-1">
             <label class="form-label">ANO</label>
             <input type="number" name="ano" class="form-control form-control-sm"
                    min="1900" max="2100" value="{{ ano_filtro }}">
         </div>
-        <div class="col-md-3">
+        <div class="col-12 col-md-3">
             <label class="form-label">BUSCA</label>
             <input type="text" name="busca" class="form-control form-control-sm"
                    placeholder="Descrição, fornecedor, notas..." value="{{ busca_filtro }}">
         </div>
-        <div class="col-md-2">
+        <div class="col-12 col-md-2">
             <label class="form-label">CATEGORIA</label>
             <select name="categoria" class="form-select form-select-sm">
                 <option value="">Todas</option>
@@ -405,7 +405,7 @@ if (valorInput) {
                 {% endfor %}
             </select>
         </div>
-        <div class="col-md-2">
+        <div class="col-12 col-md-2">
             <label class="form-label">SUBCATEGORIA</label>
             <select name="sub" class="form-select form-select-sm">
                 <option value="">Todas</option>
@@ -414,7 +414,7 @@ if (valorInput) {
                 {% endfor %}
             </select>
         </div>
-        <div class="col-md-1">
+        <div class="col-12 col-md-1">
             <label class="form-label">ESTADO</label>
             <select name="estado" class="form-select form-select-sm">
                 <option value="">Todos</option>
@@ -422,7 +422,7 @@ if (valorInput) {
                 <option value="NAO" {% if estado_filtro == 'NAO' %}selected{% endif %}>Pendente</option>
             </select>
         </div>
-        <div class="col-md-1 d-flex gap-1">
+        <div class="col-12 col-md-1 d-flex gap-1">
             <button type="submit" class="btn btn-brand btn-sm flex-fill">
                 <i class="bi bi-search"></i>
             </button>

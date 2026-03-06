@@ -67,25 +67,25 @@
 </div>
 
 <div class="row g-3 mb-4">
-  <div class="col-md-3">
+  <div class="col-12 col-md-3">
     <div class="card p-3 border-top border-success border-4">
       <div class="text-muted small fw-bold">ATIVOS</div>
       <div class="fs-4 fw-bold text-success">{{ resumo.ativos|brl }}</div>
     </div>
   </div>
-  <div class="col-md-3">
+  <div class="col-12 col-md-3">
     <div class="card p-3 border-top border-danger border-4">
       <div class="text-muted small fw-bold">PASSIVOS</div>
       <div class="fs-4 fw-bold text-danger">{{ resumo.passivos|brl }}</div>
     </div>
   </div>
-  <div class="col-md-3">
+  <div class="col-12 col-md-3">
     <div class="card p-3 border-top border-info border-4">
       <div class="text-muted small fw-bold">PATRIMÔNIO LÍQUIDO</div>
       <div class="fs-4 fw-bold text-info">{{ resumo.liquido|brl }}</div>
     </div>
   </div>
-  <div class="col-md-3">
+  <div class="col-12 col-md-3">
     <div class="card p-3 border-top border-warning border-4">
       <div class="text-muted small fw-bold">% VARIÁVEL</div>
       <div class="fs-4 fw-bold text-warning">{{ "%.0f"|format(resumo.pct_variavel) }}%</div>
@@ -100,7 +100,7 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="acao" value="add">
 
-    <div class="col-md-3">
+    <div class="col-12 col-md-3">
       <label class="form-label text-muted small fw-bold">Tipo</label>
       <select class="form-select" name="tipo" id="tipoPat" onchange="ajustarCamposPat()">
         <option value="reserva">Reserva</option>
@@ -111,17 +111,17 @@
       </select>
     </div>
 
-    <div class="col-md-5">
+    <div class="col-12 col-md-5">
       <label class="form-label text-muted small fw-bold">Descrição</label>
       <input class="form-control" name="descricao" placeholder="Ex.: Tesouro Selic, Carro, Financiamento..." required>
     </div>
 
-    <div class="col-md-4">
+    <div class="col-12 col-md-4">
       <label class="form-label text-muted small fw-bold">Instituição (opcional)</label>
       <input class="form-control" name="instituicao" placeholder="Ex.: Nubank, XP, Itaú...">
     </div>
 
-    <div class="col-md-3" id="campoClasse">
+    <div class="col-12 col-md-3" id="campoClasse">
       <label class="form-label text-muted small fw-bold">Classe do investimento</label>
       <select class="form-select" name="classe_investimento">
         <option value="">(Opcional)</option>
@@ -130,7 +130,7 @@
       </select>
     </div>
 
-    <div class="col-md-3" id="campoPrazo">
+    <div class="col-12 col-md-3" id="campoPrazo">
       <label class="form-label text-muted small fw-bold">Prazo do projeto</label>
       <select class="form-select" name="prazo_projeto">
         <option value="">(Opcional)</option>
@@ -143,23 +143,23 @@
       <div class="text-muted small mt-1">Use para metas/projetos.</div>
     </div>
 
-    <div class="col-md-3" id="campoAnoAlvo">
+    <div class="col-12 col-md-3" id="campoAnoAlvo">
       <label class="form-label text-muted small fw-bold">Ano-alvo</label>
       <input type="number" class="form-control" name="ano_alvo" min="1900" max="2100" placeholder="Ex.: 2028">
     </div>
 
-    <div class="col-md-3" id="campoValor">
+    <div class="col-12 col-md-3" id="campoValor">
       <label class="form-label text-muted small fw-bold">Valor atual (R$)</label>
       <input type="text" inputmode="numeric" class="form-control money-input" name="valor" value="0">
     </div>
 
-    <div class="col-md-3" id="campoAcumulado">
+    <div class="col-12 col-md-3" id="campoAcumulado">
       <label class="form-label text-muted small fw-bold">Acumulado (R$)</label>
       <input type="text" inputmode="numeric" class="form-control money-input" name="acumulado" value="0">
       <div class="text-muted small mt-1">Use para reserva/projetos.</div>
     </div>
 
-    <div class="col-md-3" id="campoSaldoDevedor" style="display:none;">
+    <div class="col-12 col-md-3" id="campoSaldoDevedor" style="display:none;">
       <label class="form-label text-muted small fw-bold">Saldo devedor (R$)</label>
       <input type="text" inputmode="numeric" class="form-control money-input" name="saldo_devedor" value="0">
     </div>
@@ -238,19 +238,19 @@
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
               <input type="hidden" name="acao" value="update">
               <input type="hidden" name="id" value="{{ p['id'] }}">
-              <div class="col-md-3">
+              <div class="col-12 col-md-3">
                 <label class="form-label text-muted small fw-bold">Valor</label>
                 <input type="text" inputmode="numeric" class="form-control money-input" name="valor" value="{{ p['valor'] or 0 }}">
               </div>
-              <div class="col-md-3">
+              <div class="col-12 col-md-3">
                 <label class="form-label text-muted small fw-bold">Acumulado</label>
                 <input type="text" inputmode="numeric" class="form-control money-input" name="acumulado" value="{{ p['acumulado'] or 0 }}">
               </div>
-              <div class="col-md-3">
+              <div class="col-12 col-md-3">
                 <label class="form-label text-muted small fw-bold">Saldo devedor</label>
                 <input type="text" inputmode="numeric" class="form-control money-input" name="saldo_devedor" value="{{ p['saldo_devedor'] or 0 }}">
               </div>
-              <div class="col-md-3">
+              <div class="col-12 col-md-3">
                 <label class="form-label text-muted small fw-bold">Classe</label>
                 <select class="form-select" name="classe_investimento">
                   <option value="" {% if not p['classe_investimento'] %}selected{% endif %}>(Opcional)</option>
@@ -258,7 +258,7 @@
                   <option value="Variável" {% if p['classe_investimento']=='Variável' %}selected{% endif %}>Variável</option>
                 </select>
               </div>
-              <div class="col-md-3">
+              <div class="col-12 col-md-3">
                 <label class="form-label text-muted small fw-bold">Prazo</label>
                 <select class="form-select" name="prazo_projeto">
                   <option value="" {% if not p['prazo_projeto'] %}selected{% endif %}>(Opcional)</option>
@@ -269,7 +269,7 @@
                   <option value="Aposen" {% if p['prazo_projeto']=='Aposen' %}selected{% endif %}>Aposentadoria</option>
                 </select>
               </div>
-              <div class="col-md-3">
+              <div class="col-12 col-md-3">
                 <label class="form-label text-muted small fw-bold">Ano-alvo</label>
                 <input type="number" class="form-control" name="ano_alvo" min="1900" max="2100" value="{{ p['ano_alvo'] or '' }}">
               </div>

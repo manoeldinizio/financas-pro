@@ -233,7 +233,7 @@
 
 {% if saude %}
 <div class="row g-3 mb-4">
-    <div class="col-md-4">
+    <div class="col-12 col-md-4">
         <div class="card p-4 h-100" style="border-top:4px solid {{ saude.cor }};">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <div class="fw-bold small" style="color:{{ saude.cor }};text-transform:uppercase;letter-spacing:.06em;">
@@ -259,7 +259,7 @@
     </div>
 
     {% if recorrentes_suspeitos %}
-    <div class="col-md-8">
+    <div class="col-12 col-md-8">
         <div class="card p-4 h-100" style="border-top:4px solid var(--pendente);">
             <div class="fw-bold small mb-1" style="color:var(--pendente);text-transform:uppercase;letter-spacing:.06em;">
                 <i class="bi bi-search me-1"></i>Assinaturas detectadas
@@ -280,7 +280,7 @@
         </div>
     </div>
     {% else %}
-    <div class="col-md-8">
+    <div class="col-12 col-md-8">
         <div class="card p-4 h-100" style="border-top:4px solid var(--color-receita);">
             <div class="fw-bold small mb-2" style="color:var(--color-receita);text-transform:uppercase;letter-spacing:.06em;">
                 <i class="bi bi-check-circle-fill me-1"></i>Assinaturas em dia
@@ -306,7 +306,7 @@
       </div>
       <div class="row g-2">
         {% for an in anomalias_rec %}
-        <div class="col-md-4">
+        <div class="col-12 col-md-4">
           <div class="d-flex align-items-start gap-2 p-2 rounded" style="background:var(--surface-2);border:1px solid var(--border);">
             <i class="bi bi-{% if an.tipo == 'alta' %}arrow-up-circle-fill text-danger{% else %}arrow-down-circle-fill text-success{% endif %} mt-1" style="flex-shrink:0;"></i>
             <div>
@@ -379,7 +379,7 @@
      ORÇAMENTO + RESERVA DE EMERGÊNCIA
      ================================================================ -->
 <div class="row g-3 mb-4">
-    <div class="col-md-6">
+    <div class="col-12 col-md-6">
         <div class="card p-4 h-100" style="border-top:4px solid var(--pendente);">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <div class="fw-bold small" style="color:var(--pendente);text-transform:uppercase;letter-spacing:.06em;">
@@ -407,7 +407,7 @@
             {% endif %}
         </div>
     </div>
-    <div class="col-md-6">
+    <div class="col-12 col-md-6">
         <div class="card p-4 h-100" style="border-top:4px solid #6B4EFF;">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <div class="fw-bold small" style="color:#6B4EFF;text-transform:uppercase;letter-spacing:.06em;">
@@ -437,7 +437,7 @@
      GRÁFICO ANUAL + PATRIMÔNIO
      ================================================================ -->
 <div class="row g-3 mb-4">
-    <div class="col-md-7">
+    <div class="col-12 col-md-7">
         <div class="card p-4 h-100">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <h6 class="fw-bold mb-0"><i class="bi bi-calendar3 me-1"></i>Receitas vs Despesas — {{ ano }}</h6>
@@ -448,7 +448,7 @@
             <div class="chart-container" style="height:220px;"><canvas id="chartAnual"></canvas></div>
         </div>
     </div>
-    <div class="col-md-5">
+    <div class="col-12 col-md-5">
         <div class="card p-4 h-100">
             <h6 class="fw-bold mb-3"><i class="bi bi-briefcase me-1" style="color:#6B4EFF;"></i>Evolução do Patrimônio</h6>
             {% if patr_values and patr_values != '[]' %}
@@ -467,7 +467,7 @@
      SALDO DAS CONTAS + PRÓXIMOS PENDENTES
      ================================================================ -->
 <div class="row g-3 mb-4">
-    <div class="col-lg-7">
+    <div class="col-12 col-lg-7">
         <div class="card p-4 h-100">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <h6 class="fw-bold mb-0"><i class="bi bi-bank me-1" style="color:var(--brand);"></i>Saldo das Contas</h6>
@@ -493,7 +493,7 @@
             {% endif %}
         </div>
     </div>
-    <div class="col-lg-5">
+    <div class="col-12 col-lg-5">
         <div class="card p-4 h-100">
             <h6 class="fw-bold mb-3"><i class="bi bi-hourglass-split me-1" style="color:var(--pendente);"></i>Próximos Pendentes</h6>
             <div style="max-height:250px;overflow-y:auto;">
@@ -529,7 +529,7 @@
      GRÁFICOS: DONUT + TENDÊNCIA 6 MESES
      ================================================================ -->
 <div class="row g-3 mb-4">
-    <div class="col-md-5">
+    <div class="col-12 col-md-5">
         <div class="card p-4 h-100">
             <h6 class="fw-bold mb-3" style="color:var(--text-1);"><i class="bi bi-pie-chart-fill me-1" style="color:var(--brand);"></i>Despesas por Categoria — {{ mes }}</h6>
             {% if donut_values and donut_values != '[]' %}
@@ -539,7 +539,7 @@
             {% endif %}
         </div>
     </div>
-    <div class="col-md-7">
+    <div class="col-12 col-md-7">
         <div class="card p-4 h-100">
             <h6 class="fw-bold mb-3" style="color:var(--text-1);"><i class="bi bi-graph-up-arrow me-1" style="color:var(--color-receita);"></i>Tendência — Últimos 6 Meses</h6>
             <div class="chart-container" style="height:240px;"><canvas id="chartTendencia"></canvas></div>
@@ -562,19 +562,19 @@
         <form action="{{ url_for('patrimonio.add_patrimonio') }}" method="POST" class="row g-2 mt-1 p-3 rounded-3" style="background:var(--surface-2);border:1px solid var(--border);">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <input type="hidden" name="tipo_patrimonio" value="projeto">
-            <div class="col-md-5">
+            <div class="col-12 col-md-5">
                 <label class="form-label">NOME DA META</label>
                 <input class="form-control" name="descricao" placeholder="Ex: Viagem, Carro novo..." required>
             </div>
-            <div class="col-md-3">
+            <div class="col-12 col-md-3">
                 <label class="form-label">VALOR ALVO (R$)</label>
                 <input type="text" inputmode="numeric" class="form-control money-input" name="meta" placeholder="0,00" required>
             </div>
-            <div class="col-md-3">
+            <div class="col-12 col-md-3">
                 <label class="form-label">JÁ TENHO (R$)</label>
                 <input type="text" inputmode="numeric" class="form-control money-input" name="acumulado" placeholder="0,00">
             </div>
-            <div class="col-md-1 d-flex align-items-end">
+            <div class="col-12 col-md-1 d-flex align-items-end">
                 <button class="btn btn-brand w-100 fw-bold">OK</button>
             </div>
         </form>
@@ -590,7 +590,7 @@
                     {% set meta = (m["valor"] or 0) %}
                     {% set acum = (m["acumulado"] or 0) %}
                     {% set pct = ([((acum / meta * 100) if meta > 0 else 0), 100]|min) %}
-                    <div class="col-md-6">
+                    <div class="col-12 col-md-6">
                         <div class="meta-card">
                             <div class="d-flex justify-content-between align-items-center mb-2">
                                 <div class="fw-bold" style="font-size:.9rem;color:var(--pendente);">{{ m["descricao"] }}</div>
