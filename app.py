@@ -1,0 +1,325 @@
+from __future__ import annotations
+
+import os
+import sys
+import secrets
+
+# ── FIX #1: Adiciona blueprints/ ao sys.path para que imports do tipo
+# 'from services import ...' e 'from common import ...' funcionem corretamente
+# dentro dos módulos do pacote blueprints, independente do CWD ou PYTHONPATH.
+_blueprints_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "blueprints")
+if _blueprints_dir not in sys.path:
+    sys.path.insert(0, _blueprints_dir)
+
+from flask import Flask, abort, request, session, send_from_directory
+from flask_login import LoginManager
+
+from database import get_db_connection, iniciar_banco_automatico
+from models import User
+from settings import APP_SECRET
+
+# Blueprints originais
+from blueprints.auth import bp as auth_bp, _init_limiter
+from blueprints.casa import bp as casa_bp
+from blueprints.dashboard import bp as dashboard_bp
+from blueprints.lancamentos import bp as lancamentos_bp
+from blueprints.orcamento import bp as orcamento_bp
+from blueprints.contas import bp as contas_bp
+from blueprints.importacao import bp as importacao_bp
+from blueprints.patrimonio import bp as patrimonio_bp
+from blueprints.config import bp as config_bp
+from blueprints.relatorio import bp as relatorio_bp
+from blueprints.metas import bp as metas_bp
+from blueprints.assistente import bp as assistente_bp
+
+# ── Blueprints v21 ────────────────────────────────────────────────────────────
+from blueprints.push_notifications import bp as push_bp
+from blueprints.cotacoes import bp as cotacoes_bp
+
+# ── Blueprints v26 ────────────────────────────────────────────────────────────
+from blueprints.notificacoes import bp as notificacoes_bp
+from blueprints.relatorio_anual import bp as relatorio_anual_bp
+from blueprints.moedas import bp as moedas_bp
+from blueprints.ocr_recibo import bp as ocr_recibo_bp
+
+# ── NOVOS blueprints v25 ──────────────────────────────────────────────
+from blueprints.split import bp as split_bp
+from blueprints.envelopes import bp as envelopes_bp
+from blueprints.lancar_texto import bp as lancar_texto_bp
+
+
+app = Flask(__name__)
+app.secret_key = APP_SECRET
+
+# ── Cache Flask-Caching (Fase 4) ─────────────────────────────────────────────
+try:
+    from flask_caching import Cache
+    from settings import CACHE_TYPE, CACHE_DEFAULT_TIMEOUT, CACHE_REDIS_URL
+
+    _cache_config = {
+        "CACHE_TYPE": CACHE_TYPE,
+        "CACHE_DEFAULT_TIMEOUT": CACHE_DEFAULT_TIMEOUT,
+    }
+    if CACHE_TYPE in ("RedisCache", "redis"):
+        _cache_config["CACHE_REDIS_URL"] = CACHE_REDIS_URL
+
+    cache = Cache(config=_cache_config)
+    cache.init_app(app)
+    app.extensions["fp_cache"] = cache
+except ImportError:
+    cache = None  # type: ignore
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Jinja filters (formatação pt-BR)
+# ─────────────────────────────────────────────────────────────────────────────
+
+def _fmt_brl(value):
+    """Formata número como moeda pt-BR: R$ 1.234,56."""
+    try:
+        if value is None:
+            return "R$ 0,00"
+        v = float(value)
+    except Exception:
+        return "R$ 0,00"
+
+    sign = "-" if v < 0 else ""
+    v_abs = abs(v)
+    s = f"{v_abs:,.2f}"
+    s = s.replace(",", "X").replace(".", ",").replace("X", ".")
+    return f"{sign}R$ {s}"
+
+
+def _fmt_num(value, dec=2):
+    try:
+        if value is None:
+            return "0"
+        v = float(value)
+    except Exception:
+        return "0"
+    s = f"{v:,.{int(dec)}f}"
+    return s.replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _fmt_pct(value, dec=1):
+    try:
+        if value is None:
+            return "—"
+        v = float(value)
+    except Exception:
+        v = 0.0
+    return _fmt_num(v, dec) + "%"
+
+
+app.jinja_env.filters["brl"] = _fmt_brl
+app.jinja_env.filters["num"] = _fmt_num
+app.jinja_env.filters["pct"] = _fmt_pct
+app.jinja_env.filters["abs"] = lambda v: abs(float(v or 0))
+
+# Segurança / limites
+try:
+    max_mb = int(os.environ.get("MAX_UPLOAD_MB", "8"))
+except Exception:
+    max_mb = 8
+
+app.config.update(
+    MAX_CONTENT_LENGTH=max_mb * 1024 * 1024,
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE=os.environ.get("SESSION_COOKIE_SAMESITE", "Lax"),
+)
+# Em produção (HTTPS), ativar cookies seguros automaticamente
+from settings import _is_production as _is_prod
+if os.environ.get("SESSION_COOKIE_SECURE", "0") == "1" or _is_prod():
+    app.config["SESSION_COOKIE_SECURE"] = True
+
+_init_limiter(app)
+
+@app.after_request
+def _security_headers(resp):
+    # Headers defensivos (evitam sniffing, clickjacking etc.)
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("X-Frame-Options", "DENY")
+    resp.headers.setdefault("Referrer-Policy", "same-origin")
+    resp.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+    return resp
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Flask-Login
+# ─────────────────────────────────────────────────────────────────────────────
+login_manager = LoginManager()
+login_manager.init_app(app)
+login_manager.login_view = "auth.login"
+
+
+@login_manager.user_loader
+def load_user(user_id: str):
+    with get_db_connection() as conn:
+        row = conn.execute(
+            "SELECT id, nome, email FROM usuarios WHERE id = ?", (user_id,)
+        ).fetchone()
+    if row:
+        return User(row["id"], row["nome"], row["email"])
+    return None
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# CSRF simples (token na sessão + hidden input)
+# ─────────────────────────────────────────────────────────────────────────────
+@app.before_request
+def _csrf_protect():
+    if app.config.get("TESTING"):
+        if "_csrf_token" not in session:
+            session["_csrf_token"] = secrets.token_hex(16)
+        return
+    if "_csrf_token" not in session:
+        session["_csrf_token"] = secrets.token_hex(16)
+    if request.method == "POST":
+        # APIs JSON usam header X-CSRFToken
+        token = (
+            request.form.get("csrf_token")
+            or request.headers.get("X-CSRFToken")
+            or request.headers.get("X-CSRF-Token")
+        )
+        if not token or token != session.get("_csrf_token"):
+            abort(400, description="CSRF token inválido ou ausente.")
+
+
+@app.context_processor
+def inject_csrf():
+    return {"csrf_token": session.get("_csrf_token", "")}
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Rotas PWA
+# ─────────────────────────────────────────────────────────────────────────────
+@app.route('/sw.js')
+def service_worker():
+    response = send_from_directory(
+        app.static_folder, 'sw.js',
+        mimetype='application/javascript'
+    )
+    response.headers['Service-Worker-Allowed'] = '/'
+    response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+    response.headers['Pragma'] = 'no-cache'
+    response.headers['Expires'] = '0'
+    return response
+
+
+@app.route('/manifest.json')
+def manifest():
+    response = send_from_directory(
+        app.static_folder, 'manifest.json',
+        mimetype='application/manifest+json'
+    )
+    response.headers['Cache-Control'] = 'public, max-age=3600, must-revalidate'
+    response.headers['Access-Control-Allow-Origin'] = '*'
+    return response
+
+
+@app.route('/offline')
+def offline():
+    from flask import render_template_string
+    return render_template_string("""
+    <!DOCTYPE html><html lang="pt-BR">
+    <head>
+      <meta charset="UTF-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <title>Sem conexão — Finanças Pro</title>
+      <style>
+        *{box-sizing:border-box}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+             display:flex;align-items:center;justify-content:center;
+             min-height:100vh;background:#F7F7F7;margin:0;padding:1rem;}
+        .box{text-align:center;padding:2rem 1.5rem;background:#fff;border-radius:16px;
+             box-shadow:0 4px 16px rgba(0,0,0,.10);max-width:360px;width:100%;}
+        .icon{font-size:3rem;margin-bottom:1rem;}
+        h2{color:#FF385C;margin:0 0 .5rem;font-size:1.4rem;}
+        p{color:#717171;margin:0 0 1.5rem;font-size:.95rem;line-height:1.5;}
+        button{padding:.7rem 1.8rem;background:#FF385C;color:#fff;border:none;
+               border-radius:8px;cursor:pointer;font-size:1rem;font-weight:600;}
+        button:hover{background:#E31C5F;}
+      </style>
+    </head>
+    <body>
+      <div class="box">
+        <div class="icon">📡</div>
+        <h2>Sem conexão</h2>
+        <p>Você está offline. Verifique sua conexão e tente novamente.</p>
+        <button onclick="location.reload()">Tentar novamente</button>
+      </div>
+    </body></html>
+    """)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Registro de Blueprints
+# ─────────────────────────────────────────────────────────────────────────────
+app.register_blueprint(auth_bp)
+app.register_blueprint(casa_bp)
+app.register_blueprint(dashboard_bp)
+app.register_blueprint(lancamentos_bp)
+app.register_blueprint(orcamento_bp)
+app.register_blueprint(contas_bp)
+app.register_blueprint(importacao_bp)
+app.register_blueprint(patrimonio_bp)
+app.register_blueprint(config_bp)
+app.register_blueprint(relatorio_bp)
+app.register_blueprint(metas_bp)
+app.register_blueprint(assistente_bp)
+
+# ── v21: novos blueprints ─────────────────────────────────────────────────
+app.register_blueprint(push_bp)
+app.register_blueprint(cotacoes_bp)
+
+# ── v25: novos blueprints ─────────────────────────────────────────────────
+app.register_blueprint(split_bp)
+app.register_blueprint(envelopes_bp)
+app.register_blueprint(lancar_texto_bp)
+# v26
+app.register_blueprint(notificacoes_bp)
+
+# v27: Telegram
+from blueprints.telegram_bot import bp as telegram_bp
+app.register_blueprint(telegram_bp)
+app.register_blueprint(relatorio_anual_bp)
+app.register_blueprint(moedas_bp)
+app.register_blueprint(ocr_recibo_bp)
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Inicialização do banco e scheduler
+# ─────────────────────────────────────────────────────────────────────────────
+with app.app_context():
+    iniciar_banco_automatico()
+
+# ── v23: APScheduler para backup e lembretes ────────────────────────────────
+# FIX A01: Scheduler é iniciado SOMENTE quando RUN_SCHEDULER=1 está definido,
+# evitando duplicidade em ambientes com múltiplos workers Gunicorn.
+# Para ativar em 1 único processo (ex.: worker dedicado), defina:
+#   RUN_SCHEDULER=1
+# Em produção no Render, defina isso apenas no serviço worker (não no web).
+if os.environ.get("RUN_SCHEDULER", "0") == "1" and \
+   os.environ.get("DISABLE_SCHEDULER", "0") != "1":
+    try:
+        from blueprints.backup_scheduler import init_scheduler  # FIX #2
+        init_scheduler(app)
+    except Exception as _e:
+        import logging
+        logging.getLogger(__name__).warning(
+            "[v27] Scheduler não iniciado: %s", _e
+        )
+elif os.environ.get("FLASK_DEBUG", "0") == "1" and \
+     os.environ.get("DISABLE_SCHEDULER", "0") != "1":
+    # Em modo dev local (flask run), inicia automaticamente para facilitar o desenvolvimento
+    try:
+        from blueprints.backup_scheduler import init_scheduler  # FIX #2
+        init_scheduler(app)
+    except Exception as _e:
+        import logging
+        logging.getLogger(__name__).warning(
+            "[v27] Scheduler não iniciado (dev): %s", _e
+        )
+
+
+if __name__ == "__main__":
+    debug = os.environ.get("FLASK_DEBUG", "0") == "1"
+    app.run(debug=debug)

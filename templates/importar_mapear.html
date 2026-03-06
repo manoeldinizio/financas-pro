@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% block title %}Mapear Colunas — FinançasPro {% endblock %}
+
+{% block content %}
+<div class="py-3 py-lg-4">
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h3 class="fw-bold text-light mb-0"><i class="bi bi-puzzle me-1"></i>Mapear colunas do CSV</h3>
+    <div class="text-muted small">Escolha quais colunas são Data / Descrição / Valor (ou Crédito & Débito) antes de criar o rascunho.</div>
+  </div>
+  <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('importacao.importar') }}">← Voltar</a>
+</div>
+
+<div class="card p-4 border-top border-info border-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div>
+      <div class="text-muted small">Arquivo</div>
+      <div class="fw-bold">{{ filename }}</div>
+    </div>
+    <span class="badge bg-info text-light">CSV</span>
+  </div>
+
+  <hr class="border-secondary my-3">
+
+  <form method="POST" class="row g-3">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="token" value="{{ token }}">
+    <input type="hidden" name="acao" value="mapear">
+
+    <div class="col-md-4">
+      <label class="form-label text-muted small fw-bold">Coluna de Data</label>
+      <select class="form-select" name="col_data" required>
+        <option value="">Selecione...</option>
+        {% for c in cols %}
+          <option value="{{ c }}" {% if sugestao.data == c %}selected{% endif %}>{{ c }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="col-md-4">
+      <label class="form-label text-muted small fw-bold">Coluna de Descrição</label>
+      <select class="form-select" name="col_desc" required>
+        <option value="">Selecione...</option>
+        {% for c in cols %}
+          <option value="{{ c }}" {% if sugestao.descricao == c %}selected{% endif %}>{{ c }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="col-md-4">
+      <label class="form-label text-muted small fw-bold">Coluna de Cliente/Fornecedor (opcional)</label>
+      <select class="form-select" name="col_forn">
+        <option value="">(não usar)</option>
+        {% for c in cols %}
+          <option value="{{ c }}" {% if sugestao.fornecedor == c %}selected{% endif %}>{{ c }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="col-12">
+      <div class="d-flex flex-wrap gap-3 align-items-center">
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="modo_valor" id="modo_valor" value="valor" checked>
+          <label class="form-check-label text-muted small fw-bold" for="modo_valor">Tenho uma coluna <b>Valor</b></label>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="modo_valor" id="modo_creddeb" value="creddeb">
+          <label class="form-check-label text-muted small fw-bold" for="modo_creddeb">Tenho colunas <b>Crédito</b> e/ou <b>Débito</b></label>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-6" id="box_valor">
+      <label class="form-label text-muted small fw-bold">Coluna de Valor</label>
+      <select class="form-select" name="col_val">
+        <option value="">Selecione...</option>
+        {% for c in cols %}
+          <option value="{{ c }}" {% if sugestao.valor == c %}selected{% endif %}>{{ c }}</option>
+        {% endfor %}
+      </select>
+      <div class="text-muted small mt-1">Aceita formatos tipo <code>1.234,56</code>, <code>-99,90</code>, <code>R$ 10,00</code>. Você também pode colar valores que o sistema converte para centavos automaticamente.</div>
+    </div>
+
+    <div class="col-md-3 d-none" id="box_cred">
+      <label class="form-label text-muted small fw-bold">Coluna de Crédito</label>
+      <select class="form-select" name="col_cred">
+        <option value="">(não usar)</option>
+        {% for c in cols %}
+          <option value="{{ c }}" {% if sugestao.credito == c %}selected{% endif %}>{{ c }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="col-md-3 d-none" id="box_deb">
+      <label class="form-label text-muted small fw-bold">Coluna de Débito</label>
+      <select class="form-select" name="col_deb">
+        <option value="">(não usar)</option>
+        {% for c in cols %}
+          <option value="{{ c }}" {% if sugestao.debito == c %}selected{% endif %}>{{ c }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="col-12 d-flex flex-wrap gap-2 justify-content-end">
+      <button class="btn btn-outline-danger" type="submit" name="acao" value="cancel">Cancelar</button>
+      <button class="btn btn-info fw-bold" type="submit">Criar rascunho</button>
+    </div>
+  </form>
+</div>
+
+<div class="card p-4 mt-3 border-top border-secondary border-4">
+  <h5 class="fw-bold text-light mb-3"><i class="bi bi-eye me-1 text-info"></i>Prévia do arquivo (primeiras linhas)</h5>
+  <div class="table-responsive">
+    <table class="table table-dark table-hover align-middle mb-0" style="min-width: 900px;">
+      <thead>
+        <tr>
+          {% for c in cols %}
+            <th>{{ c }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in preview_rows %}
+          <tr>
+            {% for c in cols %}
+              <td class="text-muted">{{ r[c] }}</td>
+            {% endfor %}
+          </tr>
+        {% else %}
+          <tr><td colspan="{{ cols|length }}" class="text-center text-muted py-3">Sem dados para prévia.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  const radioValor = document.getElementById('modo_valor');
+  const radioCredDeb = document.getElementById('modo_creddeb');
+  const boxValor = document.getElementById('box_valor');
+  const boxCred = document.getElementById('box_cred');
+  const boxDeb = document.getElementById('box_deb');
+
+  function syncModo(){
+    if(radioCredDeb.checked){
+      boxValor.classList.add('d-none');
+      boxCred.classList.remove('d-none');
+      boxDeb.classList.remove('d-none');
+    } else {
+      boxValor.classList.remove('d-none');
+      boxCred.classList.add('d-none');
+      boxDeb.classList.add('d-none');
+    }
+  }
+  radioValor.addEventListener('change', syncModo);
+  radioCredDeb.addEventListener('change', syncModo);
+  syncModo();
+</script>
+</div>
+{% endblock %}

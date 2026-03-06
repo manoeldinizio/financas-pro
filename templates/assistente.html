@@ -1,0 +1,360 @@
+{% extends "base.html" %}
+{% block title %}Assistente IA — FinançasPro {% endblock %}
+<script>
+// v26: Assistente multi-turno
+const chatHistory = [];
+const originalForm = document.querySelector('form[action*="assistente"], form');
+
+if (originalForm) {
+  const chatDiv = document.createElement('div');
+  chatDiv.id = 'chat-history';
+  chatDiv.className = 'mb-3';
+  chatDiv.style.cssText = 'max-height:400px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;';
+  originalForm.parentNode.insertBefore(chatDiv, originalForm);
+
+  originalForm.addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const pergunta = this.querySelector('[name="q"]')?.value?.trim();
+    if (!pergunta) return;
+
+    // Adicionar mensagem do usuário no chat
+    chatDiv.innerHTML += `<div class="d-flex justify-content-end"><div class="bg-danger text-white rounded-3 px-3 py-2" style="max-width:80%;font-size:0.9rem">${pergunta}</div></div>`;
+
+    const btn = this.querySelector('button[type="submit"]');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Pensando...'; }
+
+    // Enviar com histórico
+    try {
+      const r = await fetch('{{ url_for("assistente.api_assistente") }}', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pergunta, historico: chatHistory.slice(-5) })
+      });
+      const d = await r.json();
+      const resp = d.resposta || d.erro || 'Sem resposta.';
+      chatHistory.push({ pergunta, resposta: resp });
+
+      chatDiv.innerHTML += `<div class="d-flex"><div class="bg-light border rounded-3 px-3 py-2" style="max-width:85%;font-size:0.9rem">${resp.replace(/\n/g,'<br>')}</div></div>`;
+      chatDiv.scrollTop = chatDiv.scrollHeight;
+
+      if (this.querySelector('[name="q"]')) this.querySelector('[name="q"]').value = '';
+    } catch(err) {
+      chatDiv.innerHTML += `<div class="text-danger small">Erro ao consultar assistente.</div>`;
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '✉️ Perguntar'; }
+    }
+  });
+}
+</script>
+
+{% endblock %}
+
+{% block head %}
+<style>
+.chat-wrap{
+  background: var(--surface);
+  border:1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-sm);
+  overflow:hidden;
+}
+.chat-log{
+  height: 56vh;
+  min-height: 360px;
+  overflow:auto;
+  padding: 1rem;
+  background: linear-gradient(180deg, rgba(255,56,92,.06), transparent 26%);
+}
+.msg{
+  display:flex;
+  margin-bottom: .75rem;
+}
+.msg.user{ justify-content:flex-end; }
+.bubble{
+  max-width: 82%;
+  padding: .75rem .9rem;
+  border-radius: 16px;
+  border:1px solid var(--border);
+  box-shadow: var(--shadow-xs);
+  font-size: .95rem;
+  line-height: 1.45;
+}
+.msg.user .bubble{
+  background: var(--brand);
+  color:#fff;
+  border-color: transparent;
+  border-top-right-radius: 6px;
+}
+.msg.bot .bubble{
+  background: var(--surface);
+  color: var(--text-1);
+  border-top-left-radius: 6px;
+}
+.chat-input{
+  padding: .9rem;
+  border-top:1px solid var(--border);
+  background: var(--surface);
+}
+.quick-btn{
+  border:1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-1);
+  border-radius: 999px;
+  padding: .35rem .7rem;
+  font-size: .82rem;
+  font-weight: 700;
+}
+.quick-btn:hover{ background: rgba(0,0,0,.05); }
+.side-card{
+  background: var(--surface);
+  border:1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-sm);
+}
+.kpi-mini{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:.55rem 0;border-bottom:1px solid var(--border);
+}
+.kpi-mini:last-child{ border-bottom:none; }
+.kpi-mini .lbl{ color: var(--text-2); font-size:.82rem; font-weight:700; }
+.kpi-mini .val{ font-weight:800; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="py-3 py-lg-4">
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <h1 class="section-title mb-1"><i class="bi bi-robot me-2" style="color:var(--brand);"></i>Assistente</h1>
+    <p class="section-subtitle mb-0">Pergunte sobre seu mês, orçamento, reserva ou “cabe no bolso?”</p>
+  </div>
+  <div class="d-flex gap-2 align-items-center flex-wrap">
+    <form method="GET" action="{{ url_for('assistente.assistente') }}" class="d-flex gap-2 align-items-center">
+      <input type="month" name="mes" value="{{ mes }}" class="form-control form-control-sm"
+             onchange="this.form.submit()" style="width:auto;min-width:140px;">
+    </form>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('config.config') }}">
+      <i class="bi bi-sliders me-1"></i>Preferências
+    </a>
+  </div>
+</div>
+
+<div class="row g-3">
+  <!-- Chat -->
+  <div class="col-lg-7">
+    <div class="chat-wrap">
+      <div class="chat-log" id="chatLog" aria-live="polite" aria-label="Conversa do assistente">
+        <div class="msg bot">
+          <div class="bubble">
+            <b>Oi!</b> Eu posso resumir seu mês, apontar riscos (orçamento / pendências / reserva) e sugerir próximos passos.
+            <div class="mt-2 text-muted" style="font-size:.85rem;">
+              Dica: se você quiser uma resposta objetiva de compra, use o bloco <b>“Cabe no bolso?”</b> ao lado.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="chat-input">
+        <div class="d-flex flex-wrap gap-2 mb-2">
+          <button class="quick-btn" type="button" data-q="Me dê um resumo do mês {{ mes }}.">Resumo do mês</button>
+          <button class="quick-btn" type="button" data-q="Quais categorias estão mais pressionando meu orçamento em {{ mes }}?">Orçamento</button>
+          <button class="quick-btn" type="button" data-q="Como está minha reserva de emergência e o que eu faço para melhorar?">Reserva</button>
+          <button class="quick-btn" type="button" data-q="Me dê 3 ações práticas para melhorar minha saúde financeira este mês.">3 ações</button>
+        </div>
+
+        <form id="chatForm" class="d-flex gap-2">
+          <input type="text" class="form-control" id="chatInput" placeholder="Escreva sua pergunta…" value="{{ q }}" autocomplete="off">
+          <button class="btn btn-brand fw-bold" type="submit" id="btnSend">
+            <i class="bi bi-send me-1"></i>Enviar
+          </button>
+        </form>
+
+        <div class="text-muted small mt-2">
+          <i class="bi bi-shield-check me-1"></i>
+          O assistente usa apenas os dados do seu sistema (e, se você ligar um provedor, a resposta pode passar por API externa).
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lateral -->
+  <div class="col-lg-5">
+    <div class="side-card p-3 mb-3">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="fw-bold"><i class="bi bi-clipboard-data me-1" style="color:var(--pendente);"></i>KPIs do mês</div>
+          <div class="text-muted small">Base: {{ snapshot.mes }}</div>
+        </div>
+        {% if snapshot.saude_financeira and snapshot.saude_financeira.score is not none %}
+          <span class="badge" style="background: {{ snapshot.saude_financeira.cor or '#8b949e' }}; color:#fff;">
+            Saúde {{ snapshot.saude_financeira.score }}/100
+          </span>
+        {% endif %}
+      </div>
+
+      <div class="mt-2">
+        <div class="kpi-mini">
+          <span class="lbl">Receitas</span>
+          <span class="val" style="color:var(--color-receita);">{{ snapshot.kpis.receitas_mes|brl }}</span>
+        </div>
+        <div class="kpi-mini">
+          <span class="lbl">Despesas</span>
+          <span class="val" style="color:var(--color-despesa);">{{ snapshot.kpis.despesas_mes|brl }}</span>
+        </div>
+        <div class="kpi-mini">
+          <span class="lbl">Saldo</span>
+          <span class="val">{{ snapshot.kpis.saldo_mes|brl }}</span>
+        </div>
+        <div class="kpi-mini">
+          <span class="lbl">Taxa poupança</span>
+          <span class="val">{{ snapshot.kpis.taxa_poupanca_pct|pct(1) }}</span>
+        </div>
+        <div class="kpi-mini">
+          <span class="lbl">Disponível (contas)</span>
+          <span class="val">{{ snapshot.kpis.disponivel|brl }}</span>
+        </div>
+        <div class="kpi-mini">
+          <span class="lbl">Reserva (gap)</span>
+          <span class="val">{{ snapshot.kpis.reserva_gap|brl }}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-card p-3">
+      <div class="fw-bold mb-2"><i class="bi bi-magic me-1" style="color:var(--brand);"></i>Cabe no bolso?</div>
+
+      <form id="cnbForm" class="row g-2 align-items-end">
+        <div class="col-6">
+          <label class="form-label text-muted small fw-bold mb-1">Valor</label>
+          <input type="number" step="0.01" min="0" class="form-control" id="cnbValor" placeholder="0,00">
+        </div>
+        <div class="col-6">
+          <label class="form-label text-muted small fw-bold mb-1">Parcelas</label>
+          <input type="number" min="1" max="48" class="form-control" id="cnbParcelas" value="1">
+        </div>
+        <div class="col-12">
+          <button class="btn btn-success w-100 fw-bold" type="submit">
+            <i class="bi bi-check2-circle me-1"></i>Verificar agora
+          </button>
+        </div>
+        <div class="col-12">
+          <div id="cnbResult" class="small text-muted"></div>
+        </div>
+      </form>
+
+      <div class="text-muted small mt-2">
+        Considera: saldo projetado, recorrentes pendentes, orçamento restante e distância da reserva-alvo.
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const csrf = "{{ csrf_token }}";
+
+  // ── Chat ──────────────────────────────────────────────────────────
+  const log = document.getElementById("chatLog");
+  const form = document.getElementById("chatForm");
+  const input = document.getElementById("chatInput");
+  const btn = document.getElementById("btnSend");
+
+  function scrollBottom(){
+    if(!log) return;
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function addMsg(role, html){
+    const wrap = document.createElement("div");
+    wrap.className = "msg " + (role === "user" ? "user" : "bot");
+    const bubble = document.createElement("div");
+    bubble.className = "bubble";
+    bubble.innerHTML = html;
+    wrap.appendChild(bubble);
+    log.appendChild(wrap);
+    scrollBottom();
+  }
+
+  async function sendQuestion(q){
+    const pergunta = (q || "").trim();
+    if(!pergunta) return;
+    addMsg("user", pergunta.replace(/</g,"&lt;").replace(/>/g,"&gt;"));
+    input.value = "";
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Enviando';
+
+    try{
+      const resp = await fetch("{{ url_for('assistente.api_assistente') }}", {
+        method: "POST",
+        headers: {"Content-Type":"application/json", "X-CSRFToken": csrf},
+        body: JSON.stringify({mensagem: pergunta, mes: "{{ mes }}"})
+      });
+      const data = await resp.json();
+      if(!resp.ok){
+        addMsg("bot", `<span class="text-danger">${data?.error || "Erro ao responder."}</span>`);
+      } else {
+        addMsg("bot", data.answer || "—");
+      }
+    }catch(e){
+      addMsg("bot", '<span class="text-danger">Falha ao consultar a API.</span>');
+    }finally{
+      btn.disabled = false;
+      btn.innerHTML = '<i class="bi bi-send me-1"></i>Enviar';
+    }
+  }
+
+  form?.addEventListener("submit", (e)=>{
+    e.preventDefault();
+    sendQuestion(input.value);
+  });
+
+  document.querySelectorAll("[data-q]").forEach((b)=>{
+    b.addEventListener("click", ()=> sendQuestion(b.getAttribute("data-q") || ""));
+  });
+
+  // ── "Cabe no bolso?" ─────────────────────────────────────────────
+  const cnbForm = document.getElementById("cnbForm");
+  const elValor = document.getElementById("cnbValor");
+  const elParcelas = document.getElementById("cnbParcelas");
+  const out = document.getElementById("cnbResult");
+
+  cnbForm?.addEventListener("submit", async (e)=>{
+    e.preventDefault();
+    const valor = parseFloat((elValor?.value||"0").replace(",", "."));
+    const parcelas = parseInt(elParcelas?.value||"1",10) || 1;
+    if(!valor || valor <= 0){
+      out.innerHTML = '<span class="text-warning">Informe um valor válido.</span>';
+      return;
+    }
+    out.innerHTML = '<span class="text-muted">Calculando…</span>';
+    try{
+      const resp = await fetch("{{ url_for('assistente.api_cabe_no_bolso') }}", {
+        method: "POST",
+        headers: {"Content-Type":"application/json", "X-CSRFToken": csrf},
+        body: JSON.stringify({valor, parcelas, mes: "{{ mes }}"})
+      });
+      const data = await resp.json();
+      if(!resp.ok){
+        out.innerHTML = `<span class="text-danger">${data?.error || "Erro ao calcular."}</span>`;
+        return;
+      }
+      const badge = data.ok
+        ? '<span class="badge bg-success me-2">OK</span>'
+        : '<span class="badge bg-danger me-2">Atenção</span>';
+      out.innerHTML = `${badge}<b>${data.titulo || ""}</b><div class="text-muted">${data.resumo || ""}</div>`;
+    }catch(err){
+      out.innerHTML = '<span class="text-danger">Falha ao consultar a API.</span>';
+    }
+  });
+
+  // Auto-disparo se veio com q na URL
+  const initial = "{{ q|e }}";
+  if(initial && initial.length > 0){
+    sendQuestion(initial);
+  }
+})();
+</script>
+
+</div>
+{% endblock %}

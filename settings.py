@@ -1,0 +1,65 @@
+import os
+import secrets
+
+
+def _is_production() -> bool:
+    v = (os.environ.get("PRODUCTION") or "").strip().lower()
+    if v in ("1", "true", "yes", "y", "on"):
+        return True
+    env = (os.environ.get("FLASK_ENV") or os.environ.get("ENV") or "").strip().lower()
+    return env == "production"
+
+
+_env_secret = os.environ.get("SECRET_KEY")
+if _env_secret:
+    APP_SECRET = _env_secret
+else:
+    if _is_production():
+        raise RuntimeError(
+            "SECRET_KEY não configurada. Em produção, defina a variável de "
+            "ambiente SECRET_KEY para garantir sessões/CSRF estáveis."
+        )
+    APP_SECRET = secrets.token_hex(32)
+
+APP_VERSION = "v27"
+
+# ── Cache ──────────────────────────────────────────────────────────────────
+CACHE_TYPE = os.environ.get("CACHE_TYPE", "SimpleCache")
+CACHE_DEFAULT_TIMEOUT = int(os.environ.get("CACHE_DEFAULT_TIMEOUT", "300"))
+CACHE_REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
+
+# ── Backup Google Drive ────────────────────────────────────────────────────
+BACKUP_GDRIVE_CREDENTIALS = os.environ.get("GDRIVE_CREDENTIALS_JSON", "")
+BACKUP_GDRIVE_FOLDER_ID = os.environ.get("GDRIVE_FOLDER_ID", "")
+
+# ── VAPID Push Notifications ───────────────────────────────────────────────
+VAPID_PRIVATE_KEY = os.environ.get("VAPID_PRIVATE_KEY", "")
+VAPID_PUBLIC_KEY = os.environ.get("VAPID_PUBLIC_KEY", "")
+VAPID_CLAIMS_EMAIL = os.environ.get("VAPID_CLAIMS_EMAIL", "admin@financaspro.app")
+
+# ── Cotações via Brapi ─────────────────────────────────────────────────────
+BRAPI_TOKEN = os.environ.get("BRAPI_TOKEN", "")
+
+# ── v26: E-mail para recuperação de senha ─────────────────────────────────
+SMTP_HOST     = os.environ.get("SMTP_HOST", "")
+SMTP_PORT     = int(os.environ.get("SMTP_PORT", "587"))
+SMTP_USER     = os.environ.get("SMTP_USER", "")
+SMTP_PASS     = os.environ.get("SMTP_PASS", "")
+SMTP_FROM     = os.environ.get("SMTP_FROM", "noreply@financaspro.app")
+
+# ── v26: Múltiplas moedas ─────────────────────────────────────────────────
+MOEDA_PADRAO  = os.environ.get("MOEDA_PADRAO", "BRL")
+
+# ── v26: Open Finance (Pluggy) ────────────────────────────────────────────
+PLUGGY_CLIENT_ID     = os.environ.get("PLUGGY_CLIENT_ID", "")
+PLUGGY_CLIENT_SECRET = os.environ.get("PLUGGY_CLIENT_SECRET", "")
+
+# ── v26: Google Sheets ────────────────────────────────────────────────────
+GSHEETS_CREDENTIALS = os.environ.get("GSHEETS_CREDENTIALS_JSON", "")
+GSHEETS_SPREADSHEET_ID = os.environ.get("GSHEETS_SPREADSHEET_ID", "")
+
+# ── v27: Telegram Bot ─────────────────────────────────────────────────────
+TELEGRAM_BOT_TOKEN  = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+TELEGRAM_WEBHOOK_SECRET = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "")
+# URL base do app (necessária para registrar o webhook no Telegram)
+APP_BASE_URL = os.environ.get("APP_BASE_URL", "")

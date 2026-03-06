@@ -1,0 +1,513 @@
+from __future__ import annotations
+
+import json
+from datetime import datetime, date, timedelta
+
+from flask import Blueprint, flash, redirect, render_template, request, session, url_for
+from flask_login import current_user, login_required
+
+from database import get_db_connection, _ensure_user_config
+from settings import APP_VERSION
+from common import (
+    _visao_where,
+    gerar_recorrentes_do_mes,
+    _fetch_categorias_com_subs,
+    _fetch_orcamentos_map,
+    _fetch_realizado_map,
+    _orcamento_total_por_categoria,
+    _balance_conta_ate,
+)
+from services import _safe_ymd, _ym_from_date, _add_months
+from services import _centavos_to_reais
+from services import _score_saude_financeira, _detectar_recorrentes_suspeitos
+from services_v21_additions import burn_rate_info, detectar_anomalias_recorrentes
+from services import (
+    detectar_assinaturas_ativas, detectar_cobranças_duplicadas,
+    prever_fechamento_mes, salvar_score_historico, get_score_historico,
+)
+
+bp = Blueprint("dashboard", __name__)
+
+
+def _6_meses_anteriores(mes_atual_ym: str):
+    """Retorna lista de 6 meses no formato 'YYYY-MM', do mais antigo ao mais recente."""
+    meses = []
+    for i in range(5, -1, -1):
+        meses.append(_add_months(mes_atual_ym + "-01", -i)[:7])
+    return meses
+
+
+@bp.route("/", methods=["GET"])
+@bp.route("/dashboard", methods=["GET"])
+@login_required
+def dashboard():
+    uid = int(current_user.id)
+    ano = request.args.get("ano", datetime.now().strftime("%Y"))
+    ano_int = int(ano)
+    mes_atual = request.args.get("mes") or datetime.now().strftime("%Y-%m")
+
+    with get_db_connection() as conn:
+        try:
+            criados = gerar_recorrentes_do_mes(conn, uid, mes_atual)
+            if criados:
+                conn.commit()
+                flash(f"{criados} assinaturas automáticas geradas para {mes_atual}.", "info")
+        except Exception as e:
+            conn.rollback()
+            import logging
+            logging.getLogger(__name__).error(f"Erro ao gerar recorrentes: {e}")
+
+        contas_rows = conn.execute("SELECT * FROM contas WHERE usuario_id = ?", (uid,)).fetchall()
+        contas = [dict(c) for c in contas_rows]
+        for c in contas:
+            c["saldo_inicial"] = _centavos_to_reais(c.get("saldo_inicial"), 0.0)
+            c["saldo_atual"] = _centavos_to_reais(c.get("saldo_atual"), 0.0)
+
+        # KPI extra (estilo "Tudo em uma tela")
+        disponivel_total = round(sum(float(c.get("saldo_atual") or 0.0) for c in contas), 2)
+
+        date_expr = "COALESCE(data_pagamento, data_competencia)"
+        where_visao, params_visao, modo_casa, casa_id = _visao_where(conn, uid)
+        where_visao_l, params_visao_l, _, _ = _visao_where(conn, uid, alias="l")
+
+        receitas_mes = _centavos_to_reais(conn.execute(
+            f"SELECT COALESCE(SUM(valor),0) AS total FROM lancamentos WHERE {where_visao} AND strftime('%Y-%m', {date_expr}) = ? AND valor > 0",
+            (*params_visao, mes_atual)
+        ).fetchone()["total"], 0.0)
+
+        despesas_mes = abs(_centavos_to_reais(conn.execute(
+            f"SELECT COALESCE(SUM(valor),0) AS total FROM lancamentos WHERE {where_visao} AND strftime('%Y-%m', {date_expr}) = ? AND valor < 0",
+            (*params_visao, mes_atual)
+        ).fetchone()["total"], 0.0))
+
+        saldo_mes = receitas_mes - despesas_mes
+
+        # === NOVOS KPIs v1.5 ===
+        # Taxa de poupança
+        taxa_poupanca = (saldo_mes / receitas_mes * 100.0) if receitas_mes > 0 else 0.0
+
+        # Custo de vida médio (últimas 3 meses reais)
+        hoje = date.today()
+        m1 = (hoje.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
+        m2 = _add_months(m1 + "-01", -1)[:7]
+        m3 = _add_months(m1 + "-01", -2)[:7]
+        rows_custo = conn.execute(
+            f"SELECT strftime('%Y-%m', {date_expr}) AS ym, COALESCE(SUM(valor),0) AS total "
+            f"FROM lancamentos WHERE {where_visao} AND valor < 0 AND COALESCE(realizado,'SIM') = 'SIM' "
+            f"AND strftime('%Y-%m', {date_expr}) IN (?, ?, ?) GROUP BY ym",
+            (*params_visao, m1, m2, m3)
+        ).fetchall()
+        custo_medio_3m = (
+            sum(abs(_centavos_to_reais(r["total"], 0.0)) for r in rows_custo) / max(len(rows_custo), 1)
+        ) if rows_custo else 0.0
+
+        # Saldo projetado para fim do mês (saldo atual contas + receitas confirmadas - despesas confirmadas + recorrentes pendentes)
+        saldo_total_contas = sum(c["saldo_atual"] for c in contas)
+        recorrentes_pend = conn.execute(
+            "SELECT COALESCE(SUM(r.valor), 0) AS total FROM recorrentes r "
+            "WHERE r.usuario_id = ? AND COALESCE(r.ativo, 1) = 1 "
+            "AND NOT EXISTS (SELECT 1 FROM recorrentes_execucoes e WHERE e.recorrente_id = r.id AND e.ano_mes = ? AND e.usuario_id = ?)",
+            (uid, mes_atual, uid)
+        ).fetchone()["total"]
+        recorrentes_pend_r = _centavos_to_reais(recorrentes_pend, 0.0)
+        saldo_projetado = saldo_total_contas + recorrentes_pend_r
+
+        # Pendentes
+        pendentes = [dict(r) for r in conn.execute(
+            f"SELECT l.*, c.nome as cat_nome FROM lancamentos l LEFT JOIN categorias c ON l.id_categoria = c.id "
+            f"WHERE {where_visao_l} AND COALESCE(l.realizado,'SIM') = 'NAO' ORDER BY l.vencimento ASC LIMIT 8",
+            params_visao_l
+        ).fetchall()]
+        for p in pendentes:
+            p["valor"] = _centavos_to_reais(p.get("valor"), 0.0)
+
+        projetos = [dict(r) for r in conn.execute(
+            "SELECT * FROM patrimonio WHERE usuario_id = ? AND tipo = 'projeto' ORDER BY id DESC", (uid,)
+        ).fetchall()]
+        for pr in projetos:
+            pr["valor"] = _centavos_to_reais(pr.get("valor"), 0.0)
+            pr["acumulado"] = _centavos_to_reais(pr.get("acumulado"), 0.0)
+
+        patrimonio_raw = [dict(r) for r in conn.execute(
+            "SELECT * FROM patrimonio WHERE usuario_id = ? AND tipo <> 'projeto' ORDER BY id DESC", (uid,)
+        ).fetchall()]
+        for pr in patrimonio_raw:
+            pr["valor"] = _centavos_to_reais(pr.get("valor"), 0.0)
+            pr["acumulado"] = _centavos_to_reais(pr.get("acumulado"), 0.0)
+            pr["saldo_devedor"] = _centavos_to_reais(pr.get("saldo_devedor"), 0.0)
+        patrimonio_total = sum(float(p.get("valor") or 0.0) for p in patrimonio_raw)
+
+        # Gráfico anual (receitas/despesas por mês)
+        rec_ano = conn.execute(
+            f"SELECT strftime('%m', {date_expr}) AS mm, SUM(valor) AS total FROM lancamentos WHERE {where_visao} AND strftime('%Y', {date_expr}) = ? AND valor > 0 GROUP BY mm",
+            (*params_visao, str(ano_int))
+        ).fetchall()
+        desp_ano = conn.execute(
+            f"SELECT strftime('%m', {date_expr}) AS mm, SUM(valor) AS total FROM lancamentos WHERE {where_visao} AND strftime('%Y', {date_expr}) = ? AND valor < 0 GROUP BY mm",
+            (*params_visao, str(ano_int))
+        ).fetchall()
+
+        rec_map = {int(r["mm"]): _centavos_to_reais(r["total"], 0.0) for r in rec_ano}
+        desp_map = {int(r["mm"]): abs(_centavos_to_reais(r["total"], 0.0)) for r in desp_ano}
+        receitas_meses = [rec_map.get(m, 0.0) for m in range(1, 13)]
+        despesas_meses = [desp_map.get(m, 0.0) for m in range(1, 13)]
+
+        # === NOVO: Gráfico Donut - Despesas por categoria do mês atual ===
+        donut_rows = conn.execute(
+            f"SELECT c.nome AS cat, COALESCE(SUM(l.valor), 0) AS total "
+            f"FROM lancamentos l LEFT JOIN categorias c ON l.id_categoria = c.id "
+            f"WHERE {where_visao_l} AND strftime('%Y-%m', COALESCE(l.data_pagamento, l.data_competencia)) = ? AND l.valor < 0 "
+            f"GROUP BY l.id_categoria ORDER BY total ASC",
+            (*params_visao_l, mes_atual)
+        ).fetchall()
+        donut_labels = [r["cat"] or "Sem categoria" for r in donut_rows]
+        donut_values = [round(abs(_centavos_to_reais(r["total"], 0.0)), 2) for r in donut_rows]
+
+        # === NOVO: Tendência 6 meses ===
+        seis_meses = _6_meses_anteriores(mes_atual)
+        trend_rec = []
+        trend_desp = []
+        for ym in seis_meses:
+            r_v = conn.execute(
+                f"SELECT COALESCE(SUM(valor),0) AS t FROM lancamentos WHERE {where_visao} AND strftime('%Y-%m', {date_expr}) = ? AND valor > 0",
+                (*params_visao, ym)
+            ).fetchone()["t"]
+            d_v = conn.execute(
+                f"SELECT COALESCE(SUM(valor),0) AS t FROM lancamentos WHERE {where_visao} AND strftime('%Y-%m', {date_expr}) = ? AND valor < 0",
+                (*params_visao, ym)
+            ).fetchone()["t"]
+            trend_rec.append(round(_centavos_to_reais(r_v, 0.0), 2))
+            trend_desp.append(round(abs(_centavos_to_reais(d_v, 0.0)), 2))
+
+        # === NOVO: Evolução patrimônio líquido (últimos 12 snapshots) ===
+        snaps = conn.execute(
+            "SELECT ano_mes, patrimonio_liquido FROM patrimonio_snapshots WHERE usuario_id = ? ORDER BY ano_mes ASC LIMIT 12",
+            (uid,)
+        ).fetchall()
+        patr_labels = [s["ano_mes"] for s in snaps]
+        patr_values = [round(_centavos_to_reais(s["patrimonio_liquido"], 0.0), 2) for s in snaps]
+
+        # KPI: Investido (usa o último snapshot; fallback para tabela patrimônio)
+        investido_total = 0.0
+        try:
+            last_snap = conn.execute(
+                "SELECT total_fixa, total_variavel FROM patrimonio_snapshots WHERE usuario_id = ? ORDER BY ano_mes DESC LIMIT 1",
+                (uid,)
+            ).fetchone()
+            if last_snap:
+                investido_cent = int(last_snap["total_fixa"] or 0) + int(last_snap["total_variavel"] or 0)
+                investido_total = round(_centavos_to_reais(investido_cent, 0.0), 2)
+            else:
+                row_inv = conn.execute(
+                    "SELECT COALESCE(SUM(valor),0) AS total FROM patrimonio WHERE usuario_id = ? AND classe_investimento IN ('Fixa', 'Variável')",
+                    (uid,)
+                ).fetchone()
+                investido_total = round(_centavos_to_reais(row_inv["total"], 0.0), 2)
+        except Exception:
+            investido_total = 0.0
+
+        try:
+            cfg = _ensure_user_config(conn, uid)
+            alertas = []
+
+            incluir_pendentes = bool(cfg.get("incluir_pendentes_orcamento", 1))
+            categorias = _fetch_categorias_com_subs(conn, uid)
+            orc_map = _fetch_orcamentos_map(conn, uid, mes_atual)
+            real_map = _fetch_realizado_map(conn, uid, mes_atual, incluir_pendentes, casa_id if modo_casa else None)
+            orc_cat_total = _orcamento_total_por_categoria(categorias, orc_map)
+
+            total_orc_desp = 0.0
+            total_real_desp = 0.0
+            for c in categorias:
+                if c["tipo"] == "Despesa":
+                    cid = int(c["id"])
+                    total_orc_desp += float(orc_cat_total.get(cid, 0.0))
+                    total_real_desp += float(real_map.get((cid, None), 0.0)) + sum(
+                        float(real_map.get((cid, int(s["id"])), 0.0)) for s in c.get("subs", [])
+                    )
+
+            orc_pct = (total_real_desp / total_orc_desp * 100.0) if total_orc_desp > 0 else 0.0
+
+            meses_reserva = int(cfg.get("reserva_meses", 6))
+            last3 = [m1, m2, m3]
+            rows2 = conn.execute(
+                f"SELECT strftime('%Y-%m', data_competencia) AS ym, COALESCE(SUM(valor),0) AS total "
+                f"FROM lancamentos WHERE usuario_id = ? AND valor < 0 AND COALESCE(realizado,'SIM') = 'SIM' "
+                f"AND strftime('%Y-%m', data_competencia) IN (?, ?, ?) GROUP BY ym",
+                (uid, last3[0], last3[1], last3[2])
+            ).fetchall()
+            media_desp = sum(abs(_centavos_to_reais(r["total"], 0.0)) for r in rows2) / 3.0 if rows2 else 0.0
+            reserva_alvo = media_desp * meses_reserva
+            reserva_atual = _centavos_to_reais(conn.execute(
+                "SELECT COALESCE(SUM(COALESCE(acumulado,0)),0) AS total FROM patrimonio "
+                "WHERE usuario_id = ? AND (lower(tipo) IN ('reserva','projeto') OR lower(descricao) LIKE '%reserva%')",
+                (uid,)
+            ).fetchone()["total"], 0.0)
+            reserva_pct = (reserva_atual / reserva_alvo * 100.0) if reserva_alvo > 0 else 0.0
+
+            dias_alerta = int(cfg.get("alerta_vencimentos_dias", 7))
+            hoje_ymd = date.today().strftime("%Y-%m-%d")
+            limite_ymd = (date.today() + timedelta(days=dias_alerta)).strftime("%Y-%m-%d")
+
+            row_cnt = conn.execute(
+                f"SELECT COUNT(*) AS c FROM lancamentos l WHERE {where_visao_l} AND COALESCE(l.realizado,'SIM') = 'NAO' "
+                f"AND date(COALESCE(l.vencimento, l.data_competencia)) BETWEEN date(?) AND date(?)",
+                (*params_visao_l, hoje_ymd, limite_ymd)
+            ).fetchone()
+            if int(row_cnt["c"] or 0) > 0:
+                alertas.append({"tipo": "warning", "msg": f"Você tem {int(row_cnt['c'])} pendente(s) vencendo nos próximos {dias_alerta} dia(s)."})
+
+            pct_lim = float(cfg.get("alerta_orcamento_pct", 90))
+            if total_orc_desp > 0 and orc_pct >= pct_lim:
+                alertas.append({"tipo": "danger", "msg": f"Orçamento de despesas em {orc_pct:.0f}% (Alerta configurado para ≥ {pct_lim:.0f}%)."})
+
+            pct_lim_cart = float(cfg.get("alerta_limite_cartao_pct", 85))
+            for c in conn.execute("SELECT id, nome, limite FROM cartoes WHERE usuario_id = ?", (uid,)).fetchall():
+                limite = _centavos_to_reais(c["limite"], 0.0)
+                if limite > 0:
+                    usado = abs(_centavos_to_reais(conn.execute(
+                        "SELECT COALESCE(SUM(valor),0) AS total FROM lancamentos WHERE usuario_id = ? AND meio_pagamento = ? "
+                        "AND COALESCE(ano_mes_fatura, strftime('%Y-%m', data_competencia)) = ? AND valor < 0",
+                        (uid, f"cartao_{c['id']}", mes_atual)
+                    ).fetchone()["total"], 0.0))
+                    pct_cart = (usado / limite * 100.0)
+                    if pct_cart >= pct_lim_cart:
+                        alertas.append({"tipo": "warning", "msg": f"Cartão {c['nome']}: {pct_cart:.0f}% do limite consumido na fatura {mes_atual}."})
+
+        except Exception as e:
+            import logging
+            logging.getLogger(__name__).error(f"Erro KPIs dashboard: {e}")
+            cfg, total_orc_desp, total_real_desp, orc_pct = {}, 0.0, 0.0, 0.0
+            reserva_alvo, reserva_atual, reserva_pct, alertas = 0.0, 0.0, 0.0, []
+
+        # === HEURÍSTICA: Score de saúde financeira ===
+        try:
+            metas_ativas = len(projetos)
+            saude = _score_saude_financeira(
+                receitas_mes, despesas_mes,
+                reserva_atual, reserva_alvo,
+                metas_ativas
+            )
+        except Exception:
+            saude = {'score': 0, 'nivel': 'Sem dados', 'cor': '#8b949e', 'dicas': []}
+
+        # v26: Persistir score no histórico
+        try:
+            salvar_score_historico(
+                conn, uid, mes_atual,
+                saude.get('score', 0), saude.get('nivel', ''),
+                total_receitas if 'total_receitas' in dir() else 0,
+                total_despesas if 'total_despesas' in dir() else 0,
+            )
+        except Exception:
+            pass
+
+        # === HEURÍSTICA: Detectar recorrentes suspeitos ===
+        try:
+            recorrentes_suspeitos = _detectar_recorrentes_suspeitos(conn, uid, meses=3)
+            # Mostrar só os 3 primeiros no dashboard
+            recorrentes_suspeitos = recorrentes_suspeitos[:3]
+            for rs in recorrentes_suspeitos:
+                rs['valor_reais'] = _centavos_to_reais(abs(rs['valor_centavos']), 0.0)
+        except Exception:
+            recorrentes_suspeitos = []
+
+        # ── NOVO v21: Anomalias em Recorrentes ──────────────────────────────
+        try:
+            anomalias_rec = detectar_anomalias_recorrentes(conn, uid)
+        except Exception:
+            anomalias_rec = []
+
+        # v26: Assinaturas detectadas
+        try:
+            assinaturas = detectar_assinaturas_ativas(conn, uid)
+        except Exception:
+            assinaturas = []
+
+        # v26: Cobranças duplicadas
+        try:
+            duplicadas = detectar_cobranças_duplicadas(conn, uid)
+        except Exception:
+            duplicadas = []
+
+        # v26: Previsão de fechamento do mês
+        try:
+            previsao_mes = prever_fechamento_mes(conn, uid, mes_atual)
+        except Exception:
+            previsao_mes = {}
+
+        # v26: Score histórico
+        try:
+            score_hist = get_score_historico(conn, uid, 12)
+        except Exception:
+            score_hist = []
+
+        # ── NOVO v21: Termômetro de Burn Rate ───────────────────────────────
+        try:
+            burn_rate = burn_rate_info(
+                conn, uid, mes_atual,
+                casa_id if casa_id else None
+            )
+        except Exception:
+            burn_rate = {"categorias": [], "dia_atual": 1, "dias_no_mes": 30, "dias_restantes": 15}
+
+        return render_template(
+            "dashboard.html",
+            contas=contas,
+            receitas_mes=receitas_mes,
+            despesas_mes=despesas_mes,
+            saldo_mes=saldo_mes,
+            taxa_poupanca=taxa_poupanca,
+            custo_medio_3m=custo_medio_3m,
+            saldo_projetado=saldo_projetado,
+            pendentes=pendentes,
+            alertas=alertas,
+            patrimonio=patrimonio_raw,
+            patrimonio_total=patrimonio_total,
+            projetos=projetos,
+            receitas_meses=receitas_meses,
+            despesas_meses=despesas_meses,
+            ano=ano_int,
+            orc_total_despesas=total_orc_desp,
+            orc_real_despesas=total_real_desp,
+            orc_pct=orc_pct,
+            reserva_alvo=reserva_alvo,
+            reserva_atual=reserva_atual,
+            reserva_pct=reserva_pct,
+            app_version=APP_VERSION,
+            mes=mes_atual,
+            # Novos dados de gráficos v1.5
+            donut_labels=json.dumps(donut_labels),
+            donut_values=json.dumps(donut_values),
+            trend_labels=json.dumps(seis_meses),
+            trend_rec=json.dumps(trend_rec),
+            trend_desp=json.dumps(trend_desp),
+            patr_labels=json.dumps(patr_labels),
+            patr_values=json.dumps(patr_values),
+            saude=saude,
+            recorrentes_suspeitos=recorrentes_suspeitos,
+            anomalias_rec=anomalias_rec,
+            assinaturas=assinaturas,
+            duplicadas=duplicadas,
+            previsao_mes=previsao_mes,
+            score_hist=score_hist,
+            burn_rate=burn_rate,
+            disponivel_total=disponivel_total,
+            investido_total=investido_total,
+        )
+
+
+# =============================================================================
+# AUDITORIA
+# =============================================================================
+
+@bp.route('/auditoria', methods=['GET'])
+@login_required
+def auditoria():
+    uid = int(current_user.id)
+    mes = (request.args.get('mes') or datetime.now().strftime('%Y-%m')).strip()
+
+    with get_db_connection() as conn:
+        where_visao, params_visao, modo_casa_eff, casa_id = _visao_where(conn, uid)
+        sem_cat = [dict(r) for r in conn.execute(
+            f"SELECT id, data_competencia, vencimento, descricao, cliente_fornecedor, valor, meio_pagamento, realizado "
+            f"FROM lancamentos WHERE {where_visao} AND id_categoria IS NULL AND date(data_competencia) >= date('now','-60 day') "
+            f"ORDER BY date(data_competencia) DESC LIMIT 200",
+            params_visao
+        ).fetchall()]
+
+        contas_map = {f"conta_{c['id']}": c["nome"] for c in conn.execute("SELECT id, nome FROM contas WHERE usuario_id = ?", (uid,)).fetchall()}
+        cartoes_map = {f"cartao_{c['id']}": c["nome"] for c in conn.execute("SELECT id, nome FROM cartoes WHERE usuario_id = ?", (uid,)).fetchall()}
+
+        for r in sem_cat:
+            r["valor"] = _centavos_to_reais(r.get("valor"), 0.0)
+            mp = str(r.get("meio_pagamento") or "")
+            if mp.startswith("conta_"):
+                r["meio_nome"] = contas_map.get(mp) or "Conta"
+            elif mp.startswith("cartao_"):
+                r["meio_nome"] = cartoes_map.get(mp) or "Cartão"
+            else:
+                r["meio_nome"] = mp
+
+        vencidos = [dict(r) for r in conn.execute(
+            f"SELECT id, data_competencia, vencimento, descricao, cliente_fornecedor, valor, meio_pagamento "
+            f"FROM lancamentos WHERE {where_visao} AND COALESCE(realizado,'SIM') = 'NAO' "
+            f"AND date(COALESCE(vencimento,data_competencia)) < date('now') "
+            f"ORDER BY date(COALESCE(vencimento,data_competencia)) DESC LIMIT 200",
+            params_visao
+        ).fetchall()]
+        for r in vencidos:
+            r["valor"] = _centavos_to_reais(r.get("valor"), 0.0)
+            mp = str(r.get("meio_pagamento") or "")
+            if mp.startswith("conta_"):
+                r["meio_nome"] = contas_map.get(mp) or "Conta"
+            elif mp.startswith("cartao_"):
+                r["meio_nome"] = cartoes_map.get(mp) or "Cartão"
+            else:
+                r["meio_nome"] = mp
+
+        duplicados = conn.execute(
+            "SELECT fingerprint, COUNT(*) AS qtd FROM lancamentos WHERE usuario_id = ? AND fingerprint IS NOT NULL AND fingerprint <> '' "
+            "GROUP BY fingerprint HAVING COUNT(*) > 1 ORDER BY qtd DESC LIMIT 50",
+            (uid,)
+        ).fetchall()
+
+        check_cartoes = []
+        mes_chk = mes if len(mes) == 7 else datetime.now().strftime('%Y-%m')
+        cartoes = conn.execute("SELECT id, nome FROM cartoes WHERE usuario_id = ? ORDER BY nome", (uid,)).fetchall()
+        for c in cartoes:
+            cid = int(c["id"])
+            meio = f"cartao_{cid}"
+            ciclo_expr = "COALESCE(ano_mes_ciclo, ano_mes_fatura, strftime('%Y-%m', data_competencia))"
+            total_fatura = abs(_centavos_to_reais(conn.execute(
+                f"SELECT COALESCE(SUM(valor),0) AS total FROM lancamentos "
+                f"WHERE usuario_id = ? AND meio_pagamento = ? AND {ciclo_expr} = ?",
+                (uid, meio, mes_chk),
+            ).fetchone()["total"], 0.0))
+            pag_row = conn.execute(
+                "SELECT 1 FROM pagamentos_fatura WHERE usuario_id = ? AND cartao_id = ? AND ano_mes = ?",
+                (uid, cid, mes_chk)
+            ).fetchone()
+            pago = _centavos_to_reais(
+                conn.execute(
+                    "SELECT COALESCE(valor,0) AS valor FROM pagamentos_fatura WHERE usuario_id = ? AND cartao_id = ? AND ano_mes = ?",
+                    (uid, cid, mes_chk),
+                ).fetchone()["valor"] if pag_row else 0,
+                0.0,
+            )
+            diff = round(float(pago) - float(total_fatura), 2)
+            ok = abs(diff) <= 0.01
+            if total_fatura > 0 or pago > 0:
+                check_cartoes.append({
+                    "cartao": c["nome"], "ano_mes": mes_chk,
+                    "total_fatura": float(total_fatura), "pago": float(pago),
+                    "diff": float(diff), "ok": bool(ok),
+                })
+
+        check_cartoes.sort(key=lambda x: (x["ok"], x["cartao"]))
+
+        return render_template(
+            'auditoria.html', mes=mes_chk, sem_cat=sem_cat, vencidos=vencidos,
+            duplicados=[dict(r) for r in duplicados], check_cartoes=check_cartoes,
+            app_version=APP_VERSION,
+        )
+
+
+@bp.route("/auditoria/recalcular_saldos", methods=["POST"])
+@login_required
+def auditoria_recalcular_saldos():
+    uid = int(current_user.id)
+    with get_db_connection() as conn:
+        _, _, modo_casa_eff, casa_id = _visao_where(conn, uid)
+        casa_id_view = casa_id if modo_casa_eff else None
+        contas = conn.execute("SELECT id FROM contas WHERE usuario_id = ?", (uid,)).fetchall()
+        today = date.today().strftime("%Y-%m-%d")
+        atualizadas = 0
+        for c in contas:
+            conta_id = int(c["id"])
+            novo_cent = _balance_conta_ate(conn, uid, conta_id, today, casa_id_view)
+            conn.execute("UPDATE contas SET saldo_atual = ? WHERE id = ? AND usuario_id = ?", (int(novo_cent), conta_id, uid))
+            atualizadas += 1
+        conn.commit()
+    flash(f"Saldos recalculados para {atualizadas} conta(s).", "success")
+    return redirect(url_for("dashboard.auditoria"))

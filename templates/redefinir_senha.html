@@ -1,0 +1,33 @@
+{% extends "login.html" %}
+{% block title %}Nova Senha — FinançasPro {% endblock %}
+{% block heading %}Criar nova senha{% endblock %}
+{% block subheading %}Escolha uma senha segura para sua conta{% endblock %}
+
+{% block auth_content %}
+<form method="POST" id="redefinirForm">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="mb-4">
+        <label class="form-label" for="nova-senha">Nova senha</label>
+        <div class="input-group-pass">
+            <input type="password" id="nova-senha" name="senha" class="form-control"
+                   placeholder="Mínimo 8 caracteres" required minlength="8" autofocus autocomplete="new-password">
+            <button type="button" class="btn-pass-toggle" onclick="toggleNovaSenha()">
+                <i class="bi bi-eye" id="novaPassIcon"></i>
+            </button>
+        </div>
+        <div style="font-size:.75rem;color:var(--text-3);margin-top:5px;">
+            <i class="bi bi-shield-check me-1" style="color:#00A699;"></i>Mínimo 8 caracteres, 1 maiúscula e 1 número
+        </div>
+    </div>
+    <button type="submit" class="btn-auth" id="btnRedefinir">
+        <i class="bi bi-key-fill"></i>
+        Salvar nova senha
+    </button>
+</form>
+<script>
+function toggleNovaSenha(){var i=document.getElementById('nova-senha'),ic=document.getElementById('novaPassIcon');if(i.type==='password'){i.type='text';ic.className='bi bi-eye-slash';}else{i.type='password';ic.className='bi bi-eye';}}
+document.getElementById('redefinirForm')?.addEventListener('submit',function(){var b=document.getElementById('btnRedefinir');if(b){b.disabled=true;b.innerHTML='<span class="spinner-border spinner-border-sm me-2"></span>Salvando...';}});
+</script>
+{% endblock %}
+
+{% block auth_footer %}&nbsp;{% endblock %}

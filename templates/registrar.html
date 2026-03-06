@@ -1,0 +1,48 @@
+{% extends "login.html" %}
+{% block title %}Criar Conta — FinançasPro {% endblock %}
+{% block heading %}Crie sua conta{% endblock %}
+{% block subheading %}Controle financeiro gratuito, rápido e intuitivo{% endblock %}
+
+{% block auth_content %}
+<form method="POST" action="{{ url_for('auth.registrar') }}" id="registerForm">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+    <div class="mb-3">
+        <label class="form-label" for="nome">Nome completo</label>
+        <input type="text" id="nome" name="nome" class="form-control"
+               placeholder="Ex: João Silva" required autofocus autocomplete="name">
+    </div>
+    <div class="mb-3">
+        <label class="form-label" for="reg-email">E-mail</label>
+        <input type="email" id="reg-email" name="email" class="form-control"
+               placeholder="seu@email.com" required autocomplete="email">
+    </div>
+    <div class="mb-4">
+        <label class="form-label" for="reg-senha">Senha</label>
+        <div class="input-group-pass">
+            <input type="password" id="reg-senha" name="senha" class="form-control"
+                   minlength="8" placeholder="Mínimo 8 caracteres" required autocomplete="new-password">
+            <button type="button" class="btn-pass-toggle" onclick="toggleRegSenha()">
+                <i class="bi bi-eye" id="regPassIcon"></i>
+            </button>
+        </div>
+        <div style="font-size:.75rem;color:var(--text-3);margin-top:5px;">
+            <i class="bi bi-shield-check me-1" style="color:#00A699;"></i>Mínimo 8 caracteres, 1 maiúscula e 1 número
+        </div>
+    </div>
+
+    <button type="submit" class="btn-auth" id="btnRegister">
+        <i class="bi bi-person-plus-fill"></i>
+        Criar conta gratuita
+    </button>
+</form>
+<script>
+function toggleRegSenha(){var i=document.getElementById('reg-senha'),ic=document.getElementById('regPassIcon');if(i.type==='password'){i.type='text';ic.className='bi bi-eye-slash';}else{i.type='password';ic.className='bi bi-eye';}}
+document.getElementById('registerForm')?.addEventListener('submit',function(){var b=document.getElementById('btnRegister');if(b){b.disabled=true;b.innerHTML='<span class="spinner-border spinner-border-sm me-2"></span>Criando conta...';}});
+</script>
+{% endblock %}
+
+{% block auth_footer %}
+Já tem conta?
+<a href="{{ url_for('auth.login') }}">Entrar agora</a>
+{% endblock %}

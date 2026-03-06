@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Configurar 2FA — FinançasPro{% endblock %}
+{% block content %}
+<div class="py-3 py-lg-4" style="max-width:520px;margin:0 auto;">
+  <h4 class="fw-bold mb-1">🔐 Autenticação em Dois Fatores</h4>
+  <p class="text-muted mb-4">Proteja sua conta com um segundo fator de autenticação.</p>
+  {% if fa_ativo %}
+  <div class="alert alert-success">✅ 2FA está <strong>ativado</strong> na sua conta.</div>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="acao" value="desativar">
+    <button class="btn btn-outline-danger">Desativar 2FA</button>
+  </form>
+  {% else %}
+  <div class="card p-4 shadow-sm">
+    <h6 class="fw-bold mb-3">Passo 1 — Escaneie o QR Code</h6>
+    <p class="text-muted small">Use Google Authenticator, Authy ou similar.</p>
+    <div class="text-center mb-3">
+      <img src="data:image/png;base64,{{ qr_b64 }}" width="200" height="200" alt="QR Code 2FA">
+    </div>
+    <p class="text-muted small text-center">Ou insira o código manualmente:<br>
+      <code class="fs-6 fw-bold">{{ secret }}</code></p>
+    <hr>
+    <h6 class="fw-bold mt-3 mb-2">Passo 2 — Confirme com o código gerado</h6>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="acao" value="ativar">
+      <input type="hidden" name="secret" value="{{ secret }}">
+      <div class="input-group">
+        <input type="text" name="codigo" class="form-control text-center fw-bold"
+               maxlength="6" placeholder="000000" inputmode="numeric" autofocus>
+        <button class="btn btn-danger fw-bold">Ativar 2FA</button>
+      </div>
+    </form>
+  </div>
+  {% endif %}
+  <div class="mt-3"><a href="{{ url_for('config.config') }}" class="text-muted small">← Voltar às configurações</a></div>
+</div>
+{% endblock %}

@@ -1,0 +1,357 @@
+{% extends "base.html" %}
+{% block title %}Acerto de Contas — FinançasPro {% endblock %}
+
+{% block content %}
+<div class="py-3 py-lg-4">
+
+  <!-- Header -->
+  <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+    <div>
+      <h4 class="fw-bold mb-0"><i class="bi bi-people-fill me-2" style="color:var(--brand);"></i>Acerto de Contas</h4>
+      <div class="text-muted small">Divisão proporcional de despesas entre membros</div>
+    </div>
+    <div class="d-flex gap-2 align-items-center">
+      <!-- Seletor de mês -->
+      <form method="GET" action="{{ url_for('split.acertos') }}" class="d-flex gap-2">
+        <input type="month" name="mes" value="{{ mes }}" class="form-control form-control-sm" style="width:160px;" onchange="this.form.submit()">
+      </form>
+      <button class="btn btn-brand btn-sm" data-bs-toggle="modal" data-bs-target="#modalNovaMembro">
+        <i class="bi bi-person-plus me-1"></i>Membro
+      </button>
+      <button class="btn btn-brand btn-sm" data-bs-toggle="modal" data-bs-target="#modalNovaDespesa">
+        <i class="bi bi-plus-lg me-1"></i>Despesa
+      </button>
+    </div>
+  </div>
+
+  <!-- KPIs -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+      <div class="card h-100 text-center p-3">
+        <div class="text-muted small">Membros</div>
+        <div class="fw-bold fs-4" style="color:var(--brand);">{{ membros|length }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card h-100 text-center p-3">
+        <div class="text-muted small">Despesas no mês</div>
+        <div class="fw-bold fs-4">{{ despesas|length }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card h-100 text-center p-3">
+        <div class="text-muted small">Total do mês</div>
+        <div class="fw-bold fs-5" style="color:var(--color-despesa);">{{ total_despesas | brl }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card h-100 text-center p-3">
+        <div class="text-muted small">Acertos necessários</div>
+        <div class="fw-bold fs-4" style="color:var(--pendente);">{{ acertos_list|length }}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3">
+
+    <!-- Coluna esquerda: Membros + Acertos -->
+    <div class="col-12 col-lg-4">
+
+      <!-- Card Membros -->
+      <div class="card mb-3">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <span class="fw-bold"><i class="bi bi-people me-2"></i>Membros</span>
+          <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalNovaMembro" style="border-radius:20px;">
+            <i class="bi bi-plus"></i>
+          </button>
+        </div>
+        {% if membros %}
+        <ul class="list-group list-group-flush">
+          {% for m in membros %}
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            <div>
+              <div class="fw-semibold">{{ m.nome }}</div>
+              {% if m.email %}<div class="text-muted small">{{ m.email }}</div>{% endif %}
+            </div>
+            <form method="POST" action="{{ url_for('split.remover_membro', mid=m.id) }}" onsubmit="return confirm('Remover {{ m.nome }}?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button type="submit" class="btn btn-sm btn-link text-danger p-0"><i class="bi bi-trash"></i></button>
+            </form>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <div class="card-body text-muted text-center py-4">
+          <i class="bi bi-people fs-3 d-block mb-2"></i>
+          Nenhum membro cadastrado.<br>
+          <button class="btn btn-sm btn-brand mt-2" data-bs-toggle="modal" data-bs-target="#modalNovaMembro">Adicionar membro</button>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Card Acertos -->
+      <div class="card">
+        <div class="card-header">
+          <span class="fw-bold"><i class="bi bi-arrow-left-right me-2" style="color:var(--brand);"></i>Quem paga quem?</span>
+        </div>
+        {% if acertos_list %}
+        <ul class="list-group list-group-flush">
+          {% for acerto in acertos_list %}
+          <li class="list-group-item">
+            <div class="d-flex align-items-center gap-2">
+              <span class="badge rounded-pill" style="background:var(--color-despesa-bg);color:var(--color-despesa);">{{ acerto.de }}</span>
+              <i class="bi bi-arrow-right"></i>
+              <span class="badge rounded-pill" style="background:var(--color-receita-bg);color:var(--color-receita);">{{ acerto.para }}</span>
+              <strong class="ms-auto">{{ acerto.valor | brl }}</strong>
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <div class="card-body text-center text-muted py-4">
+          <i class="bi bi-check-circle fs-3 d-block mb-2 text-success"></i>
+          {% if despesas %}Tudo quitado!{% else %}Sem despesas no período.{% endif %}
+        </div>
+        {% endif %}
+      </div>
+
+    </div><!-- /col -->
+
+    <!-- Coluna direita: Despesas -->
+    <div class="col-12 col-lg-8">
+      <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <span class="fw-bold"><i class="bi bi-receipt me-2"></i>Despesas do mês</span>
+          <button class="btn btn-sm btn-brand" data-bs-toggle="modal" data-bs-target="#modalNovaDespesa">
+            <i class="bi bi-plus me-1"></i>Nova Despesa
+          </button>
+        </div>
+        {% if despesas %}
+        <div class="list-group list-group-flush">
+          {% for d in despesas %}
+          <div class="list-group-item">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+              <div>
+                <div class="fw-semibold">{{ d.descricao }}</div>
+                <div class="text-muted small">
+                  <i class="bi bi-calendar3 me-1"></i>{{ d.data_competencia }}
+                  {% if d.cat_nome %} · <span class="badge" style="background:var(--brand-lt);color:var(--brand);">{{ d.cat_nome }}</span>{% endif %}
+                  {% if d.pago_por_nome %} · Pago por: <strong>{{ d.pago_por_nome }}</strong>{% endif %}
+                </div>
+              </div>
+              <div class="d-flex align-items-center gap-2">
+                <strong style="color:var(--color-despesa);">{{ d.valor_total | brl }}</strong>
+                <form method="POST" action="{{ url_for('split.remover_despesa', did=d.id) }}" onsubmit="return confirm('Remover despesa?');">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="mes" value="{{ mes }}">
+                  <button type="submit" class="btn btn-sm btn-link text-danger p-0"><i class="bi bi-trash"></i></button>
+                </form>
+              </div>
+            </div>
+            <!-- Divisões -->
+            {% if d.divisoes %}
+            <div class="d-flex flex-wrap gap-2">
+              {% for div in d.divisoes %}
+              <div class="d-flex align-items-center gap-1 px-2 py-1 rounded-3" 
+                   style="background:{% if div.pago %}var(--color-receita-bg){% else %}var(--color-despesa-bg){% endif %}; font-size:.82rem;">
+                <span>{{ div.membro_nome }}</span>
+                <strong>{{ div.valor | brl }}</strong>
+                <span class="text-muted">({{ div.percentual | round(1) }}%)</span>
+                {% if not div.pago %}
+                <form method="POST" action="{{ url_for('split.marcar_pago', div_id=div.id) }}" class="m-0">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="mes" value="{{ mes }}">
+                  <button type="submit" class="btn btn-sm btn-link p-0" title="Marcar como pago" style="color:var(--color-receita);">
+                    <i class="bi bi-check-circle"></i>
+                  </button>
+                </form>
+                {% else %}
+                <i class="bi bi-check-circle-fill text-success" title="Pago em {{ div.data_pagamento }}"></i>
+                {% endif %}
+              </div>
+              {% endfor %}
+            </div>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="card-body text-center text-muted py-5">
+          <i class="bi bi-receipt fs-2 d-block mb-2"></i>
+          Nenhuma despesa compartilhada em {{ mes }}.<br>
+          <button class="btn btn-brand btn-sm mt-2" data-bs-toggle="modal" data-bs-target="#modalNovaDespesa">Adicionar despesa</button>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+  </div><!-- /row -->
+</div>
+
+<!-- ── Modal: Novo Membro ──────────────────────────────────────────── -->
+<div class="modal fade" id="modalNovaMembro" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <form method="POST" action="{{ url_for('split.adicionar_membro') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold">Novo Membro</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Nome *</label>
+            <input type="text" name="nome" class="form-control" placeholder="Ex: Maria" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Email (opcional)</label>
+            <input type="email" name="email" class="form-control" placeholder="email@exemplo.com">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-brand">Adicionar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ── Modal: Nova Despesa ──────────────────────────────────────────── -->
+<div class="modal fade" id="modalNovaDespesa" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <form method="POST" action="{{ url_for('split.adicionar_despesa') }}" id="formNovaDespesa">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="mes" value="{{ mes }}">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold"><i class="bi bi-receipt me-2"></i>Nova Despesa Compartilhada</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+
+          {% if not membros %}
+          <div class="alert alert-warning"><i class="bi bi-exclamation-triangle me-2"></i>Adicione membros primeiro.</div>
+          {% else %}
+
+          <div class="row g-3">
+            <div class="col-12 col-md-8">
+              <label class="form-label fw-semibold">Descrição *</label>
+              <input type="text" name="descricao" class="form-control" placeholder="Ex: Supermercado semanal" required>
+            </div>
+            <div class="col-12 col-md-4">
+              <label class="form-label fw-semibold">Valor Total *</label>
+              <div class="input-group">
+                <span class="input-group-text">R$</span>
+                <input type="text" name="valor_total" class="form-control" placeholder="0,00" required>
+              </div>
+            </div>
+            <div class="col-12 col-md-4">
+              <label class="form-label fw-semibold">Data</label>
+              <input type="date" name="data_competencia" class="form-control" value="{{ now | default('') }}">
+            </div>
+            <div class="col-12 col-md-4">
+              <label class="form-label fw-semibold">Categoria</label>
+              <select name="id_categoria" class="form-select">
+                <option value="">-- Sem categoria --</option>
+                {% for cat in categorias %}
+                <option value="{{ cat.id }}">{{ cat.nome }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-12 col-md-4">
+              <label class="form-label fw-semibold">Quem pagou? *</label>
+              <select name="pago_por" class="form-select" required>
+                <option value="">Selecionar</option>
+                {% for m in membros %}
+                <option value="{{ m.id }}">{{ m.nome }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <hr class="my-3">
+
+          <div class="mb-2">
+            <label class="form-label fw-semibold">Tipo de Divisão</label>
+            <div class="d-flex gap-3">
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="tipo_split" value="igual" id="splitIgual" checked onchange="atualizarSplit()">
+                <label class="form-check-label" for="splitIgual">Igual</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="tipo_split" value="percentual" id="splitPct" onchange="atualizarSplit()">
+                <label class="form-check-label" for="splitPct">Por %</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="tipo_split" value="personalizado" id="splitCustom" onchange="atualizarSplit()">
+                <label class="form-check-label" for="splitCustom">Personalizado</label>
+              </div>
+            </div>
+          </div>
+
+          <div class="row g-2" id="membrosDiv">
+            {% for m in membros %}
+            <div class="col-12 col-md-6 d-flex align-items-center gap-2 p-2 rounded-3 border" style="background:var(--surface-2);">
+              <input type="checkbox" class="form-check-input membro-check" name="membros_div" value="{{ m.id }}" id="membro_{{ m.id }}" checked>
+              <label class="form-check-label fw-semibold flex-fill" for="membro_{{ m.id }}">{{ m.nome }}</label>
+              <div class="split-input-pct" style="width:90px;">
+                <div class="input-group input-group-sm">
+                  <input type="number" name="pct_{{ m.id }}" class="form-control pct-field" placeholder="%" step="0.1" min="0" max="100" style="display:none;">
+                </div>
+              </div>
+              <div class="split-input-val" style="width:110px;">
+                <div class="input-group input-group-sm">
+                  <span class="input-group-text" style="display:none;">R$</span>
+                  <input type="text" name="val_{{ m.id }}" class="form-control val-field" placeholder="0,00" style="display:none;">
+                </div>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+
+          {% endif %}
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+          {% if membros %}
+          <button type="submit" class="btn btn-brand"><i class="bi bi-save me-1"></i>Registrar Despesa</button>
+          {% endif %}
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+function atualizarSplit() {
+    const tipo = document.querySelector('input[name="tipo_split"]:checked')?.value;
+    document.querySelectorAll('.pct-field').forEach(el => {
+        el.style.display = tipo === 'percentual' ? '' : 'none';
+        el.closest('.input-group').querySelector('span') && (el.closest('.input-group').querySelector('span').style.display = tipo === 'percentual' ? '' : 'none');
+    });
+    document.querySelectorAll('.val-field').forEach(el => {
+        el.style.display = tipo === 'personalizado' ? '' : 'none';
+        const span = el.closest('.input-group').querySelector('span');
+        if(span) span.style.display = tipo === 'personalizado' ? '' : 'none';
+    });
+    if(tipo === 'percentual') {
+        const checks = document.querySelectorAll('.membro-check:checked');
+        const n = checks.length;
+        checks.forEach((c, i) => {
+            const pct = document.querySelector(`input[name="pct_${c.value}"]`);
+            if(pct) pct.value = (100/n).toFixed(1);
+        });
+    }
+}
+atualizarSplit();
+
+// Define data de hoje nos campos de data
+document.addEventListener('DOMContentLoaded', () => {
+    const dataFields = document.querySelectorAll('input[type="date"]');
+    dataFields.forEach(f => {
+        if(!f.value) f.value = new Date().toISOString().split('T')[0];
+    });
+});
+</script>
+{% endblock %}

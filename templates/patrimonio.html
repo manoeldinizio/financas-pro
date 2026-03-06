@@ -1,0 +1,405 @@
+{% extends "base.html" %}
+{% block title %}Patrimônio — FinançasPro {% endblock %}
+<script>
+// ── FIX I01: Atualização de cotação via API ──────────────────────────────
+(function () {
+  const CSRF = document.querySelector('meta[name="csrf-token"]')?.content
+    || document.querySelector('input[name="csrf_token"]')?.value || '';
+
+  document.querySelectorAll('.btn-cotacao').forEach(btn => {
+    btn.addEventListener('click', async function () {
+      const id = this.dataset.id;
+      let ticker = (this.dataset.ticker || '').trim().toUpperCase();
+
+      if (!ticker) {
+        ticker = prompt('Informe o ticker do ativo (ex.: PETR4, BTC, USDT):', '');
+        if (!ticker) return;
+        ticker = ticker.trim().toUpperCase();
+      }
+
+      const quantidade = parseFloat(prompt(`Quantidade de "${ticker}" que você possui (0 = usar preço unitário):`, '0') || '0');
+      if (isNaN(quantidade)) return;
+
+      this.disabled = true;
+      this.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+
+      try {
+        const resp = await fetch(`/api/patrimonio/${id}/atualizar_cotacao`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': CSRF,
+          },
+          body: JSON.stringify({ ticker, quantidade }),
+        });
+        const data = await resp.json();
+        if (data.ok) {
+          const msg = `✅ ${ticker}: R$ ${data.preco?.toFixed(2)} | Total: R$ ${data.valor_total?.toFixed(2)} (${data.variacao_pct >= 0 ? '+' : ''}${data.variacao_pct?.toFixed(2)}%)`;
+          alert(msg);
+          location.reload();
+        } else {
+          alert('Erro: ' + (data.error || 'Não foi possível obter cotação.'));
+        }
+      } catch (e) {
+        alert('Erro de rede: ' + e.message);
+      } finally {
+        this.disabled = false;
+        this.innerHTML = '<i class="bi bi-graph-up-arrow"></i>';
+      }
+    });
+  });
+})();
+</script>
+{% endblock %}
+
+{% block content %}
+<div class="py-3 py-lg-4">
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h3 class="fw-bold text-light mb-0"><i class="bi bi-box-seam me-1 text-success"></i>Patrimônio</h3>
+    <div class="text-muted small">Ativos, dívidas, alocação (fixa/variável) e snapshots mensais.</div>
+  </div>
+  <form method="POST" class="d-flex gap-2">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="acao" value="snapshot">
+    <input type="month" class="form-control form-control-sm" name="ano_mes" value="{{ (snaps[0]['ano_mes'] if snaps and snaps|length>0 else '') }}">
+    <button class="btn btn-sm btn-outline-info"><i class="bi bi-camera me-1 text-info"></i>Snapshot</button>
+  </form>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="card p-3 border-top border-success border-4">
+      <div class="text-muted small fw-bold">ATIVOS</div>
+      <div class="fs-4 fw-bold text-success">{{ resumo.ativos|brl }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card p-3 border-top border-danger border-4">
+      <div class="text-muted small fw-bold">PASSIVOS</div>
+      <div class="fs-4 fw-bold text-danger">{{ resumo.passivos|brl }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card p-3 border-top border-info border-4">
+      <div class="text-muted small fw-bold">PATRIMÔNIO LÍQUIDO</div>
+      <div class="fs-4 fw-bold text-info">{{ resumo.liquido|brl }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card p-3 border-top border-warning border-4">
+      <div class="text-muted small fw-bold">% VARIÁVEL</div>
+      <div class="fs-4 fw-bold text-warning">{{ "%.0f"|format(resumo.pct_variavel) }}%</div>
+      <div class="text-muted small">Fixa: {{ resumo.fixa|brl }} • Variável: {{ resumo.variavel|brl }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="card p-4 mb-4 border-top border-info border-4">
+  <h5 class="fw-bold text-light mb-3"><i class="bi bi-plus-lg me-1"></i>Novo item</h5>
+  <form method="POST" class="row g-3">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="acao" value="add">
+
+    <div class="col-md-3">
+      <label class="form-label text-muted small fw-bold">Tipo</label>
+      <select class="form-select" name="tipo" id="tipoPat" onchange="ajustarCamposPat()">
+        <option value="reserva">Reserva</option>
+        <option value="investimento">Investimento</option>
+        <option value="bem">Bem</option>
+        <option value="divida">Dívida</option>
+        <option value="projeto">Projeto/Meta</option>
+      </select>
+    </div>
+
+    <div class="col-md-5">
+      <label class="form-label text-muted small fw-bold">Descrição</label>
+      <input class="form-control" name="descricao" placeholder="Ex.: Tesouro Selic, Carro, Financiamento..." required>
+    </div>
+
+    <div class="col-md-4">
+      <label class="form-label text-muted small fw-bold">Instituição (opcional)</label>
+      <input class="form-control" name="instituicao" placeholder="Ex.: Nubank, XP, Itaú...">
+    </div>
+
+    <div class="col-md-3" id="campoClasse">
+      <label class="form-label text-muted small fw-bold">Classe do investimento</label>
+      <select class="form-select" name="classe_investimento">
+        <option value="">(Opcional)</option>
+        <option value="Fixa">Fixa</option>
+        <option value="Variável">Variável</option>
+      </select>
+    </div>
+
+    <div class="col-md-3" id="campoPrazo">
+      <label class="form-label text-muted small fw-bold">Prazo do projeto</label>
+      <select class="form-select" name="prazo_projeto">
+        <option value="">(Opcional)</option>
+        <option value="Reserva">Reserva</option>
+        <option value="Curto">Curto</option>
+        <option value="Médio">Médio</option>
+        <option value="Longo">Longo</option>
+        <option value="Aposen">Aposentadoria</option>
+      </select>
+      <div class="text-muted small mt-1">Use para metas/projetos.</div>
+    </div>
+
+    <div class="col-md-3" id="campoAnoAlvo">
+      <label class="form-label text-muted small fw-bold">Ano-alvo</label>
+      <input type="number" class="form-control" name="ano_alvo" min="1900" max="2100" placeholder="Ex.: 2028">
+    </div>
+
+    <div class="col-md-3" id="campoValor">
+      <label class="form-label text-muted small fw-bold">Valor atual (R$)</label>
+      <input type="text" inputmode="numeric" class="form-control money-input" name="valor" value="0">
+    </div>
+
+    <div class="col-md-3" id="campoAcumulado">
+      <label class="form-label text-muted small fw-bold">Acumulado (R$)</label>
+      <input type="text" inputmode="numeric" class="form-control money-input" name="acumulado" value="0">
+      <div class="text-muted small mt-1">Use para reserva/projetos.</div>
+    </div>
+
+    <div class="col-md-3" id="campoSaldoDevedor" style="display:none;">
+      <label class="form-label text-muted small fw-bold">Saldo devedor (R$)</label>
+      <input type="text" inputmode="numeric" class="form-control money-input" name="saldo_devedor" value="0">
+    </div>
+
+    <div class="col-12 text-end">
+      <button class="btn btn-info fw-bold">Adicionar</button>
+    </div>
+  </form>
+</div>
+
+<div class="card p-3 border-top border-secondary border-4 mb-4">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h5 class="mb-0 fw-bold text-light"><i class="bi bi-list-check me-1"></i>Itens</h5>
+    <div class="text-muted small">{{ itens|length }} item(ns)</div>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-dark table-hover align-middle mb-0" style="min-width: 1300px;">
+      <thead>
+        <tr>
+          <th>Tipo</th>
+          <th>Descrição</th>
+          <th>Instituição</th>
+          <th>Classe</th>
+          <th>Prazo</th>
+          <th class="text-end">Ano</th>
+          <th class="text-end">Valor</th>
+          <th class="text-end">Acumulado</th>
+          <th class="text-end">Saldo devedor</th>
+          <th>Ticker</th>
+          <th class="text-end">Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in itens %}
+        <tr>
+          <td><span class="badge bg-secondary">{{ p['tipo'] }}</span></td>
+          <td class="fw-bold">{{ p['descricao'] }}</td>
+          <td class="text-muted">{{ p['instituicao'] or '-' }}</td>
+          <td class="text-muted">{{ p['classe_investimento'] or '-' }}</td>
+          <td class="text-muted">{{ p['prazo_projeto'] or '-' }}</td>
+          <td class="text-end">{{ p['ano_alvo'] or '-' }}</td>
+          <td class="text-end">{{ (p['valor'] or 0)|brl }}</td>
+          <td class="text-end">{{ (p['acumulado'] or 0)|brl }}</td>
+          <td class="text-end">{{ (p['saldo_devedor'] or 0)|brl }}</td>
+          <!-- FIX I01: Coluna ticker + botão cotação -->
+          <td>
+            {% if p['classe_investimento'] in ['Variável', 'Fixa'] %}
+              <span class="badge bg-dark text-light pat-ticker" data-id="{{ p['id'] }}" style="cursor:pointer;font-size:.75rem;" title="Clique para buscar cotação">
+                {{ p['instituicao'] or '—' }}
+              </span>
+            {% else %}
+              <span class="text-muted" style="font-size:.75rem;">—</span>
+            {% endif %}
+          </td>
+          <td class="text-end">
+            {% if p['classe_investimento'] in ['Variável', 'Fixa'] %}
+              <button class="btn btn-sm btn-outline-warning btn-cotacao me-1"
+                      data-id="{{ p['id'] }}"
+                      data-ticker="{{ p['instituicao'] or '' }}"
+                      title="Atualizar cotação via ticker"
+                      type="button">
+                <i class="bi bi-graph-up-arrow"></i>
+              </button>
+            {% endif %}
+            <button class="btn btn-sm btn-outline-info" type="button" data-bs-toggle="collapse" data-bs-target="#edit{{ p['id'] }}"><i class="bi bi-pencil"></i></button>
+            <form action="{{ url_for('patrimonio.del_patrimonio', tipo=p['tipo'], id=p['id']) }}" method="POST" class="d-inline" onsubmit="return confirm('Excluir este item?')">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash3"></i></button>
+            </form>
+          </td>
+        </tr>
+        <tr class="collapse" id="edit{{ p['id'] }}">
+          <td colspan="11">
+            <form method="POST" class="row g-2">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="acao" value="update">
+              <input type="hidden" name="id" value="{{ p['id'] }}">
+              <div class="col-md-3">
+                <label class="form-label text-muted small fw-bold">Valor</label>
+                <input type="text" inputmode="numeric" class="form-control money-input" name="valor" value="{{ p['valor'] or 0 }}">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label text-muted small fw-bold">Acumulado</label>
+                <input type="text" inputmode="numeric" class="form-control money-input" name="acumulado" value="{{ p['acumulado'] or 0 }}">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label text-muted small fw-bold">Saldo devedor</label>
+                <input type="text" inputmode="numeric" class="form-control money-input" name="saldo_devedor" value="{{ p['saldo_devedor'] or 0 }}">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label text-muted small fw-bold">Classe</label>
+                <select class="form-select" name="classe_investimento">
+                  <option value="" {% if not p['classe_investimento'] %}selected{% endif %}>(Opcional)</option>
+                  <option value="Fixa" {% if p['classe_investimento']=='Fixa' %}selected{% endif %}>Fixa</option>
+                  <option value="Variável" {% if p['classe_investimento']=='Variável' %}selected{% endif %}>Variável</option>
+                </select>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label text-muted small fw-bold">Prazo</label>
+                <select class="form-select" name="prazo_projeto">
+                  <option value="" {% if not p['prazo_projeto'] %}selected{% endif %}>(Opcional)</option>
+                  <option value="Reserva" {% if p['prazo_projeto']=='Reserva' %}selected{% endif %}>Reserva</option>
+                  <option value="Curto" {% if p['prazo_projeto']=='Curto' %}selected{% endif %}>Curto</option>
+                  <option value="Médio" {% if p['prazo_projeto']=='Médio' %}selected{% endif %}>Médio</option>
+                  <option value="Longo" {% if p['prazo_projeto']=='Longo' %}selected{% endif %}>Longo</option>
+                  <option value="Aposen" {% if p['prazo_projeto']=='Aposen' %}selected{% endif %}>Aposentadoria</option>
+                </select>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label text-muted small fw-bold">Ano-alvo</label>
+                <input type="number" class="form-control" name="ano_alvo" min="1900" max="2100" value="{{ p['ano_alvo'] or '' }}">
+              </div>
+              <div class="col-12 text-end">
+                <button class="btn btn-sm btn-info fw-bold">Salvar</button>
+              </div>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="11" class="text-center text-muted py-4">Nenhum item cadastrado.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card p-3 border-top border-warning border-4">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h5 class="mb-0 fw-bold text-light"><i class="bi bi-camera me-1 text-info"></i>Snapshots (últimos 12)</h5>
+    <div class="text-muted small">Use para acompanhar evolução no tempo.</div>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-dark table-hover align-middle mb-0">
+      <thead><tr><th>Mês</th><th class="text-end">Ativos</th><th class="text-end">Passivos</th><th class="text-end">Líquido</th><th class="text-end">% Var</th></tr></thead>
+      <tbody>
+        {% for s in snaps %}
+        <tr>
+          <td class="fw-bold">{{ s['ano_mes'] }}</td>
+          <td class="text-end">{{ s['total_ativos']|brl }}</td>
+          <td class="text-end">{{ s['total_passivos']|brl }}</td>
+          <td class="text-end">{{ s['patrimonio_liquido']|brl }}</td>
+          <td class="text-end">{{ "%.0f"|format(s['pct_variavel']) }}%</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-center text-muted py-3">Nenhum snapshot salvo ainda.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- GRFICO DE ALOCAO POR TIPO (v1.5) -->
+<div class="card p-4 mb-4">
+  <h6 class="fw-bold mb-3" style="color:var(--text-1);">&#128202; Distribuição por Tipo</h6>
+  <div class="chart-container" style="height:200px;">
+    <canvas id="chartAlocacaoPat"></canvas>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// helpers para cores do tema (Chart.js NÃO resolve var(--...) dentro do canvas)
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const THEME = {
+  blue: css('--accent-blue') || '#2563eb',
+  green: css('--accent-green') || '#16a34a',
+  red: css('--accent-red') || '#dc2626',
+  yellow: css('--accent-yellow') || '#d97706',
+  purple: css('--accent-purple') || '#7c3aed',
+  textMuted: css('--text-muted') || '#64748b',
+  text: css('--text-primary') || '#0f172a'
+};
+const GRID = 'rgba(100,116,139,0.25)';
+
+function ajustarCamposPat(){
+  const tipo = document.getElementById('tipoPat').value;
+  const classe = document.getElementById('campoClasse');
+  const valor = document.getElementById('campoValor');
+  const acum = document.getElementById('campoAcumulado');
+  const saldo = document.getElementById('campoSaldoDevedor');
+  const prazo = document.getElementById('campoPrazo');
+  const anoAlvo = document.getElementById('campoAnoAlvo');
+
+  // defaults
+  classe.style.display = (tipo === 'investimento') ? 'block' : 'none';
+  saldo.style.display  = (tipo === 'divida') ? 'block' : 'none';
+
+  // prazo/ano-alvo fazem sentido para investimentos e projetos
+  if(prazo) prazo.style.display = (tipo === 'investimento' || tipo === 'projeto' || tipo === 'reserva') ? 'block' : 'none';
+  if(anoAlvo) anoAlvo.style.display = (tipo === 'investimento' || tipo === 'projeto') ? 'block' : 'none';
+
+  // para dívidas, valor é menos relevante
+  valor.style.display  = (tipo === 'divida') ? 'none' : 'block';
+
+  // acumulado faz sentido para reserva/projeto
+  acum.style.display = (tipo === 'reserva' || tipo === 'projeto') ? 'block' : 'none';
+}
+ajustarCamposPat();
+</script>
+
+<script>
+// Gráfico de alocação por tipo de patrimônio
+(function(){
+  const ctx = document.getElementById('chartAlocacaoPat');
+  if(!ctx) return;
+  const itens = {{ itens|tojson }};
+  const tipos = {};
+  itens.forEach(it => {
+    if(it.tipo && it.tipo !== 'divida' && it.tipo !== 'projeto') {
+      tipos[it.tipo] = (tipos[it.tipo]||0) + (it.valor||0);
+    }
+  });
+  const labels = Object.keys(tipos);
+  const values = Object.values(tipos);
+  if(labels.length === 0) return;
+  const colors = [THEME.blue, THEME.green, THEME.red, THEME.yellow, THEME.purple, '#0ea5e9'];
+  new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: labels,
+      datasets: [{ label: 'Valor (R$)', data: values, backgroundColor: colors.slice(0, labels.length), borderRadius: 6 }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => ` R$ ${ctx.parsed.x.toFixed(2)}` } }
+      },
+      scales: {
+        x: { ticks: { color: THEME.textMuted, callback: v => 'R$ '+v.toFixed(0) }, grid: { color: GRID } },
+        y: { ticks: { color: THEME.text, font:{size:11} }, grid: { display:false } }
+      }
+    }
+  });
+})();
+</script>
+</div>
+{% endblock %}

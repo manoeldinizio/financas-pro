@@ -1,0 +1,29 @@
+{% extends "login.html" %}
+{% block title %}Recuperar Senha — FinançasPro {% endblock %}
+{% block heading %}Recuperar senha{% endblock %}
+{% block subheading %}Informe seu e-mail e enviaremos um link de acesso{% endblock %}
+
+{% block auth_content %}
+<form method="POST" id="recuperarForm">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="mb-4">
+        <label class="form-label" for="rec-email">E-mail cadastrado</label>
+        <input type="email" id="rec-email" name="email" class="form-control"
+               placeholder="seu@email.com" required autofocus autocomplete="email">
+    </div>
+    <button type="submit" class="btn-auth" id="btnRecuperar">
+        <i class="bi bi-send-fill"></i>
+        Enviar link de recuperação
+    </button>
+    <div class="text-center mt-3">
+        <a href="{{ url_for('auth.login') }}" style="font-size:.875rem;color:var(--text-2);text-decoration:none;">
+            <i class="bi bi-arrow-left me-1"></i>Voltar ao login
+        </a>
+    </div>
+</form>
+<script>
+document.getElementById('recuperarForm')?.addEventListener('submit',function(){var b=document.getElementById('btnRecuperar');if(b){b.disabled=true;b.innerHTML='<span class="spinner-border spinner-border-sm me-2"></span>Enviando...';}});
+</script>
+{% endblock %}
+
+{% block auth_footer %}&nbsp;{% endblock %}

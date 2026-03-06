@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+
+{% block title %}Auditoria — FinançasPro {% endblock %}
+
+{% block content %}
+<div class="py-3 py-lg-4">
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h3 class="fw-bold text-light mb-0"><i class="bi bi-clipboard-check me-1"></i>Auditoria</h3>
+    <div class="text-muted small">Checklist rápido para encontrar furos: itens sem categoria, vencidos, duplicados e divergências de cartão.</div>
+  </div>
+
+  <form method="GET" class="d-flex gap-2 align-items-end">
+    <div>
+      <label class="form-label text-muted small fw-bold mb-1">Mês (Check cartões)</label>
+      <input type="month" class="form-control" name="mes" value="{{ mes if mes|length==7 else '' }}" placeholder="YYYY-MM">
+    </div>
+    <button class="btn btn-outline-info fw-bold" type="submit">Atualizar</button>
+  </form>
+
+  <form method="POST" action="{{ url_for('dashboard.auditoria_recalcular_saldos') }}" onsubmit="return confirm('Recalcular saldos de todas as contas? Isso ajusta o saldo_atual a partir do razão (lançamentos + transferências + pagamentos de fatura).');">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="btn btn-outline-secondary fw-bold"><i class="bi bi-arrow-clockwise me-1"></i>Recalcular saldos</button>
+  </form>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card p-4 border-top border-warning border-4 h-100">
+      <div class="d-flex justify-content-between align-items-center">
+        <h5 class="fw-bold text-light mb-0"><i class="bi bi-tag-x me-1 text-danger"></i>Itens sem categoria</h5>
+        <a class="btn btn-sm btn-outline-warning fw-bold" href="{{ url_for('lancamentos.lancamentos', sem_categoria=1) }}">Ver no extrato</a>
+      </div>
+      <div class="text-muted small mt-2">Últimos 60 dias (limite 200 itens).</div>
+
+      <div class="table-responsive mt-3">
+        <table class="table table-dark table-hover align-middle mb-0" style="min-width: 760px;">
+          <thead>
+            <tr>
+              <th>Data</th>
+              <th>Descrição</th>
+              <th>Fornecedor</th>
+              <th class="text-end">Valor</th>
+              <th>Meio</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for it in sem_cat %}
+              <tr>
+                <td>{{ it.data_competencia }}</td>
+                <td class="fw-bold">{{ it.descricao }}</td>
+                <td>{{ it.cliente_fornecedor or '-' }}</td>
+                <td class="text-end {% if it.valor < 0 %}text-danger{% else %}text-success{% endif %}">{{ (it.valor|abs)|brl }}</td>
+                <td><span class="badge bg-secondary">{{ it.meio_nome or it.meio_pagamento }}</span></td>
+                <td>
+                  {% if (it.realizado or 'SIM') == 'SIM' %}
+                    <span class="badge bg-success">Pago</span>
+                  {% else %}
+                    <span class="badge bg-warning text-light">Pendente</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% else %}
+              <tr><td colspan="6" class="text-center text-muted py-4">Tudo certo: nenhum item sem categoria nos últimos 60 dias.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card p-4 border-top border-danger border-4 h-100">
+      <div class="d-flex justify-content-between align-items-center">
+        <h5 class="fw-bold text-light mb-0"><i class="bi bi-alarm me-1 text-warning"></i>Pendentes vencidos</h5>
+        <a class="btn btn-sm btn-outline-danger fw-bold" href="{{ url_for('lancamentos.lancamentos', pendentes_vencidos=1) }}">Ver no extrato</a>
+      </div>
+      <div class="text-muted small mt-2">Itens com <b>realizado = NAO</b> e vencimento anterior a hoje (limite 200).</div>
+
+      <div class="table-responsive mt-3">
+        <table class="table table-dark table-hover align-middle mb-0" style="min-width: 760px;">
+          <thead>
+            <tr>
+              <th>Venc.</th>
+              <th>Descrição</th>
+              <th>Fornecedor</th>
+              <th class="text-end">Valor</th>
+              <th>Meio</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for it in vencidos %}
+              <tr>
+                <td class="text-warning fw-bold">{{ it.vencimento or it.data_competencia }}</td>
+                <td class="fw-bold">{{ it.descricao }}</td>
+                <td>{{ it.cliente_fornecedor or '-' }}</td>
+                <td class="text-end text-danger fw-bold">{{ (it.valor|abs)|brl }}</td>
+                <td><span class="badge bg-secondary">{{ it.meio_nome or it.meio_pagamento }}</span></td>
+              </tr>
+            {% else %}
+              <tr><td colspan="5" class="text-center text-muted py-4">Sem pendências vencidas. <i class="bi bi-check-circle-fill text-success me-1"></i></td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card p-4 border-top border-info border-4 h-100">
+      <h5 class="fw-bold text-light mb-2"><i class="bi bi-credit-card-2-front me-1 text-primary"></i>Check cartões</h5>
+      <div class="text-muted small">Compara o valor total das compras do cartão no período com o pagamento registrado. Selecione o mês desejado no filtro acima.</div>
+
+      <div class="table-responsive mt-3">
+        <table class="table table-dark table-hover align-middle mb-0" style="min-width: 760px;">
+          <thead>
+            <tr>
+              <th>Cartão</th>
+              <th>Mês</th>
+              <th class="text-end">Fatura</th>
+              <th class="text-end">Pago</th>
+              <th class="text-end">Dif</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in check_cartoes %}
+              <tr>
+                <td class="fw-bold">{{ c.cartao }}</td>
+                <td>{{ c.ano_mes }}</td>
+                <td class="text-end">R$ {{ "%.2f"|format(c.total_fatura) }}</td>
+                <td class="text-end">R$ {{ "%.2f"|format(c.pago) }}</td>
+                <td class="text-end {% if c.ok %}text-success{% else %}text-warning{% endif %}">R$ {{ "%.2f"|format(c.diff) }}</td>
+                <td>
+                  {% if c.ok %}
+                    <span class="badge bg-success">OK</span>
+                  {% else %}
+                    <span class="badge bg-warning text-light">Verificar</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% else %}
+              <tr><td colspan="6" class="text-center text-muted py-4">Sem dados suficientes para checar cartões neste mês.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="text-muted small mt-3">
+        Dica: se você registra compras no cartão como pendentes, o “Pago” só fica OK quando você registra o pagamento da fatura na tela de Faturas.
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card p-4 border-top border-secondary border-4 h-100">
+      <h5 class="fw-bold text-light mb-2"><i class="bi bi-copy me-1 text-info"></i>Possíveis duplicados</h5>
+      <div class="text-muted small">Detecta lançamentos possivelmente duplicados agrupando por similaridade de data, valor e descrição. Exibe os 50 maiores grupos.</div>
+
+      <div class="table-responsive mt-3">
+        <table class="table table-dark table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Qtd</th>
+              <th>Fingerprint</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for d in duplicados %}
+              <tr>
+                <td class="fw-bold text-warning">{{ d.qtd }}</td>
+                <td style="max-width:320px; word-break:break-all;" class="text-muted">{{ d.fingerprint }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="2" class="text-center text-muted py-4">Nenhum duplicado detectado. <i class="bi bi-check-circle-fill text-success me-1"></i></td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="text-muted small mt-3">
+        Sugestão: se houver duplicados, prefira apagar pelo extrato usando filtros por data/valor e conferindo o meio de pagamento.
+      </div>
+    </div>
+  </div>
+</div>
+
+</div>
+{% endblock %}

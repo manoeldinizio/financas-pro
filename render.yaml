@@ -1,0 +1,51 @@
+# ============================================================
+# render.yaml — Deploy automático no Render.com — v23
+# ============================================================
+services:
+  # ── Serviço Web (sem scheduler) ───────────────────────────────────────────
+  - type: web
+    name: minhas-financas
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    # FIX A01: workers web NÃO rodam o scheduler (RUN_SCHEDULER não definido)
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --timeout 120 --log-level info
+    plan: free
+    envVars:
+      - key: PRODUCTION
+        value: "true"
+      - key: SESSION_COOKIE_SECURE
+        value: "1"
+      - key: SESSION_COOKIE_SAMESITE
+        value: "Lax"
+      - key: SECRET_KEY
+        generateValue: true   # Render gera automaticamente
+      - key: DB_PATH
+        value: /var/data/controle_financeiro.db
+      # FIX A02: BACKUP_DIR aponta para disco persistente
+      - key: BACKUP_DIR
+        value: /var/data/backups
+    disk:
+      name: financas-data
+      mountPath: /var/data
+      sizeGB: 1    # 1 GB gratuito
+
+  # ── Worker dedicado ao scheduler (1 instância, 1 processo) ────────────────
+  # FIX A01: Scheduler roda SOMENTE neste serviço, evitando duplicidade com workers web.
+  # Descomente e configure o plano conforme necessidade (requer plano pago no Render).
+  # - type: worker
+  #   name: minhas-financas-scheduler
+  #   runtime: python
+  #   buildCommand: pip install -r requirements.txt
+  #   startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --timeout 120
+  #   plan: starter
+  #   envVars:
+  #     - key: RUN_SCHEDULER
+  #       value: "1"
+  #     - key: DB_PATH
+  #       value: /var/data/controle_financeiro.db
+  #     - key: BACKUP_DIR
+  #       value: /var/data/backups
+  #   disk:
+  #     name: financas-data
+  #     mountPath: /var/data
+  #     sizeGB: 1
