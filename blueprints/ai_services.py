@@ -275,6 +275,7 @@ def _resposta_local(pergunta: str, snapshot: Dict[str, Any]) -> str:
 # ─────────────────────────────────────────────────────────────────────────────
 
 def _resposta_openai(pergunta: str, snapshot: Dict[str, Any], api_key: str, model: str = "") -> str:
+    """Chama a API OpenAI. Trata 429 (rate-limit) individualmente."""
     if requests is None:
         return "⚠️ Biblioteca 'requests' não está disponível no ambiente."
     m = model or os.getenv("OPENAI_MODEL", "gpt-4o-mini")
@@ -303,6 +304,15 @@ def _resposta_openai(pergunta: str, snapshot: Dict[str, Any], api_key: str, mode
             json=payload,
             timeout=20,
         )
+        # BUG-G02 FIX v33: tratamento granular de erros HTTP OpenAI
+        if r.status_code == 429:
+            local = _resposta_local(pergunta, snapshot)
+            aviso = (
+                "<hr class='my-2' style='border-color:var(--ab-border);'>"
+                "<small class='text-muted'>⚠️ Limite de requisições da IA (OpenAI) atingido — "
+                "resumo gerado localmente. Tente novamente em instantes.</small>"
+            )
+            return local + aviso
         if r.status_code >= 400:
             return f"⚠️ Erro no provedor OpenAI (HTTP {r.status_code}). Verifique a chave e o modelo."
         data = r.json()
@@ -312,9 +322,12 @@ def _resposta_openai(pergunta: str, snapshot: Dict[str, Any], api_key: str, mode
 
 
 def _resposta_gemini(pergunta: str, snapshot: Dict[str, Any], api_key: str, model: str = "") -> str:
+    """Chama a API Gemini. Trata 429 (rate-limit) e 404 (modelo não encontrado) individualmente."""
     if requests is None:
         return "⚠️ Biblioteca 'requests' não está disponível no ambiente."
-    m = model or os.getenv("GEMINI_MODEL", "gemini-1.5-flash")
+    # BUG-G01 FIX v33: modelo padrão atualizado para gemini-2.0-flash
+    # (gemini-1.5-flash foi descontinuado em 2026-01 → gerava HTTP 404)
+    m = model or os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={api_key}"
 
     prompt = (
@@ -329,6 +342,24 @@ def _resposta_gemini(pergunta: str, snapshot: Dict[str, Any], api_key: str, mode
     }
     try:
         r = requests.post(url, json=payload, timeout=20)
+        # BUG-G02 FIX v33: tratamento granular de erros HTTP Gemini
+        if r.status_code == 429:
+            # Cota/rate-limit atingida → fallback local silencioso com aviso amigável
+            local = _resposta_local(pergunta, snapshot)
+            aviso = (
+                "<hr class='my-2' style='border-color:var(--ab-border);'>"
+                "<small class='text-muted'>⚠️ Limite de requisições da IA atingido — "
+                "resumo gerado localmente. Aguarde alguns minutos e tente novamente.</small>"
+            )
+            return local + aviso
+        if r.status_code == 404:
+            return (
+                f"⚠️ Modelo Gemini '<b>{m}</b>' não encontrado (HTTP 404). "
+                "Acesse <b>Configurações → IA</b> e altere o modelo para "
+                "<code>gemini-2.0-flash</code> ou <code>gemini-2.0-flash-lite</code>."
+            )
+        if r.status_code == 401 or r.status_code == 403:
+            return "⚠️ Chave da API Gemini inválida ou sem permissão (HTTP " + str(r.status_code) + "). Verifique a variável GEMINI_API_KEY."
         if r.status_code >= 400:
             return f"⚠️ Erro no provedor Gemini (HTTP {r.status_code}). Verifique a chave e o modelo."
         data = r.json()

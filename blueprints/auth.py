@@ -28,7 +28,12 @@ def _init_limiter(app) -> None:
     try:
         from flask_limiter import Limiter
         from flask_limiter.util import get_remote_address
-        _limiter = Limiter(app=app, key_func=get_remote_address, default_limits=[])
+        # BUG-L01 FIX v33: storage_uri explícito suprime UserWarning do Flask-Limiter
+        # em produção. Se REDIS_URL estiver definido, usa Redis; senão, in-memory explícito.
+        import os as _os
+        _redis_url = _os.environ.get("REDIS_URL", "").strip()
+        _storage_uri = _redis_url if _redis_url else "memory://"
+        _limiter = Limiter(app=app, key_func=get_remote_address, default_limits=[], storage_uri=_storage_uri)
     except Exception:
         _limiter = None
 
