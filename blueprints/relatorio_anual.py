@@ -40,15 +40,17 @@ def relatorio_anual():
             })
 
         # Top categorias do ano
+        # BUG-001 v45: where_sql usa alias 'l.' explícito para evitar ambiguidade em JOINs
+        where_anual, params_anual, _, _ = _visao_where(conn, uid, alias="l")
         top_cats = conn.execute(
             f"""SELECT c.nome AS cat, ABS(SUM(l.valor)) AS total
                FROM lancamentos l
                LEFT JOIN categorias c ON c.id = l.id_categoria
-               WHERE {where_sql.replace('l.','l.').replace('usuario_id','l.usuario_id') if 'l.' in where_sql else 'l.' + where_sql}
+               WHERE {where_anual}
                AND strftime('%Y', l.data_competencia)=?
                AND l.valor < 0
                GROUP BY l.id_categoria ORDER BY total DESC LIMIT 8""",
-            params + [str(ano)]
+            params_anual + [str(ano)]
         ).fetchall()
 
         # Totais anuais
@@ -131,7 +133,7 @@ def relatorio_anual():
                 for r in top_cats:
                     if y < 20*mm:
                         c.showPage(); y = h - 18*mm; c.setFont("Helvetica", 9)
-                    nome = str(r.get("cat_nome") or "Sem categoria")[:50]
+                    nome = str(r.get("cat") or "Sem categoria")[:50]  # BUG-002 v45: era cat_nome
                     c.drawString(18*mm, y, nome)
                     c.drawRightString(w-18*mm, y, brl(abs(float(r.get("total") or 0)) / 100))
                     y -= 5*mm

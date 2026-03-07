@@ -18,6 +18,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from database import get_db_connection
 from models import User
+from common import registrar_auditoria  # BUG-005 v45: era importado inline 5x
 
 bp = Blueprint("auth", __name__)
 logger = logging.getLogger(__name__)
@@ -118,7 +119,6 @@ def login():
                         is_admin=bool(int(u["is_admin"] if u["is_admin"] is not None else 0)),
                         ativo=True)
             login_user(user, remember=bool(request.form.get("lembrar")))
-            from common import registrar_auditoria
             registrar_auditoria(conn, u["id"], "login", request=request)
             conn.commit()
         return redirect(_url_next_segura(request.args.get("next")))
@@ -148,7 +148,6 @@ def login_2fa():
                         is_admin=bool(int(u["is_admin"] if u["is_admin"] is not None else 0)),
                         ativo=True)
             login_user(user)
-            from common import registrar_auditoria
             registrar_auditoria(conn, uid, "login_2fa", request=request)
             conn.commit()
         session.pop("2fa_uid", None)
@@ -205,7 +204,6 @@ def registrar():
             user = User(u["id"], u["nome"], u["email"],
                         is_admin=bool(novo_is_admin), ativo=True)
             login_user(user)
-            from common import registrar_auditoria
             registrar_auditoria(conn, u["id"], "registro", request=request)
             conn.commit()
             if novo_is_admin:
@@ -238,7 +236,6 @@ def alterar_senha():
                 return redirect(url_for("auth.alterar_senha"))
             conn.execute("UPDATE usuarios SET senha=? WHERE id=?",
                          (generate_password_hash(nova_senha), uid))
-            from common import registrar_auditoria
             registrar_auditoria(conn, uid, "alterar_senha", request=request)
             conn.commit()
         flash("Senha alterada com sucesso!", "success")
@@ -250,7 +247,6 @@ def alterar_senha():
 @login_required
 def logout():
     with get_db_connection() as conn:
-        from common import registrar_auditoria
         registrar_auditoria(conn, int(current_user.id), "logout", request=request)
         conn.commit()
     logout_user()

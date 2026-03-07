@@ -1192,7 +1192,9 @@ def webhook():
 @bp.route("/telegram/registrar-webhook", methods=["POST"])
 @login_required
 def api_registrar_webhook():
-    """Registra o webhook do bot no Telegram (chamado pelo painel)."""
+    """Registra o webhook do bot no Telegram (chamado pelo painel — admin only)."""
+    if not current_user.is_admin:
+        return jsonify({"ok": False, "error": "Acesso restrito ao administrador."}), 403
     result = registrar_webhook()
     return jsonify(result)
 
@@ -1200,7 +1202,9 @@ def api_registrar_webhook():
 @bp.route("/telegram/registrar-comandos", methods=["POST"])
 @login_required
 def api_registrar_comandos():
-    """TG-CMDS-001 v44: Registra/atualiza atalhos de comandos no Telegram."""
+    """TG-CMDS-001 v44: Registra/atualiza atalhos de comandos no Telegram (admin only)."""
+    if not current_user.is_admin:
+        return jsonify({"ok": False, "error": "Acesso restrito ao administrador."}), 403
     try:
         _registrar_comandos_bot()
         return jsonify({"ok": True, "message": "Comandos registrados com sucesso"})
@@ -1411,10 +1415,7 @@ def notificar_orcamento_telegram(usuario_id: int, categoria: str, pct: float) ->
 @login_required
 def pagina_configurar():
     """Página de configuração do Telegram integrada ao sistema."""
-    from flask_login import current_user
-    # Admin = primeiro usuário (id=1) ou pode verificar de outro jeito
-    uid = int(current_user.id)
-    with get_db_connection() as conn:
-        is_admin = bool(conn.execute("SELECT id FROM usuarios WHERE id=1 AND id=?", (uid,)).fetchone())
+    # BUG-004 v45: era id=1 hardcoded, agora usa current_user.is_admin
+    is_admin = bool(current_user.is_admin)
     from flask import render_template
     return render_template("telegram_config.html", is_admin=is_admin, app_version=APP_VERSION)

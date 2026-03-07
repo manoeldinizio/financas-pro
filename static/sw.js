@@ -1,11 +1,11 @@
 /* ================================================================
-   SERVICE WORKER — Finanças Pro v26.0
+   SERVICE WORKER — Finanças Pro v46.0
    Estratégia: Cache-first para assets estáticos,
                Network-first para páginas HTML com fallback de cache.
    Push Notifications: suporte nativo via Web Push API.
    ================================================================ */
 
-const CACHE_NAME = 'financas-pro-v26-0';
+const CACHE_NAME = 'financas-pro-v46-0';
 const OFFLINE_URL = '/offline';
 
 // FIX E01: Removido '/static/css/app.css' (não existe) do precache.

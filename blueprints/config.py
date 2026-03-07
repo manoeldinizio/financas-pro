@@ -288,6 +288,9 @@ def config():
                 )
             )
             conn.commit()
+            # BUG-003 v45: invalidar cache de tema na session ao salvar configurações
+            from flask import session as _sess
+            _sess.pop(f"tema_cor_{uid}", None)
             flash("Configurações salvas!", "success")
             return redirect(url_for("config.config"))
 

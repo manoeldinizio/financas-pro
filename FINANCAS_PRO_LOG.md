@@ -402,3 +402,65 @@ orcamento, regras, conta_cartao, importar_mapear, recorrentes, metas, lancamento
 |---|---|
 | `REGISTRO_ABERTO` | **Revisar!** Se era omitida (padrão true), agora o padrão é false. Defina `REGISTRO_ABERTO=true` se quiser manter aberto, ou defina `INVITE_CODE=seu-codigo` para exigir convite. |
 
+
+## v45 — Correção de todos os bugs auditados (06/03/2026)
+
+### BUG-001 — SQL inválido em `top_cats` no Relatório Anual
+**Arquivo:** `blueprints/relatorio_anual.py`
+- A query de top categorias usava manipulação de string hacky (`where_sql.replace(...)`) para ajustar alias — podia gerar SQL inválido no modo Casa.
+- **Correção:** Usa `_visao_where(conn, uid, alias="l")` corretamente, igual ao restante do sistema.
+
+### BUG-002 — PDF Anual exibia "Sem categoria" em todas as linhas
+**Arquivo:** `blueprints/relatorio_anual.py`
+- A query retorna a chave `cat`, mas o código do PDF buscava `cat_nome` — nunca encontrava, sempre exibia "Sem categoria".
+- **Correção:** `r.get("cat_nome")` → `r.get("cat")`.
+
+### BUG-003 — `toast-container` sem `bottom`/`right` — cobria a tela em 0,0
+**Arquivo:** `templates/base.html`
+- O div `#toast-container` tinha `position:fixed` mas sem coordenadas inline, ficando no canto superior esquerdo e interceptando cliques sobre o conteúdo.
+- **Correção:** Adicionado `bottom:calc(var(--botnav-h,64px) + 16px);right:16px` inline, consistente com o CSS da classe.
+
+### BUG-004 — `is_admin` no Telegram verificava `id=1` hardcoded
+**Arquivo:** `blueprints/telegram_bot.py`
+- `pagina_configurar()` usava `WHERE id=1 AND id=?` para detectar admin — o segundo admin nunca enxergava as opções de configuração do bot.
+- **Correção:** `is_admin = bool(current_user.is_admin)`.
+
+### BUG-005 — `registrar_auditoria` importado inline 5× em auth.py
+**Arquivo:** `blueprints/auth.py`
+- `from common import registrar_auditoria` aparecia dentro de 5 funções diferentes. Além de poluição de código, causava overhead desnecessário.
+- **Correção:** Movido para o topo do arquivo como import único.
+
+### BUG-006 — SW cache travado em v26 após troca de ícones
+**Arquivo:** `static/sw.js`
+- `CACHE_NAME = 'financas-pro-v26-0'` nunca foi atualizado — usuários com PWA instalado continuavam servindo ícones e assets antigos.
+- **Correção:** `CACHE_NAME = 'financas-pro-v45-0'`. O navegador descarta o cache antigo e baixa os assets atualizados.
+
+### BUG-007 — `meta theme-color` hardcoded `#FF385C`
+**Arquivo:** `templates/base.html`
+- A barra de status do sistema (Android/iOS) sempre mostrava vermelho, ignorando o tema configurado pelo usuário (azul, verde).
+- **Correção:** `content="{{ brand_color|default('#FF385C') }}"` — usa a cor do `context_processor`.
+
+### BUG-008 — `inject_tema_cor` fazia query no banco em toda requisição
+**Arquivo:** `app.py`, `blueprints/config.py`
+- O `context_processor` abria conexão com o banco e executava SELECT a cada requisição, incluindo chamadas de API e assets.
+- **Correção:** Cache do tema salvo em `session[f"tema_cor_{uid}"]`. Invalidado automaticamente ao salvar configurações em `config.py`.
+
+### BUG-009 — Rotas de webhook/comandos Telegram sem proteção de admin
+**Arquivo:** `blueprints/telegram_bot.py`
+- `POST /telegram/registrar-webhook` e `POST /telegram/registrar-comandos` tinham apenas `@login_required` — qualquer usuário podia sobrescrever o webhook do bot.
+- **Correção:** Adicionado check `if not current_user.is_admin: return 403` em ambas as rotas.
+
+---
+
+## v46 — Varredura profunda e correção de bugs remanescentes (06/03/2026)
+
+### BUG-010 — `</div>` extra em `importar_revisar.html`
+**Arquivo:** `templates/importar_revisar.html`
+- Um `</div>` órfão após a tag `</script>` causava estrutura HTML inválida, podendo quebrar o layout da página de revisão de importações.
+- **Correção:** Tag removida. Todos os 39 templates agora com divs perfeitamente balanceados.
+
+### BUG-011 — `meta theme-color` e `msapplication-TileColor` ainda hardcoded em `#FF385C`
+**Arquivo:** `templates/base.html`
+- Embora a tag inicial tenha sido corrigida na v45, o JS do toggle dark mode ainda sobrescrevia as metas com `#FF385C` fixo ao trocar de tema. A tag `msapplication-TileColor` (Windows/Edge) também era hardcoded.
+- **Correção:** JS lê `--brand` do CSS custom property via `getComputedStyle()` para usar sempre a cor do tema ativo. `msapplication-TileColor` passou a usar `{{ brand_color }}`.
+

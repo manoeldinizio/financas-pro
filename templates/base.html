@@ -10,8 +10,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <link rel="manifest" href="/manifest.json">
-    <meta name="theme-color" content="#FF385C" id="metaThemeColor" media="(prefers-color-scheme: light)">
-    <meta name="theme-color" content="#FF385C" id="metaThemeColorDark" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="{{ brand_color|default('#FF385C') }}" id="metaThemeColor" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="{{ brand_color|default('#FF385C') }}" id="metaThemeColorDark" media="(prefers-color-scheme: dark)">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -22,7 +22,7 @@
     <link rel="apple-touch-icon" sizes="167x167" href="{{ url_for('static', filename='icons/icon-167.png') }}">
     <link rel="apple-touch-icon" sizes="152x152" href="{{ url_for('static', filename='icons/icon-152.png') }}">
     <!-- PWA Splash: fundo brand, status bar padrão -->
-    <meta name="msapplication-TileColor" content="#FF385C">
+    <meta name="msapplication-TileColor" content="{{ brand_color|default('#FF385C') }}">
     <meta name="msapplication-TileImage" content="{{ url_for('static', filename='icons/icon-144.png') }}">
     <script>try{var _t=localStorage.getItem('fp-theme')||(window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',_t);document.documentElement.style.colorScheme=_t;}catch(e){}</script>
     <style>
@@ -224,7 +224,7 @@ html[data-theme="dark"] .log-container-theme{background:#0d1117!important;color:
     <div style="width:44px;height:44px;border:3px solid var(--border);border-top-color:var(--brand);border-radius:50%;animation:spinAnim .75s linear infinite;"></div>
     <div class="mt-3 fw-bold" style="color:var(--brand);">Processando...</div>
 </div>
-<div id="toast-container" style="position:fixed;z-index:9998;display:flex;flex-direction:column;gap:8px;max-width:320px;"></div>
+<div id="toast-container" style="position:fixed;bottom:calc(var(--botnav-h,64px) + 16px);right:16px;z-index:9998;display:flex;flex-direction:column;gap:8px;max-width:320px;"></div>
 <div id="toast-container-pos"></div>
 {% if current_user.is_authenticated %}
 <nav class="navbar-custom" style="position:sticky;top:0;z-index:1030;padding:0;">
@@ -453,10 +453,10 @@ function _menuIr(e, el) {
   var saved=localStorage.getItem('fp-theme'),prefers=window.matchMedia('(prefers-color-scheme: dark)').matches,theme=saved||(prefers?'dark':'light');
   document.documentElement.setAttribute('data-theme',theme);
   document.body.setAttribute('data-theme',theme);
-  var m=document.getElementById('metaThemeColor');if(m)m.setAttribute('content',theme==='dark'?'#1F2937':'#FF385C');
+  var m=document.getElementById('metaThemeColor');var _bc=getComputedStyle(document.documentElement).getPropertyValue('--brand').trim()||'{{ brand_color|default("#FF385C") }}';if(m)m.setAttribute('content',theme==='dark'?'#1F2937':_bc);
   function updateLabel(){var isDark=document.documentElement.getAttribute('data-theme')==='dark';document.querySelectorAll('.dark-toggle-label').forEach(function(el){el.textContent=isDark?'Modo Claro':'Modo Escuro';});document.querySelectorAll('.dark-toggle .bi').forEach(function(el){el.className=isDark?'bi bi-sun-fill me-1':'bi bi-moon-stars-fill me-1';});}
   updateLabel();
-  ['darkToggleDesktop','darkToggleMobile'].forEach(function(id){var btn=document.getElementById(id);if(btn)btn.addEventListener('click',function(){var isDark=document.documentElement.getAttribute('data-theme')==='dark',next=isDark?'light':'dark';document.documentElement.setAttribute('data-theme',next);document.body.setAttribute('data-theme',next);localStorage.setItem('fp-theme',next);document.documentElement.style.colorScheme=next;var m=document.getElementById('metaThemeColor');if(m)m.setAttribute('content',next==='dark'?'#1F2937':'#FF385C');var mD=document.getElementById('metaThemeColorDark');if(mD)mD.setAttribute('content',next==='dark'?'#1F2937':'#FF385C');updateLabel();});});
+  ['darkToggleDesktop','darkToggleMobile'].forEach(function(id){var btn=document.getElementById(id);if(btn)btn.addEventListener('click',function(){var isDark=document.documentElement.getAttribute('data-theme')==='dark',next=isDark?'light':'dark';document.documentElement.setAttribute('data-theme',next);document.body.setAttribute('data-theme',next);localStorage.setItem('fp-theme',next);document.documentElement.style.colorScheme=next;var _bc=getComputedStyle(document.documentElement).getPropertyValue('--brand').trim()||'{{ brand_color|default("#FF385C") }}';var m=document.getElementById('metaThemeColor');if(m)m.setAttribute('content',next==='dark'?'#1F2937':_bc);var mD=document.getElementById('metaThemeColorDark');if(mD)mD.setAttribute('content',next==='dark'?'#1F2937':_bc);updateLabel();});});
 })();
 /* Search mobile */
 var btnS=document.getElementById('btnSearchMobile'),sBar=document.getElementById('searchBarMobile');

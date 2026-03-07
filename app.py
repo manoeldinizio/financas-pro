@@ -239,21 +239,29 @@ def inject_csrf():
 
 @app.context_processor
 def inject_tema_cor():
-    """TEMA-001 v43: injeta tema_cor do usuário em todos os templates."""
+    """TEMA-001 v43: injeta tema_cor do usuário em todos os templates.
+    BUG-003 v45: usa session como cache para evitar query no banco em toda requisição."""
+    from flask import session as _session
     tema = "coral"
     try:
         from flask_login import current_user
         if current_user and current_user.is_authenticated:
-            from database import get_db_connection
-            with get_db_connection() as conn:
-                row = conn.execute(
-                    "SELECT tema_cor FROM configuracoes WHERE usuario_id=?",
-                    (int(current_user.id),)
-                ).fetchone()
-                if row and row["tema_cor"]:
-                    tema = row["tema_cor"]
+            cache_key = f"tema_cor_{current_user.id}"
+            tema = _session.get(cache_key)
+            if not tema:
+                from database import get_db_connection
+                with get_db_connection() as conn:
+                    row = conn.execute(
+                        "SELECT tema_cor FROM configuracoes WHERE usuario_id=?",
+                        (int(current_user.id),)
+                    ).fetchone()
+                    if row and row["tema_cor"]:
+                        tema = row["tema_cor"]
+                    else:
+                        tema = "coral"
+                _session[cache_key] = tema
     except Exception:
-        pass
+        tema = "coral"
     _TEMAS = {
         "coral": ("#FF385C", "#E31C5F", "rgba(255,56,92,.12)", "rgba(255,56,92,.25)"),
         "azul":  ("#2563EB", "#1D4ED8", "rgba(37,99,235,.12)",  "rgba(37,99,235,.25)"),
