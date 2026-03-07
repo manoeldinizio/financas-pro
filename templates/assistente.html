@@ -251,8 +251,11 @@
     bubble.className = "bubble";
     
     // Tratamento de conversão Markdown Simplificado (Negritos e Quebras)
-    let processedHtml = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-    processedHtml = processedHtml.replace(/\n/g, '<br>');
+    // BUGFIX XSS: Escapar HTML do LLM antes de aplicar markdown básico
+    const _escHtml = s => String(s||'').replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    let processedHtml = _escHtml(html)
+      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\n/g, '<br>');
     
     bubble.innerHTML = processedHtml;
     

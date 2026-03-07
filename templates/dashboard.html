@@ -553,8 +553,8 @@ const brlTip = ctx => ' ' + ctx.parsed.y.toLocaleString('pt-BR',{style:'currency
 
 // ── Gráfico DONUT ──────────────────────────────────────────────────────────
 (function(){
-    const labels = {{ donut_labels|safe }};
-    const values = {{ donut_values|safe }};
+    const labels = {{ donut_labels|tojson }};
+    const values = {{ donut_values|tojson }};
     if (!labels||labels.length===0) return;
     const ctx = document.getElementById('chartDonut');
     if (!ctx) return;
@@ -651,9 +651,9 @@ async function _drillDownCategoria(catNome, mes) {
 (function(){
     const ctx = document.getElementById('chartTendencia');
     if (!ctx) return;
-    const labels = {{ trend_labels|safe }};
-    const rec    = {{ trend_rec|safe }};
-    const desp   = {{ trend_desp|safe }};
+    const labels = {{ trend_labels|tojson }};
+    const rec    = {{ trend_rec|tojson }};
+    const desp   = {{ trend_desp|tojson }};
     new Chart(ctx, {
         type:'line',
         data:{
