@@ -63,22 +63,66 @@ def patrimonio_ultimate():
                 flash(f"Snapshot de {ano_mes} salvo com sucesso!", "success")
             return redirect(url_for("patrimonio.patrimonio_ultimate"))
         
-        # GET
+        # GET: Listagem e Preparação dos Dados
         rows = conn.execute("SELECT * FROM patrimonio WHERE usuario_id = ? ORDER BY id DESC", (uid,)).fetchall()
         bens, investimentos, dividas, projetos = [], [], [], []
+        
+        # Variáveis matemáticas para criar o objeto 'resumo' do HTML
+        total_bens = total_investimentos = total_dividas = total_reserva = total_fixa = total_variavel = 0
+        
         for r in rows:
             d = dict(r)
-            d["valor"] = _centavos_to_reais(d.get("valor"), 0.0)
-            d["acumulado"] = _centavos_to_reais(d.get("acumulado"), 0.0)
-            d["saldo_devedor"] = _centavos_to_reais(d.get("saldo_devedor"), 0.0)
+            
+            # Somatórios em centavos
+            val = d["valor"] or 0
+            acum = d["acumulado"] or 0
+            sd = d["saldo_devedor"] or 0
             t = str(d["tipo"]).lower()
+            cl = str(d["classe_investimento"] or "").lower()
+            
+            if t == "bem": total_bens += val
+            elif t == "investimento":
+                total_investimentos += val
+                if cl == "fixa": total_fixa += val
+                elif cl in ("variável", "variavel"): total_variavel += val
+            elif t == "divida": total_dividas += sd
+            elif t == "projeto": total_reserva += acum
+
+            # Conversão dos itens individuais para Reais para a tabela renderizar bonitinho
+            d["valor"] = _centavos_to_reais(val, 0.0)
+            d["acumulado"] = _centavos_to_reais(acum, 0.0)
+            d["saldo_devedor"] = _centavos_to_reais(sd, 0.0)
+            
             if t == "bem": bens.append(d)
             elif t == "investimento": investimentos.append(d)
             elif t == "divida": dividas.append(d)
             elif t == "projeto": projetos.append(d)
         
+        # Vai buscar o saldo das contas para somar aos ativos globais
+        contas = conn.execute("SELECT saldo_atual FROM contas WHERE usuario_id = ?", (uid,)).fetchall()
+        saldo_contas = sum(int(c["saldo_atual"] or 0) for c in contas)
+        
+        # Monta a estrutura de dados RESUMO que o HTML exige
+        ativos_cents = saldo_contas + total_bens + total_investimentos + total_reserva
+        passivos_cents = total_dividas
+        liquido_cents = ativos_cents - passivos_cents
+        
+        total_inv_cents = total_fixa + total_variavel
+        pct_var = (total_variavel / total_inv_cents * 100.0) if total_inv_cents > 0 else 0.0
+        
+        resumo = {
+            "ativos": _centavos_to_reais(ativos_cents, 0.0),
+            "passivos": _centavos_to_reais(passivos_cents, 0.0),
+            "liquido": _centavos_to_reais(liquido_cents, 0.0),
+            "fixa": _centavos_to_reais(total_fixa, 0.0),
+            "variavel": _centavos_to_reais(total_variavel, 0.0),
+            "pct_variavel": pct_var
+        }
+        
         snaps = conn.execute("SELECT * FROM patrimonio_snapshots WHERE usuario_id = ? ORDER BY ano_mes DESC LIMIT 12", (uid,)).fetchall()
-        return render_template("patrimonio.html", bens=bens, investimentos=investimentos, dividas=dividas, projetos=projetos, snapshots=[dict(s) for s in snaps], app_version=APP_VERSION)
+        
+        # Retorna injetando a variável resumo no HTML!
+        return render_template("patrimonio.html", bens=bens, investimentos=investimentos, dividas=dividas, projetos=projetos, resumo=resumo, snapshots=[dict(s) for s in snaps], app_version=APP_VERSION)
 
 
 @bp.route("/editar_patrimonio/<int:id>", methods=["POST"])

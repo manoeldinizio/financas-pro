@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block title %}Ler Recibo — FinançasPro{% endblock %}
+{% block content %}
+<div class="row justify-content-center mt-4">
+    <div class="col-12 col-md-8 col-lg-6">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h4 class="fw-bold mb-0" style="letter-spacing:-.5px;"><i class="bi bi-receipt me-2" style="color:var(--purple);"></i>Ler Fatura ou Recibo</h4>
+            <a href="{{ url_for('dashboard.dashboard') }}" class="btn btn-sm btn-outline-secondary">Voltar</a>
+        </div>
+
+        <div class="card shadow-sm mb-4" id="upload-card">
+            <div class="card-body text-center p-5" id="drop-zone" style="border: 2px dashed var(--border); border-radius: 12px; cursor: pointer; transition: all 0.2s;">
+                <i class="bi bi-cloud-arrow-up-fill" style="font-size: 3rem; color: var(--purple);"></i>
+                <h5 class="fw-bold mt-3">Clique ou arraste o recibo aqui</h5>
+                <p class="text-muted small">Suporta imagens JPG, PNG ou tira uma foto na hora.</p>
+                <input type="file" id="file-input" accept="image/*" capture="environment" class="d-none">
+                <button class="btn btn-brand mt-2" onclick="document.getElementById('file-input').click()" style="background:var(--purple);box-shadow: 0 4px 12px rgba(124,58,237,.35);">
+                    <i class="bi bi-camera-fill me-2"></i>Escolher Foto
+                </button>
+            </div>
+        </div>
+
+        <div id="loading-zone" class="d-none text-center p-5 card shadow-sm mb-4">
+            <div class="spinner-border" style="color: var(--purple); width: 3rem; height: 3rem;" role="status"></div>
+            <h5 class="fw-bold mt-3">A Inteligência Artificial está a ler...</h5>
+            <p class="text-muted small">Isto pode demorar alguns segundos.</p>
+        </div>
+
+        <div id="result-zone" class="d-none card shadow-sm mb-4" style="border-top: 4px solid var(--purple);">
+            <div class="card-body">
+                <h5 class="fw-bold mb-4">Verifique os dados extraídos</h5>
+                <form id="form-salvar">
+                    <div class="mb-3">
+                        <label class="form-label">Descrição (Estabelecimento)</label>
+                        <input type="text" id="res-descricao" class="form-control" required>
+                    </div>
+                    <div class="row">
+                        <div class="col-6 mb-3">
+                            <label class="form-label">Valor Extraído</label>
+                            <input type="text" id="res-valor" class="form-control money-input" required>
+                        </div>
+                        <div class="col-6 mb-3">
+                            <label class="form-label">Data da Compra</label>
+                            <input type="date" id="res-data" class="form-control" required>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Categoria (Opcional)</label>
+                        <select id="res-categoria" class="form-select">
+                            <option value="">-- Selecione --</option>
+                            {% for c in categorias %}
+                                <option value="{{ c.id }}">{{ c.nome }} ({{ c.tipo }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label">Conta de Pagamento</label>
+                        <select id="res-meio" class="form-select" required>
+                            {% for c in contas %}
+                                <option value="conta_{{ c.id }}">{{ c.nome }}</option>
+                            {% endfor %}
+                            <option value="dinheiro">Dinheiro Físico</option>
+                        </select>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-brand w-100" style="background:var(--purple);padding:12px;">
+                        <i class="bi bi-check-circle-fill me-2"></i> Confirmar e Salvar Lançamento
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary w-100 mt-2" onclick="resetarOCR()">Ler outro recibo</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+const uploadCard = document.getElementById('upload-card');
+const loadingZone = document.getElementById('loading-zone');
+const resultZone = document.getElementById('result-zone');
+
+dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.style.borderColor = 'var(--purple)'; dropZone.style.backgroundColor = 'rgba(124,58,237,.05)'; });
+dropZone.addEventListener('dragleave', () => { dropZone.style.borderColor = 'var(--border)'; dropZone.style.backgroundColor = 'transparent'; });
+dropZone.addEventListener('drop', (e) => { e.preventDefault(); if (e.dataTransfer.files.length) processarImagem(e.dataTransfer.files[0]); });
+fileInput.addEventListener('change', (e) => { if (e.target.files.length) processarImagem(e.target.files[0]); });
+
+function resetarOCR() {
+    resultZone.classList.add('d-none');
+    uploadCard.classList.remove('d-none');
+    fileInput.value = '';
+}
+
+function processarImagem(file) {
+    if (!file.type.startsWith('image/')) { showToast('Por favor, selecione uma imagem.', 'danger'); return; }
+    
+    uploadCard.classList.add('d-none');
+    loadingZone.classList.remove('d-none');
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        const base64Img = e.target.result;
+        
+        fetch('/api/ocr/processar', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
+            body: JSON.stringify({ imagem: base64Img })
+        })
+        .then(res => res.json())
+        .then(data => {
+            loadingZone.classList.add('d-none');
+            if (data.erro) {
+                showToast(data.erro, 'danger');
+                resetarOCR();
+            } else {
+                resultZone.classList.remove('d-none');
+                document.getElementById('res-descricao').value = data.descricao || '';
+                document.getElementById('res-data').value = data.data || localDateStr();
+                
+                if (data.valor) {
+                    let v = String(data.valor);
+                    while(v.length < 3) v = '0' + v;
+                    let reais = v.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+                    document.getElementById('res-valor').value = (reais || '0') + ',' + v.slice(-2);
+                }
+                if (data.id_categoria) document.getElementById('res-categoria').value = data.id_categoria;
+                showToast('Leitura concluída! Verifique os dados.', 'success');
+            }
+        })
+        .catch(err => {
+            loadingZone.classList.add('d-none');
+            showToast('Erro ao processar imagem.', 'danger');
+            resetarOCR();
+        });
+    };
+    reader.readAsDataURL(file);
+}
+
+document.getElementById('form-salvar').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const btn = this.querySelector('button[type="submit"]');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Salvando...';
+
+    const rawValor = document.getElementById('res-valor').value.replace(/\D/g, '');
+    const payload = {
+        descricao: document.getElementById('res-descricao').value,
+        valor: parseInt(rawValor || '0'),
+        data: document.getElementById('res-data').value,
+        id_categoria: document.getElementById('res-categoria').value,
+        meio_pagamento: document.getElementById('res-meio').value
+    };
+
+    fetch('/api/ocr/salvar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
+        body: JSON.stringify(payload)
+    })
+    .then(r => r.json())
+    .then(data => {
+        if(data.erro) { showToast(data.erro, 'danger'); btn.disabled = false; btn.innerHTML = '<i class="bi bi-check-circle-fill me-2"></i> Confirmar e Salvar'; }
+        else { showToast(data.mensagem, 'success'); setTimeout(() => window.location.href = '/lancamentos', 1500); }
+    });
+});
+</script>
+{% endblock %}

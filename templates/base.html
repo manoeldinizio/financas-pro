@@ -112,7 +112,8 @@
             color: var(--text-1); 
             -webkit-font-smoothing: antialiased; 
             -moz-osx-font-smoothing: grayscale; 
-            padding-bottom: calc(var(--botnav-h) + env(safe-area-inset-bottom,0px)); 
+            /* FIX MOBILE: Adicionado 40px extras de margem no fundo para o menu não tapar conteúdo */
+            padding-bottom: calc(var(--botnav-h) + 40px + env(safe-area-inset-bottom,0px)); 
         }
         @media(min-width: 992px) { body { padding-bottom: 0; } }
 
@@ -387,7 +388,7 @@
           <li>
               <form action="{{ url_for('casa.toggle_modo_casa') }}" method="POST" class="m-0 px-2 form-loading">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                  <button type="submit" class="btn btn-sm w-100 btn-outline-secondary" {% if not session.get('modo_casa') %}onclick="return verificarCasa(event)"{% endif %}>
+                  <button type="submit" class="btn btn-sm w-100 btn-outline-secondary" {% if not current_user.casa_id %}onclick="return verificarCasa(event)"{% endif %}>
                       <i class="bi bi-house-door me-1"></i>{% if session.get('modo_casa') %}Alternar para Solo{% else %}Alternar para Casa{% endif %}
                   </button>
               </form>
@@ -484,7 +485,7 @@
       <div class="d-flex gap-2">
         <form action="{{ url_for('casa.toggle_modo_casa') }}" method="POST" class="flex-fill form-loading">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <button type="submit" class="btn btn-sm w-100 btn-outline-secondary" style="font-size:.78rem;" {% if not session.get('modo_casa') %}onclick="return verificarCasa(event)"{% endif %}>
+            <button type="submit" class="btn btn-sm w-100 btn-outline-secondary" style="font-size:.78rem;" {% if not current_user.casa_id %}onclick="return verificarCasa(event)"{% endif %}>
                 <i class="bi bi-house-door me-1"></i>{% if session.get('modo_casa') %}Privado{% else %}Casa{% endif %}
             </button>
         </form>
