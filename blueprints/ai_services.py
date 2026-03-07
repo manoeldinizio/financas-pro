@@ -815,7 +815,7 @@ def _resposta_openai(pergunta: str, snapshot: Dict[str, Any], api_key: str,
     if requests is None:
         return "⚠️ Biblioteca 'requests' não está disponível."
     m = model or os.getenv("OPENAI_MODEL", "gpt-4o-mini")
-    url = os.getenv("OPENAI_BASE_URL", "[https://api.openai.com/v1/chat/completions](https://api.openai.com/v1/chat/completions)")
+    url = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1/chat/completions")
 
     messages: List[Dict] = [
         {"role": "system", "content": _SYSTEM_PROMPT_BASE},
@@ -852,7 +852,7 @@ def gerar_stream_openai(pergunta: str, snapshot: Dict[str, Any], api_key: str,
         yield "Erro de dependência."
         return
     m = model or os.getenv("OPENAI_MODEL", "gpt-4o-mini")
-    url = os.getenv("OPENAI_BASE_URL", "[https://api.openai.com/v1/chat/completions](https://api.openai.com/v1/chat/completions)")
+    url = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1/chat/completions")
     messages = [
         {"role": "system", "content": _SYSTEM_PROMPT_BASE},
         {"role": "user", "content": "SNAPSHOT_JSON:\n" + json.dumps(snapshot, ensure_ascii=False)},
@@ -894,7 +894,7 @@ def gerar_stream_gemini(pergunta: str, snapshot: Dict[str, Any], api_key: str,
     if m in _modelos_obsoletos:
         m = "gemini-2.0-flash"
 
-    url = f"[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/){m}:streamGenerateContent?key={api_key}&alt=sse"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:streamGenerateContent?key={api_key}&alt=sse"
 
     historico_str = json.dumps((historico or [])[-10:], ensure_ascii=False)
     
@@ -943,7 +943,7 @@ def _resposta_gemini(pergunta: str, snapshot: Dict[str, Any], api_key: str, mode
     if m in _modelos_obsoletos:
         m = "gemini-2.0-flash"
 
-    url_base = "[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/){modelo}:generateContent?key={key}"
+    url_base = "https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent?key={key}"
 
     prompt = (
         _SYSTEM_PROMPT_BASE + "\n\n"
@@ -971,7 +971,7 @@ def _resposta_gemini(pergunta: str, snapshot: Dict[str, Any], api_key: str, mode
 def _resposta_claude(pergunta: str, snapshot: Dict[str, Any], api_key: str,
                      model: str = "", historico: Optional[List[Dict]] = None) -> str:
     m = model or os.getenv("CLAUDE_MODEL", "claude-haiku-4-5-20251001")
-    url = "[https://api.anthropic.com/v1/messages](https://api.anthropic.com/v1/messages)"
+    url = "https://api.anthropic.com/v1/messages"
 
     msgs: List[Dict] = [{"role": "user", "content": "SNAPSHOT_JSON:\n" + json.dumps(snapshot, ensure_ascii=False)}]
     msgs.append({"role": "assistant", "content": "Entendido. Analisei os dados financeiros. Pode fazer sua pergunta."})
@@ -1001,7 +1001,7 @@ def _resposta_claude(pergunta: str, snapshot: Dict[str, Any], api_key: str,
 def gerar_stream_claude(pergunta: str, snapshot: Dict[str, Any], api_key: str,
                         model: str = "", historico: Optional[List[Dict]] = None):
     m = model or os.getenv("CLAUDE_MODEL", "claude-haiku-4-5-20251001")
-    url = "[https://api.anthropic.com/v1/messages](https://api.anthropic.com/v1/messages)"
+    url = "https://api.anthropic.com/v1/messages"
     msgs = [{"role": "user", "content": "SNAPSHOT_JSON:\n" + json.dumps(snapshot, ensure_ascii=False)}]
     msgs.append({"role": "assistant", "content": "Entendido. Pode perguntar."})
     for h in (historico or [])[-10:]:

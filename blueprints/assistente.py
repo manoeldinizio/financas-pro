@@ -59,12 +59,15 @@ def api_assistente():
         _, _, modo_casa, casa_id = _visao_where(conn, uid)
         snapshot = build_ai_snapshot(conn, uid, mes, cfg, casa_id if modo_casa else None)
 
-    try:
-        # Gera a resposta integral compatível com a nova UI
-        resposta = gerar_resposta_assistente(mensagem, snapshot, cfg, historico)
-        return jsonify({"resposta": resposta})
-    except Exception as e:
-        return jsonify({"error": f"Falha no Oráculo: {str(e)}"}), 500
+        try:
+            # BUGFIX: conn e uid passados como kwargs; historico no lugar correto
+            resposta = gerar_resposta_assistente(
+                mensagem, snapshot, cfg,
+                conn=conn, uid=uid, historico=historico
+            )
+            return jsonify({"resposta": resposta})
+        except Exception as e:
+            return jsonify({"error": f"Falha no Oráculo: {str(e)}"}), 500
 
 
 @bp.route("/api/cabe-no-bolso", methods=["POST"])
