@@ -50,7 +50,19 @@ def _resolve_db_path() -> str:
     return os.path.join(tempfile.gettempdir(), "controle_financeiro.db")
 
 
-DB_PATH = os.environ.get("DB_PATH") or _resolve_db_path()
+def _auto_db_path() -> str:
+    # 1) Variável explícita sempre tem prioridade
+    explicit = os.environ.get("DB_PATH", "").strip()
+    if explicit:
+        return explicit
+    # 2) Railway expõe RAILWAY_VOLUME_MOUNT_PATH com o mountPath real do volume
+    railway_vol = os.environ.get("RAILWAY_VOLUME_MOUNT_PATH", "").strip()
+    if railway_vol:
+        return os.path.join(railway_vol, "controle_financeiro.db")
+    # 3) Fallback: tenta caminhos graváveis
+    return _resolve_db_path()
+
+DB_PATH = _auto_db_path()
 
 
 # =============================================================================
