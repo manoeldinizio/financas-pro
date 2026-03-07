@@ -87,8 +87,8 @@ GEMINI_API_KEY     = os.environ.get("GEMINI_API_KEY", "").strip()
 ANTHROPIC_API_KEY  = os.environ.get("ANTHROPIC_API_KEY", "").strip()
 
 # ── Logging do sistema ─────────────────────────────────────────────────────
-# LOG_DIR: pasta onde os arquivos .log são gerados (padrão: ./logs/ na raiz do projeto)
-LOG_DIR       = os.environ.get("LOG_DIR", "")
+# LOG_DIR: pasta onde os arquivos .log são gerados. Forçamos o volume /var/data para o Railway não dar erro.
+LOG_DIR       = os.environ.get("LOG_DIR", "/var/data/logs")
 # LOG_LEVEL: DEBUG | INFO | WARNING | ERROR (padrão: INFO em prod, DEBUG em dev)
 LOG_LEVEL     = os.environ.get("LOG_LEVEL", "DEBUG" if not os.environ.get("PRODUCTION") else "INFO")
 # LOG_MAX_DAYS: quantos dias de arquivos rotativos manter (padrão: 30)
