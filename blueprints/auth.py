@@ -4,7 +4,7 @@ import logging
 import smtplib
 import ssl
 from email.mime.text import MIMEText
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import pyotp
 import qrcode
@@ -264,10 +264,14 @@ def recuperar_senha():
             if u:
                 import secrets as _sec
                 token = _sec.token_urlsafe(32)
-                expira = (datetime.utcnow() + timedelta(hours=1)).strftime("%Y-%m-%d %H:%M:%S")
+                expira = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%d %H:%M:%S")
                 conn.execute(
                     "INSERT INTO senha_tokens (usuario_id, token, expira_em) VALUES (?,?,?)",
                     (u["id"], token, expira)
+                )
+                # FIX MAINT-001: remove tokens expirados ou já usados para não acumular lixo no banco
+                conn.execute(
+                    "DELETE FROM senha_tokens WHERE usado = 1 OR expira_em <= datetime('now')"
                 )
                 conn.commit()
                 _enviar_email_recuperacao(email, token)

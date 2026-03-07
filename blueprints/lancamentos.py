@@ -43,7 +43,7 @@ def _criar_lancamento_from_form(conn, uid: int) -> None:
     id_categoria, sub_id = _validar_categoria_subcategoria(conn, uid, id_categoria_raw, sub_id_raw)
 
     valor_total = _normalizar_valor_por_categoria(conn, id_categoria, _parse_centavos(request.form.get("valor")))
-    parcelas = max(1, int(request.form.get("parcelas") or 1))
+    parcelas = max(1, min(int(request.form.get("parcelas") or 1), 360))  # FIX DOS-001: cap em 360x
     meio_pagamento = request.form.get("meio_pagamento")
     data_comp = _safe_ymd(request.form.get("data_competencia"))
     descricao = (request.form.get("descricao") or "").strip()

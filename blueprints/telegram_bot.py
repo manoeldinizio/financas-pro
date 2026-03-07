@@ -1176,8 +1176,13 @@ def processar_update(update: dict) -> None:
 def webhook():
     """Endpoint que o Telegram chama a cada mensagem recebida."""
     # Verificar secret token
+    # FIX SEC-007: se TELEGRAM_WEBHOOK_SECRET não estiver configurado, rejeita
+    # qualquer request para evitar que endpoints fiquem abertos sem autenticação.
     secret = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
-    if TELEGRAM_WEBHOOK_SECRET and secret != TELEGRAM_WEBHOOK_SECRET:
+    if not TELEGRAM_WEBHOOK_SECRET:
+        log.warning("[Telegram] Webhook recebido mas TELEGRAM_WEBHOOK_SECRET não configurado — rejeitando.")
+        return jsonify({"ok": False, "error": "Webhook não autenticado"}), 403
+    if secret != TELEGRAM_WEBHOOK_SECRET:
         return jsonify({"ok": False}), 403
 
     try:

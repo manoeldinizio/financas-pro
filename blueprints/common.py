@@ -321,11 +321,25 @@ def gerar_recorrentes_do_mes(conn: sqlite3.Connection, usuario_id: int, ano_mes:
                 (r["id"], ano_mes, lanc_id, usuario_id)
             )
             if conn.execute("SELECT changes() AS c").fetchone()["c"] == 0:
-                # Linha ignorada = colisão de concorrência — lançamento duplicado, desfaz
-                _log.warning("[Recorrentes] Colisão de concorrência ignorada para recorrente_id=%s, ano_mes=%s, uid=%s", r["id"], ano_mes, usuario_id)
+                # Linha ignorada = colisão de concorrência — remove lançamento duplicado e reverte saldo
+                _log.warning("[Recorrentes] Colisão de concorrência para recorrente_id=%s, ano_mes=%s, uid=%s — revertendo.", r["id"], ano_mes, usuario_id)
+                # FIX RACE-001: o _inserir_lancamento já rodou e pode ter ajustado o saldo.
+                # Precisamos desfazer: reverter o saldo e deletar o lançamento órfão.
+                if meio.startswith("conta_") and realizado == "SIM":
+                    from services import _conta_id_from_meio, _ajustar_saldo_conta
+                    cid = _conta_id_from_meio(meio)
+                    if cid:
+                        _ajustar_saldo_conta(conn, cid, -int(valor or 0), usuario_id)
+                conn.execute("DELETE FROM lancamentos WHERE id = ?", (lanc_id,))
                 continue
         except sqlite3.IntegrityError:
-            _log.warning("[Recorrentes] IntegrityError (concorrência) para recorrente_id=%s, ano_mes=%s, uid=%s", r["id"], ano_mes, usuario_id)
+            _log.warning("[Recorrentes] IntegrityError (concorrência) para recorrente_id=%s, ano_mes=%s, uid=%s — revertendo.", r["id"], ano_mes, usuario_id)
+            if meio.startswith("conta_") and realizado == "SIM":
+                from services import _conta_id_from_meio, _ajustar_saldo_conta
+                cid = _conta_id_from_meio(meio)
+                if cid:
+                    _ajustar_saldo_conta(conn, cid, -int(valor or 0), usuario_id)
+            conn.execute("DELETE FROM lancamentos WHERE id = ?", (lanc_id,))
             continue
         criados += 1
     return criados

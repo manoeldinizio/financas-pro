@@ -156,7 +156,7 @@ def _security_headers(resp):
         "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com https://cdnjs.cloudflare.com; "
         "font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net data:; "
         "img-src 'self' data: blob: https:; "
-        "connect-src 'self' https://cdn.jsdelivr.net; "
+        "connect-src 'self' https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com; "
         "frame-ancestors 'none';"
     )
     # FIX SEC-004: HSTS em produção
@@ -398,15 +398,18 @@ if os.environ.get("RUN_SCHEDULER", "0") == "1" and \
         )
 elif os.environ.get("FLASK_DEBUG", "0") == "1" and \
      os.environ.get("DISABLE_SCHEDULER", "0") != "1":
-    # Em modo dev local (flask run), inicia automaticamente para facilitar o desenvolvimento
-    try:
-        from blueprints.backup_scheduler import init_scheduler  # FIX #2
-        init_scheduler(app)
-    except Exception as _e:
-        import logging
-        logging.getLogger(__name__).warning(
-            "[v33] Scheduler não iniciado (dev): %s", _e
-        )
+    # FIX SCHED-001: Flask debug reloader cria 2 processos (pai + filho).
+    # WERKZEUG_RUN_MAIN="true" só existe no processo filho (o real app).
+    # Sem essa guarda, o scheduler iniciaria em ambos os processos, duplicando jobs.
+    if os.environ.get("WERKZEUG_RUN_MAIN") == "true":
+        try:
+            from blueprints.backup_scheduler import init_scheduler  # FIX #2
+            init_scheduler(app)
+        except Exception as _e:
+            import logging
+            logging.getLogger(__name__).warning(
+                "[v33] Scheduler não iniciado (dev): %s", _e
+            )
 
 
 
