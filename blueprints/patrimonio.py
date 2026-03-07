@@ -64,6 +64,9 @@ def patrimonio_ultimate():
         
         # GET: Listagem e Preparação dos Dados
         rows = conn.execute("SELECT * FROM patrimonio WHERE usuario_id = ? ORDER BY id DESC", (uid,)).fetchall()
+        
+        # AQUI FOI ONDE A MAGIA FALTOU: A LISTA GERAL DE ITENS
+        itens = []
         bens, investimentos, dividas, projetos = [], [], [], []
         
         total_bens = total_investimentos = total_dividas = total_reserva = total_fixa = total_variavel = 0
@@ -88,6 +91,9 @@ def patrimonio_ultimate():
             d["acumulado"] = _centavos_to_reais(acum, 0.0)
             d["saldo_devedor"] = _centavos_to_reais(sd, 0.0)
             
+            # Adiciona à lista geral e depois às listas específicas
+            itens.append(d)
+            
             if t == "bem": bens.append(d)
             elif t == "investimento": investimentos.append(d)
             elif t == "divida": dividas.append(d)
@@ -103,7 +109,6 @@ def patrimonio_ultimate():
         total_inv_cents = total_fixa + total_variavel
         pct_var = (total_variavel / total_inv_cents * 100.0) if total_inv_cents > 0 else 0.0
         
-        # AQUI ESTÁ O RESUMO QUE FALTAVA
         resumo = {
             "ativos": _centavos_to_reais(ativos_cents, 0.0),
             "passivos": _centavos_to_reais(passivos_cents, 0.0),
@@ -115,9 +120,10 @@ def patrimonio_ultimate():
         
         snaps = conn.execute("SELECT * FROM patrimonio_snapshots WHERE usuario_id = ? ORDER BY ano_mes DESC LIMIT 12", (uid,)).fetchall()
         
-        # AQUI A ROTA FINAL, ENVIANDO O RESUMO CORRETAMENTE PARA O HTML!
+        # AGORA ENVIAMOS A VARIÁVEL ITENS CORRETAMENTE (junto com o resumo)
         return render_template(
             "patrimonio.html", 
+            itens=itens,
             bens=bens, 
             investimentos=investimentos, 
             dividas=dividas, 
