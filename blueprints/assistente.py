@@ -132,8 +132,8 @@ def api_assistente_stream():
                     yield f"data: {json.dumps({'chunk': '⚠️ Chave de API do Google Gemini não está configurada no servidor.'})}\n\n"
 
         except Exception as e:
-erro_msg = f"\n\n[Erro de IA: {str(e)}]"
-yield "data: " + json.dumps({"chunk": erro_msg}) + "\n\n"
+        erro_msg = f"\n\n[Erro de IA: {str(e)}]"
+        yield "data: " + json.dumps({"chunk": erro_msg}) + "\n\n"
             yield "data: [DONE]\n\n"
             return
 
