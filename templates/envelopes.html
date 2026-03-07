@@ -364,7 +364,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Define data de hoje no campo de data do modal de alocação
     const dataField = document.getElementById('alocarData');
-    if(dataField) dataField.value = new Date().toISOString().split('T')[0];
+    if(dataField) dataField.value = localDateStr();
 });
 
 function abrirEdicao(id, nome, desc, meta, cor, icone) {

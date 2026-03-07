@@ -720,7 +720,7 @@ if (fornecedorInput) {
 document.addEventListener('DOMContentLoaded', () => {
     const dataInput = document.getElementById('data_principal');
     if (dataInput && !dataInput.value) {
-        dataInput.value = new Date().toISOString().split('T')[0];
+        dataInput.value = localDateStr();
         sincronizarDatas();
     }
 });

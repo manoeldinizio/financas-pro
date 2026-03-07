@@ -461,6 +461,8 @@ function _menuIr(e, el) {
 /* Search mobile */
 var btnS=document.getElementById('btnSearchMobile'),sBar=document.getElementById('searchBarMobile');
 if(btnS&&sBar){btnS.addEventListener('click',function(){sBar.style.display=sBar.style.display==='block'?'none':'block';if(sBar.style.display==='block'){var inp=document.getElementById('inputSearchMobile');if(inp)inp.focus();}});}
+/* Data local (evita bug UTC+offset em toISOString) — DATA-001 v44 */
+function localDateStr(d){d=d||new Date();var y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),dd=String(d.getDate()).padStart(2,'0');return y+'-'+m+'-'+dd;}
 /* Money mask */
 function moneyMask(input){var v=input.value.replace(/\D/g,'');if(!v){input.value='';return;}v=String(parseInt(v,10));while(v.length<3)v='0'+v;var reais=v.slice(0,-2).replace(/\B(?=(\d{3})+(?!\d))/g,'.');input.value=(reais||'0')+','+v.slice(-2);}
 document.querySelectorAll('.money-input').forEach(function(inp){inp.addEventListener('input',function(){moneyMask(inp);});if(inp.value&&!inp.value.includes(',')){var n=parseFloat(inp.value);if(!isNaN(n))inp.value=n.toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,'.');}});

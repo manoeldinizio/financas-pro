@@ -120,7 +120,7 @@
 {% block scripts %}
 <script>
 document.addEventListener('DOMContentLoaded', () => {
-    const hoje = new Date().toISOString().split('T')[0];
+    const hoje = localDateStr();
     document.querySelectorAll('input[type="date"][id^="pg_"]').forEach(el => {
         if (!el.value) el.value = hoje;
     });

@@ -206,8 +206,14 @@ def relatorio_mes():
         export = (request.args.get("export") or "").strip().lower()
         if export in ("pdf", "xlsx"):
             if export == "pdf":
-                pdf = _pdf_relatorio_mensal(mes, total_receitas, total_despesas, saldo, taxa_poupanca, receitas, despesas, por_categoria)
-                return send_file(pdf, as_attachment=True, download_name=f"Relatorio_{mes}.pdf", mimetype="application/pdf")
+                try:
+                    pdf = _pdf_relatorio_mensal(mes, total_receitas, total_despesas, saldo, taxa_poupanca, receitas, despesas, por_categoria)
+                    return send_file(pdf, as_attachment=True, download_name=f"Relatorio_{mes}.pdf", mimetype="application/pdf")
+                except Exception as e:
+                    from flask import abort
+                    import logging as _log
+                    _log.getLogger(__name__).error("Erro ao gerar PDF: %s", e)
+                    abort(500)
 
             # XLSX (layout básico)
             df_receitas = sanitize_excel_dataframe(pd.DataFrame(receitas))

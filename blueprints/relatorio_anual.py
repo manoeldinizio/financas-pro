@@ -63,6 +63,89 @@ def relatorio_anual():
             params
         ).fetchall()]
 
+    # PDF export — PDF-002 v44
+    export = (request.args.get("export") or "").strip().lower()
+    if export == "pdf":
+        try:
+            from io import BytesIO
+            from flask import send_file
+            from reportlab.lib.pagesizes import A4
+            from reportlab.lib.units import mm
+            from reportlab.pdfgen import canvas as rl_canvas
+
+            buff = BytesIO()
+            c = rl_canvas.Canvas(buff, pagesize=A4)
+            w, h = A4
+
+            def brl(v):
+                try:
+                    s = f"{abs(float(v)):,.2f}".replace(",","X").replace(".",",").replace("X",".")
+                    return ("-" if float(v) < 0 else "") + "R$ " + s
+                except Exception:
+                    return "R$ 0,00"
+
+            meses_pt = ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"]
+            y = h - 18*mm
+            c.setFont("Helvetica-Bold", 16)
+            c.drawString(18*mm, y, f"Relatório Anual — {ano}")
+            y -= 8*mm
+            c.setFont("Helvetica-Bold", 11)
+            c.drawString(18*mm, y, "Resumo do Ano")
+            y -= 6*mm
+            c.setFont("Helvetica", 10)
+            c.drawString(18*mm, y, f"Total Receitas: {brl(total_rec)}")
+            y -= 5*mm
+            c.drawString(18*mm, y, f"Total Despesas: {brl(total_desp)}")
+            y -= 5*mm
+            c.drawString(18*mm, y, f"Saldo Anual: {brl(total_rec - total_desp)}")
+            y -= 5*mm
+            c.drawString(18*mm, y, f"Média Mensal Receitas: {brl(media_rec)}  |  Despesas: {brl(media_desp)}")
+
+            y -= 10*mm
+            c.setFont("Helvetica-Bold", 11)
+            c.drawString(18*mm, y, "Evolução Mensal")
+            y -= 6*mm
+            c.setFont("Helvetica-Bold", 8)
+            c.drawString(18*mm, y, "Mês"); c.drawString(55*mm, y, "Receitas"); c.drawString(100*mm, y, "Despesas"); c.drawString(145*mm, y, "Saldo")
+            y -= 1*mm
+            c.line(18*mm, y, w-18*mm, y)
+            y -= 4*mm
+            c.setFont("Helvetica", 9)
+            for i, m in enumerate(meses_data):
+                if y < 25*mm:
+                    c.showPage(); y = h - 18*mm
+                    c.setFont("Helvetica", 9)
+                s = m["receitas"] - m["despesas"]
+                c.drawString(18*mm, y, meses_pt[i])
+                c.drawString(55*mm, y, brl(m["receitas"]))
+                c.drawString(100*mm, y, brl(m["despesas"]))
+                c.drawString(145*mm, y, brl(s))
+                y -= 5*mm
+
+            if top_cats:
+                y -= 6*mm
+                c.setFont("Helvetica-Bold", 11)
+                c.drawString(18*mm, y, "Top Categorias (Despesas)")
+                y -= 6*mm
+                c.setFont("Helvetica", 9)
+                for r in top_cats:
+                    if y < 20*mm:
+                        c.showPage(); y = h - 18*mm; c.setFont("Helvetica", 9)
+                    nome = str(r.get("cat_nome") or "Sem categoria")[:50]
+                    c.drawString(18*mm, y, nome)
+                    c.drawRightString(w-18*mm, y, brl(abs(float(r.get("total") or 0)) / 100))
+                    y -= 5*mm
+
+            c.showPage()
+            c.save()
+            buff.seek(0)
+            return send_file(buff, as_attachment=True, download_name=f"Relatorio_Anual_{ano}.pdf", mimetype="application/pdf")
+        except Exception as e:
+            import logging as _log
+            _log.getLogger(__name__).error("Erro ao gerar PDF anual: %s", e)
+            from flask import abort
+            abort(500)
+
     return render_template(
         "relatorio_anual.html",
         ano=ano,

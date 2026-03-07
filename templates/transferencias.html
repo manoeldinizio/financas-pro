@@ -152,7 +152,7 @@
 document.addEventListener('DOMContentLoaded', () => {
   const inp = document.querySelector('input[name="data"]');
   if (inp && !inp.value) {
-    inp.value = new Date().toISOString().slice(0,10);
+    inp.value = localDateStr();
   }
 });
 

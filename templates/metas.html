@@ -322,7 +322,7 @@ document.getElementById('form-aporte-auto')?.addEventListener('submit', async fu
 // Preenche data padrão nos campos de aporte
 document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('input[name="data"]').forEach(inp => {
-    if (!inp.value) inp.value = new Date().toISOString().slice(0,10);
+    if (!inp.value) inp.value = localDateStr();
   });
 });
 </script>
