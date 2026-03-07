@@ -1,140 +1,149 @@
 {% extends "base.html" %}
-
-{% block title %}Assinaturas — FinançasPro {% endblock %}
+{% block title %}Assinaturas Fixas — FinançasPro {% endblock %}
 {% block page_key %}recorrentes{% endblock %}
-
-{% block head %}
-<style>
-    .badge-dia { font-size: 1rem; padding: 6px 10px; }
-</style>
-{% endblock %}
 
 {% block content %}
 <div class="py-3 py-lg-4">
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h3 class="fw-bold text-body mb-0"><i class="bi bi-arrow-repeat me-1"></i> Assinaturas e Recorrentes</h3>
-    <span class="text-muted small d-none d-md-block">Lançamentos gerados automaticamente todos os meses.</span>
-</div>
 
-<div class="card p-4 mb-5 border-top border-info border-4">
-    <h5 class="fw-bold text-info mb-4">Nova Assinatura / Conta Fixa</h5>
-    <form method="POST" class="row g-3">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        
-        <div class="col-md-4">
-            <label class="form-label text-muted small fw-bold">DESCRIÇÃO (Ex: Spotify, Água, Aluguel)</label>
-            <input type="text" class="form-control" name="descricao" required>
-        </div>
-        <div class="col-6 col-md-2">
-            <label class="form-label text-muted small fw-bold">VALOR (R$)</label>
-            <input type="text" inputmode="numeric" class="form-control border-info fw-bold text-info money-input" name="valor" placeholder="0,00" required>
-        </div>
-        <div class="col-6 col-md-3">
-            <label class="form-label text-muted small fw-bold">DIA DE VENCIMENTO</label>
-            <input type="number" class="form-control" name="dia_vencimento" min="1" max="31" placeholder="Ex: 5" required>
-        </div>
-        <div class="col-md-3">
-            <label class="form-label text-muted small fw-bold">MEIO DE PAGAMENTO</label>
-            <select class="form-select" name="meio_pagamento" required>
-                <option value="">Selecione...</option>
-                <optgroup label="Contas Bancárias (Débito Automático)">
-                    {% for conta in contas %}<option value="conta_{{ conta['id'] }}"><i class="bi bi-bank me-1 text-primary"></i>{{ conta['nome'] }}</option>{% endfor %}
-                </optgroup>
-                <optgroup label="Cartões de Crédito">
-                    {% for cartao in cartoes %}<option value="cartao_{{ cartao['id'] }}"><i class="bi bi-credit-card-2-front me-1 text-primary"></i>{{ cartao['nome'] }}</option>{% endfor %}
-                </optgroup>
-            </select>
-        </div>
-
-        <div class="col-md-4">
-            <label class="form-label text-muted small fw-bold">CATEGORIA</label>
-            <select class="form-select" name="id_categoria" id="id_categoria" required onchange="carregarSubcategorias()">
-                <option value="">Selecione a categoria...</option>
-                {# FIX BUG-3 e BUG-5: agrupar por Receita/Despesa igual ao form de lançamentos #}
-                {% set receitas = categorias | selectattr('tipo', 'equalto', 'Receita') | list %}
-                {% set despesas = categorias | selectattr('tipo', 'ne', 'Receita') | list %}
-                {% if receitas %}
-                <optgroup label="📈 RECEITAS">
-                    {% for cat in receitas %}
-                    <option value="{{ cat['id'] }}" data-tipo="Receita">{{ cat['nome'] }}</option>
-                    {% endfor %}
-                </optgroup>
-                {% endif %}
-                {% if despesas %}
-                <optgroup label="📉 DESPESAS">
-                    {% for cat in despesas %}
-                    <option value="{{ cat['id'] }}" data-tipo="Despesa">{{ cat['nome'] }}</option>
-                    {% endfor %}
-                </optgroup>
-                {% endif %}
-            </select>
-        </div>
-        <div class="col-md-4">
-            <label class="form-label text-muted small fw-bold">SUBCATEGORIA</label>
-            <select class="form-select" name="id_subcategoria" id="id_subcategoria" disabled>
-                <option value="">Aguardando categoria...</option>
-            </select>
-        </div>
-        
-        <div class="col-md-4 d-flex align-items-end mt-4 mt-md-3">
-            <button type="submit" class="btn btn-info w-100 fw-bold shadow-sm text-body">Registrar Assinatura</button>
-        </div>
-    </form>
-</div>
-
-<h4 class="mb-3 fw-bold text-body">Serviços Ativos</h4>
-<div class="table-custom shadow-sm mb-5 p-2">
-    <div class="table-responsive">
-        <table class="table table-hover mb-0 align-middle" style="min-width: 600px;">
-            <thead>
-                <tr>
-                    <th>Dia Venc.</th>
-                    <th>Descrição</th>
-                    <th>Tipo</th>
-                    <th>Categoria / Sub</th>
-                    <th>Meio de Pagamento</th>
-                    <th class="text-end">Valor (R$)</th>
-                    <th class="text-end">Ações</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for rec in recorrentes %}
-                <tr>
-                    <td><span class="badge bg-secondary badge-dia text-warning shadow-sm">Dia {{ rec['dia_vencimento'] }}</span></td>
-                    <td class="fw-bold">{{ rec['descricao'] }}</td>
-                    <td>
-                        {# FIX BUG-3: exibir badge Receita/Despesa na listagem #}
-                        {% if rec.get('cat_tipo') == 'Receita' %}
-                            <span class="badge bg-success">📈 Receita</span>
-                        {% elif rec.get('cat_tipo') == 'Despesa' %}
-                            <span class="badge bg-danger">📉 Despesa</span>
-                        {% else %}
-                            <span class="badge bg-secondary">—</span>
-                        {% endif %}
-                    </td>
-                    <td>
-                        <span class="badge" style="background:var(--surface-3);color:var(--text-2);border:1px solid var(--border);">{{ rec['cat_nome'] or '—' }}</span>
-                        {% if rec['sub_nome'] %}<span class="badge" style="background:var(--surface-3);color:var(--text-2);border:1px solid var(--border);">{{ rec['sub_nome'] }}</span>{% endif %}
-                    </td>
-                    <td>
-                        <span class="badge shadow-sm {% if rec['meio_tipo'] == 'Conta Bancária' %}bg-primary{% else %}bg-danger{% endif %}">
-                            {% if rec['meio_tipo'] == 'Conta Bancária' %}<i class="bi bi-bank me-1"></i>{% else %}<i class="bi bi-credit-card-2-front me-1"></i>{% endif %} {{ rec['meio_tipo'] }}
-                        </span>
-                    </td>
-                    <td class="text-end fw-bold {% if rec.get('cat_tipo') == 'Receita' %}text-success{% else %}text-danger{% endif %}">R$ {{ "%.2f"|format(rec['valor']) }}</td>
-                    <td class="text-end">
-                        <form action="{{ url_for('patrimonio.deletar_recorrente', id=rec['id']) }}" method="POST" class="d-inline">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                            <button type="submit" class="btn btn-sm btn-outline-danger shadow-sm" onclick="return confirm('Cancelar esta assinatura? Os lançamentos associados também serão removidos.');" title="Cancelar Assinatura"><i class="bi bi-trash3"></i> Cancelar</button>
-                        </form>
-                    </td>
-                </tr>
-                {% else %}
-                <tr><td colspan="7" class="text-center text-muted py-5">Não existem assinaturas ativas no momento.</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+    <div>
+        <h1 class="section-title mb-1"><i class="bi bi-arrow-repeat me-2 text-info"></i>Assinaturas Mensais</h1>
+        <p class="section-subtitle mb-0">Despesas ou receitas fixas lançadas automaticamente todos os meses.</p>
     </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-12 col-xl-4">
+        <div class="card p-4 h-100 shadow-sm border-0" style="border-radius:var(--r-xl);border-top:5px solid var(--info)!important;">
+            <h5 class="fw-bold text-dark mb-4"><i class="bi bi-plus-circle-fill text-info me-2"></i>Nova Assinatura</h5>
+            <form method="POST" class="form-loading row g-3">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                
+                <div class="col-12">
+                    <label class="form-label text-muted small fw-bold">Descrição / Nome do Serviço</label>
+                    <input type="text" class="form-control form-control-lg fw-bold" name="descricao" placeholder="Ex: Netflix, Renda, Condomínio..." required>
+                </div>
+
+                <div class="col-12 col-md-6">
+                    <label class="form-label text-muted small fw-bold">Valor Base (R$)</label>
+                    <input type="text" inputmode="numeric" class="form-control form-control-lg border-info fw-black text-info money-input" name="valor" placeholder="0,00" required>
+                </div>
+
+                <div class="col-12 col-md-6">
+                    <label class="form-label text-muted small fw-bold">Dia Fixo de Cobrança</label>
+                    <input type="number" class="form-control form-control-lg text-center fw-bold" name="dia_vencimento" min="1" max="31" placeholder="Ex: 5" required>
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label text-muted small fw-bold">De onde sai/entra o dinheiro?</label>
+                    <select class="form-select fw-bold" name="meio_pagamento" required>
+                        <option value="">Selecionar Método...</option>
+                        <optgroup label="Contas Bancárias">
+                            {% for conta in contas %}<option value="conta_{{ conta['id'] }}">🏦 {{ conta['nome'] }}</option>{% endfor %}
+                        </optgroup>
+                        <optgroup label="Cartões de Crédito">
+                            {% for cartao in cartoes %}<option value="cartao_{{ cartao['id'] }}">💳 {{ cartao['nome'] }}</option>{% endfor %}
+                        </optgroup>
+                    </select>
+                </div>
+
+                <div class="col-12 mt-4 pt-3 border-top">
+                    <label class="form-label text-muted small fw-bold"><i class="bi bi-tag-fill me-1 text-brand"></i>Gaveta Mestra (Categoria)</label>
+                    <select class="form-select" name="id_categoria" id="id_categoria" required onchange="carregarSubcategorias()">
+                        <option value="">A aguardar seleção...</option>
+                        {% set receitas = categorias | selectattr('tipo', 'equalto', 'Receita') | list %}
+                        {% set despesas = categorias | selectattr('tipo', 'ne', 'Receita') | list %}
+                        {% if receitas %}
+                        <optgroup label="📈 ENTRADAS (Receitas)">
+                            {% for cat in receitas %}<option value="{{ cat['id'] }}" data-tipo="Receita">{{ cat['nome'] }}</option>{% endfor %}
+                        </optgroup>
+                        {% endif %}
+                        {% if despesas %}
+                        <optgroup label="📉 SAÍDAS (Despesas)">
+                            {% for cat in despesas %}<option value="{{ cat['id'] }}" data-tipo="Despesa">{{ cat['nome'] }}</option>{% endfor %}
+                        </optgroup>
+                        {% endif %}
+                    </select>
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label text-muted small fw-bold">Subcategoria (Opcional)</label>
+                    <select class="form-select" name="id_subcategoria" id="id_subcategoria" disabled>
+                        <option value="">Primeiro escolha a categoria...</option>
+                    </select>
+                </div>
+                
+                <div class="col-12 mt-4 text-end">
+                    <button type="submit" class="btn btn-info w-100 fw-bold shadow-sm btn-lg text-white"><i class="bi bi-save2-fill me-2"></i>Ativar Serviço Recorrente</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-12 col-xl-8">
+        <div class="card p-0 shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;">
+            <div class="card-header bg-white p-4 border-bottom d-flex justify-content-between align-items-center">
+                <h5 class="fw-bold text-dark mb-0"><i class="bi bi-list-columns-reverse me-2 text-muted"></i>Serviços e Contratos Ativos</h5>
+                <span class="badge bg-light text-dark border">{{ recorrentes|length }} Subscrições</span>
+            </div>
+            
+            <div class="table-responsive bg-light h-100" style="max-height: 700px; overflow-y: auto;">
+                <table class="table table-hover align-middle mb-0 bg-white" style="min-width: 800px;">
+                    <thead style="background:var(--surface-2); position:sticky; top:0; z-index:2;">
+                        <tr>
+                            <th class="ps-4 py-3 text-muted small fw-bold" style="width:100px;">DATA</th>
+                            <th class="py-3 text-muted small fw-bold">SERVIÇO / CONTRATO</th>
+                            <th class="py-3 text-muted small fw-bold">CLASSIFICAÇÃO</th>
+                            <th class="py-3 text-muted small fw-bold text-end">MONTANTE</th>
+                            <th class="pe-4 py-3 text-muted small fw-bold text-end">AÇÕES</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for rec in recorrentes %}
+                        <tr style="border-left:4px solid {% if rec.get('cat_tipo') == 'Receita' %}var(--receita){% else %}var(--despesa){% endif %};">
+                            <td class="ps-4">
+                                <span class="badge rounded-pill fw-bold" style="background:var(--surface-3);color:var(--text-1);font-size:0.85rem;border:1px solid var(--border);">
+                                    <i class="bi bi-calendar-event text-muted me-1"></i>Dia {{ rec['dia_vencimento'] }}
+                                </span>
+                            </td>
+                            <td>
+                                <div class="fw-bold text-dark" style="font-size:0.95rem;">{{ rec['descricao'] }}</div>
+                                <div class="text-muted small mt-1">
+                                    <i class="bi {% if rec['meio_tipo'] == 'Conta Bancária' %}bi-bank text-primary{% else %}bi-credit-card-2-front text-purple{% endif %} me-1"></i>{{ rec['meio_tipo'] }}
+                                </div>
+                            </td>
+                            <td>
+                                <div class="d-flex flex-column gap-1 align-items-start">
+                                    {% if rec.get('cat_tipo') == 'Receita' %}
+                                        <span class="badge" style="background:var(--receita-bg);color:var(--receita);font-size:0.65rem;">📈 RECEITA</span>
+                                    {% else %}
+                                        <span class="badge" style="background:var(--despesa-bg);color:var(--despesa);font-size:0.65rem;">📉 DESPESA</span>
+                                    {% endif %}
+                                    <span class="text-muted fw-bold" style="font-size:0.75rem;">
+                                        {{ rec['cat_nome'] or '—' }}
+                                        {% if rec['sub_nome'] %} › {{ rec['sub_nome'] }}{% endif %}
+                                    </span>
+                                </div>
+                            </td>
+                            <td class="text-end fw-black fs-6 {% if rec.get('cat_tipo') == 'Receita' %}text-success{% else %}text-danger{% endif %}">
+                                {{ rec['valor']|brl }}
+                            </td>
+                            <td class="text-end pe-4">
+                                <form action="{{ url_for('patrimonio.deletar_recorrente', id=rec['id']) }}" method="POST" class="d-inline form-loading" onsubmit="return confirm('ATENÇÃO: Cancelar esta assinatura interrompe a geração de cobranças futuras, mas mantém os históricos passados intactos. Continuar?');">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger shadow-sm rounded-pill px-3 fw-bold" title="Cancelar Assinatura Automática"><i class="bi bi-x-circle-fill me-1"></i>Cancelar</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="5" class="text-center text-muted py-5"><i class="bi bi-wind fs-1 d-block mb-3 opacity-25"></i>Você não tem despesas nem receitas fixas programadas.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
 </div>
 {% endblock %}
 
@@ -144,32 +153,33 @@
         const idCategoria = document.getElementById('id_categoria').value;
         const selectSub = document.getElementById('id_subcategoria');
         
-        selectSub.innerHTML = '<option value="">Carregando...</option>';
+        selectSub.innerHTML = '<option value="">A processar...</option>';
         selectSub.disabled = true;
 
         if (!idCategoria) {
-            selectSub.innerHTML = '<option value="">Aguardando categoria...</option>';
+            selectSub.innerHTML = '<option value="">Primeiro escolha a categoria...</option>';
             return;
         }
 
-        const response = await fetch(`/api/subcategorias/${idCategoria}`);
-        const subcategorias = await response.json();
+        try {
+            const response = await fetch(`/api/subcategorias/${idCategoria}`);
+            const subcategorias = await response.json();
 
-        if (!Array.isArray(subcategorias) || subcategorias.length === 0) {
-            selectSub.innerHTML = '<option value="">Nenhuma subcategoria</option>';
-            selectSub.disabled = true;
-            return;
+            if (!Array.isArray(subcategorias) || subcategorias.length === 0) {
+                selectSub.innerHTML = '<option value="">(Sem subdivisão interna)</option>';
+                selectSub.disabled = true;
+                return;
+            }
+
+            selectSub.innerHTML = '<option value="">Pode afunilar (Opcional)...</option>';
+            const _esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+            subcategorias.forEach(sub => {
+                selectSub.innerHTML += `<option value="${sub.id}">${_esc(sub.nome)}</option>`;
+            });
+            selectSub.disabled = false;
+        } catch(e) {
+            selectSub.innerHTML = '<option value="">Erro de ligação.</option>';
         }
-
-        selectSub.innerHTML = '<option value="">Selecione a subcategoria...</option>';
-        subcategorias.forEach(sub => {
-            const option = document.createElement('option');
-            option.value = sub.id;
-            option.textContent = sub.nome;
-            selectSub.appendChild(option);
-        });
-        selectSub.disabled = false;
     }
 </script>
-</div>
 {% endblock %}

@@ -1,5 +1,5 @@
 """
-blueprints/envelopes.py — Orçamento por Envelopes / Carteiras Virtuais (v25)
+blueprints/envelopes.py — Orçamento por Envelopes / Carteiras Virtuais (v25 Turbinado)
 Inspirado no YNAB: separe dinheiro em "envelopes" com finalidades específicas.
 Útil para: obra de construção, viagem, reforma, projetos paralelos.
 """
@@ -11,7 +11,7 @@ from flask import Blueprint, flash, jsonify, redirect, render_template, request,
 from flask_login import current_user, login_required
 
 from database import get_db_connection
-from services import _parse_centavos, _centavos_to_reais, _safe_ymd
+from services import _parse_centavos, _centavos_to_reais, _safe_ymd, _norm_text
 from settings import APP_VERSION
 
 bp = Blueprint("envelopes", __name__)
@@ -82,7 +82,7 @@ def envelopes():
         total_alocado_geral = sum(e["total_alocado"] for e in envelopes_data)
         total_saldo = total_meta - total_alocado_geral
 
-        # Contas do usuário para poder alocar
+        # Contas do usuário para poder alocar (Informativo no modal)
         contas = [dict(c) for c in conn.execute(
             "SELECT id, nome, saldo_atual FROM contas WHERE usuario_id=?", (uid,)
         ).fetchall()]
@@ -98,11 +98,22 @@ def envelopes():
                AND NOT EXISTS (
                    SELECT 1 FROM envelope_alocacoes ea WHERE ea.lancamento_id = l.id
                )
-               ORDER BY l.data_competencia DESC LIMIT 30""",
+               ORDER BY l.data_competencia DESC LIMIT 50""",
             (uid,)
         ).fetchall()]
+        
+        # NOVIDADE: Mapeamento de Sugestão de Envelope para Lançamentos Órfãos
+        nomes_envelopes = {e["id"]: _norm_text(e["nome"]) for e in envelopes_data}
+        
         for l in lancamentos_livres:
-            l["valor"] = _centavos_to_reais(l.get("valor"), 0.0)
+            l["valor"] = abs(_centavos_to_reais(l.get("valor"), 0.0))
+            l["sugestao_envelope_id"] = None
+            
+            desc_norm = _norm_text(l.get("descricao") or "")
+            for env_id, env_nome in nomes_envelopes.items():
+                if len(env_nome) > 3 and (env_nome in desc_norm):
+                    l["sugestao_envelope_id"] = env_id
+                    break
 
         return render_template(
             "envelopes.html",
@@ -127,7 +138,7 @@ def criar_envelope():
     uid = int(current_user.id)
     nome = (request.form.get("nome") or "").strip()
     descricao = (request.form.get("descricao") or "").strip() or None
-    valor_meta = _parse_centavos(request.form.get("valor_meta") or "0")
+    valor_meta = abs(_parse_centavos(request.form.get("valor_meta") or "0"))
     cor = request.form.get("cor") or "#FF385C"
     icone = request.form.get("icone") or "📦"
 
@@ -139,7 +150,7 @@ def criar_envelope():
         conn.execute(
             """INSERT INTO envelopes (nome, descricao, valor_meta, cor, icone, usuario_id)
                VALUES (?,?,?,?,?,?)""",
-            (nome, descricao, abs(int(valor_meta)), cor, icone, uid)
+            (nome, descricao, valor_meta, cor, icone, uid)
         )
         conn.commit()
     flash(f"Envelope '{nome}' criado com sucesso!", "success")
@@ -152,7 +163,7 @@ def editar_envelope(env_id: int):
     uid = int(current_user.id)
     nome = (request.form.get("nome") or "").strip()
     descricao = (request.form.get("descricao") or "").strip() or None
-    valor_meta = _parse_centavos(request.form.get("valor_meta") or "0")
+    valor_meta = abs(_parse_centavos(request.form.get("valor_meta") or "0"))
     cor = request.form.get("cor") or "#FF385C"
     icone = request.form.get("icone") or "📦"
 
@@ -164,7 +175,7 @@ def editar_envelope(env_id: int):
         conn.execute(
             """UPDATE envelopes SET nome=?, descricao=?, valor_meta=?, cor=?, icone=?
                WHERE id=? AND usuario_id=?""",
-            (nome, descricao, abs(int(valor_meta)), cor, icone, env_id, uid)
+            (nome, descricao, valor_meta, cor, icone, env_id, uid)
         )
         conn.commit()
     flash(f"Envelope '{nome}' atualizado.", "success")
@@ -181,7 +192,7 @@ def arquivar_envelope(env_id: int):
             (env_id, uid)
         )
         conn.commit()
-    flash("Envelope arquivado.", "success")
+    flash("Envelope arquivado. Ele deixará de aparecer no painel principal.", "info")
     return redirect(url_for("envelopes.envelopes"))
 
 
@@ -194,7 +205,7 @@ def alocar():
     """Adiciona um valor a um envelope (pode vincular um lançamento existente)."""
     uid = int(current_user.id)
     env_id = request.form.get("envelope_id")
-    valor = _parse_centavos(request.form.get("valor") or "0")
+    valor = abs(_parse_centavos(request.form.get("valor") or "0"))
     descricao = (request.form.get("descricao") or "").strip() or None
     data = _safe_ymd(request.form.get("data") or date.today().isoformat())
     lancamento_id = request.form.get("lancamento_id") or None
@@ -212,17 +223,29 @@ def alocar():
             flash("Envelope não encontrado.", "danger")
             return redirect(url_for("envelopes.envelopes"))
 
+        # BUGFIX BOLA: Validação para impedir manipulação de IDs
+        if lancamento_id:
+            lanc = conn.execute("SELECT id FROM lancamentos WHERE id=? AND usuario_id=?", (int(lancamento_id), uid)).fetchone()
+            if not lanc:
+                flash("Tentativa inválida de vincular um lançamento que não lhe pertence.", "danger")
+                return redirect(url_for("envelopes.envelopes"))
+
         conn.execute(
             """INSERT INTO envelope_alocacoes (envelope_id, lancamento_id, descricao, valor, data, usuario_id)
                VALUES (?,?,?,?,?,?)""",
             (int(env_id),
              int(lancamento_id) if lancamento_id else None,
              descricao,
-             abs(int(valor)),
+             valor,
              data, uid)
         )
         conn.commit()
-    flash(f"Valor alocado no envelope '{env['nome']}'.", "success")
+        
+    if not lancamento_id:
+        flash(f"Valor alocado em '{env['nome']}'. Aviso: Alocações avulsas não deduzem dinheiro das contas bancárias.", "info")
+    else:
+        flash(f"Lançamento vinculado ao envelope '{env['nome']}'.", "success")
+        
     return redirect(url_for("envelopes.envelopes"))
 
 
@@ -236,7 +259,7 @@ def remover_alocacao(aloc_id: int):
             (aloc_id, uid)
         )
         conn.commit()
-    flash("Alocação removida.", "success")
+    flash("Alocação removida com sucesso. O saldo retornou ao envelope.", "success")
     return redirect(url_for("envelopes.envelopes"))
 
 
@@ -303,7 +326,7 @@ def api_resumo_envelopes():
                 "SELECT COALESCE(SUM(valor),0) AS t FROM envelope_alocacoes WHERE envelope_id=? AND usuario_id=?",
                 (env["id"], uid)
             ).fetchone()["t"]
-            meta = _centavos_to_reais(env["valor_meta"], 0.0)
+            meta = abs(_centavos_to_reais(env["valor_meta"], 0.0))
             alocado = _centavos_to_reais(total, 0.0)
             result.append({
                 "id": env["id"],
@@ -312,6 +335,6 @@ def api_resumo_envelopes():
                 "icone": env["icone"],
                 "meta": meta,
                 "alocado": alocado,
-                "pct": min(100.0, round(alocado / meta * 100, 1)) if meta > 0 else 0.0,
+                "pct": min(100.0, round(alocado / max(meta, 1) * 100, 1)) if meta > 0 else 0.0,
             })
         return jsonify(result)

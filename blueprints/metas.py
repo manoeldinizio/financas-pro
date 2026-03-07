@@ -17,7 +17,7 @@ bp = Blueprint("metas", __name__)
 # ---------------------------------------------------------------------------
 
 def _ensure_metas_table(conn) -> None:
-    """Cria a tabela metas se não existir (migração automática)."""
+    """Cria as tabelas de metas se não existirem (migração automática)."""
     conn.execute("""
         CREATE TABLE IF NOT EXISTS metas (
             id              INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -42,6 +42,20 @@ def _ensure_metas_table(conn) -> None:
             valor       INTEGER NOT NULL,
             data        TEXT    NOT NULL,
             nota        TEXT,
+            FOREIGN KEY (meta_id)     REFERENCES metas(id) ON DELETE CASCADE,
+            FOREIGN KEY (usuario_id)  REFERENCES usuarios(id) ON DELETE CASCADE
+        )
+    """)
+    # FIX DB-003: Criando a tabela de aportes automáticos que estava faltando para a v26
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS metas_aportes_auto (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            meta_id     INTEGER NOT NULL,
+            usuario_id  INTEGER NOT NULL,
+            tipo        TEXT    NOT NULL DEFAULT 'fixo',
+            valor       INTEGER,
+            percentual  REAL,
+            ativo       INTEGER NOT NULL DEFAULT 1,
             FOREIGN KEY (meta_id)     REFERENCES metas(id) ON DELETE CASCADE,
             FOREIGN KEY (usuario_id)  REFERENCES usuarios(id) ON DELETE CASCADE
         )
@@ -209,18 +223,32 @@ def api_aporte_auto():
     data = req.get_json(silent=True) or {}
     meta_id = data.get("meta_id")
     tipo = data.get("tipo", "fixo")
+    
     if not meta_id:
         return jsonify({"erro": "meta_id obrigatório"}), 400
+        
     with get_db_connection() as conn:
+        _ensure_metas_table(conn)  # Garantimos que a tabela existe antes de consultar
         meta = conn.execute("SELECT id FROM metas WHERE id=? AND usuario_id=?", (meta_id, uid)).fetchone()
         if not meta:
             return jsonify({"erro": "Meta não encontrada"}), 404
-        # Upsert
+            
         existing = conn.execute(
             "SELECT id FROM metas_aportes_auto WHERE meta_id=? AND usuario_id=?", (meta_id, uid)
         ).fetchone()
-        valor = int(float(data.get("valor") or 0) * 100) if tipo == "fixo" else None
-        pct   = float(data.get("percentual") or 0) if tipo == "percentual" else None
+        
+        # FIX API-001: Correção do ValueError na conversão de string com vírgulas para float
+        if tipo == "fixo":
+            valor = _parse_centavos(data.get("valor"))
+            pct = None
+        else:
+            valor = None
+            try:
+                # Troca vírgula por ponto para suportar decimais PT-BR
+                pct = float(str(data.get("percentual") or 0).replace(",", "."))
+            except ValueError:
+                pct = 0.0
+
         if existing:
             conn.execute(
                 "UPDATE metas_aportes_auto SET tipo=?, valor=?, percentual=?, ativo=1 WHERE id=?",

@@ -1,140 +1,89 @@
 {% extends "base.html" %}
 {% block title %}Metas Financeiras — FinançasPro {% endblock %}
 {% block page_key %}metas{% endblock %}
-{# v26: Modal de aporte automático #}
-<div class="modal fade" id="modalAporteAuto" tabindex="-1">
-  <div class="modal-dialog">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title">⚙️ Aporte Automático</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-      </div>
-      <form id="form-aporte-auto">
-        <div class="modal-body">
-          <p class="text-muted small">Configure um aporte automático que será executado todo dia 1 do mês.</p>
-          <input type="hidden" name="meta_id" id="aa-meta-id">
-          <div class="mb-3">
-            <label class="form-label fw-semibold">Tipo de aporte</label>
-            <select name="tipo" id="aa-tipo" class="form-select" onchange="toggleAporteAuto()">
-              <option value="fixo">Valor fixo</option>
-              <option value="percentual">% do saldo disponível</option>
-            </select>
-          </div>
-          <div class="mb-3" id="aa-valor-div">
-            <label class="form-label fw-semibold">Valor (R$)</label>
-            <input type="number" name="valor" class="form-control" placeholder="Ex: 200.00" step="0.01" min="0">
-          </div>
-          <div class="mb-3 d-none" id="aa-pct-div">
-            <label class="form-label fw-semibold">Percentual do saldo (%)</label>
-            <input type="number" name="percentual" class="form-control" placeholder="Ex: 10" step="0.1" min="0" max="100">
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-          <button type="submit" class="btn btn-danger">Salvar configuração</button>
-        </div>
-      </form>
-    </div>
-  </div>
-</div>
-<script>
-function abrirAporteAuto(metaId) {
-  document.getElementById('aa-meta-id').value = metaId;
-  new bootstrap.Modal(document.getElementById('modalAporteAuto')).show();
-}
-function toggleAporteAuto() {
-  const tipo = document.getElementById('aa-tipo').value;
-  document.getElementById('aa-valor-div').classList.toggle('d-none', tipo !== 'fixo');
-  document.getElementById('aa-pct-div').classList.toggle('d-none', tipo !== 'percentual');
-}
-document.getElementById('form-aporte-auto')?.addEventListener('submit', async function(e) {
-  e.preventDefault();
-  const fd = new FormData(this);
-  const r = await fetch('/api/metas/aporte-auto', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('meta[name="csrf-token"]')?.content || ''},
-    body: JSON.stringify(Object.fromEntries(fd))
-  });
-  const d = await r.json();
-  if (d.ok) { bootstrap.Modal.getInstance(document.getElementById('modalAporteAuto')).hide(); alert('✅ Aporte automático configurado!'); }
-  else alert(d.erro || 'Erro ao salvar.');
-});
-</script>
+
 {% block content %}
 <div class="py-3 py-lg-4">
 
   <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
     <div>
-      <h4 class="fw-bold mb-0"><i class="bi bi-bullseye me-1 text-success"></i>Metas Financeiras</h4>
-      <small class="text-muted">Defina objetivos e acompanhe seu progresso</small>
+      <h1 class="section-title mb-1"><i class="bi bi-star-fill me-2" style="color:var(--pendente);"></i>Metas Financeiras</h1>
+      <p class="section-subtitle mb-0">Defina objetivos e acompanhe o seu progresso de forma inteligente.</p>
     </div>
-    <button class="btn btn-success btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#modalNovaMeta">
+    <button class="btn btn-brand btn-sm fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#modalNovaMeta">
       <i class="bi bi-plus-lg me-1"></i>Nova Meta
     </button>
   </div>
 
-  <!-- KPIs resumo -->
   <div class="row g-3 mb-4">
     <div class="col-6 col-md-3">
-      <div class="kpi-card text-center">
+      <div class="kpi-card text-center h-100" style="border-top:3px solid var(--text-2);">
         <div class="kpi-label">Metas Ativas</div>
         <div class="kpi-value valor-neutro">{{ metas | selectattr('ativa','equalto',1) | list | length }}</div>
       </div>
     </div>
     <div class="col-6 col-md-3">
-      <div class="kpi-card text-center">
+      <div class="kpi-card text-center h-100" style="border-top:3px solid var(--purple);">
         <div class="kpi-label">Total Alvo</div>
-        <div class="kpi-value">{{ total_alvo|brl }}</div>
+        <div class="kpi-value" style="color:var(--purple);">{{ total_alvo|brl }}</div>
       </div>
     </div>
     <div class="col-6 col-md-3">
-      <div class="kpi-card text-center">
+      <div class="kpi-card text-center h-100" style="border-top:3px solid var(--receita);">
         <div class="kpi-label">Já Acumulado</div>
         <div class="kpi-value valor-positivo">{{ total_atual|brl }}</div>
       </div>
     </div>
     <div class="col-6 col-md-3">
-      <div class="kpi-card text-center">
+      <div class="kpi-card text-center h-100" style="border-top:3px solid var(--brand);">
         <div class="kpi-label">Concluídas</div>
-        <div class="kpi-value valor-positivo">{{ metas_concluidas }}</div>
+        <div class="kpi-value" style="color:var(--brand);">{{ metas_concluidas }}</div>
       </div>
     </div>
   </div>
 
-  <!-- Cards de metas -->
   {% if metas %}
-  <div class="row g-3">
+  <div class="row g-4">
     {% for m in metas %}
     <div class="col-12 col-md-6 col-lg-4">
-      <div class="card h-100 {% if not m.ativa %}opacity-50{% endif %}">
-        <div class="card-body">
-          <!-- Topo: ícone + nome + ações -->
-          <div class="d-flex align-items-start justify-content-between mb-2">
-            <div>
-              <span style="font-size:1.6rem;">{{ m.icone }}</span>
-              <span class="fw-bold ms-1">{{ m.nome }}</span>
-              {% if m.pct >= 100 %}
-              <span class="badge bg-success ms-1"><i class="bi bi-check-circle-fill text-success me-1"></i>Concluída</span>
-              {% elif not m.ativa %}
-              <span class="badge bg-secondary ms-1">Pausada</span>
-              {% endif %}
+      <div class="card h-100 shadow-sm border-0 {% if not m.ativa %}opacity-50{% endif %}" style="background:var(--surface); border-top: 4px solid var(--bs-{{ m.cor }})!important;">
+        <div class="card-body p-4">
+          <div class="d-flex align-items-start justify-content-between mb-3">
+            <div class="d-flex gap-2 align-items-center">
+              <div style="width:44px;height:44px;border-radius:12px;background:var(--surface-2);display:flex;align-items:center;justify-content:center;font-size:1.6rem;border:1px solid var(--border);">
+                  {{ m.icone }}
+              </div>
+              <div>
+                  <div class="fw-bold text-dark" style="font-size:1.05rem;line-height:1.2;">{{ m.nome }}</div>
+                  {% if m.pct >= 100 %}
+                  <span class="badge bg-success mt-1"><i class="bi bi-check-circle-fill text-white me-1"></i>Concluída</span>
+                  {% elif not m.ativa %}
+                  <span class="badge bg-secondary mt-1">Pausada</span>
+                  {% endif %}
+              </div>
             </div>
+            
             <div class="dropdown">
-              <button class="btn btn-sm btn-outline-secondary py-0 px-1 border-0" data-bs-toggle="dropdown"><i class="bi bi-three-dots"></i></button>
-              <ul class="dropdown-menu dropdown-menu-end shadow dropdown-menu">
+              <button class="btn btn-sm btn-outline-secondary border-0" data-bs-toggle="dropdown" style="background:transparent;"><i class="bi bi-three-dots-vertical"></i></button>
+              <ul class="dropdown-menu dropdown-menu-end shadow-sm">
                 <li>
-                  <form method="POST" action="{{ url_for('metas.toggle_meta', meta_id=m.id) }}" class="m-0">
+                  <button class="dropdown-item" type="button" onclick="abrirAporteAuto({{ m.id }})">
+                    <i class="bi bi-robot me-2 text-primary"></i>Aporte Automático
+                  </button>
+                </li>
+                <li><hr class="dropdown-divider"></li>
+                <li>
+                  <form method="POST" action="{{ url_for('metas.toggle_meta', meta_id=m.id) }}" class="m-0 form-loading">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <button class="dropdown-item text-body">
-                      {% if m.ativa %}<i class="bi bi-pause-fill me-1"></i>Pausar{% else %}<i class="bi bi-play-fill me-1"></i>Reativar{% endif %}
+                      {% if m.ativa %}<i class="bi bi-pause-circle-fill me-2 text-warning"></i>Pausar Meta{% else %}<i class="bi bi-play-circle-fill me-2 text-success"></i>Reativar Meta{% endif %}
                     </button>
                   </form>
                 </li>
                 <li>
-                  <form method="POST" action="{{ url_for('metas.deletar_meta', meta_id=m.id) }}"
-                        onsubmit="return confirm('Excluir esta meta permanentemente?');" class="m-0">
+                  <form method="POST" action="{{ url_for('metas.deletar_meta', meta_id=m.id) }}" onsubmit="return confirm('Excluir esta meta permanentemente? O dinheiro deve ser reatribuído no seu Património manualmente se necessário.');" class="m-0 form-loading">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                    <button class="dropdown-item text-danger"><i class="bi bi-trash3"></i> Excluir</button>
+                    <button class="dropdown-item text-danger"><i class="bi bi-trash3-fill me-2"></i>Excluir Meta</button>
                   </form>
                 </li>
               </ul>
@@ -142,88 +91,87 @@ document.getElementById('form-aporte-auto')?.addEventListener('submit', async fu
           </div>
 
           {% if m.descricao %}
-          <p class="text-muted small mb-2">{{ m.descricao }}</p>
+          <p class="text-muted small mb-3" style="line-height:1.4;">{{ m.descricao }}</p>
           {% endif %}
 
-          <!-- Barra de progresso -->
           <div class="mb-1 d-flex justify-content-between align-items-center">
-            <small class="text-muted">Progresso</small>
-            <small class="fw-bold {% if m.pct >= 100 %}valor-positivo{% elif m.pct >= 60 %}valor-neutro{% else %}valor-negativo{% endif %}">
+            <span class="text-uppercase fw-bold" style="font-size:0.65rem;letter-spacing:1px;color:var(--text-3);">PROGRESSO</span>
+            <span class="fw-bold {% if m.pct >= 100 %}valor-positivo{% elif m.pct >= 60 %}valor-neutro{% else %}valor-negativo{% endif %}">
               {{ "%.1f"|format(m.pct) }}%
-            </small>
+            </span>
           </div>
-          <div class="progress mb-2" style="height:10px; border-radius:6px;">
-            <div class="progress-bar
-              {% if m.pct >= 100 %}bg-success{% elif m.pct >= 60 %}bg-info{% elif m.pct >= 30 %}bg-warning{% else %}bg-danger{% endif %}"
-              style="width:{{ [m.pct, 100]|min }}%"></div>
+          <div class="progress mb-3 shadow-sm" style="height:12px; border-radius:99px;background:var(--surface-2);border:1px solid var(--border);">
+            <div class="progress-bar {% if m.pct >= 100 %}bg-success{% elif m.pct >= 60 %}bg-info{% elif m.pct >= 30 %}bg-warning{% else %}bg-danger{% endif %}"
+                 style="width:{{ [m.pct, 100]|min }}%;transition:width 1s ease;"></div>
           </div>
 
-          <!-- Valores -->
-          <div class="d-flex justify-content-between mb-2">
-            <div class="text-center">
-              <div class="kpi-label">Acumulado</div>
-              <div class="valor-positivo fw-bold">{{ m.valor_atual|brl }}</div>
+          <div class="d-flex justify-content-between mb-3 p-2 rounded-3" style="background:var(--surface-2);border:1px solid var(--border);">
+            <div class="text-center flex-fill border-end" style="border-color:var(--border)!important;">
+              <div class="kpi-label mb-0" style="font-size:0.6rem;">Acumulado</div>
+              <div class="valor-positivo fw-bold" style="font-size:0.9rem;">{{ m.valor_atual|brl }}</div>
             </div>
-            <div class="text-center">
-              <div class="kpi-label">Falta</div>
-              <div class="{% if m.falta <= 0 %}valor-positivo{% else %}valor-negativo{% endif %} fw-bold">
+            <div class="text-center flex-fill border-end" style="border-color:var(--border)!important;">
+              <div class="kpi-label mb-0" style="font-size:0.6rem;">Falta</div>
+              <div class="{% if m.falta <= 0 %}valor-positivo{% else %}valor-negativo{% endif %} fw-bold" style="font-size:0.9rem;">
                 {{ m.falta|brl }}
               </div>
             </div>
-            <div class="text-center">
-              <div class="kpi-label">Meta</div>
-              <div class="fw-bold">{{ m.valor_alvo|brl }}</div>
+            <div class="text-center flex-fill">
+              <div class="kpi-label mb-0" style="font-size:0.6rem;">Alvo</div>
+              <div class="fw-bold text-dark" style="font-size:0.9rem;">{{ m.valor_alvo|brl }}</div>
             </div>
           </div>
 
-          <!-- Prazo -->
           {% if m.data_prazo %}
-          <div class="mb-2">
-            <small class="text-muted"><i class="bi bi-calendar3 me-1"></i>Prazo: <strong>{{ m.data_prazo }}</strong>
+          <div class="mb-3 d-flex align-items-center gap-2" style="font-size:0.8rem;">
+            <i class="bi bi-calendar-event text-muted"></i>
+            <span class="text-muted">Prazo:</span>
+            <strong class="text-dark">{{ m.data_prazo }}</strong>
             {% if m.dias_restantes is not none %}
               {% if m.dias_restantes < 0 %}
-                <span class="badge bg-danger ms-1">Vencida ({{ m.dias_restantes|abs }}d atrás)</span>
+                <span class="badge bg-danger rounded-pill shadow-sm">Vencida ({{ m.dias_restantes|abs }}d)</span>
               {% elif m.dias_restantes == 0 %}
-                <span class="badge bg-warning text-dark ms-1">Hoje!</span>
+                <span class="badge bg-warning text-dark rounded-pill shadow-sm">Termina Hoje!</span>
               {% elif m.dias_restantes <= 30 %}
-                <span class="badge bg-warning text-dark ms-1">{{ m.dias_restantes }}d restantes</span>
+                <span class="badge bg-warning text-dark rounded-pill shadow-sm">{{ m.dias_restantes }}d restantes</span>
               {% else %}
-                <span class="text-muted ms-1">({{ m.dias_restantes }}d)</span>
+                <span class="badge bg-light text-dark border rounded-pill">{{ m.dias_restantes }}d restantes</span>
               {% endif %}
             {% endif %}
-            </small>
           </div>
           {% endif %}
 
-          <!-- Botão de aporte -->
           {% if m.ativa and m.pct < 100 %}
-          <button class="btn btn-outline-success btn-sm w-100 mt-1"
-                  data-bs-toggle="collapse" data-bs-target="#aporte{{ m.id }}">
-            <i class="bi bi-cash me-1 text-success"></i>Registrar Aporte
+          <button class="btn btn-outline-success btn-sm w-100 fw-bold rounded-pill" data-bs-toggle="collapse" data-bs-target="#aporte{{ m.id }}">
+            <i class="bi bi-piggy-bank-fill me-1"></i>Registrar Aporte
           </button>
-          <div class="collapse mt-2" id="aporte{{ m.id }}">
-            <form method="POST" action="{{ url_for('metas.aporte_meta', meta_id=m.id) }}">
+          <div class="collapse mt-3" id="aporte{{ m.id }}">
+            <form method="POST" action="{{ url_for('metas.aporte_meta', meta_id=m.id) }}" class="p-3 rounded-3 shadow-sm form-loading" style="background:var(--surface-2);border:1px solid var(--receita-b);">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-              <div class="input-group input-group-sm mb-1">
-                <span class="input-group-text  border-theme text-muted">R$</span>
-                <input type="text" inputmode="numeric" name="valor" class="form-control money-input" placeholder="0,00" required>
-                <input type="date" name="data" class="form-control"
-                       value="{{ '' }}" style="max-width:140px;">
+              <div class="fw-bold small text-success mb-2"><i class="bi bi-arrow-down-right-circle me-1"></i>Novo Aporte</div>
+              <div class="input-group input-group-sm mb-2">
+                <span class="input-group-text bg-white border-end-0 text-muted fw-bold">R$</span>
+                <input type="text" inputmode="numeric" name="valor" class="form-control money-input border-start-0 fw-bold" placeholder="0,00" required>
               </div>
-              <input type="text" name="nota" class="form-control form-control-sm mb-1" placeholder="Observação (opcional)">
-              <button type="submit" class="btn btn-success btn-sm w-100"><i class="bi bi-check-lg me-1"></i> Confirmar Aporte</button>
+              <div class="d-flex gap-2 mb-2">
+                  <input type="date" name="data" class="form-control form-control-sm text-muted">
+                  <input type="text" name="nota" class="form-control form-control-sm" placeholder="Observação (opcional)">
+              </div>
+              <button type="submit" class="btn btn-success btn-sm w-100 fw-bold"><i class="bi bi-check-lg me-1"></i> Confirmar Depósito</button>
             </form>
           </div>
           {% endif %}
 
-          <!-- Últimos aportes -->
           {% if m.aportes %}
-          <div class="mt-2">
-            <small class="text-muted fw-semibold">Últimos aportes:</small>
+          <div class="mt-3 pt-2 border-top">
+            <div class="text-uppercase text-muted fw-bold mb-2" style="font-size:0.65rem;letter-spacing:1px;">Histórico Recente</div>
             {% for a in m.aportes %}
-            <div class="d-flex justify-content-between">
-              <small class="text-muted">{{ a.data }}{% if a.nota %} — {{ a.nota }}{% endif %}</small>
-              <small class="valor-positivo">+{{ a.valor|brl }}</small>
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <div class="text-truncate pe-2" style="font-size:0.75rem;color:var(--text-2);">
+                  <i class="bi bi-check-circle-fill text-success me-1" style="font-size:0.6rem;"></i>
+                  {{ a.data }}{% if a.nota %} &mdash; <span class="fst-italic">{{ a.nota }}</span>{% endif %}
+              </div>
+              <div class="valor-positivo fw-bold" style="font-size:0.8rem;">+{{ a.valor|brl }}</div>
             </div>
             {% endfor %}
           </div>
@@ -235,95 +183,175 @@ document.getElementById('form-aporte-auto')?.addEventListener('submit', async fu
     {% endfor %}
   </div>
   {% else %}
-  <div class="text-center py-5 text-muted">
-    <div style="font-size:3rem;"><i class="bi bi-bullseye me-1"></i></div>
-    <h5>Nenhuma meta cadastrada</h5>
-    <p>Crie metas para acompanhar seus objetivos financeiros!</p>
-    <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#modalNovaMeta"><i class="bi bi-plus-lg me-1"></i>Criar primeira meta</button>
+  <div class="text-center py-5">
+    <div style="width:80px;height:80px;background:var(--surface-2);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 15px;">
+        <i class="bi bi-bullseye text-muted fs-1"></i>
+    </div>
+    <h5 class="fw-bold text-dark">Nenhuma meta em vista</h5>
+    <p class="text-muted small mb-4">Transforme os seus sonhos em objetivos matemáticos alcançáveis.</p>
+    <button class="btn btn-brand fw-bold px-4 rounded-pill shadow-sm" data-bs-toggle="modal" data-bs-target="#modalNovaMeta"><i class="bi bi-plus-lg me-2"></i>Criar a minha primeira meta</button>
   </div>
   {% endif %}
 
 </div>
 
-<!-- Modal: Nova Meta -->
 <div class="modal fade" id="modalNovaMeta" tabindex="-1">
-  <div class="modal-dialog">
-    <div class="modal-content" style="background:var(--surface); border-color:var(--border-color);">
-      <div class="modal-header border-theme">
-        <h5 class="modal-title fw-bold"><i class="bi bi-bullseye me-1"></i> Nova Meta Financeira</h5>
-        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content shadow-lg" style="border-radius:var(--r-xl);border:none;">
+      <div class="modal-header border-bottom">
+        <h5 class="modal-title fw-bold fs-5"><i class="bi bi-bullseye me-2 text-brand"></i>Nova Meta Financeira</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
-      <form method="POST" action="{{ url_for('metas.nova_meta') }}">
+      <form method="POST" action="{{ url_for('metas.nova_meta') }}" class="form-loading">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <div class="modal-body">
+        <div class="modal-body p-4">
+          
           <div class="mb-3">
-            <label class="form-label text-muted small fw-semibold">NOME DA META *</label>
-            <input type="text" name="nome" class="form-control" placeholder="Ex.: Reserva de Emergência" required maxlength="100">
+            <label class="form-label text-muted small fw-bold">O que quer alcançar? *</label>
+            <input type="text" name="nome" class="form-control form-control-lg" placeholder="Ex.: Fundo de Emergência, Carro..." required maxlength="100">
           </div>
-          <div class="row g-2 mb-3">
+          
+          <div class="row g-3 mb-3">
             <div class="col-6">
-              <label class="form-label text-muted small fw-semibold">ÍCONE</label>
-              <!-- FIX: valores com tags HTML quebravam o atributo value (aspas aninhadas).
-                   Substituido por emojis que sao armazenados e exibidos diretamente. -->
-              <select name="icone" class="form-select">
-                <option value="🎯">🎯 Meta</option>
-                <option value="🏠">🏠 Casa</option>
-                <option value="🚗">🚗 Carro</option>
-                <option value="✈️">✈️ Viagem</option>
+              <label class="form-label text-muted small fw-bold">Ícone Representativo</label>
+              <select name="icone" class="form-select fw-bold" style="font-size:1.1rem;">
+                <option value="🎯">🎯 Meta Padrão</option>
+                <option value="🏠">🏠 Casa / Imóvel</option>
+                <option value="🚗">🚗 Veículo</option>
+                <option value="✈️">✈️ Viagens</option>
                 <option value="📚">📚 Educação</option>
-                <option value="🏖️">🏖️ Férias</option>
+                <option value="🏖️">🏖️ Lazer / Férias</option>
                 <option value="💍">💍 Casamento</option>
-                <option value="👶">👶 Filho(a)</option>
+                <option value="👶">👶 Família / Bebé</option>
                 <option value="💰">💰 Investimento</option>
-                <option value="🛡️">🛡️ Reserva</option>
-                <option value="💻">💻 Tecnologia</option>
-                <option value="🏋️">🏋️ Saúde</option>
-                <option value="🎓">🎓 Formação</option>
-                <option value="🏗️">🏗️ Construção/Reforma</option>
+                <option value="🛡️">🛡️ Reserva Segura</option>
+                <option value="💻">💻 Equipamentos</option>
+                <option value="🏋️">🏋️ Saúde / Ginásio</option>
+                <option value="🏗️">🏗️ Obras / Reforma</option>
               </select>
             </div>
             <div class="col-6">
-              <label class="form-label text-muted small fw-semibold">COR</label>
+              <label class="form-label text-muted small fw-bold">Cor de Destaque</label>
               <select name="cor" class="form-select">
-                <option value="info"><i class="bi bi-circle-fill text-info me-1"></i>Azul</option>
-                <option value="success"><i class="bi bi-circle-fill text-success" style="font-size:.6rem;"></i> Verde</option>
-                <option value="warning"><i class="bi bi-circle-fill text-warning" style="font-size:.6rem;"></i> Amarelo</option>
-                <option value="danger"><i class="bi bi-circle-fill text-danger"  style="font-size:.6rem;"></i> Vermelho</option>
-                <option value="primary"><i class="bi bi-circle-fill text-purple me-1"></i>Roxo</option>
+                <option value="info">🔵 Azul Sereno</option>
+                <option value="success">🟢 Verde Crescimento</option>
+                <option value="warning">🟡 Amarelo Alerta</option>
+                <option value="danger">🔴 Vermelho Urgente</option>
+                <option value="primary">🟣 Roxo Premium</option>
               </select>
             </div>
           </div>
+          
           <div class="mb-3">
-            <label class="form-label text-muted small fw-semibold">VALOR ALVO (R$) *</label>
-            <input type="text" inputmode="numeric" name="valor_alvo" class="form-control money-input" placeholder="0,00" required>
+            <label class="form-label text-muted small fw-bold">Qual é o Valor Alvo? (R$) *</label>
+            <input type="text" inputmode="numeric" name="valor_alvo" class="form-control form-control-lg fw-bold money-input" placeholder="0,00" required>
           </div>
+          
           <div class="mb-3">
-            <label class="form-label text-muted small fw-semibold">PRAZO (OPCIONAL)</label>
-            <input type="date" name="data_prazo" class="form-control">
+            <label class="form-label text-muted small fw-bold">Tem Prazo Definido? (Opcional)</label>
+            <input type="date" name="data_prazo" class="form-control text-muted">
           </div>
-          <div class="mb-3">
-            <label class="form-label text-muted small fw-semibold">DESCRIÇÃO</label>
-            <textarea name="descricao" class="form-control" rows="2" placeholder="Detalhes da sua meta..."></textarea>
+          
+          <div class="mb-2">
+            <label class="form-label text-muted small fw-bold">Notas Adicionais</label>
+            <textarea name="descricao" class="form-control" rows="2" placeholder="Descreva os motivos ou regras desta meta..."></textarea>
           </div>
+          
         </div>
-        <div class="modal-footer border-theme">
-          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
-          <button type="submit" class="btn btn-success fw-bold"><i class="bi bi-bullseye me-1"></i> Criar Meta</button>
+        <div class="modal-footer border-top bg-light" style="border-radius:0 0 var(--r-xl) var(--r-xl);">
+          <button type="button" class="btn btn-outline-secondary fw-bold rounded-pill px-4" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-brand fw-bold rounded-pill px-4 shadow-sm"><i class="bi bi-check2-circle me-2"></i>Gravar Meta</button>
         </div>
       </form>
     </div>
   </div>
 </div>
 
+<div class="modal fade" id="modalAporteAuto" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content shadow-lg" style="border-radius:var(--r-xl);border:none;">
+      <div class="modal-header border-bottom" style="background:var(--brand-lt);">
+        <h5 class="modal-title fw-bold fs-5 text-brand"><i class="bi bi-robot me-2"></i>Motor de Aporte Automático</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form id="form-aporte-auto" class="form-loading">
+        <div class="modal-body p-4">
+          <p class="text-muted small mb-4">O robô do FinançasPro executará este depósito automaticamente <strong>todos os dias 1 de cada mês</strong>.</p>
+          <input type="hidden" name="meta_id" id="aa-meta-id">
+          
+          <div class="mb-4">
+            <label class="form-label fw-bold text-dark">Estratégia de Aporte</label>
+            <select name="tipo" id="aa-tipo" class="form-select form-select-lg" onchange="toggleAporteAuto()">
+              <option value="fixo">Depósito Fixo Mensal</option>
+              <option value="percentual">Percentagem do Saldo Livre</option>
+            </select>
+          </div>
+          
+          <div class="mb-3 p-3 rounded-3" id="aa-valor-div" style="background:var(--surface-2);border:1px dashed var(--border);">
+            <label class="form-label fw-bold text-muted small"><i class="bi bi-cash-stack me-1"></i>Valor a debitar (R$)</label>
+            <input type="number" name="valor" class="form-control form-control-lg fw-bold" placeholder="Ex: 200.00" step="0.01" min="0">
+          </div>
+          
+          <div class="mb-3 p-3 rounded-3 d-none" id="aa-pct-div" style="background:var(--surface-2);border:1px dashed var(--border);">
+            <label class="form-label fw-bold text-muted small"><i class="bi bi-pie-chart-fill me-1"></i>Percentagem a retirar (%)</label>
+            <input type="number" name="percentual" class="form-control form-control-lg fw-bold text-info" placeholder="Ex: 10" step="0.1" min="0" max="100">
+            <div class="form-text small">Será calculado com base no total líquido de todas as contas ativas.</div>
+          </div>
+        </div>
+        <div class="modal-footer border-top">
+          <button type="button" class="btn btn-outline-secondary fw-bold rounded-pill" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-brand fw-bold rounded-pill shadow-sm"><i class="bi bi-cpu-fill me-2"></i>Ativar Automação</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-// Preenche data padrão nos campos de aporte
+// FIX BUG-SCRIPT-CORTADO: Preenche data padrão nos campos de aporte que estavam a falhar
 document.addEventListener('DOMContentLoaded', () => {
-  document.querySelectorAll('input[name="data"]').forEach(inp => {
-    if (!inp.value) inp.value = localDateStr();
+  document.querySelectorAll('input[type="date"]').forEach(inp => {
+    if (!inp.value && !inp.classList.contains('no-auto-date')) {
+        inp.value = localDateStr();
+    }
   });
 });
+
+function abrirAporteAuto(metaId) {
+  document.getElementById('aa-meta-id').value = metaId;
+  new bootstrap.Modal(document.getElementById('modalAporteAuto')).show();
+}
+
+function toggleAporteAuto() {
+  const tipo = document.getElementById('aa-tipo').value;
+  document.getElementById('aa-valor-div').classList.toggle('d-none', tipo !== 'fixo');
+  document.getElementById('aa-pct-div').classList.toggle('d-none', tipo !== 'percentual');
+}
+
+const formAuto = document.getElementById('form-aporte-auto');
+if(formAuto) {
+    formAuto.addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const fd = new FormData(this);
+      try {
+          const r = await fetch('/api/metas/aporte-auto', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('meta[name="csrf-token"]')?.content || ''},
+            body: JSON.stringify(Object.fromEntries(fd))
+          });
+          const d = await r.json();
+          if (d.ok) { 
+              bootstrap.Modal.getInstance(document.getElementById('modalAporteAuto')).hide(); 
+              showToast('Automação ativada com sucesso!', 'success');
+          } else {
+              showToast(d.erro || 'Falha ao salvar configuração.', 'danger');
+          }
+      } catch(err) {
+          showToast('Erro de comunicação com o servidor.', 'danger');
+      }
+    });
+}
 </script>
 {% endblock %}

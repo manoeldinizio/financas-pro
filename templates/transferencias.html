@@ -1,142 +1,143 @@
 {% extends "base.html" %}
-{% block title %}Transferências — FinançasPro {% endblock %}
+{% block title %}Movimentação de Fundos — FinançasPro {% endblock %}
 {% block page_key %}transferencias{% endblock %}
 
 {% block content %}
-<div class="py-3 py-lg-4" style="max-width:720px;margin:0 auto;">
+<div class="py-3 py-lg-4" style="max-width:960px;margin:0 auto;">
 
   <div class="d-flex align-items-center justify-content-between mb-4">
     <div>
-      <h4 class="fw-bold mb-0"><i class="bi bi-arrow-left-right me-1 text-info"></i>Transferências entre Contas</h4>
-      <small class="text-muted">Movimentações internas entre suas contas</small>
+      <h1 class="section-title mb-1"><i class="bi bi-arrow-left-right text-info me-2"></i>Transferências Internas</h1>
+      <p class="section-subtitle mb-0">Mova dinheiro entre as suas próprias contas registadas.</p>
     </div>
   </div>
 
   <div class="row g-4">
-    <!-- Formulário nova transferência -->
-    <div class="col-lg-5">
-      <div class="card">
-        <div class="card-header fw-semibold"><i class="bi bi-plus-lg me-1"></i>Nova Transferência</div>
-        <div class="card-body">
-          <form method="POST" action="{{ url_for('contas.transferencias') }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-
-            <div class="mb-3">
-              <label class="form-label text-muted small fw-semibold">DATA</label>
-              <input type="date" name="data" class="form-control"
-                     value="{{ today }}" required>
+    <div class="col-12 col-lg-5">
+      <div class="card p-4 shadow-lg border-0 h-100" style="border-radius:var(--r-xl); background:linear-gradient(180deg, var(--surface) 0%, var(--surface-2) 100%);">
+        
+        <div class="text-center mb-4">
+            <div style="width:64px;height:64px;border-radius:50%;background:rgba(13,202,240,0.15);color:var(--info);display:flex;align-items:center;justify-content:center;font-size:2rem;margin:0 auto 15px;">
+                <i class="bi bi-send-check-fill"></i>
             </div>
-
-            <div class="mb-3">
-              <label class="form-label text-muted small fw-semibold">CONTA DE ORIGEM</label>
-              <select name="conta_origem" class="form-select" required id="selOrigem">
-                <option value="">— Selecione —</option>
-                {% for c in contas %}
-                <option value="{{ c.id }}">{{ c.nome }} (R$ {{ "%.2f"|format(c.saldo_atual) }})</option>
-                {% endfor %}
-              </select>
-            </div>
-
-            <div class="mb-3">
-              <label class="form-label text-muted small fw-semibold">CONTA DE DESTINO</label>
-              <select name="conta_destino" class="form-select" required id="selDestino">
-                <option value="">— Selecione —</option>
-                {% for c in contas %}
-                <option value="{{ c.id }}">{{ c.nome }} (R$ {{ "%.2f"|format(c.saldo_atual) }})</option>
-                {% endfor %}
-              </select>
-            </div>
-
-            <div class="mb-3">
-              <label class="form-label text-muted small fw-semibold">VALOR (R$)</label>
-              <input type="text" name="valor" class="form-control" placeholder="0,00"
-                     pattern="[\d.,]+" required inputmode="decimal">
-            </div>
-
-            <div class="mb-3">
-              <label class="form-label text-muted small fw-semibold">DESCRIÇÃO</label>
-              <input type="text" name="descricao" class="form-control"
-                     placeholder="Ex.: Reserva de emergência" maxlength="200">
-            </div>
-
-            <button type="submit" class="btn btn-success w-100 fw-bold"
-                    onclick="return validarTransferencia()">
-              <i class="bi bi-arrow-clockwise me-1"></i> Transferir
-            </button>
-          </form>
+            <h5 class="fw-bold text-dark">Ordem de Transferência</h5>
         </div>
+
+        <form method="POST" action="{{ url_for('contas.transferencias') }}" class="form-loading" id="formTransfer">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+          <div class="p-3 mb-4 bg-white rounded-4 border shadow-sm position-relative">
+              <label class="form-label text-muted small fw-bold mb-1"><i class="bi bi-box-arrow-up text-danger me-1"></i>SAI DA CONTA (ORIGEM)</label>
+              <select name="conta_origem" class="form-select form-select-lg border-0 bg-transparent fw-bold text-dark px-0" style="box-shadow:none;cursor:pointer;" required id="selOrigem">
+                <option value="">Tocar para Escolher Banco...</option>
+                {% for c in contas %}
+                <option value="{{ c.id }}">{{ c.nome }} (Livre: {{ c.saldo_atual|brl }})</option>
+                {% endfor %}
+              </select>
+              
+              <div style="position:absolute;bottom:-16px;left:50%;transform:translateX(-50%);width:32px;height:32px;background:var(--info);border-radius:50%;color:white;display:flex;align-items:center;justify-content:center;z-index:2;border:3px solid var(--surface);box-shadow:var(--shadow-sm);">
+                  <i class="bi bi-arrow-down"></i>
+              </div>
+          </div>
+
+          <div class="p-3 mb-4 bg-white rounded-4 border shadow-sm">
+              <label class="form-label text-muted small fw-bold mb-1"><i class="bi bi-box-arrow-in-down text-success me-1"></i>ENTRA NA CONTA (DESTINO)</label>
+              <select name="conta_destino" class="form-select form-select-lg border-0 bg-transparent fw-bold text-dark px-0" style="box-shadow:none;cursor:pointer;" required id="selDestino">
+                <option value="">Tocar para Escolher Banco...</option>
+                {% for c in contas %}
+                <option value="{{ c.id }}">{{ c.nome }}</option>
+                {% endfor %}
+              </select>
+          </div>
+
+          <div class="mb-4 text-center">
+            <label class="form-label text-muted small fw-bold">VALOR DA TRANSFERÊNCIA (R$)</label>
+            <input type="text" name="valor" class="form-control form-control-lg text-center text-info fw-black money-input border-info border-2" placeholder="0,00" style="font-size:2rem;height:70px;background:transparent;" required>
+          </div>
+
+          <div class="row g-2 mb-4">
+              <div class="col-6">
+                  <label class="form-label text-muted small fw-bold">Data Efetiva</label>
+                  <input type="date" name="data" class="form-control text-muted fw-bold" id="data_transf" required>
+              </div>
+              <div class="col-6">
+                  <label class="form-label text-muted small fw-bold">Motivo (Opcional)</label>
+                  <input type="text" name="descricao" class="form-control" placeholder="Anotação curta..." maxlength="100">
+              </div>
+          </div>
+
+          <button type="submit" class="btn btn-info btn-lg text-white w-100 fw-bold shadow rounded-pill" onclick="return validarTransferencia()">
+            <i class="bi bi-check2-circle me-2"></i>Confirmar Envio
+          </button>
+        </form>
       </div>
     </div>
 
-    <!-- Saldos rápidos + histórico -->
-    <div class="col-lg-7">
-      <!-- Saldos das contas -->
+    <div class="col-12 col-lg-7">
+        
       {% if contas %}
-      <div class="card mb-3">
-        <div class="card-header fw-semibold"><i class="bi bi-bank me-1 text-primary"></i>Saldo Atual das Contas</div>
-        <div class="card-body py-2">
-          <div class="row g-2">
-            {% for c in contas %}
-            <div class="col-6 col-md-4">
-              <div class="kpi-card text-center">
-                <div class="kpi-label">{{ c.nome }}</div>
-                <div class="kpi-value {% if c.saldo_atual >= 0 %}valor-positivo{% else %}valor-negativo{% endif %} fs-5">
-                  R$ {{ "%.2f"|format(c.saldo_atual) }}
-                </div>
+      <div class="card p-4 shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);">
+        <h6 class="fw-bold mb-3 text-dark"><i class="bi bi-bank2 me-2 text-primary"></i>Saldo Vivo Pós-Transferências</h6>
+        <div class="row g-2">
+          {% for c in contas %}
+          <div class="col-6 col-md-4">
+            <div class="kpi-card text-center p-3" style="border-radius:12px;border-top-width:2px;border-top-color:{% if c.saldo_atual >= 0 %}var(--receita){% else %}var(--despesa){% endif %};">
+              <div class="fw-bold text-dark mb-1" style="font-size:0.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ c.nome }}</div>
+              <div class="fw-black {% if c.saldo_atual >= 0 %}text-success{% else %}text-danger{% endif %}" style="font-size:0.95rem;">
+                {{ c.saldo_atual|brl }}
               </div>
             </div>
-            {% endfor %}
           </div>
+          {% endfor %}
         </div>
       </div>
       {% endif %}
 
-      <!-- Histórico de transferências -->
-      <div class="card">
-        <div class="card-header fw-semibold"><i class="bi bi-clock-history me-1"></i>Últimas Transferências</div>
+      <div class="card p-0 shadow-sm border-0" style="border-radius:var(--r-xl);overflow:hidden;">
+        <div class="card-header bg-white p-4 border-bottom">
+            <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-clock-history me-2 text-muted"></i>Movimentos Internos Antigos</h6>
+        </div>
+        
         {% if historico %}
-        <div class="card-body p-0">
-          <div class="table-scroll">
-            <table class="table table-hover table-sm mb-0">
-              <thead>
-                <tr>
-                  <th>Data</th>
-                  <th>Descrição</th>
-                  <th>Origem → Destino</th>
-                  <th class="text-end">Valor</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {% for h in historico %}
-                <tr>
-                  <td class="text-muted small">{{ h.data_competencia }}</td>
-                  <td>{{ h.descricao or '–' }}</td>
-                  <td>
-                    <small class="text-muted">
-                      {{ h.conta_origem_nome or ('Conta #' ~ h.conta_origem) }}
-                      → {{ h.conta_destino_nome or ('Conta #' ~ h.conta_destino) }}
-                    </small>
-                  </td>
-                  <td class="text-end valor-neutro fw-bold">R$ {{ "%.2f"|format(h.valor) }}</td>
-                  <td class="text-end">
-                    <form method="POST" action="{{ url_for('contas.desfazer_transferencia') }}"
-                          onsubmit="return confirm('Desfazer esta transferência? Os saldos serão revertidos.');">
-                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                      <input type="hidden" name="transferencia_id" value="{{ h.id }}">
-                      <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-1"
-                              title="Desfazer transferência">↩</button>
-                    </form>
-                  </td>
-                </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
+        <div class="table-responsive bg-light" style="max-height:400px;overflow-y:auto;">
+          <table class="table table-hover align-middle mb-0 bg-white" style="min-width:600px;">
+            <thead style="background:var(--surface-2);position:sticky;top:0;">
+              <tr>
+                <th class="ps-4 py-3 text-muted small fw-bold">DATA</th>
+                <th class="py-3 text-muted small fw-bold">ROTA E MOTIVO</th>
+                <th class="text-end py-3 text-muted small fw-bold">MONTANTE</th>
+                <th class="pe-4 py-3 text-muted small fw-bold text-end">REVERTER</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for h in historico %}
+              <tr style="border-left:3px solid var(--info);">
+                <td class="ps-4 text-muted small fw-bold">{{ h.data_competencia }}</td>
+                <td>
+                  <div class="fw-bold text-dark" style="font-size:0.85rem;">
+                    <i class="bi bi-box-arrow-up text-danger me-1"></i>{{ h.conta_origem_nome or ('Conta #' ~ h.conta_origem) }}
+                    <br>
+                    <i class="bi bi-box-arrow-in-down text-success me-1"></i>{{ h.conta_destino_nome or ('Conta #' ~ h.conta_destino) }}
+                  </div>
+                  {% if h.descricao %}<div class="text-muted mt-1 fst-italic" style="font-size:0.75rem;">{{ h.descricao }}</div>{% endif %}
+                </td>
+                <td class="text-end fw-black text-info fs-6">{{ h.valor|brl }}</td>
+                <td class="pe-4 text-end">
+                  <form method="POST" action="{{ url_for('contas.desfazer_transferencia') }}" class="m-0 form-loading" onsubmit="return confirm('ATENÇÃO: Reverter esta transferência vai retirar o dinheiro do destino e devolvê-lo à origem imediatamente. Confirmar Estorno?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="transferencia_id" value="{{ h.id }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill shadow-sm" title="Anular e Devolver"><i class="bi bi-arrow-counterclockwise me-1"></i>Estornar</button>
+                  </form>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
         </div>
         {% else %}
-        <div class="card-body text-muted text-center py-4">
-          Nenhuma transferência registrada ainda.
+        <div class="card-body text-muted text-center py-5 bg-light">
+          <i class="bi bi-arrow-left-right fs-1 d-block mb-3 opacity-25"></i>
+          Ainda não efetuou nenhuma transferência entre os seus bancos.
         </div>
         {% endif %}
       </div>
@@ -148,19 +149,16 @@
 
 {% block scripts %}
 <script>
-// Preenche data padrão = hoje
 document.addEventListener('DOMContentLoaded', () => {
-  const inp = document.querySelector('input[name="data"]');
-  if (inp && !inp.value) {
-    inp.value = localDateStr();
-  }
+  const inp = document.getElementById('data_transf');
+  if (inp && !inp.value) { inp.value = localDateStr(); }
 });
 
 function validarTransferencia() {
   const orig = document.getElementById('selOrigem').value;
   const dest = document.getElementById('selDestino').value;
-  if (!orig || !dest) { alert('Selecione origem e destino.'); return false; }
-  if (orig === dest)  { alert('Origem e destino não podem ser a mesma conta.'); return false; }
+  if (!orig || !dest) { showToast('Selecione os dois bancos (Origem e Destino).', 'warning'); return false; }
+  if (orig === dest)  { showToast('Aviso: Está a tentar transferir dinheiro para a mesma conta.', 'danger'); return false; }
   return true;
 }
 </script>

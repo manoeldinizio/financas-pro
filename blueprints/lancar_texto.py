@@ -1,7 +1,7 @@
 """
-blueprints/lancar_texto.py — Lançamento por Linguagem Natural (v25)
+blueprints/lancar_texto.py — Lançamento por Linguagem Natural (v26)
 Inspirado no GranAI: "Comprei 40 reais de pão e leite no débito hoje"
-→ extrai valor, categoria, meio de pagamento, data e salva automaticamente.
+→ extrai valor, categoria, meio de pagamento, data, PARCELAS e salva automaticamente.
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from flask import Blueprint, flash, jsonify, redirect, render_template, request,
 from flask_login import current_user, login_required
 
 from database import get_db_connection
-from services import _centavos_to_reais, _safe_ymd
+from services import _centavos_to_reais, _safe_ymd, _parse_centavos, _normalizar_valor_por_categoria, _add_months
 from common import _inserir_lancamento, _validar_categoria_subcategoria
 from settings import APP_VERSION
 
@@ -22,7 +22,7 @@ bp = Blueprint("lancar_texto", __name__)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Mapa de palavras-chave para categorias (português BR)
+# Mapa de palavras-chave para categorias (português BR/PT)
 # ─────────────────────────────────────────────────────────────────────────────
 CATEGORIA_PALAVRAS: Dict[str, list] = {
     "Alimentação": [
@@ -31,17 +31,17 @@ CATEGORIA_PALAVRAS: Dict[str, list] = {
         "rappi", "comida", "alimento", "café", "churrasco", "marmita",
         "hortifruti", "verdura", "fruta", "carne", "frango", "peixe",
         "sorvete", "doce", "salgado", "bebida", "refrigerante", "suco",
-        "jantar", "almoço", "café da manhã",
+        "jantar", "almoço", "café da manhã", "pequeno almoço"
     ],
     "Transporte": [
-        "uber", "99", "táxi", "gasolina", "combustível", "posto",
-        "ônibus", "metro", "trem", "passagem", "bilhete", "estacionamento",
-        "pedágio", "multa", "ipva", "seguro auto", "revisão carro",
+        "uber", "99", "táxi", "taxi", "gasolina", "combustível", "posto",
+        "ônibus", "metro", "trem", "comboio", "passagem", "bilhete", "estacionamento",
+        "pedágio", "portagem", "multa", "ipva", "seguro auto", "revisão carro",
         "oficina", "mecânico", "pneu", "óleo",
     ],
     "Saúde": [
         "farmácia", "remédio", "medicamento", "médico", "consulta", "dentista",
-        "exame", "hospital", "plano de saúde", "academia", "gym", "fisio",
+        "exame", "hospital", "plano de saúde", "academia", "gym", "ginásio", "fisio",
         "psicólogo", "psicóloga", "terapia", "óculos", "ótica",
     ],
     "Educação": [
@@ -50,23 +50,23 @@ CATEGORIA_PALAVRAS: Dict[str, list] = {
         "aula", "professor", "tutoria", "inglês", "idioma",
     ],
     "Casa": [
-        "aluguel", "condomínio", "iptu", "água", "luz", "energia",
+        "aluguel", "renda", "condomínio", "iptu", "água", "luz", "energia",
         "gás", "internet", "tv a cabo", "streaming", "reforma",
         "material de construção", "faxina", "faxineira", "diarista",
         "mobília", "móvel", "eletrodoméstico",
     ],
     "Lazer": [
-        "cinema", "teatro", "show", "ingresso", "viagem", "hotel",
-        "pousada", "airbnb", "passeio", "parque", "clube", "game",
+        "cinema", "teatro", "show", "ingresso", "bilhete", "viagem", "hotel",
+        "pousada", "airbnb", "passeio", "parque", "clube", "game", "jogo",
         "playstation", "netflix", "spotify", "amazon prime", "disney",
         "hobby", "artesanato",
     ],
     "Vestuário": [
         "roupa", "calçado", "tênis", "camisa", "calça", "sapato",
-        "bolsa", "acessório", "moda", "loja", "shopping",
+        "bolsa", "acessório", "moda", "loja", "shopping", "centro comercial"
     ],
     "Receita": [
-        "salário", "pagamento", "freela", "freelance", "venda",
+        "salário", "ordenado", "pagamento", "freela", "freelance", "venda",
         "recebimento", "rendimento", "transferência recebida",
         "pix recebido", "depósito",
     ],
@@ -74,17 +74,10 @@ CATEGORIA_PALAVRAS: Dict[str, list] = {
 
 # Sinônimos de meios de pagamento
 MEIOS_SINONIMOS: Dict[str, list] = {
-    "debito": ["débito", "debito", "débito", "cartão de débito", "no débito"],
-    "credito": ["crédito", "credito", "cartão", "cartão de crédito", "no crédito", "parcel"],
-    "pix": ["pix", "transferência", "transferencia", "ted", "doc"],
-    "dinheiro": ["dinheiro", "espécie", "especie", "cash"],
-}
-
-# Padrões de data em linguagem natural
-DATA_PALAVRAS: Dict[str, str] = {
-    "hoje": "today",
-    "ontem": "yesterday",
-    "anteontem": "day_before_yesterday",
+    "debito": ["débito", "debito", "cartão de débito", "no débito"],
+    "credito": ["crédito", "credito", "cartão", "cartão de crédito", "no crédito"],
+    "pix": ["pix", "transferência", "transferencia", "ted", "doc", "mbway"],
+    "dinheiro": ["dinheiro", "espécie", "especie", "cash", "numerário"],
 }
 
 
@@ -93,51 +86,52 @@ DATA_PALAVRAS: Dict[str, str] = {
 # ─────────────────────────────────────────────────────────────────────────────
 
 def _extrair_valor(texto: str) -> Optional[int]:
-    """Extrai valor monetário do texto, retorna centavos."""
+    """Extrai valor monetário à prova de falhas (suporta milhares), retorna cêntimos."""
     padroes = [
-        r'r\$\s*(\d+(?:[.,]\d{1,2})?)',        # R$ 40,00
-        r'(\d+(?:[.,]\d{1,2})?)\s*reais?',      # 40 reais
-        r'(\d+(?:[.,]\d{1,2})?)\s*r\$',         # 40 R$
-        r'\b(\d+(?:[.,]\d{1,2})?)\b',            # apenas número (último recurso)
+        r'r\$\s*([\d.,]+)',          # R$ 1.200,00
+        r'€\s*([\d.,]+)',            # € 1.200,00
+        r'([\d.,]+)\s*reais?',       # 40,50 reais
+        r'([\d.,]+)\s*euros?',       # 40,50 euros
+        r'([\d.,]+)\s*r\$',          # 40 R$
+        r'\b(\d{1,3}(?:\.\d{3})*(?:,\d{2})?)\b'  # Número isolado (1.200,50)
     ]
     texto_lower = texto.lower()
     for padrao in padroes:
         m = re.search(padrao, texto_lower)
         if m:
-            s = m.group(1).replace(".", "").replace(",", ".")
-            try:
-                return int(round(float(s) * 100))
-            except ValueError:
-                continue
+            val = _parse_centavos(m.group(1))
+            if val and val > 0:
+                return val
     return None
 
 
+def _extrair_parcelas(texto: str) -> int:
+    """🚀 NOVIDADE: Deteção de parcelamento no texto natural."""
+    m = re.search(r'\b(?:em\s+)?(\d+)\s*[xX]\b', texto)
+    if m: 
+        return max(1, int(m.group(1)))
+    m = re.search(r'\b(\d+)\s*vezes\b', texto, re.IGNORECASE)
+    if m: 
+        return max(1, int(m.group(1)))
+    return 1
+
+
 def _extrair_data(texto: str) -> str:
-    """Extrai data do texto. Retorna formato YYYY-MM-DD."""
     hoje = date.today()
     texto_lower = texto.lower()
 
-    if "hoje" in texto_lower:
-        return hoje.isoformat()
-    if "ontem" in texto_lower:
-        return (hoje - timedelta(days=1)).isoformat()
-    if "anteontem" in texto_lower:
-        return (hoje - timedelta(days=2)).isoformat()
+    if "hoje" in texto_lower: return hoje.isoformat()
+    if "ontem" in texto_lower: return (hoje - timedelta(days=1)).isoformat()
+    if "anteontem" in texto_lower: return (hoje - timedelta(days=2)).isoformat()
 
-    # DD/MM ou DD/MM/AAAA
     m = re.search(r'\b(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?\b', texto)
     if m:
-        d = int(m.group(1))
-        mo = int(m.group(2))
+        d, mo = int(m.group(1)), int(m.group(2))
         y = int(m.group(3)) if m.group(3) else hoje.year
-        if y < 100:
-            y += 2000
-        try:
-            return date(y, mo, d).isoformat()
-        except ValueError:
-            pass
+        if y < 100: y += 2000
+        try: return date(y, mo, d).isoformat()
+        except ValueError: pass
 
-    # Nome do mês
     meses = {
         "janeiro": 1, "fevereiro": 2, "março": 3, "abril": 4,
         "maio": 5, "junho": 6, "julho": 7, "agosto": 8,
@@ -146,158 +140,108 @@ def _extrair_data(texto: str) -> str:
     for nome_mes, num_mes in meses.items():
         m = re.search(rf'\b(\d{{1,2}})\s+(?:de\s+)?{nome_mes}\b', texto_lower)
         if m:
-            d = int(m.group(1))
-            try:
-                return date(hoje.year, num_mes, d).isoformat()
-            except ValueError:
-                pass
+            try: return date(hoje.year, num_mes, int(m.group(1))).isoformat()
+            except ValueError: pass
 
     return hoje.isoformat()
 
 
 def _extrair_categoria_id(texto: str, conn, uid: int) -> Optional[int]:
-    """Tenta identificar a categoria pelo texto. Retorna o id ou None."""
     texto_lower = texto.lower()
 
-    # 1) Tenta via regras cadastradas pelo usuário
-    regras = conn.execute(
-        """SELECT padrao, operador, id_categoria, campo FROM regras_categorizacao
-           WHERE usuario_id=? AND ativo=1 ORDER BY prioridade""",
-        (uid,)
-    ).fetchall()
+    regras = conn.execute("SELECT padrao, operador, id_categoria FROM regras_categorizacao WHERE usuario_id=? AND ativo=1 ORDER BY prioridade", (uid,)).fetchall()
     for regra in regras:
         try:
-            padrao = str(regra["padrao"])
-            op = str(regra["operador"])
-            campo_valor = texto_lower
-            if op == "contains" and padrao.lower() in campo_valor:
-                return int(regra["id_categoria"]) if regra["id_categoria"] else None
-            elif op == "startswith" and campo_valor.startswith(padrao.lower()):
-                return int(regra["id_categoria"]) if regra["id_categoria"] else None
-            elif op == "regex" and re.search(padrao, campo_valor, re.IGNORECASE):
-                return int(regra["id_categoria"]) if regra["id_categoria"] else None
-        except Exception:
-            continue
+            padrao, op = str(regra["padrao"]), str(regra["operador"])
+            if op == "contains" and padrao.lower() in texto_lower: return int(regra["id_categoria"]) if regra["id_categoria"] else None
+            elif op == "startswith" and texto_lower.startswith(padrao.lower()): return int(regra["id_categoria"]) if regra["id_categoria"] else None
+            elif op == "regex" and re.search(padrao, texto_lower, re.IGNORECASE): return int(regra["id_categoria"]) if regra["id_categoria"] else None
+        except Exception: continue
 
-    # 2) Mapa interno de palavras-chave
     cat_scores: Dict[str, int] = {}
     for cat_nome, palavras in CATEGORIA_PALAVRAS.items():
         score = sum(1 for p in palavras if p.lower() in texto_lower)
-        if score > 0:
-            cat_scores[cat_nome] = score
+        if score > 0: cat_scores[cat_nome] = score
 
-    if not cat_scores:
-        return None
-
+    if not cat_scores: return None
     melhor_cat = max(cat_scores, key=lambda k: cat_scores[k])
 
-    # Busca id no banco
-    row = conn.execute(
-        "SELECT id FROM categorias WHERE LOWER(nome)=LOWER(?) AND (usuario_id=? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1 LIMIT 1",
-        (melhor_cat, uid)
-    ).fetchone()
-    if row:
-        return int(row["id"])
+    row = conn.execute("SELECT id FROM categorias WHERE LOWER(nome)=LOWER(?) AND (usuario_id=? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1 LIMIT 1", (melhor_cat, uid)).fetchone()
+    if row: return int(row["id"])
 
-    # Tenta match parcial
-    row = conn.execute(
-        "SELECT id FROM categorias WHERE LOWER(nome) LIKE LOWER(?) AND (usuario_id=? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1 LIMIT 1",
-        (f"%{melhor_cat}%", uid)
-    ).fetchone()
+    row = conn.execute("SELECT id FROM categorias WHERE LOWER(nome) LIKE LOWER(?) AND (usuario_id=? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1 LIMIT 1", (f"%{melhor_cat}%", uid)).fetchone()
     return int(row["id"]) if row else None
 
 
 def _extrair_meio_pagamento(texto: str, conn, uid: int) -> str:
-    """Identifica o meio de pagamento. Tenta vincular a uma conta/cartão real."""
     texto_lower = texto.lower()
-
-    # Detecta cartão de crédito primeiro (mais específico)
+    
     if any(p in texto_lower for p in MEIOS_SINONIMOS["credito"]):
-        cartao = conn.execute(
-            "SELECT id FROM cartoes WHERE usuario_id=? LIMIT 1", (uid,)
-        ).fetchone()
-        if cartao:
-            return f"cartao_{cartao['id']}"
+        cartao = conn.execute("SELECT id FROM cartoes WHERE usuario_id=? LIMIT 1", (uid,)).fetchone()
+        if cartao: return f"cartao_{cartao['id']}"
 
-    # PIX / transferência
-    if any(p in texto_lower for p in MEIOS_SINONIMOS["pix"]):
-        conta = conn.execute(
-            "SELECT id FROM contas WHERE usuario_id=? LIMIT 1", (uid,)
-        ).fetchone()
-        if conta:
-            return f"conta_{conta['id']}"
+    if any(p in texto_lower for p in MEIOS_SINONIMOS["pix"]) or any(p in texto_lower for p in MEIOS_SINONIMOS["debito"]):
+        conta = conn.execute("SELECT id FROM contas WHERE usuario_id=? LIMIT 1", (uid,)).fetchone()
+        if conta: return f"conta_{conta['id']}"
 
-    # Débito
-    if any(p in texto_lower for p in MEIOS_SINONIMOS["debito"]):
-        conta = conn.execute(
-            "SELECT id FROM contas WHERE usuario_id=? LIMIT 1", (uid,)
-        ).fetchone()
-        if conta:
-            return f"conta_{conta['id']}"
-
-    # Padrão: primeira conta disponível
-    conta = conn.execute(
-        "SELECT id FROM contas WHERE usuario_id=? LIMIT 1", (uid,)
-    ).fetchone()
-    if conta:
-        return f"conta_{conta['id']}"
+    conta = conn.execute("SELECT id FROM contas WHERE usuario_id=? LIMIT 1", (uid,)).fetchone()
+    if conta: return f"conta_{conta['id']}"
 
     return "dinheiro"
 
 
 def _extrair_descricao_limpa(texto: str) -> str:
-    """Remove padrões de valor e data para criar uma descrição limpa."""
     limpo = texto
-
-    # Remove valores monetários
-    limpo = re.sub(r'r\$\s*\d+(?:[.,]\d{1,2})?', '', limpo, flags=re.IGNORECASE)
-    limpo = re.sub(r'\d+(?:[.,]\d{1,2})?\s*reais?', '', limpo, flags=re.IGNORECASE)
-
-    # Remove datas
+    limpo = re.sub(r'r\$\s*[\d.,]+', '', limpo, flags=re.IGNORECASE)
+    limpo = re.sub(r'€\s*[\d.,]+', '', limpo, flags=re.IGNORECASE)
+    limpo = re.sub(r'[\d.,]+\s*(reais|euros?)', '', limpo, flags=re.IGNORECASE)
     limpo = re.sub(r'\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b', '', limpo)
+    limpo = re.sub(r'\b(?:em\s+)?\d+\s*[xX]\b', '', limpo, flags=re.IGNORECASE)
+    limpo = re.sub(r'\b\d+\s*vezes\b', '', limpo, flags=re.IGNORECASE)
 
-    # Remove palavras de tempo
     for palavra in ["hoje", "ontem", "anteontem"]:
         limpo = re.sub(rf'\b{palavra}\b', '', limpo, flags=re.IGNORECASE)
 
-    # Remove meios de pagamento comuns
     for sinonimos in MEIOS_SINONIMOS.values():
         for s in sinonimos:
             limpo = re.sub(rf'\b{re.escape(s)}\b', '', limpo, flags=re.IGNORECASE)
 
-    # Remove conectores
     limpo = re.sub(r'\b(comprei|gastei|paguei|no|na|de|do|da|com|em|a|o)\b', '', limpo, flags=re.IGNORECASE)
-
-    # Limpa espaços extras
     limpo = " ".join(limpo.split())
     return limpo.strip() or texto.strip()
 
 
 def _parse_linguagem_natural(texto: str, conn, uid: int) -> Dict[str, Any]:
-    """Extrai todos os campos do texto em linguagem natural."""
     valor = _extrair_valor(texto)
     data = _extrair_data(texto)
     cat_id = _extrair_categoria_id(texto, conn, uid)
     meio = _extrair_meio_pagamento(texto, conn, uid)
     descricao = _extrair_descricao_limpa(texto)
+    parcelas = _extrair_parcelas(texto)
 
-    # Detecta se é receita ou despesa
     receita_palavras = CATEGORIA_PALAVRAS.get("Receita", [])
     e_receita = any(p.lower() in texto.lower() for p in receita_palavras)
 
-    # Sinal: despesa = negativo, receita = positivo
     if valor and not e_receita:
         valor = -abs(valor)
     elif valor and e_receita:
         valor = abs(valor)
 
-    # Busca nome da categoria
+    # 🚀 NOVIDADE: Integração Cross-Module com o motor heurístico de histórico (Jaccard)
+    if not cat_id and valor:
+        try:
+            from services_v21_additions import sugerir_categoria_alta_confianca
+            sug = sugerir_categoria_alta_confianca(conn, uid, descricao, valor)
+            if sug:
+                cat_id = sug.get("id_categoria")
+        except Exception:
+            pass
+
     cat_nome = None
     if cat_id:
         row = conn.execute("SELECT nome FROM categorias WHERE id=?", (cat_id,)).fetchone()
         cat_nome = row["nome"] if row else None
 
-    # Busca nome do meio
     meio_nome = meio
     if meio.startswith("conta_"):
         try:
@@ -314,6 +258,12 @@ def _parse_linguagem_natural(texto: str, conn, uid: int) -> Dict[str, Any]:
         except Exception:
             pass
 
+    score = 0
+    if valor: score += 35
+    if cat_id: score += 35
+    if meio and meio != "dinheiro": score += 15
+    if parcelas > 1: score += 15
+
     return {
         "valor": valor,
         "valor_reais": _centavos_to_reais(valor, 0.0) if valor else None,
@@ -324,20 +274,9 @@ def _parse_linguagem_natural(texto: str, conn, uid: int) -> Dict[str, Any]:
         "meio_nome": meio_nome,
         "descricao": descricao or texto[:100],
         "e_receita": e_receita,
-        "confianca": _calcular_confianca(valor, cat_id, meio),
+        "parcelas": parcelas,
+        "confianca": min(100, score),
     }
-
-
-def _calcular_confianca(valor, cat_id, meio) -> int:
-    """Calcula score de confiança de 0 a 100."""
-    score = 0
-    if valor:
-        score += 40
-    if cat_id:
-        score += 35
-    if meio and meio != "dinheiro":
-        score += 25
-    return score
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -360,40 +299,25 @@ def lancar_texto():
         for h in historico:
             h["valor"] = _centavos_to_reais(h.get("valor"), 0.0)
 
-        # Categorias para o formulário de confirmação
         categorias = [dict(c) for c in conn.execute(
             "SELECT id, nome, tipo FROM categorias WHERE (usuario_id=? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1 ORDER BY tipo, nome",
             (uid,)
         ).fetchall()]
 
-        contas = [dict(c) for c in conn.execute(
-            "SELECT id, nome FROM contas WHERE usuario_id=?", (uid,)
-        ).fetchall()]
+        contas = [dict(c) for c in conn.execute("SELECT id, nome FROM contas WHERE usuario_id=?", (uid,)).fetchall()]
+        cartoes = [dict(c) for c in conn.execute("SELECT id, nome FROM cartoes WHERE usuario_id=?", (uid,)).fetchall()]
 
-        cartoes = [dict(c) for c in conn.execute(
-            "SELECT id, nome FROM cartoes WHERE usuario_id=?", (uid,)
-        ).fetchall()]
-
-    return render_template(
-        "lancar_texto.html",
-        historico=historico,
-        categorias=categorias,
-        contas=contas,
-        cartoes=cartoes,
-        app_version=APP_VERSION,
-    )
+    return render_template("lancar_texto.html", historico=historico, categorias=categorias, contas=contas, cartoes=cartoes, app_version=APP_VERSION)
 
 
 @bp.route("/api/lancar-texto/analisar", methods=["POST"])
 @login_required
 def api_analisar():
-    """Analisa o texto e retorna os campos extraídos (preview antes de salvar)."""
     uid = int(current_user.id)
     data = request.get_json(silent=True) or {}
     texto = (data.get("texto") or "").strip()
 
-    if not texto:
-        return jsonify({"erro": "Texto vazio."}), 400
+    if not texto: return jsonify({"erro": "Texto vazio."}), 400
 
     with get_db_connection() as conn:
         resultado = _parse_linguagem_natural(texto, conn, uid)
@@ -404,7 +328,6 @@ def api_analisar():
 @bp.route("/api/lancar-texto/salvar", methods=["POST"])
 @login_required
 def api_salvar():
-    """Salva o lançamento após confirmação/correção do usuário."""
     uid = int(current_user.id)
     data = request.get_json(silent=True) or {}
 
@@ -413,35 +336,52 @@ def api_salvar():
     data_comp = _safe_ymd(data.get("data") or date.today().isoformat())
     id_categoria = data.get("id_categoria")
     meio_pagamento = data.get("meio_pagamento") or ""
+    parcelas = max(1, int(data.get("parcelas") or 1))
 
-    if not descricao:
-        return jsonify({"erro": "Descrição obrigatória."}), 400
-
-    try:
-        valor = int(valor_raw) if valor_raw is not None else 0
-    except (ValueError, TypeError):
-        return jsonify({"erro": "Valor inválido."}), 400
-
-    if valor == 0:
-        return jsonify({"erro": "Valor não pode ser zero."}), 400
+    if not descricao: return jsonify({"erro": "Descrição obrigatória."}), 400
+    try: valor = int(valor_raw) if valor_raw is not None else 0
+    except (ValueError, TypeError): return jsonify({"erro": "Valor inválido."}), 400
+    if valor == 0: return jsonify({"erro": "Valor não pode ser zero."}), 400
 
     with get_db_connection() as conn:
-        id_cat, sub_id = _validar_categoria_subcategoria(
-            conn, uid,
-            str(id_categoria) if id_categoria else None,
-            None
-        )
+        id_cat, sub_id = _validar_categoria_subcategoria(conn, uid, str(id_categoria) if id_categoria else None, None)
+        
+        # 🐛 BUGFIX: Garante que o sinal bate com o tipo da categoria no banco, evitando relatórios corrompidos
+        valor_norm = _normalizar_valor_por_categoria(conn, id_cat, valor)
+        
+        is_cartao = meio_pagamento.startswith("cartao_")
+        estado_realizado = "NAO" if is_cartao else "SIM"
+        data_pg = None if is_cartao else data_comp
 
-        _inserir_lancamento(
-            conn, uid,
-            valor, descricao, None,
-            int(id_cat) if id_cat else None, sub_id,
-            meio_pagamento, data_comp,
-            None, None, "SIM", 0,
-        )
+        # 🚀 NOVIDADE: Geração automática de parcelas se o cartão foi detetado
+        if parcelas > 1 and is_cartao:
+            import uuid
+            grupo = f"PARC-{uuid.uuid4().hex[:10].upper()}"
+            total_abs = abs(valor_norm)
+            sinal = -1 if valor_norm < 0 else 1
+            base = total_abs // parcelas
+            resto = total_abs % parcelas
+
+            for i in range(1, parcelas + 1):
+                dt = _add_months(data_comp, i - 1)
+                desc_parcela = f"{descricao} ({i}/{parcelas})"
+                valor_parcela = sinal * int(base + resto if i == parcelas else base)
+
+                _inserir_lancamento(
+                    conn, uid, valor_parcela, desc_parcela, None, int(id_cat) if id_cat else None, sub_id,
+                    meio_pagamento, dt, dt, None, "NAO", 0, grupo_parcelas=grupo, parcela_atual=i, parcelas_total=parcelas
+                )
+            mensagem = f"'{descricao}' salvo em {parcelas}x com sucesso!"
+        else:
+            _inserir_lancamento(
+                conn, uid, valor_norm, descricao, None, int(id_cat) if id_cat else None, sub_id,
+                meio_pagamento, data_comp, None, data_pg, estado_realizado, 0,
+            )
+            mensagem = f"'{descricao}' salvo com sucesso!"
+            
         conn.commit()
 
-    return jsonify({"ok": True, "mensagem": f"'{descricao}' salvo com sucesso!"})
+    return jsonify({"ok": True, "mensagem": mensagem})
 
 
 @bp.route("/api/lancar-texto/historico")

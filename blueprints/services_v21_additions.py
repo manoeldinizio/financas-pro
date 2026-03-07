@@ -1,5 +1,5 @@
-# services_v21_additions.py  (v23)
-# Este arquivo contém TODAS as novas funções do patch v23 (compatível com v21).
+# services_v21_additions.py  (v23/v24 Inovado)
+# Este arquivo contém TODAS as novas funções do patch, incluindo Inovações Preditivas.
 # Ele é importado pelo services.py e pelos blueprints.
 
 from __future__ import annotations
@@ -16,32 +16,39 @@ log = logging.getLogger(__name__)
 
 
 # =============================================================================
-# FASE 1 — ORÇAMENTO INTELIGENTE
+# FASE 1 — ORÇAMENTO INTELIGENTE (COM SAZONALIDADE)
 # =============================================================================
 
 def orcamento_preditivo_ponderado(conn, uid: int, mes_alvo: str) -> dict:
     """
     Sugere valores de orçamento para o mês alvo usando média ponderada dos
-    últimos 3 meses, ignorando gastos atípicos (outliers > 2× mediana).
-    Pesos: mês -1 = 3, mês -2 = 2, mês -3 = 1 (mais recente pesa mais).
+    últimos 3 meses + O mesmo mês do ano anterior (Sazonalidade).
+    Ignora gastos atípicos (outliers > 2× mediana).
     Retorna: {id_categoria: valor_sugerido_centavos, ...}
     """
     from services import _add_months
 
-    pesos = [3, 2, 1]  # mês -1, -2, -3
-    meses = [_add_months(mes_alvo + "-01", -i)[:7] for i in range(1, 4)]
+    # 🚀 NOVIDADE: Adicionado peso para o mesmo mês do ano anterior (Sazonalidade)
+    pesos = [3, 2, 1, 1.5]  # mês -1, -2, -3, e mês -12 (sazonal)
+    
+    meses_recentes = [_add_months(mes_alvo + "-01", -i)[:7] for i in range(1, 4)]
+    mes_ano_passado = _add_months(mes_alvo + "-01", -12)[:7]
+    meses_busca = meses_recentes + [mes_ano_passado]
+
+    # Prepara os placeholders para a query dinâmica
+    placeholders = ", ".join(["?"] * len(meses_busca))
 
     rows = conn.execute(
-        """SELECT id_categoria,
+        f"""SELECT id_categoria,
                   strftime('%Y-%m', COALESCE(data_pagamento, data_competencia)) AS ym,
                   SUM(valor) AS total
            FROM lancamentos
            WHERE usuario_id = ?
              AND valor < 0
              AND COALESCE(realizado, 'SIM') = 'SIM'
-             AND strftime('%Y-%m', COALESCE(data_pagamento, data_competencia)) IN (?, ?, ?)
+             AND strftime('%Y-%m', COALESCE(data_pagamento, data_competencia)) IN ({placeholders})
            GROUP BY id_categoria, ym""",
-        (uid, *meses)
+        (uid, *meses_busca)
     ).fetchall()
 
     por_cat: dict = {}
@@ -55,17 +62,18 @@ def orcamento_preditivo_ponderado(conn, uid: int, mes_alvo: str) -> dict:
 
     sugestoes = {}
     for cid, gastos in por_cat.items():
-        vals = [gastos.get(m, 0) for m in meses]  # [m-1, m-2, m-3]
+        vals = [gastos.get(m, 0) for m in meses_busca]
         vals_nz = [v for v in vals if v > 0]
+        
         if len(vals_nz) >= 2:
             med = statistics.median(vals_nz)
-            # Filtra outliers: gastos acima de 2x a mediana são descartados (peso 0)
             vals_filtrados = [v if v <= 2 * med else 0 for v in vals]
         else:
             vals_filtrados = vals
 
         numerador = sum(v * p for v, p in zip(vals_filtrados, pesos))
         denominador = sum(p for v, p in zip(vals_filtrados, pesos) if v > 0)
+        
         if denominador > 0:
             sugestoes[cid] = int(numerador / denominador)
 
@@ -75,7 +83,7 @@ def orcamento_preditivo_ponderado(conn, uid: int, mes_alvo: str) -> dict:
 def burn_rate_info(conn, uid: int, mes: str, casa_id=None) -> dict:
     """
     Calcula burn rate diário do mês atual para o dashboard (Termômetro de Gasto).
-    Retorna dict com categorias de despesa, progresso e limite diário seguro.
+    Retorna dict com categorias de despesa, progresso, limite diário e previsão de esgotamento.
     """
     hoje = _date.today()
     ano, mes_num = int(mes[:4]), int(mes[5:7])
@@ -122,9 +130,15 @@ def burn_rate_info(conn, uid: int, mes: str, casa_id=None) -> dict:
         real = int(r["real_centavos"] or 0)
         if orc == 0:
             continue
+            
         pct = round(real / orc * 100, 1)
         restante = max(0, orc - real)
         limite_diario = round(restante / dias_restantes / 100, 2)
+        
+        # 🚀 NOVIDADE: Cálculo do "Dia Zero" (quando o dinheiro vai acabar)
+        ritmo_diario = real / max(1, dia_atual)
+        esgota_em_dias = round(restante / ritmo_diario, 0) if ritmo_diario > 0 else 999
+        
         categorias.append({
             "id": r["id"],
             "nome": r["nome"],
@@ -133,6 +147,7 @@ def burn_rate_info(conn, uid: int, mes: str, casa_id=None) -> dict:
             "pct": pct,
             "dias_restantes": dias_restantes,
             "limite_diario": limite_diario,
+            "esgota_em_dias": int(esgota_em_dias),
             "status": "danger" if pct >= 90 else ("warning" if pct >= 70 else "success"),
         })
 
@@ -213,7 +228,7 @@ def buscar_cotacao_ativo(ticker: str, token: str = "") -> dict:
         brapi_url = f"https://brapi.dev/api/quote/{ticker}"
         if token:
             brapi_url += f"?token={token}"
-        req = urllib.request.Request(brapi_url, headers={"User-Agent": "FinancasPro/23"})
+        req = urllib.request.Request(brapi_url, headers={"User-Agent": "FinancasPro/24"})
         with urllib.request.urlopen(req, timeout=5) as resp:
             data = _json.loads(resp.read().decode())
         result = data.get("results", [{}])[0]
@@ -227,13 +242,11 @@ def buscar_cotacao_ativo(ticker: str, token: str = "") -> dict:
     except Exception:
         pass
 
-    # 2. Fallback: Yahoo Finance (apenas se o ticker não terminar em .SA para evitar duplicação)
+    # 2. Fallback: Yahoo Finance (Global - Não força mais o .SA, liberando Crypto e Ações Internacionais)
     try:
-        # Remove .SA do ticker se já presente, depois adiciona uma vez
-        # FIX: rstrip() remove caracteres individuais, nao a substring ".SA".
-        # Ex: "ABSA.SA".rstrip(".SA") -> "ABS" (errado). Usar slice em vez disso.
-        ticker_yf = ticker[:-3] if ticker.endswith(".SA") else ticker
-        yf_url = f"https://query1.finance.yahoo.com/v8/finance/chart/{ticker_yf}.SA?range=1d&interval=1d"
+        # 🐛 FIX: Não forçamos mais o .SA na URL bruta. O Yahoo Finance agora buscará o Ticker nativo
+        # Isso permite encontrar AAPL (Apple) ou BTC-USD (Bitcoin) perfeitamente.
+        yf_url = f"https://query1.finance.yahoo.com/v8/finance/chart/{ticker}?range=1d&interval=1d"
         req = urllib.request.Request(yf_url, headers={"User-Agent": "Mozilla/5.0"})
         with urllib.request.urlopen(req, timeout=5) as resp:
             data = _json.loads(resp.read().decode())

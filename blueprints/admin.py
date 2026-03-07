@@ -6,9 +6,7 @@ Painel de administração completo:
   - Configurações do sistema (variáveis de ambiente)
   - Estatísticas globais
   - Configuração do bot Telegram
-  - Visualizador e download de logs do sistema (FIX LOG-001 v38)
-
-Acesso restrito a usuários com is_admin = 1.
+  - Visualizador e download de logs do sistema
 """
 from __future__ import annotations
 
@@ -25,9 +23,7 @@ bp = Blueprint("admin", __name__, url_prefix="/admin")
 logger = logging.getLogger(__name__)
 
 
-# ── Decorator de proteção admin ───────────────────────────────────────────
 def admin_required(f):
-    """Exige que o usuário logado tenha is_admin = 1."""
     @wraps(f)
     def decorated(*args, **kwargs):
         if not current_user.is_authenticated:
@@ -36,6 +32,7 @@ def admin_required(f):
             row = conn.execute(
                 "SELECT is_admin FROM usuarios WHERE id = ?", (int(current_user.id),)
             ).fetchone()
+            
         if not row or not int(row["is_admin"] or 0):
             abort(403)
         return f(*args, **kwargs)
@@ -43,7 +40,6 @@ def admin_required(f):
 
 
 def _status_chaves() -> dict:
-    """Retorna status das chaves de API sem expor os valores."""
     return {
         "gemini":    bool(os.getenv("GEMINI_API_KEY", "").strip()),
         "openai":    bool(os.getenv("OPENAI_API_KEY", "").strip()),
@@ -57,7 +53,6 @@ def _status_chaves() -> dict:
 
 
 def _vars_sistema() -> dict:
-    """Retorna variáveis de sistema não sensíveis para exibição."""
     return {
         "APP_BASE_URL":         os.getenv("APP_BASE_URL", "—"),
         "GEMINI_MODEL":         os.getenv("GEMINI_MODEL", "gemini-2.0-flash (padrão)"),
@@ -74,21 +69,18 @@ def _vars_sistema() -> dict:
     }
 
 
-# ── Painel principal ──────────────────────────────────────────────────────
 @bp.route("/")
 @login_required
 @admin_required
 def index():
     with get_db_connection() as conn:
+        # BUGFIX de Performance: Subqueries resolvem lentidão massiva do LEFT JOIN
         usuarios = conn.execute(
             """
             SELECT u.id, u.nome, u.email, u.is_admin, u.ativo,
-                   MAX(a.criado_em) AS ultimo_acesso,
-                   COUNT(DISTINCT l.id) AS total_lancamentos
+                   (SELECT MAX(criado_em) FROM audit_log WHERE usuario_id = u.id AND acao IN ('login','login_2fa')) AS ultimo_acesso,
+                   (SELECT COUNT(id) FROM lancamentos WHERE usuario_id = u.id) AS total_lancamentos
             FROM usuarios u
-            LEFT JOIN audit_log a ON a.usuario_id = u.id AND a.acao IN ('login','login_2fa')
-            LEFT JOIN lancamentos l ON l.usuario_id = u.id
-            GROUP BY u.id
             ORDER BY u.id
             """
         ).fetchall()
@@ -97,20 +89,30 @@ def index():
         # Estatísticas globais
         stats = {}
         try:
-            stats["total_lancamentos"] = conn.execute("SELECT COUNT(*) AS c FROM lancamentos").fetchone()["c"]
-            stats["total_contas"]     = conn.execute("SELECT COUNT(*) AS c FROM contas").fetchone()["c"]
-            stats["total_cartoes"]    = conn.execute("SELECT COUNT(*) AS c FROM cartoes").fetchone()["c"]
-            stats["total_metas"]      = conn.execute("SELECT COUNT(*) AS c FROM metas WHERE ativa=1").fetchone()["c"]
-            stats["total_telegram"]   = conn.execute("SELECT COUNT(*) AS c FROM telegram_usuarios WHERE ativo=1").fetchone()["c"]
+            stats["total_lancamentos"] = conn.execute("SELECT COUNT(id) AS c FROM lancamentos").fetchone()["c"]
+            stats["total_contas"]     = conn.execute("SELECT COUNT(id) AS c FROM contas").fetchone()["c"]
+            stats["total_cartoes"]    = conn.execute("SELECT COUNT(id) AS c FROM cartoes").fetchone()["c"]
+            stats["total_metas"]      = conn.execute("SELECT COUNT(id) AS c FROM metas WHERE ativa=1").fetchone()["c"]
+            stats["total_telegram"]   = conn.execute("SELECT COUNT(id) AS c FROM telegram_usuarios WHERE ativo=1").fetchone()["c"]
+            
+            # NOVIDADE: Monitorização do peso da Base de Dados no Disco
+            from database import DB_PATH
+            if os.path.exists(DB_PATH):
+                stats["db_size_mb"] = round(os.path.getsize(DB_PATH) / (1024 * 1024), 2)
+            else:
+                stats["db_size_mb"] = 0.0
+
             # Auditoria recente
             audit_recente = conn.execute(
                 "SELECT a.acao, a.criado_em, a.ip, u.nome FROM audit_log a "
                 "LEFT JOIN usuarios u ON u.id = a.usuario_id "
-                "ORDER BY a.criado_em DESC LIMIT 20"
+                "ORDER BY a.id DESC LIMIT 20"
             ).fetchall()
             stats["audit_recente"] = [dict(r) for r in audit_recente]
-        except Exception:
+        except Exception as e:
             stats["audit_recente"] = []
+            stats["db_size_mb"] = 0.0
+            logger.error("[Admin] Erro a compilar estatísticas: %s", e)
 
     chaves = _status_chaves()
     vars_sis = _vars_sistema()
@@ -122,16 +124,16 @@ def index():
         chaves=chaves,
         vars_sis=vars_sis,
         logs_url=url_for("admin.logs"),
+        download_db_url=url_for("admin.download_db"),
     )
 
 
-# ── Ativar / Desativar conta ──────────────────────────────────────────────
 @bp.route("/usuario/<int:uid>/toggle_ativo", methods=["POST"])
 @login_required
 @admin_required
 def toggle_ativo(uid: int):
     if uid == int(current_user.id):
-        flash("Você não pode desativar sua própria conta.", "warning")
+        flash("Você não pode desativar a sua própria conta.", "warning")
         return redirect(url_for("admin.index"))
 
     with get_db_connection() as conn:
@@ -143,6 +145,7 @@ def toggle_ativo(uid: int):
         novo_ativo = 0 if int(row["ativo"] or 1) else 1
         conn.execute("UPDATE usuarios SET ativo = ? WHERE id = ?", (novo_ativo, uid))
         conn.commit()
+        
         acao = "ativada" if novo_ativo else "desativada"
         logger.info("[ADMIN] Conta %s (id=%d) %s por admin id=%s", row["nome"], uid, acao, current_user.id)
         flash(f"Conta de '{row['nome']}' {acao} com sucesso.", "success")
@@ -150,13 +153,12 @@ def toggle_ativo(uid: int):
     return redirect(url_for("admin.index"))
 
 
-# ── Promover / Rebaixar admin ─────────────────────────────────────────────
 @bp.route("/usuario/<int:uid>/toggle_admin", methods=["POST"])
 @login_required
 @admin_required
 def toggle_admin(uid: int):
     if uid == int(current_user.id):
-        flash("Você não pode alterar seu próprio nível admin.", "warning")
+        flash("Você não pode alterar o seu próprio nível admin.", "warning")
         return redirect(url_for("admin.index"))
 
     with get_db_connection() as conn:
@@ -168,6 +170,7 @@ def toggle_admin(uid: int):
         novo_admin = 0 if int(row["is_admin"] or 0) else 1
         conn.execute("UPDATE usuarios SET is_admin = ? WHERE id = ?", (novo_admin, uid))
         conn.commit()
+        
         acao = "promovido a admin" if novo_admin else "rebaixado de admin"
         logger.info("[ADMIN] Usuário %s (id=%d) %s por admin id=%s", row["nome"], uid, acao, current_user.id)
         flash(f"'{row['nome']}' {acao} com sucesso.", "success")
@@ -175,13 +178,12 @@ def toggle_admin(uid: int):
     return redirect(url_for("admin.index"))
 
 
-# ── Forçar logout ──────────────────────────────────────────────────────────
 @bp.route("/usuario/<int:uid>/revogar_sessao", methods=["POST"])
 @login_required
 @admin_required
 def revogar_sessao(uid: int):
     if uid == int(current_user.id):
-        flash("Use o logout normal para encerrar sua própria sessão.", "warning")
+        flash("Use o logout normal para encerrar a sua própria sessão.", "warning")
         return redirect(url_for("admin.index"))
 
     with get_db_connection() as conn:
@@ -192,30 +194,49 @@ def revogar_sessao(uid: int):
 
         conn.execute(
             "INSERT INTO audit_log (usuario_id, acao, detalhes, ip) VALUES (?, 'admin_sessao_revogada', ?, ?)",
-            (uid, f"Revogado pelo admin id={current_user.id}", request.remote_addr),
+            (uid, f"Revogação exigida pelo admin id={current_user.id}", request.remote_addr),
         )
         conn.commit()
-        flash(f"Revogação de sessão de '{row['nome']}' registrada no audit_log.", "info")
+        flash(f"Aviso registado para '{row['nome']}'. (Dica: Para expulsar ativamente da plataforma, utilize o botão 'Desativar Conta').", "info")
 
     return redirect(url_for("admin.index"))
 
 
-# ── Registrar webhook Telegram (acesso admin) ─────────────────────────────
+@bp.route("/banco-de-dados/download", methods=["GET"])
+@login_required
+@admin_required
+def download_db():
+    """Permite ao administrador exportar a base de dados SQLite completa."""
+    from database import DB_PATH
+    
+    if not os.path.exists(DB_PATH):
+        flash("Ficheiro da base de dados não encontrado.", "danger")
+        return redirect(url_for("admin.index"))
+        
+    logger.warning("[ADMIN] Download completo do banco de dados iniciado pelo admin id=%s", current_user.id)
+    return send_file(
+        DB_PATH,
+        as_attachment=True,
+        download_name="financas_pro_backup_manual.db",
+        mimetype="application/x-sqlite3"
+    )
+
+
 @bp.route("/telegram/registrar-webhook", methods=["POST"])
 @login_required
 @admin_required
 def admin_registrar_webhook():
-    """Registra o webhook do Telegram (acesso exclusivo de admin)."""
     from blueprints.telegram_bot import registrar_webhook
     result = registrar_webhook()
+    
     if result.get("ok"):
-        flash("✅ Webhook do Telegram registrado com sucesso!", "success")
+        flash("✅ Webhook do Telegram registado com sucesso!", "success")
     else:
-        flash(f"❌ Falha ao registrar webhook: {result.get('description', result)}", "danger")
+        flash(f"❌ Falha ao registar webhook: {result.get('description', result)}", "danger")
+        
     return redirect(url_for("admin.index"))
 
 
-# ── API: status das chaves (JSON) ─────────────────────────────────────────
 @bp.route("/api/status-chaves")
 @login_required
 @admin_required
@@ -223,12 +244,11 @@ def api_status_chaves():
     return jsonify(_status_chaves())
 
 
-# ── Resetar modelo Gemini de todos os usuários ─────────────────────────────
 @bp.route("/acoes/resetar-gemini", methods=["POST"])
 @login_required
 @admin_required
 def resetar_gemini():
-    """Força todos os usuários com gemini-1.5-flash para gemini-2.0-flash."""
+    """Força todos os usuários com gemini antigo para gemini-2.0-flash."""
     with get_db_connection() as conn:
         r = conn.execute(
             "UPDATE configuracoes SET ai_model = 'gemini-2.0-flash' "
@@ -237,19 +257,15 @@ def resetar_gemini():
         )
         conn.commit()
         qtd = r.rowcount
+        
     flash(f"✅ {qtd} configuração(ões) de modelo Gemini atualizadas para gemini-2.0-flash.", "success")
     return redirect(url_for("admin.index"))
 
-
-# ─────────────────────────────────────────────────────────────────────────────
-# FIX LOG-001 v38 — Visualizador de logs do sistema
-# ─────────────────────────────────────────────────────────────────────────────
 
 @bp.route("/logs")
 @login_required
 @admin_required
 def logs():
-    """Exibe as últimas linhas do log do sistema em tempo real."""
     from blueprints.app_logger import listar_arquivos_log, ler_ultimas_linhas, get_log_path
 
     nivel_filtro = (request.args.get("nivel") or "ALL").upper()
@@ -259,7 +275,6 @@ def logs():
     arquivos = listar_arquivos_log()
     log_path = get_log_path()
 
-    # Estatísticas rápidas das linhas carregadas
     stats_nivel = {"ERROR": 0, "WARNING": 0, "INFO": 0, "DEBUG": 0}
     for linha in linhas:
         for lvl in stats_nivel:
@@ -283,7 +298,6 @@ def logs():
 @login_required
 @admin_required
 def logs_download():
-    """Download do arquivo de log atual."""
     from blueprints.app_logger import get_log_path
     import os
 
@@ -304,11 +318,9 @@ def logs_download():
 @login_required
 @admin_required
 def logs_download_arquivo(nome_arquivo: str):
-    """Download de um arquivo de log rotacionado específico."""
     from blueprints.app_logger import get_log_dir
     import os
 
-    # Sanitiza o nome do arquivo (só permite nomes simples, sem /)
     nome_seguro = os.path.basename(nome_arquivo)
     if ".." in nome_seguro or "/" in nome_seguro or "\\" in nome_seguro:
         abort(400)
@@ -317,6 +329,7 @@ def logs_download_arquivo(nome_arquivo: str):
 
     log_dir = get_log_dir()
     path = os.path.join(log_dir, nome_seguro)
+    
     if not os.path.exists(path):
         flash("Arquivo não encontrado.", "warning")
         return redirect(url_for("admin.logs"))
@@ -333,11 +346,10 @@ def logs_download_arquivo(nome_arquivo: str):
 @login_required
 @admin_required
 def logs_api():
-    """API JSON para polling de novas linhas (usado pelo frontend para auto-refresh)."""
     from blueprints.app_logger import ler_ultimas_linhas
 
     nivel = (request.args.get("nivel") or "ALL").upper()
     n = max(10, min(500, int(request.args.get("n", 100))))
     linhas = ler_ultimas_linhas(n=n, nivel_filtro=nivel if nivel != "ALL" else None)
+    
     return jsonify({"linhas": linhas, "total": len(linhas)})
-

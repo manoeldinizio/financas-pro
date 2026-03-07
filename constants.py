@@ -3,7 +3,6 @@ FIX CODE-003 v36: Constantes mágicas centralizadas.
 Importar com: from constants import ConfiguracoesPadrao
 """
 
-
 class ConfiguracoesPadrao:
     """Constantes de configuração padrão do FinançasPro."""
 

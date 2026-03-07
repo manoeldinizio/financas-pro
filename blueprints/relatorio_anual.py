@@ -16,21 +16,31 @@ def relatorio_anual():
     uid = int(current_user.id)
     ano = int(request.args.get("ano") or datetime.now().year)
     with get_db_connection() as conn:
-        where_sql, params, _, _ = _visao_where(conn, uid)
+        # BUGFIX: Forçando o uso do alias "l" em todas as queries para evitar erros de ambiguidade
+        where_sql, params, _, _ = _visao_where(conn, uid, alias="l")
+        
         # Dados mensais do ano
         meses_data = []
+        meses_ativos = 0
+        
         for m in range(1, 13):
             mes_ym = f"{ano}-{m:02d}"
             row = conn.execute(
                 f"""SELECT
-                    COALESCE(SUM(CASE WHEN valor > 0 THEN valor ELSE 0 END),0) AS rec,
-                    COALESCE(SUM(CASE WHEN valor < 0 THEN ABS(valor) ELSE 0 END),0) AS desp
-                   FROM lancamentos WHERE {where_sql}
-                   AND strftime('%Y-%m', data_competencia)=?""",
+                    COALESCE(SUM(CASE WHEN l.valor > 0 THEN l.valor ELSE 0 END),0) AS rec,
+                    COALESCE(SUM(CASE WHEN l.valor < 0 THEN ABS(l.valor) ELSE 0 END),0) AS desp
+                   FROM lancamentos l WHERE {where_sql}
+                   AND strftime('%Y-%m', l.data_competencia)=?""",
                 params + [mes_ym]
             ).fetchone()
+            
             rec  = _centavos_to_reais(row["rec"], 0.0)
             desp = _centavos_to_reais(row["desp"], 0.0)
+            
+            # Conta apenas os meses que tiveram movimentação para uma média mais realista
+            if rec > 0 or desp > 0:
+                meses_ativos += 1
+                
             meses_data.append({
                 "mes": mes_ym,
                 "mes_nome": ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"][m-1],
@@ -39,33 +49,36 @@ def relatorio_anual():
                 "saldo": rec - desp,
             })
 
-        # Top categorias do ano
-        # BUG-001 v45: where_sql usa alias 'l.' explícito para evitar ambiguidade em JOINs
-        where_anual, params_anual, _, _ = _visao_where(conn, uid, alias="l")
         top_cats = conn.execute(
             f"""SELECT c.nome AS cat, ABS(SUM(l.valor)) AS total
                FROM lancamentos l
                LEFT JOIN categorias c ON c.id = l.id_categoria
-               WHERE {where_anual}
+               WHERE {where_sql}
                AND strftime('%Y', l.data_competencia)=?
                AND l.valor < 0
                GROUP BY l.id_categoria ORDER BY total DESC LIMIT 8""",
-            params_anual + [str(ano)]
+            params + [str(ano)]
         ).fetchall()
 
-        # Totais anuais
+        # Totais e KPI Anual de Sobrevivência (Savings Rate)
         total_rec  = sum(m["receitas"] for m in meses_data)
         total_desp = sum(m["despesas"] for m in meses_data)
-        media_rec  = total_rec / 12
-        media_desp = total_desp / 12
+        saldo_anual = total_rec - total_desp
+        
+        # Melhoria: Média baseada em meses ativos em vez de 12 meses cegos
+        divisor_media = max(1, meses_ativos if ano == datetime.now().year else 12)
+        media_rec  = total_rec / divisor_media
+        media_desp = total_desp / divisor_media
+        
+        # 🚀 NOVIDADE: Taxa de Poupança Anual
+        taxa_poupanca_anual = (saldo_anual / total_rec * 100.0) if total_rec > 0 else 0.0
 
         anos_disponiveis = [r["ano"] for r in conn.execute(
-            f"""SELECT DISTINCT strftime('%Y', data_competencia) AS ano
-               FROM lancamentos WHERE {where_sql} ORDER BY ano DESC""",
+            f"""SELECT DISTINCT strftime('%Y', l.data_competencia) AS ano
+               FROM lancamentos l WHERE {where_sql} ORDER BY ano DESC""",
             params
         ).fetchall()]
 
-    # PDF export — PDF-002 v44
     export = (request.args.get("export") or "").strip().lower()
     if export == "pdf":
         try:
@@ -99,29 +112,39 @@ def relatorio_anual():
             y -= 5*mm
             c.drawString(18*mm, y, f"Total Despesas: {brl(total_desp)}")
             y -= 5*mm
-            c.drawString(18*mm, y, f"Saldo Anual: {brl(total_rec - total_desp)}")
+            c.drawString(18*mm, y, f"Saldo Anual: {brl(saldo_anual)}")
             y -= 5*mm
             c.drawString(18*mm, y, f"Média Mensal Receitas: {brl(media_rec)}  |  Despesas: {brl(media_desp)}")
+            y -= 5*mm
+            c.drawString(18*mm, y, f"Taxa de Poupança Anual (Savings Rate): {taxa_poupanca_anual:.1f}%")
 
             y -= 10*mm
             c.setFont("Helvetica-Bold", 11)
             c.drawString(18*mm, y, "Evolução Mensal")
             y -= 6*mm
             c.setFont("Helvetica-Bold", 8)
-            c.drawString(18*mm, y, "Mês"); c.drawString(55*mm, y, "Receitas"); c.drawString(100*mm, y, "Despesas"); c.drawString(145*mm, y, "Saldo")
+            
+            # Melhoria de Design: Títulos da tabela alinhados
+            c.drawString(18*mm, y, "Mês")
+            c.drawRightString(75*mm, y, "Receitas")
+            c.drawRightString(115*mm, y, "Despesas")
+            c.drawRightString(155*mm, y, "Saldo")
             y -= 1*mm
             c.line(18*mm, y, w-18*mm, y)
             y -= 4*mm
             c.setFont("Helvetica", 9)
+            
             for i, m in enumerate(meses_data):
                 if y < 25*mm:
                     c.showPage(); y = h - 18*mm
                     c.setFont("Helvetica", 9)
                 s = m["receitas"] - m["despesas"]
                 c.drawString(18*mm, y, meses_pt[i])
-                c.drawString(55*mm, y, brl(m["receitas"]))
-                c.drawString(100*mm, y, brl(m["despesas"]))
-                c.drawString(145*mm, y, brl(s))
+                
+                # UX: Números alinhados à direita para melhor legibilidade
+                c.drawRightString(75*mm, y, brl(m["receitas"]))
+                c.drawRightString(115*mm, y, brl(m["despesas"]))
+                c.drawRightString(155*mm, y, brl(s))
                 y -= 5*mm
 
             if top_cats:
@@ -133,7 +156,7 @@ def relatorio_anual():
                 for r in top_cats:
                     if y < 20*mm:
                         c.showPage(); y = h - 18*mm; c.setFont("Helvetica", 9)
-                    nome = str(r.get("cat") or "Sem categoria")[:50]  # BUG-002 v45: era cat_nome
+                    nome = str(r.get("cat") or "Sem categoria")[:50]
                     c.drawString(18*mm, y, nome)
                     c.drawRightString(w-18*mm, y, brl(abs(float(r.get("total") or 0)) / 100))
                     y -= 5*mm
@@ -157,7 +180,8 @@ def relatorio_anual():
         total_desp=total_desp,
         media_rec=media_rec,
         media_desp=media_desp,
-        saldo_anual=total_rec - total_desp,
+        saldo_anual=saldo_anual,
+        taxa_poupanca_anual=taxa_poupanca_anual,
         anos_disponiveis=anos_disponiveis,
         app_version=APP_VERSION,
     )

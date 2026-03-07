@@ -6,281 +6,276 @@
 <div class="py-3 py-lg-4">
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
   <div>
-    <h3 class="fw-bold mb-0" style="color:var(--text-1);"><i class="bi bi-sliders me-1"></i>Configurações</h3>
-    <div class="text-muted small">Preferências e KPIs automáticos.</div>
+    <h3 class="fw-bold mb-0" style="color:var(--text-1);"><i class="bi bi-sliders me-2 text-primary"></i>Configurações</h3>
+    <div class="text-muted small">Preferências globais e regras automáticas do sistema.</div>
   </div>
 </div>
 
 {# ── Segurança e Conta ───────────────────────────────────────────── #}
-<div class="card p-4 shadow-sm mb-4">
-  <h5 class="fw-bold mb-3" style="color:var(--text-1);"><i class="bi bi-shield-lock-fill me-2" style="color:var(--brand);"></i>Segurança da Conta</h5>
+<div class="card p-4 shadow-sm mb-4 border-0" style="border-radius:var(--r-xl);">
+  <h5 class="fw-bold mb-3 text-dark"><i class="bi bi-shield-lock-fill me-2" style="color:var(--brand);"></i>Segurança da Conta</h5>
   <div class="d-flex flex-wrap gap-3">
-    <a href="{{ url_for('auth.alterar_senha') }}" class="btn btn-outline-secondary btn-sm fw-bold">
+    <a href="{{ url_for('auth.alterar_senha') }}" class="btn btn-outline-secondary fw-bold rounded-pill shadow-sm">
       <i class="bi bi-key-fill me-1"></i>Alterar Senha
     </a>
-    <a href="{{ url_for('auth.configurar_2fa') }}" class="btn btn-outline-danger btn-sm fw-bold">
+    <a href="{{ url_for('auth.configurar_2fa') }}" class="btn btn-outline-danger fw-bold rounded-pill shadow-sm">
       <i class="bi bi-phone-fill me-1"></i>Autenticação 2FA
     </a>
   </div>
-  <div class="text-muted small mt-2">
-    <i class="bi bi-info-circle me-1"></i>
-    Recomendamos ativar o 2FA para maior proteção da sua conta.
+  <div class="text-muted small mt-3 px-3 py-2 rounded-3" style="background:var(--surface-2);border:1px dashed var(--border);">
+    <i class="bi bi-info-circle-fill me-1 text-primary"></i>
+    Recomendamos vivamente ativar a Autenticação de 2 Fatores (2FA) para garantir a integridade dos seus dados financeiros.
   </div>
 </div>
 
-<div class="row g-3 mb-4">
+<div class="row g-4 mb-4">
   <div class="col-lg-6">
-    <div class="card p-4 border-top border-info border-4 h-100">
-      <h5 class="fw-bold mb-3" style="color:var(--text-1);"><i class="bi bi-life-preserver me-1 text-info"></i>Reserva de Emergência</h5>
-      <div class="text-muted small mb-2">
-        Estimativa: média das despesas (últimos 3 meses completos, apenas realizados) × meses de reserva.
+    <div class="card p-4 border-top border-info border-4 h-100 shadow-sm" style="border-radius:var(--r-xl);">
+      <h5 class="fw-bold mb-3 text-dark"><i class="bi bi-life-preserver me-2 text-info"></i>Reserva de Emergência</h5>
+      <div class="text-muted small mb-3">
+        Estimativa baseada na média de despesas reais (últimos 3 meses completos) × quantidade de meses de segurança definidos.
       </div>
 
-      <div class="fw-bold text-info">{{ reserva_atual|brl }} / {{ reserva_alvo|brl }}</div>
-      <div class="progress mt-2" style="height: 10px; background-color:var(--surface-2);">
-        <div class="progress-bar bg-info" role="progressbar" style="width: {{ (reserva_pct if reserva_pct<=100 else 100)|round(0) }}%"></div>
+      <div class="d-flex justify-content-between align-items-end mb-1">
+          <div class="fw-black text-info fs-5">{{ reserva_atual|brl }}</div>
+          <div class="fw-bold text-muted small">Alvo: {{ reserva_alvo|brl }}</div>
       </div>
-      <div class="text-muted small mt-1">Progresso: {{ "%.1f"|format(reserva_pct) }}%</div>
+      <div class="progress mt-2 shadow-sm" style="height: 12px; border-radius:99px; background-color:var(--surface-2);">
+        <div class="progress-bar bg-info progress-bar-striped" role="progressbar" style="width: {{ (reserva_pct if reserva_pct<=100 else 100)|round(0) }}%"></div>
+      </div>
+      <div class="text-muted small mt-2 fw-bold text-end">{{ "%.1f"|format(reserva_pct) }}% Protegido</div>
     </div>
   </div>
+  
   <div class="col-lg-6">
-    <div class="card p-4 border-top border-theme border-4 h-100">
-      <div class="text-muted small fw-bold">Despesas (média 3 meses)</div>
-      <div class="fs-4 fw-bold text-danger">{{ media_despesas|brl }}</div>
-      <div class="text-muted small mt-2">
-        Mantenha o seu Patrimônio focado em liquidez para cobrir imprevistos. A meta de reserva ajusta-se automaticamente com base no seu padrão de gastos.
+    <div class="card p-4 border-top border-danger border-4 h-100 shadow-sm" style="border-radius:var(--r-xl);">
+      <div class="text-muted small fw-bold text-uppercase" style="letter-spacing:1px;">Custo de Vida (Média 3M)</div>
+      <div class="fs-1 fw-black text-danger mt-1">{{ media_despesas|brl }}</div>
+      <div class="text-muted small mt-3 lh-lg">
+        Mantenha o seu Património focado em liquidez (Renda Fixa/Contas) para cobrir imprevistos. O seu alvo de segurança ajusta-se dinamicamente consoante o seu padrão de gastos aumenta ou diminui.
       </div>
     </div>
   </div>
 </div>
 
-<div class="row g-3">
+<div class="row g-4">
   <div class="col-lg-6">
-    <div class="card p-4 border-top border-success border-4 h-100">
-      <h5 class="fw-bold mb-3" style="color:var(--text-1);"><i class="bi bi-sliders me-1"></i>Variáveis do Sistema</h5>
-      <form method="POST" class="row g-3">
+    <div class="card p-0 border-top border-success border-4 h-100 shadow-sm border-0" style="border-radius:var(--r-xl);overflow:hidden;">
+      <div class="p-4 bg-white border-bottom">
+          <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-sliders me-2 text-success"></i>Motor Central</h5>
+      </div>
+      
+      <form method="POST" class="p-4 bg-light">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
-        <div class="col-md-6">
-          <label class="form-label text-muted small fw-bold">Meses de Reserva Ideal</label>
-          <input type="number" class="form-control" name="reserva_meses" value="{{ cfg.reserva_meses }}" min="1" max="36">
-        </div>
-
-        <div class="col-md-6">
-          <label class="form-label text-muted small fw-bold">Alerta: Vencimentos em (dias)</label>
-          <input type="number" class="form-control" name="alerta_vencimentos_dias" value="{{ cfg.alerta_vencimentos_dias }}" min="1" max="60">
-        </div>
-
-        <div class="col-md-6">
-          <label class="form-label text-muted small fw-bold">Alerta: Orçamento (%)</label>
-          <div class="input-group">
-            <input type="number" class="form-control" name="alerta_orcamento_pct" value="{{ cfg.alerta_orcamento_pct }}" min="1" max="200">
-            <span class="input-group-text border-theme" style="background:var(--surface-2);color:var(--text-2);">%</span>
-          </div>
-        </div>
-
-        <div class="col-md-6">
-          <label class="form-label text-muted small fw-bold">Alerta: Limite Cartão (%)</label>
-          <div class="input-group">
-            <input type="number" class="form-control" name="alerta_limite_cartao_pct" value="{{ cfg.alerta_limite_cartao_pct }}" min="1" max="200">
-            <span class="input-group-text border-theme" style="background:var(--surface-2);color:var(--text-2);">%</span>
-          </div>
-        </div>
-
-        <div class="col-12 mt-4">
-          <h6 class="fw-bold text-body border-bottom pb-2" style="border-color:var(--border)!important;">Orçamento</h6>
-          <div class="form-check mt-3">
-            <input class="form-check-input" type="checkbox" name="incluir_pendentes_orcamento" id="incluir_pendentes_orcamento" {% if cfg.incluir_pendentes_orcamento %}checked{% endif %}>
-            <label class="form-check-label text-muted small fw-bold" for="incluir_pendentes_orcamento">
-              Considerar lançamentos <b>PENDENTES</b> no "realizado" do orçamento (recomendado)
-            </label>
-          </div>
-        </div>
-
-        <div class="col-12 mt-4">
-          <h6 class="fw-bold text-body border-bottom pb-2" style="border-color:var(--border)!important;">Opções de Importação (CSV/OFX)</h6>
-          
-          <div class="form-check mt-3">
-            <input class="form-check-input" type="checkbox" name="importar_auto_criar" id="importar_auto_criar" {% if cfg.importar_auto_criar %}checked{% endif %}>
-            <label class="form-check-label text-muted small fw-bold" for="importar_auto_criar">
-              Criar lançamentos automaticamente ao aprovar importação
-            </label>
-          </div>
-
-          <div class="form-check mt-2">
-            <input class="form-check-input" type="checkbox" name="importar_inverter_sinal" id="importar_inverter_sinal" {% if cfg.importar_inverter_sinal %}checked{% endif %}>
-            <label class="form-check-label text-muted small fw-bold" for="importar_inverter_sinal">
-              Inverter sinal de valores (útil para alguns cartões que exportam despesas como positivo)
-            </label>
-          </div>
-
-          <div class="form-check mt-2">
-            <input class="form-check-input" type="checkbox" name="importar_cartao_pendente" id="importar_cartao_pendente" {% if cfg.importar_cartao_pendente %}checked{% endif %}>
-            <label class="form-check-label text-muted small fw-bold" for="importar_cartao_pendente">
-              Importação em cartão: registrar compras como PENDENTE (recomendado)
-            </label>
-          </div>
-        </div>
-
-
-        <div class="col-12 mt-4">
-          <h6 class="fw-bold text-body border-bottom pb-2" style="border-color:var(--border)!important;">Assistente (IA)</h6>
-          <div class="form-check mt-3">
-            <input class="form-check-input" type="checkbox" name="ai_habilitada" id="ai_habilitada" {% if cfg.ai_habilitada %}checked{% endif %}>
-            <label class="form-check-label text-muted small fw-bold" for="ai_habilitada">
-              Ativar Assistente (respostas e insights no sistema)
-            </label>
-          </div>
-
-          <div class="row g-3 mt-1">
-            {% if current_user.is_admin %}
-            <div class="col-md-4">
-              <label class="form-label text-muted small fw-bold">Provedor <span class="badge" style="background:var(--brand-lt);color:var(--brand);font-size:.6rem;">Admin</span></label>
-              <select class="form-select" name="ai_provider">
-                <option value="off" {% if cfg.ai_provider == "off" %}selected{% endif %}>Desligado</option>
-                <option value="local" {% if cfg.ai_provider == "local" %}selected{% endif %}>Local (heurístico)</option>
-                <option value="openai" {% if cfg.ai_provider == "openai" %}selected{% endif %}>OpenAI</option>
-                <option value="anthropic" {% if cfg.ai_provider == "anthropic" %}selected{% endif %}>Claude (Anthropic)</option>
-              <option value="gemini" {% if cfg.ai_provider == "gemini" %}selected{% endif %}>Google Gemini</option>
-              </select>
+        <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label text-muted small fw-bold">Meses de Reserva Ideal</label>
+              <input type="number" class="form-control fw-bold" name="reserva_meses" value="{{ cfg.reserva_meses }}" min="1" max="36" style="border-color:var(--border);">
             </div>
-            <div class="col-md-4">
-              <label class="form-label text-muted small fw-bold">Modelo (opcional) <span class="badge" style="background:var(--brand-lt);color:var(--brand);font-size:.6rem;">Admin</span></label>
-              <input type="text" class="form-control" name="ai_model" value="{{ cfg.ai_model }}" placeholder="ex.: gpt-4o-mini, gemini-2.0-flash, claude-3-haiku-20240307">
-              <div class="form-text">
-                Gemini: <code>gemini-2.0-flash</code> (padrão, gratuito) | OpenAI: <code>gpt-4o-mini</code> | Claude: <code>claude-3-haiku-20240307</code>
+    
+            <div class="col-md-6">
+              <label class="form-label text-muted small fw-bold">Aviso Antecipado (Dias)</label>
+              <input type="number" class="form-control fw-bold" name="alerta_vencimentos_dias" value="{{ cfg.alerta_vencimentos_dias }}" min="1" max="60" style="border-color:var(--border);">
+            </div>
+    
+            <div class="col-md-6">
+              <label class="form-label text-muted small fw-bold">Aviso: Pressão de Orçamento</label>
+              <div class="input-group">
+                <input type="number" class="form-control fw-bold" name="alerta_orcamento_pct" value="{{ cfg.alerta_orcamento_pct }}" min="1" max="200">
+                <span class="input-group-text border-theme bg-white fw-bold text-muted">%</span>
               </div>
             </div>
-            {% endif %}
-            <div class="col-md-4">
-              <label class="form-label text-muted small fw-bold">Escopo de dados</label>
-              <select class="form-select" name="ai_scope">
-                <option value="aggregates" {% if cfg.ai_scope == "aggregates" %}selected{% endif %}>Somente agregados (mais seguro)</option>
-                <option value="transactions_last_30" {% if cfg.ai_scope == "transactions_last_30" %}selected{% endif %}>Agregados + transações (30 dias)</option>
-                <option value="transactions_last_90" {% if cfg.ai_scope == "transactions_last_90" %}selected{% endif %}>Agregados + transações (90 dias)</option>
-              </select>
+    
+            <div class="col-md-6">
+              <label class="form-label text-muted small fw-bold">Aviso: Teto de Cartão</label>
+              <div class="input-group">
+                <input type="number" class="form-control fw-bold" name="alerta_limite_cartao_pct" value="{{ cfg.alerta_limite_cartao_pct }}" min="1" max="200">
+                <span class="input-group-text border-theme bg-white fw-bold text-muted">%</span>
+              </div>
             </div>
-          </div>
+        </div>
 
-          <div class="text-muted small mt-2">
-            <i class="bi bi-info-circle me-1"></i>
-            {% if current_user.is_admin %}Para OpenAI/Gemini, configure a chave no ambiente do servidor (<code>OPENAI_API_KEY</code> ou <code>GEMINI_API_KEY</code>).
-            {% else %}O provedor de IA é configurado pelo administrador do sistema.{% endif %}
+        <div class="col-12 mt-4 pt-3 border-top">
+          <h6 class="fw-bold text-dark mb-3"><i class="bi bi-bullseye me-2 text-muted"></i>Orçamento e Realizado</h6>
+          <div class="form-check form-switch d-flex align-items-center gap-2 m-0 p-3 rounded-3" style="background:var(--surface);border:1px solid var(--border);">
+            <input class="form-check-input m-0" type="checkbox" name="incluir_pendentes_orcamento" id="incluir_pendentes_orcamento" {% if cfg.incluir_pendentes_orcamento %}checked{% endif %} style="width:40px;height:20px;cursor:pointer;">
+            <label class="form-check-label text-dark small fw-bold ms-2 mt-1" for="incluir_pendentes_orcamento" style="cursor:pointer;">
+              Somar lançamentos <b>PENDENTES</b> no consumo do orçamento
+            </label>
           </div>
         </div>
 
-        <div class="col-12 mt-4">
-          <h6 class="fw-bold text-body border-bottom pb-2" style="border-color:var(--border)!important;">🌍 Moeda e Exibição</h6>
-          <div class="row g-3 mt-1">
-            <div class="col-md-4">
-              <label class="form-label text-muted small fw-bold">Moeda Padrão</label>
-              <select class="form-select" name="moeda_padrao">
-                <option value="BRL" {% if cfg.moeda_padrao == "BRL" or not cfg.moeda_padrao %}selected{% endif %}>🇧🇷 BRL — Real Brasileiro</option>
-                <option value="USD" {% if cfg.moeda_padrao == "USD" %}selected{% endif %}>🇺🇸 USD — Dólar Americano</option>
-                <option value="EUR" {% if cfg.moeda_padrao == "EUR" %}selected{% endif %}>🇪🇺 EUR — Euro</option>
-                <option value="GBP" {% if cfg.moeda_padrao == "GBP" %}selected{% endif %}>🇬🇧 GBP — Libra Esterlina</option>
-                <option value="ARS" {% if cfg.moeda_padrao == "ARS" %}selected{% endif %}>🇦🇷 ARS — Peso Argentino</option>
-                <option value="CLP" {% if cfg.moeda_padrao == "CLP" %}selected{% endif %}>🇨🇱 CLP — Peso Chileno</option>
+        <div class="col-12 mt-4 pt-3 border-top">
+          <h6 class="fw-bold text-dark mb-3"><i class="bi bi-cloud-arrow-up-fill me-2 text-muted"></i>Motor de Importação</h6>
+          <div class="d-flex flex-column gap-2">
+              <div class="form-check form-switch d-flex align-items-center gap-2 m-0 p-2 rounded-3 bg-white border">
+                <input class="form-check-input m-0" type="checkbox" name="importar_auto_criar" id="importar_auto_criar" {% if cfg.importar_auto_criar %}checked{% endif %} style="width:36px;height:18px;cursor:pointer;">
+                <label class="form-check-label text-dark small fw-semibold ms-2" for="importar_auto_criar" style="cursor:pointer;">Registo Direto (Ignorar rascunhos para itens perfeitos)</label>
+              </div>
+              <div class="form-check form-switch d-flex align-items-center gap-2 m-0 p-2 rounded-3 bg-white border">
+                <input class="form-check-input m-0" type="checkbox" name="importar_cartao_pendente" id="importar_cartao_pendente" {% if cfg.importar_cartao_pendente %}checked{% endif %} style="width:36px;height:18px;cursor:pointer;">
+                <label class="form-check-label text-dark small fw-semibold ms-2" for="importar_cartao_pendente" style="cursor:pointer;">Forçar compras de Cartão como "A Pagar"</label>
+              </div>
+              <div class="form-check form-switch d-flex align-items-center gap-2 m-0 p-2 rounded-3 bg-white border">
+                <input class="form-check-input m-0" type="checkbox" name="importar_inverter_sinal" id="importar_inverter_sinal" {% if cfg.importar_inverter_sinal %}checked{% endif %} style="width:36px;height:18px;cursor:pointer;">
+                <label class="form-check-label text-dark small fw-semibold ms-2" for="importar_inverter_sinal" style="cursor:pointer;">Inversão Matemática (Se o Excel vier invertido)</label>
+              </div>
+          </div>
+        </div>
+
+        <div class="col-12 mt-4 pt-3 border-top">
+          <h6 class="fw-bold text-dark mb-3"><i class="bi bi-robot me-2" style="color:var(--brand);"></i>Oráculo e IA</h6>
+          <div class="form-check form-switch d-flex align-items-center gap-2 m-0 p-3 rounded-3 mb-3" style="background:var(--brand-lt);border:1px solid var(--brand-border);">
+            <input class="form-check-input m-0" type="checkbox" name="ai_habilitada" id="ai_habilitada" {% if cfg.ai_habilitada %}checked{% endif %} style="width:40px;height:20px;cursor:pointer;">
+            <label class="form-check-label small fw-bold ms-2 mt-1" for="ai_habilitada" style="color:var(--brand);cursor:pointer;">
+              Ligar Motor de Inteligência Artificial
+            </label>
+          </div>
+
+          <div class="row g-3">
+            {% if current_user.is_admin %}
+            <div class="col-12 col-md-6">
+              <label class="form-label text-muted small fw-bold">Provedor <span class="badge" style="background:var(--brand-lt);color:var(--brand);font-size:.6rem;">Admin</span></label>
+              <select class="form-select fw-bold" name="ai_provider">
+                <option value="off" {% if cfg.ai_provider == "off" %}selected{% endif %}>Desligado</option>
+                <option value="local" {% if cfg.ai_provider == "local" %}selected{% endif %}>Local (heurístico)</option>
+                <option value="gemini" {% if cfg.ai_provider == "gemini" %}selected{% endif %}>Google Gemini (Gratuito)</option>
+                <option value="openai" {% if cfg.ai_provider == "openai" %}selected{% endif %}>OpenAI (Pago)</option>
+                <option value="anthropic" {% if cfg.ai_provider == "anthropic" %}selected{% endif %}>Claude (Pago)</option>
               </select>
-              <div class="text-muted small mt-1">Exibida em relatórios e no cabeçalho.</div>
             </div>
-            <div class="col-md-4 d-flex align-items-start pt-4">
-              <div class="form-check mt-3">
-                <input class="form-check-input" type="checkbox" name="notif_semanal" id="notif_semanal" {% if cfg.notif_semanal %}checked{% endif %}>
-                <label class="form-check-label text-muted small fw-bold" for="notif_semanal">
-                  Receber <b>resumo semanal</b> por push (toda segunda-feira)
+            <div class="col-12 col-md-6">
+              <label class="form-label text-muted small fw-bold">Modelo (Motor) <span class="badge" style="background:var(--brand-lt);color:var(--brand);font-size:.6rem;">Admin</span></label>
+              <input type="text" class="form-control fw-bold" name="ai_model" value="{{ cfg.ai_model }}" placeholder="ex: gemini-2.0-flash">
+            </div>
+            {% endif %}
+            
+            <div class="col-12">
+              <label class="form-label text-muted small fw-bold">Quais os dados que a IA pode ver?</label>
+              <select class="form-select fw-bold" name="ai_scope">
+                <option value="aggregates" {% if cfg.ai_scope == "aggregates" %}selected{% endif %}>Apenas Totais Agregados (Máxima Privacidade)</option>
+                <option value="transactions_last_30" {% if cfg.ai_scope == "transactions_last_30" %}selected{% endif %}>Extrato Limpo (Últimos 30 dias)</option>
+                <option value="transactions_last_90" {% if cfg.ai_scope == "transactions_last_90" %}selected{% endif %}>Extrato Limpo (Últimos 90 dias)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-12 mt-4 pt-3 border-top">
+          <h6 class="fw-bold text-dark mb-3"><i class="bi bi-globe-americas me-2 text-muted"></i>Localização e UI</h6>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label text-muted small fw-bold">Moeda Oficial</label>
+              <select class="form-select fw-bold" name="moeda_padrao">
+                <option value="BRL" {% if cfg.moeda_padrao == "BRL" or not cfg.moeda_padrao %}selected{% endif %}>🇧🇷 BRL — Real Brasileiro</option>
+                <option value="EUR" {% if cfg.moeda_padrao == "EUR" %}selected{% endif %}>🇪🇺 EUR — Euro</option>
+                <option value="USD" {% if cfg.moeda_padrao == "USD" %}selected{% endif %}>🇺🇸 USD — Dólar Americano</option>
+                <option value="GBP" {% if cfg.moeda_padrao == "GBP" %}selected{% endif %}>🇬🇧 GBP — Libra Esterlina</option>
+              </select>
+            </div>
+            
+            <div class="col-md-6">
+              <label class="form-label text-muted small fw-bold">Modo de Cor (Acento)</label>
+              <select name="tema_cor" class="form-select fw-bold">
+                <option value="coral" {% if cfg.tema_cor == 'coral' or not cfg.tema_cor %}selected{% endif %}>🔴 Coral (Standard)</option>
+                <option value="azul" {% if cfg.tema_cor == 'azul' %}selected{% endif %}>🔵 Azul Trust</option>
+                <option value="verde" {% if cfg.tema_cor == 'verde' %}selected{% endif %}>🟢 Verde Crescimento</option>
+              </select>
+            </div>
+            
+            <div class="col-12 mt-2">
+              <div class="form-check form-switch d-flex align-items-center gap-2 m-0 p-3 rounded-3 bg-white border">
+                <input class="form-check-input m-0" type="checkbox" name="notif_semanal" id="notif_semanal" {% if cfg.notif_semanal %}checked{% endif %} style="width:40px;height:20px;cursor:pointer;">
+                <label class="form-check-label text-dark small fw-bold ms-2 mt-1" for="notif_semanal" style="cursor:pointer;">
+                  Receber Relatório Semanal Automático por Push (Segundas-feiras)
                 </label>
               </div>
             </div>
           </div>
         </div>
 
-        <div class="col-12 mt-4">
-          <h6 class="fw-bold text-body border-bottom pb-2" style="border-color:var(--border)!important;">🎨 Aparência</h6>
-          <div class="row g-3 mt-1">
-            <div class="col-md-4">
-              <label class="form-label text-muted small fw-bold">Tema de Cor</label>
-              <select name="tema_cor" class="form-select">
-                <option value="coral" {% if cfg.tema_cor == 'coral' or not cfg.tema_cor %}selected{% endif %}>🔴 Coral (padrão)</option>
-                <option value="azul" {% if cfg.tema_cor == 'azul' %}selected{% endif %}>🔵 Azul corporativo</option>
-                <option value="verde" {% if cfg.tema_cor == 'verde' %}selected{% endif %}>🟢 Verde natureza</option>
-              </select>
-            </div>
-          </div>
+        <div class="col-12 mt-5 text-end border-top pt-4">
+          <button class="btn btn-success btn-lg fw-bold rounded-pill px-5 shadow-sm" type="submit"><i class="bi bi-hdd-fill me-2"></i>Salvar Definições</button>
         </div>
-
-        <div class="col-12 text-end mt-4">
-          <button class="btn btn-success fw-bold shadow-sm" type="submit">Salvar Configurações</button>
-        </div>
-      
-</form>
-
-      <div class="text-muted small mt-4 pt-3 border-top border-theme">
-        <b>Como “Reserva atual” é calculada:</b> soma do campo <code>acumulado</code> do Patrimônio onde <i>tipo</i> é
-        <code>reserva</code> ou <code>projeto</code>, ou a descrição contém a palavra “reserva”.
-      </div>
+      </form>
     </div>
   </div>
 
   <div class="col-lg-6">
-    <div class="card p-4 border-top border-primary border-4 h-100 mb-3">
-      <h5 class="fw-bold mb-3" style="color:var(--text-1);"><i class="bi bi-house-door me-1 text-warning"></i>Modo Casa (Compartilhamento)</h5>
-
+    <div class="card p-0 border-top border-purple border-4 h-100 shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);overflow:hidden;border-top-color:var(--purple)!important;">
+      <div class="card-header bg-white p-4 border-bottom">
+        <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-house-door-fill me-2" style="color:var(--purple);"></i>Hub Familiar (Partilha)</h5>
+      </div>
+      
+      <div class="card-body p-4 bg-light">
       {% if casa %}
-        <div class="text-muted small mb-2">Você está na Casa:</div>
-        <div class="fw-bold text-primary">{{ casa.nome }}</div>
+        <div class="d-flex align-items-center gap-3 mb-4 p-3 rounded-4" style="background:var(--purple-bg);border:1px solid rgba(124,58,237,.2);">
+            <div style="width:48px;height:48px;border-radius:50%;background:white;color:var(--purple);display:flex;align-items:center;justify-content:center;font-size:1.5rem;"><i class="bi bi-diagram-3-fill"></i></div>
+            <div>
+                <div class="text-muted small fw-bold text-uppercase">CASA ATIVA</div>
+                <div class="fw-black fs-5" style="color:var(--purple);">{{ casa.nome }}</div>
+            </div>
+        </div>
 
-        <div class="mt-3 text-muted small">Código para convidar outra pessoa:</div>
-        <div class="fw-bold"><code style="font-size: 1.1rem;">{{ casa.codigo }}</code></div>
+        <div class="mb-4">
+            <div class="text-muted small fw-bold mb-2">Código de Convite da Família:</div>
+            <div class="d-flex align-items-center gap-2 p-3 bg-white rounded-3 border">
+                <code class="fs-4 fw-black flex-fill text-center text-dark" style="letter-spacing:3px;">{{ casa.codigo }}</code>
+            </div>
+        </div>
 
-        <div class="mt-3">
-          <div class="text-muted small fw-bold mb-1">Membros</div>
-          <ul class="text-muted small mb-0">
+        <div class="mb-4">
+          <div class="text-muted small fw-bold mb-2 border-bottom pb-1">Membros Envolvidos</div>
+          <ul class="list-group list-group-flush rounded-3 border bg-white">
             {% for m in membros %}
-              <li>{{ m.nome }} — {{ m.email }}</li>
+              <li class="list-group-item d-flex justify-content-between align-items-center py-3">
+                  <div>
+                      <div class="fw-bold text-dark">{{ m.nome }}</div>
+                      <div class="text-muted" style="font-size:0.75rem;">{{ m.email }}</div>
+                  </div>
+                  {% if m.id == current_user.id %}<span class="badge bg-light text-dark border">EU</span>{% endif %}
+              </li>
             {% endfor %}
           </ul>
         </div>
 
-        <form method="POST" action="{{ url_for('casa.casa_sair') }}" class="mt-3" onsubmit="return confirm('Tem certeza que deseja sair da Casa? Você perderá o acesso à visão compartilhada.');">
+        <form method="POST" action="{{ url_for('casa.casa_sair') }}" class="text-center form-loading" onsubmit="return confirm('Tem a certeza que deseja abandonar a Casa? Perderá o acesso imediato à visão agrupada.');">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <button class="btn btn-outline-danger btn-sm fw-bold" type="submit">Sair da Casa</button>
+          <button class="btn btn-outline-danger fw-bold rounded-pill px-5" type="submit"><i class="bi bi-box-arrow-right me-2"></i>Abandonar Família</button>
         </form>
-        <div class="text-muted small mt-2">
-          Dica: depois de entrar/criar uma Casa, ative o botão <b>Visão: CASA</b> no topo.
-        </div>
+        
       {% else %}
-        <div class="text-muted small">
-          Crie uma Casa para compartilhar lançamentos marcados como <b>"Compartilhada"</b>.
-          Sem Casa configurada, a Visão CASA não funciona.
+        <div class="text-center py-4 px-3 mb-4 rounded-4" style="background:var(--surface-2);border:1px dashed var(--border);">
+          <i class="bi bi-people fs-1 text-muted opacity-50 mb-2 d-block"></i>
+          <p class="text-muted small mb-0">Ative o modo Casa para partilhar o saldo e lançamentos marcados como "Partilhados" com o seu parceiro(a) ou sócio.</p>
         </div>
 
-        <form method="POST" action="{{ url_for('casa.casa_criar') }}" class="mt-3">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <label class="form-label text-muted small fw-bold">Nome da Casa (opcional)</label>
-          <input type="text" class="form-control mb-2" name="nome" placeholder="Ex.: Casa João & Maria">
-          <button class="btn btn-primary btn-sm fw-bold" type="submit">Criar Casa</button>
-        </form>
-
-        <hr class="border-theme my-3">
-
-        <form method="POST" action="{{ url_for('casa.casa_entrar') }}">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <label class="form-label text-muted small fw-bold">Já tem um código?</label>
-          <input type="text" class="form-control mb-2" name="codigo" placeholder="Ex.: CASA-482931">
-          <button class="btn btn-success btn-sm fw-bold" type="submit">Entrar com código</button>
-        </form>
+        <div class="row g-4">
+            <div class="col-12 border-bottom pb-4">
+                <form method="POST" action="{{ url_for('casa.casa_criar') }}" class="form-loading">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <label class="form-label text-dark fw-bold"><i class="bi bi-plus-circle-fill text-success me-2"></i>Começar uma Nova Casa</label>
+                  <div class="input-group">
+                    <input type="text" class="form-control" name="nome" placeholder="Ex: Casal Silva" required>
+                    <button class="btn btn-success fw-bold px-4" type="submit">Criar</button>
+                  </div>
+                </form>
+            </div>
+            
+            <div class="col-12">
+                <form method="POST" action="{{ url_for('casa.casa_entrar') }}" class="form-loading">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <label class="form-label text-dark fw-bold"><i class="bi bi-door-open-fill text-primary me-2"></i>Já tem um código?</label>
+                  <div class="input-group">
+                    <input type="text" class="form-control" name="codigo" placeholder="Cole o código aqui..." style="text-transform:uppercase;font-family:monospace;" required>
+                    <button class="btn btn-primary fw-bold px-4" type="submit">Entrar</button>
+                  </div>
+                </form>
+            </div>
+        </div>
       {% endif %}
-    </div>
-
-    <div class="card p-4 border-top border-warning border-4 h-100">
-      <h5 class="fw-bold mb-3" style="color:var(--text-1);"><i class="bi bi-lightbulb me-1 text-warning"></i>Dicas de Uso</h5>
-      <ul class="text-muted small mb-0 lh-lg">
-        <li>Crie um item de Patrimônio com <b>tipo = reserva</b> (ou um projeto com “reserva” no nome) e atualize o <b>acumulado</b> mensalmente.</li>
-        <li>Se você usa cartão de crédito, prefira registrar as compras como <b>pendentes</b> e faturar o pagamento usando o botão "Pagar Fatura" na tela correspondente.</li>
-        <li>Utilize as <a href="{{ url_for('config.regras') }}" class="text-warning text-decoration-none fw-bold">Regras de Categorização</a> para poupar tempo na importação de extratos.</li>
-        <li>A "Visão Casa" (botão no topo) agrupa automaticamente os lançamentos que você marcou como "Compartilhada" com o seu cônjuge/família.</li>
-      </ul>
+      </div>
     </div>
   </div>
 </div>

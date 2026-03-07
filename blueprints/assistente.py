@@ -8,11 +8,12 @@ from flask_login import current_user, login_required
 
 from database import get_db_connection, _ensure_user_config
 from common import _visao_where
-from services import _centavos_to_reais
+from services import _centavos_to_reais, _add_months
 from services_v21_additions import burn_rate_info
 
+# BUGFIX: Adicionada a importação do gerar_stream_gemini que estava a faltar
 from ai_services import (build_ai_snapshot, gerar_resposta_assistente,
-                          gerar_stream_openai, gerar_stream_claude)
+                          gerar_stream_openai, gerar_stream_claude, gerar_stream_gemini)
 
 
 bp = Blueprint("assistente", __name__)
@@ -28,7 +29,6 @@ def assistente():
 
     with get_db_connection() as conn:
         cfg = _ensure_user_config(conn, uid)
-        # Snapshot com KPIs e contexto (para exibir no painel lateral)
         try:
             _, _, modo_casa, casa_id = _visao_where(conn, uid)
             snapshot = build_ai_snapshot(conn, uid, mes, cfg, casa_id if modo_casa else None)
@@ -46,8 +46,8 @@ def api_assistente():
     data = request.get_json(silent=True) or {}
     pergunta = (data.get("mensagem") or "").strip()
     mes = (data.get("mes") or datetime.now().strftime("%Y-%m")).strip()
-    # IA-001: receber histórico de conversa do frontend
     historico = data.get("historico") or []
+    
     if not isinstance(historico, list):
         historico = []
 
@@ -58,12 +58,11 @@ def api_assistente():
         where_visao, params_visao, modo_casa, casa_id = _visao_where(conn, uid)
         cfg = _ensure_user_config(conn, uid)
         snapshot = build_ai_snapshot(conn, uid, mes, cfg, casa_id if modo_casa else None)
-        # v42: passa historico para suporte multi-turn (IA-001)
+        
         resultado = gerar_resposta_assistente(pergunta, snapshot, cfg, conn=conn, uid=uid,
                                               historico=historico)
 
     resposta = resultado["resposta"]
-    # IA-429-002 v44: detecta resposta de rate-limit e retorna HTTP 429 para o frontend
     _is_rate_limit = any(x in (resposta or "") for x in ["Limite", "limite", "429", "Too Many", "quota"])
     if _is_rate_limit and resultado.get("acao_executada") is False:
         return jsonify({
@@ -80,7 +79,7 @@ def api_assistente():
 @bp.route("/api/assistente/stream", methods=["POST"])
 @login_required
 def api_assistente_stream():
-    """IA-006: endpoint SSE para streaming de resposta — efeito digitando."""
+    """Endpoint SSE para streaming de resposta — efeito digitando."""
     import os as _os
     uid = int(current_user.id)
     data = request.get_json(silent=True) or {}
@@ -100,21 +99,44 @@ def api_assistente_stream():
     model    = (cfg.get("ai_model") or "").strip()
 
     def _generate():
-        if provider == "openai":
-            key = _os.getenv("OPENAI_API_KEY", "").strip()
-            if key:
-                for chunk in gerar_stream_openai(pergunta, snapshot, key, model, historico):
-                    yield f"data: {json.dumps({'chunk': chunk})}\n\n"
-                yield "data: [DONE]\n\n"
-                return
-        elif provider == "anthropic":
-            key = _os.getenv("ANTHROPIC_API_KEY", "").strip()
-            if key:
-                for chunk in gerar_stream_claude(pergunta, snapshot, key, model, historico):
-                    yield f"data: {json.dumps({'chunk': chunk})}\n\n"
-                yield "data: [DONE]\n\n"
-                return
-        # Fallback: resposta local via SSE em bloco único
+        try:
+            if provider == "openai":
+                key = _os.getenv("OPENAI_API_KEY", "").strip()
+                if key:
+                    for chunk in gerar_stream_openai(pergunta, snapshot, key, model, historico):
+                        yield f"data: {json.dumps({'chunk': chunk})}\n\n"
+                    yield "data: [DONE]\n\n"
+                    return
+                else:
+                    yield f"data: {json.dumps({'chunk': '⚠️ Chave de API da OpenAI não está configurada no servidor.'})}\n\n"
+                    
+            elif provider == "anthropic":
+                key = _os.getenv("ANTHROPIC_API_KEY", "").strip()
+                if key:
+                    for chunk in gerar_stream_claude(pergunta, snapshot, key, model, historico):
+                        yield f"data: {json.dumps({'chunk': chunk})}\n\n"
+                    yield "data: [DONE]\n\n"
+                    return
+                else:
+                    yield f"data: {json.dumps({'chunk': '⚠️ Chave de API da Anthropic não está configurada no servidor.'})}\n\n"
+            
+            # BUGFIX: Integração com o Gemini que faltava!
+            elif provider == "gemini":
+                key = _os.getenv("GEMINI_API_KEY", "").strip()
+                if key:
+                    for chunk in gerar_stream_gemini(pergunta, snapshot, key, model, historico):
+                        yield f"data: {json.dumps({'chunk': chunk})}\n\n"
+                    yield "data: [DONE]\n\n"
+                    return
+                else:
+                    yield f"data: {json.dumps({'chunk': '⚠️ Chave de API do Google Gemini não está configurada no servidor.'})}\n\n"
+
+        except Exception as e:
+            yield f"data: {json.dumps({'chunk': f'\\n\\n[Erro de IA: {str(e)}]' })}\n\n"
+            yield "data: [DONE]\n\n"
+            return
+
+        # Fallback local
         from ai_services import _resposta_local
         resposta = _resposta_local(pergunta, snapshot)
         yield f"data: {json.dumps({'chunk': resposta})}\n\n"
@@ -145,15 +167,14 @@ def api_cabe_no_bolso():
 
     if valor <= 0:
         return jsonify({"error": "Valor inválido."}), 400
-    parcelas = max(1, min(parcelas, 48))
-
+        
+    parcelas = max(1, min(parcelas, 360))
     impacto_mes = round(valor / parcelas, 2)
 
     with get_db_connection() as conn:
         where_visao, params_visao, modo_casa, casa_id = _visao_where(conn, uid)
         cfg = _ensure_user_config(conn, uid)
 
-        # Saldo projetado (mesma lógica do dashboard)
         contas = conn.execute("SELECT COALESCE(saldo_atual,0) AS s FROM contas WHERE usuario_id = ?", (uid,)).fetchall()
         saldo_total_contas = sum(_centavos_to_reais(r["s"], 0.0) for r in contas)
 
@@ -163,9 +184,9 @@ def api_cabe_no_bolso():
             "AND NOT EXISTS (SELECT 1 FROM recorrentes_execucoes e WHERE e.recorrente_id = r.id AND e.ano_mes = ? AND e.usuario_id = ?)",
             (uid, mes, uid),
         ).fetchone()["total"]
+        
         saldo_projetado = saldo_total_contas + _centavos_to_reais(recorrentes_pend, 0.0)
 
-        # Burn-rate (orçamento restante por categoria)
         br = burn_rate_info(conn, uid, mes, casa_id if modo_casa else None)
         restante_orc = 0.0
         for c in br.get("categorias", []):
@@ -175,16 +196,13 @@ def api_cabe_no_bolso():
                 pass
         restante_orc = round(restante_orc, 2)
 
-        # Reserva atual vs alvo (mesma lógica do config/dashboard)
+        # FIX UX-006: Utilização do helper de datas limpo
         hoje = date.today()
         m1 = (hoje.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
-        m2 = (datetime.strptime(m1 + "-01", "%Y-%m-%d").date().replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
-        m3 = (datetime.strptime(m2 + "-01", "%Y-%m-%d").date().replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
+        m2 = _add_months(m1 + "-01", -1)[:7]
+        m3 = _add_months(m1 + "-01", -2)[:7]
 
         date_expr = "COALESCE(data_pagamento, data_competencia)"
-        # FIX: variavel where_visao_l era declarada mas nunca usada (a query
-        # ja usa where_visao/params_visao da chamada anterior). Removida.
-        # _visao_where(conn, uid, alias="l")  <- redundante, removido
 
         rows = conn.execute(
             f"SELECT strftime('%Y-%m', {date_expr}) AS ym, COALESCE(SUM(valor),0) AS total "
@@ -192,6 +210,7 @@ def api_cabe_no_bolso():
             f"AND strftime('%Y-%m', {date_expr}) IN (?, ?, ?) GROUP BY ym",
             (*params_visao, m1, m2, m3),
         ).fetchall()
+        
         media = sum(abs(_centavos_to_reais(r["total"], 0.0)) for r in rows) / 3.0 if rows else 0.0
         reserva_alvo = round(media * int(cfg.get("reserva_meses", 6)), 2)
         reserva_atual = _centavos_to_reais(
@@ -204,7 +223,7 @@ def api_cabe_no_bolso():
         )
         gap = round(max(0.0, reserva_alvo - reserva_atual), 2)
 
-    # Regras (explicáveis)
+    # Regras e Lógica
     saldo_depois = round(saldo_projetado - impacto_mes, 2)
     ok = (saldo_depois >= 0) and (impacto_mes <= max(0.0, restante_orc))
 
@@ -218,6 +237,13 @@ def api_cabe_no_bolso():
     pontos = []
     pontos.append(f"Saldo projetado após a compra: <b>{_fmt_brl(saldo_depois)}</b>")
     pontos.append(f"Orçamento restante (categorias com meta): <b>{_fmt_brl(restante_orc)}</b>")
+    
+    # 🚀 NOVIDADE: Alerta de Risco de Comprometimento para grandes compras
+    if reserva_atual > 0:
+        pct_reserva = (valor / reserva_atual) * 100
+        if pct_reserva >= 20:
+            pontos.append(f"⚠️ <b>Risco:</b> Esta compra equivale a <b>{pct_reserva:.1f}%</b> da sua reserva de emergência inteira.")
+            
     if gap > 0:
         pontos.append(f"Você ainda está <b>{_fmt_brl(gap)}</b> abaixo da sua reserva-alvo.")
 
@@ -238,7 +264,6 @@ def api_cabe_no_bolso():
 
 def _fmt_brl(v: float) -> str:
     try:
-        # evita depender do locale do SO
         s = f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
         return f"R$ {s}"
     except Exception:

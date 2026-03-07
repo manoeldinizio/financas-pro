@@ -1,33 +1,72 @@
 {% extends "login.html" %}
 {% block title %}Nova Senha — FinançasPro {% endblock %}
 {% block heading %}Criar nova senha{% endblock %}
-{% block subheading %}Escolha uma senha segura para sua conta{% endblock %}
+{% block subheading %}Escolha uma senha forte e segura para sua conta{% endblock %}
 
 {% block auth_content %}
 <form method="POST" id="redefinirForm">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    
     <div class="mb-4">
         <label class="form-label" for="nova-senha">Nova senha</label>
         <div class="input-group-pass">
             <input type="password" id="nova-senha" name="senha" class="form-control"
                    placeholder="Mínimo 8 caracteres" required minlength="8" autofocus autocomplete="new-password">
-            <button type="button" class="btn-pass-toggle" onclick="toggleNovaSenha()">
+            <button type="button" class="btn-pass-toggle" onclick="toggleNovaSenha()" id="novaPassIconBtn">
                 <i class="bi bi-eye" id="novaPassIcon"></i>
             </button>
         </div>
-        <div style="font-size:.75rem;color:var(--text-3);margin-top:5px;">
-            <i class="bi bi-shield-check me-1" style="color:#00A699;"></i>Mínimo 8 caracteres, 1 maiúscula e 1 número
+        
+        <div style="font-size:.75rem;color:var(--text-3);margin-top:8px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;">
+            <div style="font-weight:700;color:var(--text-2);margin-bottom:6px;"><i class="bi bi-shield-check me-1" style="color:#00A699;"></i>A nova senha deve conter:</div>
+            <div id="req-len" style="margin:2px 0;transition: color 0.3s;"><i class="bi bi-circle me-1"></i>Mínimo de 8 caracteres</div>
+            <div id="req-mai" style="margin:2px 0;transition: color 0.3s;"><i class="bi bi-circle me-1"></i>Pelo menos 1 letra maiúscula (A-Z)</div>
+            <div id="req-num" style="margin:2px 0;transition: color 0.3s;"><i class="bi bi-circle me-1"></i>Pelo menos 1 número (0-9)</div>
         </div>
     </div>
+    
     <button type="submit" class="btn-auth" id="btnRedefinir">
         <i class="bi bi-key-fill"></i>
-        Salvar nova senha
+        Salvar nova senha e Entrar
     </button>
 </form>
+
 <script>
-function toggleNovaSenha(){var i=document.getElementById('nova-senha'),ic=document.getElementById('novaPassIcon');if(i.type==='password'){i.type='text';ic.className='bi bi-eye-slash';}else{i.type='password';ic.className='bi bi-eye';}}
-document.getElementById('redefinirForm')?.addEventListener('submit',function(){var b=document.getElementById('btnRedefinir');if(b){b.disabled=true;b.innerHTML='<span class="spinner-border spinner-border-sm me-2"></span>Salvando...';}});
+function toggleNovaSenha() {
+    var i = document.getElementById('nova-senha');
+    var ic = document.getElementById('novaPassIcon');
+    if(i.type === 'password'){
+        i.type = 'text'; ic.className = 'bi bi-eye-slash';
+    } else {
+        i.type = 'password'; ic.className = 'bi bi-eye';
+    }
+}
+
+// Live password strength checker para redefinição
+(function(){
+  var inp = document.getElementById('nova-senha');
+  if(!inp) return;
+  
+  var rules = [
+    {id:'req-len', test: function(v){return v.length >= 8;}},
+    {id:'req-mai', test: function(v){return /[A-Z]/.test(v);}},
+    {id:'req-num', test: function(v){return /[0-9]/.test(v);}}
+  ];
+  
+  inp.addEventListener('input', function(){
+    rules.forEach(function(r){
+      var el = document.getElementById(r.id);
+      if(!el) return;
+      var ok = r.test(inp.value);
+      el.style.color = ok ? '#00A699' : 'var(--text-3)';
+      el.querySelector('i').className = ok ? 'bi bi-check-circle-fill me-1' : 'bi bi-circle me-1';
+    });
+  });
+})();
 </script>
 {% endblock %}
 
-{% block auth_footer %}&nbsp;{% endblock %}
+{% block auth_footer %}
+Lembrou-se da sua senha antiga?
+<a href="{{ url_for('auth.login') }}">Cancelar e Voltar</a>
+{% endblock %}

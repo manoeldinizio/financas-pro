@@ -39,6 +39,12 @@ def index_contas():
                     flash("Informe o nome da conta.", "warning")
                     return redirect(url_for("config.index_contas"))
 
+                # FIX UX-003: Prevenir contas duplicadas
+                existe = conn.execute("SELECT id FROM contas WHERE lower(nome) = ? AND usuario_id = ?", (nome.lower(), uid)).fetchone()
+                if existe:
+                    flash(f"Você já possui uma conta chamada '{nome}'.", "warning")
+                    return redirect(url_for("config.index_contas"))
+
                 saldo_ini = _parse_centavos(request.form.get("saldo_inicial"))
                 conn.execute(
                     "INSERT INTO contas (nome, saldo_inicial, saldo_atual, usuario_id) VALUES (?, ?, ?, ?)",
@@ -49,6 +55,12 @@ def index_contas():
                 nome_cartao = (request.form.get("nome_cartao") or "").strip()
                 if not nome_cartao:
                     flash("Informe o nome do cartão.", "warning")
+                    return redirect(url_for("config.index_contas"))
+
+                # FIX UX-003: Prevenir cartões duplicados
+                existe_cartao = conn.execute("SELECT id FROM cartoes WHERE lower(nome) = ? AND usuario_id = ?", (nome_cartao.lower(), uid)).fetchone()
+                if existe_cartao:
+                    flash(f"Você já possui um cartão chamado '{nome_cartao}'.", "warning")
                     return redirect(url_for("config.index_contas"))
 
                 limite = _parse_centavos(request.form.get("limite"))
@@ -88,12 +100,12 @@ def index_contas():
             conn.commit()
             return redirect(url_for("config.index_contas"))
         
-        contas = [dict(c) for c in conn.execute("SELECT * FROM contas WHERE usuario_id = ?", (uid,)).fetchall()]
+        contas = [dict(c) for c in conn.execute("SELECT * FROM contas WHERE usuario_id = ? ORDER BY nome", (uid,)).fetchall()]
         for c in contas:
             c["saldo_inicial"] = _centavos_to_reais(c.get("saldo_inicial"), 0.0)
             c["saldo_atual"] = _centavos_to_reais(c.get("saldo_atual"), 0.0)
 
-        cartoes = [dict(c) for c in conn.execute("SELECT * FROM cartoes WHERE usuario_id = ?", (uid,)).fetchall()]
+        cartoes = [dict(c) for c in conn.execute("SELECT * FROM cartoes WHERE usuario_id = ? ORDER BY nome", (uid,)).fetchall()]
         for ca in cartoes:
             ca["limite"] = _centavos_to_reais(ca.get("limite"), 0.0)
 
@@ -146,15 +158,15 @@ def categorias():
             conn.commit()
             return redirect(url_for("config.categorias"))
         
-        categorias = conn.execute("SELECT * FROM categorias WHERE (usuario_id = ? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1", (uid,)).fetchall()
-        subcategorias = conn.execute("SELECT s.*, c.nome as cat_nome, c.tipo FROM subcategorias s JOIN categorias c ON s.id_categoria = c.id WHERE s.usuario_id = ? OR s.usuario_id IS NULL", (uid,)).fetchall()
+        categorias = conn.execute("SELECT * FROM categorias WHERE (usuario_id = ? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1 ORDER BY tipo, nome", (uid,)).fetchall()
+        subcategorias = conn.execute("SELECT s.*, c.nome as cat_nome, c.tipo FROM subcategorias s JOIN categorias c ON s.id_categoria = c.id WHERE (s.usuario_id = ? OR s.usuario_id IS NULL) AND COALESCE(s.ativo,1)=1 ORDER BY c.nome, s.nome", (uid,)).fetchall()
         return render_template("categorias.html", categorias=[dict(c) for c in categorias], subcategorias=[dict(s) for s in subcategorias])
 
 
 @bp.route("/api/subcategorias/<int:id_cat>")
 @login_required
 def api_subcategorias(id_cat: int):
-    with get_db_connection() as conn: return jsonify([dict(s) for s in conn.execute("SELECT id, nome FROM subcategorias WHERE id_categoria = ? AND (usuario_id = ? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1", (id_cat, int(current_user.id))).fetchall()])
+    with get_db_connection() as conn: return jsonify([dict(s) for s in conn.execute("SELECT id, nome FROM subcategorias WHERE id_categoria = ? AND (usuario_id = ? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1 ORDER BY nome", (id_cat, int(current_user.id))).fetchall()])
 
 
 @bp.route("/api/fornecedores")
@@ -218,13 +230,24 @@ def api_sugerir_categoria():
 @bp.route("/deletar_subcategoria/<int:id>", methods=["POST"])
 @login_required
 def deletar_subcategoria(id: int):
-    with get_db_connection() as conn: conn.execute("DELETE FROM subcategorias WHERE id = ? AND usuario_id = ?", (id, int(current_user.id))); conn.commit()
+    uid = int(current_user.id)
+    with get_db_connection() as conn:
+        # FIX DB-002: Soft delete em vez de hard delete para não apagar o
+        # histórico dos lançamentos antigos (evita ON DELETE SET NULL).
+        cat = conn.execute(
+            "SELECT id, usuario_id FROM subcategorias WHERE id = ? AND usuario_id = ?",
+            (id, uid)
+        ).fetchone()
+        if not cat:
+            flash("Subcategoria não encontrada ou sem permissão para remover.", "warning")
+            return redirect(url_for("config.categorias"))
+        
+        conn.execute("UPDATE subcategorias SET ativo = 0 WHERE id = ? AND usuario_id = ?", (id, uid))
+        conn.commit()
+        flash("Subcategoria desativada. Histórico de lançamentos mantido.", "info")
     return redirect(url_for("config.categorias"))
 
 
-# FIX BUG-4: Rota para desativar (soft-delete) categoria principal.
-# Usa ativo=0 em vez de DELETE para preservar histórico de lançamentos.
-# Categorias globais (usuario_id IS NULL) não podem ser removidas pelo usuário.
 @bp.route("/deletar_categoria/<int:id>", methods=["POST"])
 @login_required
 def deletar_categoria(id: int):
@@ -265,8 +288,6 @@ def config():
                 ai_model = ai_model[:80]
 
             conn.execute(
-                # BUG-T05 FIX: tema_cor e notif_semanal estavam na query mas ausentes da tupla.
-                # BUG-N02 FIX: moeda_padrao incluída no UPDATE.
                 "UPDATE configuracoes SET reserva_meses=?, incluir_pendentes_orcamento=?, alerta_vencimentos_dias=?, alerta_orcamento_pct=?, alerta_limite_cartao_pct=?, importar_auto_criar=?, importar_inverter_sinal=?, importar_cartao_pendente=?, ai_habilitada=?, ai_provider=?, ai_model=?, ai_scope=?, tema_cor=?, notif_semanal=?, moeda_padrao=? WHERE usuario_id=?",
                 (
                     max(1, min(36, int(request.form.get("reserva_meses") or cfg.get("reserva_meses", 6)))),
@@ -283,12 +304,11 @@ def config():
                     ai_scope,
                     (request.form.get("tema_cor") or cfg.get("tema_cor", "coral")).strip()[:20],
                     1 if request.form.get("notif_semanal") else 0,
-                    (request.form.get("moeda_padrao") or cfg.get("moeda_padrao", "BRL")).strip()[:3].upper(),  # BUG-N02 FIX: máx 3 chars, uppercase
+                    (request.form.get("moeda_padrao") or cfg.get("moeda_padrao", "BRL")).strip()[:3].upper(),
                     uid
                 )
             )
             conn.commit()
-            # BUG-003 v45: invalidar cache de tema na session ao salvar configurações
             from flask import session as _sess
             _sess.pop(f"tema_cor_{uid}", None)
             flash("Configurações salvas!", "success")
@@ -296,7 +316,10 @@ def config():
 
         m1 = (date.today().replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
         last3 = [m1, _add_months(m1 + "-01", -1)[:7], _add_months(m1 + "-01", -2)[:7]]
-        rows = conn.execute("SELECT strftime('%Y-%m', data_competencia) AS ym, COALESCE(SUM(valor),0) AS total FROM lancamentos WHERE usuario_id = ? AND valor < 0 AND COALESCE(realizado,'SIM') = 'SIM' AND strftime('%Y-%m', data_competencia) IN (?, ?, ?) GROUP BY ym", (uid, last3[0], last3[1], last3[2])).fetchall()
+        
+        # FIX CALC-001: Usa a mesma inteligência do dashboard para data base
+        date_expr = "COALESCE(data_pagamento, data_competencia)"
+        rows = conn.execute(f"SELECT strftime('%Y-%m', {date_expr}) AS ym, COALESCE(SUM(valor),0) AS total FROM lancamentos WHERE usuario_id = ? AND valor < 0 AND COALESCE(realizado,'SIM') = 'SIM' AND strftime('%Y-%m', {date_expr}) IN (?, ?, ?) GROUP BY ym", (uid, last3[0], last3[1], last3[2])).fetchall()
         media = sum(abs(_centavos_to_reais(r["total"], 0.0)) for r in rows) / 3.0 if rows else 0.0
         alvo = media * int(cfg.get("reserva_meses", 6))
         atual = _centavos_to_reais(conn.execute("SELECT COALESCE(SUM(COALESCE(acumulado,0)),0) AS total FROM patrimonio WHERE usuario_id = ? AND (lower(tipo) IN ('reserva','projeto') OR lower(descricao) LIKE '%reserva%')", (uid,)).fetchone()["total"], 0.0)

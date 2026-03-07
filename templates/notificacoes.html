@@ -1,59 +1,115 @@
 {% extends "base.html" %}
-{% block title %}Notificações — FinançasPro {% endblock %}
+{% block title %}Central de Avisos — FinançasPro {% endblock %}
 {% block page_key %}notificacoes{% endblock %}
+
 {% block content %}
-<div class="py-3 py-lg-4" style="max-width:720px;margin:0 auto;">
-  <div class="d-flex align-items-center justify-content-between mb-4">
-    <h4 class="fw-bold mb-0">🔔 Notificações</h4>
+<div class="py-3 py-lg-4" style="max-width:800px;margin:0 auto;">
+  
+  <div class="d-flex flex-wrap align-items-center justify-content-between mb-4 gap-3">
+    <div>
+        <h1 class="section-title mb-1"><i class="bi bi-bell-fill me-2" style="color:var(--pendente);"></i>Caixa de Entrada</h1>
+        <p class="section-subtitle mb-0">Os seus avisos do sistema, alertas de orçamento e comunicações.</p>
+    </div>
     <div class="d-flex gap-2">
-      <button class="btn btn-sm btn-outline-secondary" id="btn-marcar-todas">Marcar todas como lidas</button>
-      <button class="btn btn-sm btn-outline-danger" id="btn-limpar">Limpar lidas</button>
+      <button class="btn btn-sm btn-outline-secondary fw-bold rounded-pill px-3 shadow-sm bg-white" id="btn-marcar-todas">
+          <i class="bi bi-check-all me-1"></i>Marcar Lidas
+      </button>
+      <button class="btn btn-sm btn-outline-danger fw-bold rounded-pill px-3 shadow-sm bg-white" id="btn-limpar">
+          <i class="bi bi-trash3-fill me-1"></i>Limpar Tudo
+      </button>
     </div>
   </div>
+
   {% if not notificacoes %}
-  <div class="text-center py-5 text-muted">
-    <div style="font-size:3rem">🔕</div>
-    <p class="mt-2">Nenhuma notificação por enquanto.</p>
+  <div class="card shadow-sm border-0" style="border-radius:var(--r-xl);">
+      <div class="card-body text-center py-5 text-muted">
+        <i class="bi bi-bell-slash-fill d-block mb-3" style="font-size:4rem;color:var(--border-dk);opacity:0.5;"></i>
+        <h4 class="fw-bold text-dark">Silêncio Total</h4>
+        <p class="mb-0">Não há novas mensagens ou avisos no radar.</p>
+      </div>
   </div>
   {% else %}
-  <div class="list-group gap-2">
+  <div class="d-flex flex-column gap-3">
     {% for n in notificacoes %}
-    <div class="list-group-item list-group-item-action rounded-3 border {% if not n.lida %}border-danger bg-danger bg-opacity-10{% endif %}"
-         data-id="{{ n.id }}" style="cursor:pointer"
-         onclick="marcarLida({{ n.id }}, this){% if n.url %}; window.location='{{ n.url }}'{% endif %}">
-      <div class="d-flex gap-3 align-items-start">
-        <div style="font-size:1.5rem">
-          {% if n.tipo == 'alerta' %}⚠️{% elif n.tipo == 'sucesso' %}✅{% elif n.tipo == 'info' %}ℹ️{% else %}🔔{% endif %}
+    <div class="card border-0 shadow-sm transition-all" 
+         data-id="{{ n.id }}" 
+         style="border-radius:var(--r-lg); cursor:pointer; background:var(--surface); {% if not n.lida %}border-left: 4px solid var(--brand)!important;{% else %}border-left: 4px solid transparent!important;{% endif %}"
+         onclick="marcarLida({{ n.id }}, this){% if n.url %}; setTimeout(() => window.location='{{ n.url }}', 150);{% endif %}">
+      
+      <div class="card-body p-4 d-flex gap-4 align-items-center position-relative overflow-hidden">
+        <div style="width:50px;height:50px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.6rem;flex-shrink:0;
+             {% if n.tipo == 'alerta' %}background:var(--despesa-bg);color:var(--despesa);
+             {% elif n.tipo == 'sucesso' %}background:var(--receita-bg);color:var(--receita);
+             {% elif n.tipo == 'info' %}background:var(--brand-lt);color:var(--brand);
+             {% else %}background:var(--surface-3);color:var(--text-2);{% endif %}">
+          {% if n.tipo == 'alerta' %}<i class="bi bi-exclamation-triangle-fill"></i>
+          {% elif n.tipo == 'sucesso' %}<i class="bi bi-check-circle-fill"></i>
+          {% elif n.tipo == 'info' %}<i class="bi bi-info-circle-fill"></i>
+          {% else %}<i class="bi bi-bell-fill"></i>{% endif %}
         </div>
+        
         <div class="flex-grow-1">
-          <div class="fw-semibold">{{ n.titulo }}</div>
-          <div class="text-muted small">{{ n.mensagem }}</div>
-          <div class="text-muted" style="font-size:0.75rem">{{ n.criado_em[:16] }}</div>
+          <div class="d-flex justify-content-between align-items-center mb-1">
+              <h6 class="fw-bold text-dark mb-0" style="font-size:1rem;">{{ n.titulo }}</h6>
+              <div class="text-muted fw-bold" style="font-size:0.75rem;"><i class="bi bi-clock me-1"></i>{{ n.criado_em[:16] }}</div>
+          </div>
+          <div class="text-muted" style="font-size:0.9rem;line-height:1.4;">{{ n.mensagem }}</div>
         </div>
-        {% if not n.lida %}<span class="badge bg-danger">Nova</span>{% endif %}
+        
+        {% if not n.lida %}
+        <div class="position-absolute notif-badge-indicator" style="top:20px;right:20px;width:12px;height:12px;background:var(--brand);border-radius:50%;box-shadow:0 0 10px rgba(255,56,92,0.6);"></div>
+        {% endif %}
       </div>
     </div>
     {% endfor %}
   </div>
   {% endif %}
 </div>
+
 <script>
 const _csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+
 async function marcarLida(id, el) {
-  await fetch('/api/notificacoes/marcar-lida', {
-    method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':_csrf},
-    body: JSON.stringify({id})
-  });
-  el.classList.remove('border-danger','bg-danger','bg-opacity-10');
-  el.querySelector('.badge')?.remove();
+  // Efeito Visual de clique imediato
+  el.style.borderLeftColor = 'transparent';
+  el.style.transform = 'scale(0.99)';
+  setTimeout(() => el.style.transform = 'scale(1)', 150);
+  
+  const badge = el.querySelector('.notif-badge-indicator');
+  if (badge) badge.remove();
+
+  try {
+      await fetch('/api/notificacoes/marcar-lida', {
+        method:'POST', 
+        headers:{'Content-Type':'application/json','X-CSRFToken':_csrf},
+        body: JSON.stringify({id})
+      });
+  } catch(e) {}
 }
-document.getElementById('btn-marcar-todas')?.addEventListener('click', async () => {
-  await fetch('/api/notificacoes/marcar-lida', {method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':_csrf}, body:'{}'});
-  location.reload();
+
+document.getElementById('btn-marcar-todas')?.addEventListener('click', async (e) => {
+  const btn = e.target;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+  try {
+      await fetch('/api/notificacoes/marcar-lida', {
+          method:'POST', 
+          headers:{'Content-Type':'application/json','X-CSRFToken':_csrf}, 
+          body:'{}'
+      });
+      location.reload();
+  } catch(e) { location.reload(); }
 });
-document.getElementById('btn-limpar')?.addEventListener('click', async () => {
-  await fetch('/api/notificacoes/limpar', {method:'POST', headers:{'X-CSRFToken':_csrf}});
-  location.reload();
+
+document.getElementById('btn-limpar')?.addEventListener('click', async (e) => {
+  const btn = e.target;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+  try {
+      await fetch('/api/notificacoes/limpar', {
+          method:'POST', 
+          headers:{'X-CSRFToken':_csrf}
+      });
+      location.reload();
+  } catch(e) { location.reload(); }
 });
 </script>
 {% endblock %}

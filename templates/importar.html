@@ -4,139 +4,178 @@
 
 {% block content %}
 <div class="py-3 py-lg-4">
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
   <div>
-    <h3 class="fw-bold text-body mb-0"><i class="bi bi-cloud-download me-1"></i>Importar extrato</h3>
-    <div class="text-muted small">CSV e OFX • deduplicação por fingerprint • aplica regras automaticamente.</div>
+    <h1 class="section-title mb-1"><i class="bi bi-cloud-arrow-up-fill me-2" style="color:var(--brand);"></i>Centro de Importação</h1>
+    <p class="section-subtitle mb-0">Suba CSV ou OFX. O Motor IA evita duplicados e adivinha as categorias.</p>
   </div>
-  <a class="btn btn-sm btn-outline-info" href="{{ url_for('config.regras') }}"><i class="bi bi-cpu me-1"></i>Regras</a>
+  <a class="btn btn-outline-secondary fw-bold rounded-pill bg-white shadow-sm" href="{{ url_for('config.regras') }}">
+      <i class="bi bi-cpu-fill me-2 text-primary"></i>Regras Automáticas
+  </a>
 </div>
 
-<div class="row g-3">
+<div class="row g-4">
   <div class="col-lg-7">
-    <div class="card p-4 border-top border-info border-4">
-      <h5 class="fw-bold text-body mb-3">1) Enviar arquivo</h5>
+    
+    <div class="card shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);overflow:hidden;">
+      <div class="card-header bg-white p-4 border-bottom">
+          <h5 class="fw-bold text-dark mb-0"><span class="badge bg-dark rounded-circle me-2">1</span> Enviar Arquivo Bancário</h5>
+      </div>
+      <div class="card-body p-4 bg-light">
+          <form method="POST" enctype="multipart/form-data" class="row g-3 form-loading">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="acao" value="upload">
 
-      <form method="POST" enctype="multipart/form-data" class="row g-3">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input type="hidden" name="acao" value="upload">
+            <div class="col-12">
+              <label class="form-label text-muted small fw-bold">Arquivo (CSV, OFX ou QFX) *</label>
+              <input type="file" class="form-control form-control-lg bg-white" name="arquivo" accept=".csv,.ofx,.qfx" required style="border:2px dashed var(--border);">
+            </div>
 
-        <div class="col-12">
-          <label class="form-label text-muted small fw-bold">Arquivo (CSV ou OFX)</label>
-          <input type="file" class="form-control" name="arquivo" accept=".csv,.ofx,.qfx" required>
-        </div>
+            <div class="col-md-6">
+              <label class="form-label text-muted small fw-bold">Destino Financeiro *</label>
+              <select class="form-select form-select-lg fw-bold bg-white" name="meio_pagamento" required>
+                <option value="">Onde acontenceu?</option>
+                <optgroup label="Contas à Ordem">
+                  {% for c in contas %}
+                    <option value="conta_{{ c['id'] }}">🏦 {{ c['nome'] }}</option>
+                  {% endfor %}
+                </optgroup>
+                <optgroup label="Cartões de Crédito">
+                  {% for c in cartoes %}
+                    <option value="cartao_{{ c['id'] }}">💳 {{ c['nome'] }}</option>
+                  {% endfor %}
+                </optgroup>
+              </select>
+            </div>
 
-        <div class="col-md-6">
-          <label class="form-label text-muted small fw-bold">Destino</label>
-          <select class="form-select" name="meio_pagamento" required>
-            <option value="">Selecione...</option>
-            <optgroup label="Contas">
-              {% for c in contas %}
-                <option value="conta_{{ c['id'] }}"><i class="bi bi-bank me-1 text-primary"></i>{{ c['nome'] }}</option>
-              {% endfor %}
-            </optgroup>
-            <optgroup label="Cartões">
-              {% for c in cartoes %}
-                <option value="cartao_{{ c['id'] }}"><i class="bi bi-credit-card-2-front me-1 text-primary"></i>{{ c['nome'] }}</option>
-              {% endfor %}
-            </optgroup>
-          </select>
-        </div>
+            <div class="col-md-6">
+              <label class="form-label text-muted small fw-bold">Preferências do Motor IA</label>
+              <div class="p-3 bg-white rounded-3 border">
+                  <div class="form-check mb-2">
+                    <input class="form-check-input" type="checkbox" name="aplicar_regras" id="aplicar_regras" checked>
+                    <label class="form-check-label small fw-bold" for="aplicar_regras">Aplicar Regras <i class="bi bi-cpu text-primary"></i></label>
+                  </div>
+                  <div class="form-check mb-2">
+                    <input class="form-check-input" type="checkbox" name="importar_auto_criar" id="importar_auto_criar" {% if cfg.importar_auto_criar %}checked{% endif %}>
+                    <label class="form-check-label small" for="importar_auto_criar">Aceitar transações perfeitas logo</label>
+                  </div>
+                  <div class="form-check mb-2">
+                    <input class="form-check-input" type="checkbox" name="importar_cartao_pendente" id="importar_cartao_pendente" {% if cfg.importar_cartao_pendente %}checked{% endif %}>
+                    <label class="form-check-label small" for="importar_cartao_pendente">Marcar cartão como ⏳ Pendente</label>
+                  </div>
+                  <div class="form-check m-0">
+                    <input class="form-check-input" type="checkbox" name="importar_inverter_sinal" id="importar_inverter_sinal" {% if cfg.importar_inverter_sinal %}checked{% endif %}>
+                    <label class="form-check-label small text-muted" for="importar_inverter_sinal">Inverter sinal (Se Excel vier invertido)</label>
+                  </div>
+              </div>
+            </div>
 
-        <div class="col-md-6">
-          <label class="form-label text-muted small fw-bold">Opções</label>
-
-          <div class="form-check">
-            <input class="form-check-input" type="checkbox" name="aplicar_regras" id="aplicar_regras" checked>
-            <label class="form-check-label text-muted small fw-bold" for="aplicar_regras">Aplicar regras de categorização</label>
-          </div>
-
-          <div class="form-check mt-2">
-            <input class="form-check-input" type="checkbox" name="importar_auto_criar" id="importar_auto_criar" {% if cfg.importar_auto_criar %}checked{% endif %}>
-            <label class="form-check-label text-muted small fw-bold" for="importar_auto_criar">Criar lançamentos automaticamente</label>
-          </div>
-
-          <div class="form-check mt-2">
-            <input class="form-check-input" type="checkbox" name="importar_inverter_sinal" id="importar_inverter_sinal" {% if cfg.importar_inverter_sinal %}checked{% endif %}>
-            <label class="form-check-label text-muted small fw-bold" for="importar_inverter_sinal">Inverter sinal dos valores</label>
-          </div>
-
-          <div class="form-check mt-2">
-            <input class="form-check-input" type="checkbox" name="importar_cartao_pendente" id="importar_cartao_pendente" {% if cfg.importar_cartao_pendente %}checked{% endif %}>
-            <label class="form-check-label text-muted small fw-bold" for="importar_cartao_pendente">Em cartão, importar como PENDENTE</label>
-          </div>
-        </div>
-
-        <div class="col-12 text-end">
-          <button class="btn btn-info fw-bold" type="submit">Processar arquivo</button>
-        </div>
-      </form>
-
-      <div class="text-muted small mt-3">
-        CSV agora abre uma etapa de <b>mapeamento de colunas</b> (você escolhe Data/Descrição/Valor) antes de criar os itens.
+            <div class="col-12 mt-4 text-end">
+              <button class="btn btn-brand btn-lg fw-bold rounded-pill px-5 shadow-sm" type="submit"><i class="bi bi-gear-fill me-2"></i>Processar Documento</button>
+            </div>
+          </form>
       </div>
     </div>
 
     {% if importacao %}
-    <div class="card p-4 mt-3 border-top border-warning border-4">
-      <div class="d-flex justify-content-between align-items-center">
+    <div class="card shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);border-top:5px solid var(--warning)!important;overflow:hidden;">
+      <div class="card-header bg-white p-4 border-bottom d-flex justify-content-between align-items-center">
         <div>
-          <h5 class="fw-bold text-body mb-0">2) Prévia</h5>
+          <h5 class="fw-bold text-dark mb-1"><span class="badge bg-warning text-dark rounded-circle me-2">2</span> Análise e Rascunho</h5>
           <div class="text-muted small">
-            {{ importacao['nome_arquivo'] }} • {{ importacao['tipo_arquivo'] }} • {{ importacao['meio_pagamento'] }}
+            <i class="bi bi-file-earmark-text me-1"></i>{{ importacao['nome_arquivo'] }} • {{ importacao['tipo_arquivo']|upper }} • {{ importacao.get('meio_nome') or importacao['meio_pagamento'] }}
           </div>
         </div>
-        <span class="badge {% if importacao['status']=='done' %}bg-success{% else %}bg-secondary{% endif %}">
-          {{ importacao['status'] }}
+        <span class="badge fs-6 rounded-pill px-3 shadow-sm {% if importacao['status']=='done' %}bg-success{% else %}bg-warning text-dark{% endif %}">
+          {% if importacao['status']=='done' %}<i class="bi bi-check-circle-fill me-1"></i>Fechado{% else %}<i class="bi bi-hourglass-split me-1"></i>Em Progresso{% endif %}
         </span>
       </div>
 
-      <div class="row g-2 mt-2">
-        <div class="col-md-3"><div class="text-muted small">Total</div><div class="fw-bold">{{ importacao['itens_total'] }}</div></div>
-        <div class="col-md-3"><div class="text-muted small">Novos</div><div class="fw-bold text-success">{{ importacao['itens_novos'] }}</div></div>
-        <div class="col-md-3"><div class="text-muted small">Duplicados</div><div class="fw-bold text-warning">{{ importacao['itens_duplicados'] }}</div></div>
-        <div class="col-md-3"><div class="text-muted small">Importados</div><div class="fw-bold text-info">{{ importacao['itens_importados'] }}</div></div>
+      <div class="card-body p-4 bg-light">
+          <div class="row g-3 mb-4">
+            <div class="col-6 col-md-3">
+                <div class="p-3 bg-white border rounded-3 text-center">
+                    <div class="text-muted small fw-bold mb-1">TOTAL LIDO</div>
+                    <div class="fw-black fs-4 text-dark">{{ importacao['itens_total'] }}</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="p-3 bg-white border rounded-3 text-center border-success" style="border-width:2px!important;">
+                    <div class="text-muted small fw-bold mb-1">LÍQUIDOS</div>
+                    <div class="fw-black fs-4 text-success">{{ importacao['itens_novos'] }}</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="p-3 bg-white border rounded-3 text-center">
+                    <div class="text-muted small fw-bold mb-1">DUPLICADOS</div>
+                    <div class="fw-black fs-4 text-warning">{{ importacao['itens_duplicados'] }}</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="p-3 bg-white border rounded-3 text-center border-brand" style="border-width:2px!important;">
+                    <div class="text-muted small fw-bold mb-1">FINALIZADOS</div>
+                    <div class="fw-black fs-4 text-brand">{{ importacao['itens_importados'] }}</div>
+                </div>
+            </div>
+          </div>
+
+          {% if importacao['status'] != 'done' %}
+          <div class="d-flex flex-wrap gap-3 align-items-center bg-white p-3 rounded-4 border shadow-sm mb-4">
+            <a class="btn btn-outline-dark fw-bold rounded-pill" href="{{ url_for('importacao.importar_revisar', importacao_id=importacao['id']) }}">
+                <i class="bi bi-eye-fill me-2"></i>Revisão Manual
+            </a>
+            
+            <div style="width:1px;height:30px;background:var(--border);" class="d-none d-md-block"></div>
+
+            <form method="POST" class="d-flex flex-wrap gap-3 align-items-center flex-fill form-loading m-0">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="acao" value="confirm">
+              <input type="hidden" name="importacao_id" value="{{ importacao['id'] }}">
+              
+              <div class="form-check m-0 ms-auto">
+                <input class="form-check-input" type="checkbox" name="importar_cartao_pendente" id="importar_cartao_pendente2" {% if cfg.importar_cartao_pendente %}checked{% endif %}>
+                <label class="form-check-label text-muted small fw-bold mt-1" for="importar_cartao_pendente2">Forçar 'Pendente'</label>
+              </div>
+              <button class="btn btn-success fw-bold rounded-pill px-4 shadow-sm"><i class="bi bi-check2-all me-2"></i>Aprovar Lote Todo</button>
+            </form>
+          </div>
+
+          <form method="POST" class="text-end form-loading" onsubmit="return confirm('ATENÇÃO: Apagar o rascunho irá cancelar todas as extrações. Quer mesmo deitar o trabalho fora?')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="acao" value="delete">
+            <input type="hidden" name="importacao_id" value="{{ importacao['id'] }}">
+            <button class="btn btn-sm btn-link text-danger text-decoration-none fw-bold"><i class="bi bi-trash3-fill me-1"></i> Eliminar Rascunho Definitivamente</button>
+          </form>
+          {% endif %}
       </div>
-
-      {% if importacao['status'] != 'done' %}
-      <div class="mt-3 d-flex flex-wrap gap-2">
-        <a class="btn btn-outline-light btn-sm" href="{{ url_for('importacao.importar_revisar', importacao_id=importacao['id']) }}"><i class="bi bi-eye me-1"></i>Revisar / Editar itens</a>
-      </div>
-
-      <form method="POST" class="mt-3 d-flex flex-wrap gap-2 justify-content-end">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input type="hidden" name="acao" value="confirm">
-        <input type="hidden" name="importacao_id" value="{{ importacao['id'] }}">
-        <div class="form-check me-auto">
-          <input class="form-check-input" type="checkbox" name="importar_cartao_pendente" id="importar_cartao_pendente2" {% if cfg.importar_cartao_pendente %}checked{% endif %}>
-          <label class="form-check-label text-muted small fw-bold" for="importar_cartao_pendente2">Cartão: pendente</label>
-        </div>
-        <button class="btn btn-warning fw-bold"><i class="bi bi-check-circle-fill text-success me-1"></i>Confirmar importação</button>
-      </form>
-
-      <form method="POST" class="mt-2 text-end" onsubmit="return confirm('Apagar esta importação (rascunho)?')">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input type="hidden" name="acao" value="delete">
-        <input type="hidden" name="importacao_id" value="{{ importacao['id'] }}">
-        <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash3"></i> Apagar rascunho</button>
-      </form>
-      {% endif %}
-
-      <hr class="border-theme my-3">
-
-      <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0" style="min-width: 850px;">
-          <thead><tr><th>Data</th><th>Descrição</th><th class="text-end">Valor</th><th>Dup?</th></tr></thead>
+      
+      <div class="table-responsive border-top">
+        <table class="table table-hover align-middle mb-0 bg-white" style="min-width: 700px;">
+          <thead style="background:var(--surface-2);">
+              <tr>
+                  <th class="ps-4 text-muted small fw-bold py-3">DATA BANCÁRIA</th>
+                  <th class="text-muted small fw-bold py-3">MOVIMENTO</th>
+                  <th class="text-end text-muted small fw-bold py-3">VALOR</th>
+                  <th class="pe-4 text-center text-muted small fw-bold py-3">ESTADO IA</th>
+              </tr>
+          </thead>
           <tbody>
             {% for it in itens_preview %}
             <tr>
-              <td class="text-muted">{{ it['data'] }}</td>
-              <td class="fw-bold">{{ it['descricao'] }}</td>
-              <td class="text-end">{% if it['valor']>=0 %}<span class="text-success">{% else %}<span class="text-danger">{% endif %}R$ {{ "%.2f"|format(it['valor']) }}</span></td>
-              <td>{% if it['duplicado'] %}<span class="badge bg-warning text-body">SIM</span>{% else %}<span class="badge bg-success">NÃO</span>{% endif %}</td>
+              <td class="ps-4 text-muted small"><i class="bi bi-calendar2-day me-1"></i>{{ it['data'] }}</td>
+              <td class="fw-bold text-dark">{{ it['descricao'] }}</td>
+              <td class="text-end fw-black {% if it['valor']>=0 %}text-success{% else %}text-danger{% endif %}">{{ "%.2f"|format(it['valor'])|brl }}</td>
+              <td class="pe-4 text-center">
+                  {% if it['duplicado'] %}
+                      <span class="badge bg-warning text-dark"><i class="bi bi-files me-1"></i>DUPLICADO</span>
+                  {% else %}
+                      <span class="badge bg-success"><i class="bi bi-check-lg me-1"></i>LIMPO</span>
+                  {% endif %}
+              </td>
             </tr>
             {% else %}
-            <tr><td colspan="4" class="text-center text-muted py-3">Sem itens para mostrar.</td></tr>
+            <tr><td colspan="4" class="text-center text-muted py-4">Sem itens extraídos na amostra.</td></tr>
             {% endfor %}
           </tbody>
         </table>
@@ -146,30 +185,38 @@
   </div>
 
   <div class="col-lg-5">
-    <div class="card p-4 border-top border-theme border-4">
-      <h5 class="fw-bold text-body mb-3"><i class="bi bi-folder2-open me-1"></i>Histórico recente</h5>
+    <div class="card shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;">
+      <div class="card-header bg-white p-4 border-bottom">
+          <h5 class="fw-bold text-dark mb-0"><i class="bi bi-clock-history me-2 text-muted"></i>Arquivo Histórico</h5>
+      </div>
 
       <div class="list-group list-group-flush">
         {% for h in historico %}
-          <a class="list-group-item list-group-item-action" href="{{ url_for('importacao.importar', importacao_id=h['id']) }}">
-            <div class="d-flex justify-content-between">
+          <a class="list-group-item list-group-item-action p-4 border-bottom" href="{{ url_for('importacao.importar', importacao_id=h['id']) }}" style="border-color:var(--border)!important;">
+            <div class="d-flex justify-content-between align-items-center">
               <div>
-                <div class="fw-bold">{{ h['nome_arquivo'] or ('Importação #' ~ h['id']) }}</div>
-                <div class="text-muted small">{{ h['created_at'] }} • {{ h.get('meio_nome') or h['meio_pagamento'] }}</div>
+                <div class="fw-bold text-dark mb-1" style="font-size:0.95rem;">
+                    <i class="bi bi-file-earmark-bar-graph-fill me-2 text-primary"></i>{{ h['nome_arquivo'] or ('Importação #' ~ h['id']) }}
+                </div>
+                <div class="text-muted small">
+                    <i class="bi bi-calendar-check me-1"></i>{{ h['created_at'] }} <br>
+                    <i class="bi bi-bank me-1 mt-1"></i>{{ h.get('meio_nome') or h['meio_pagamento'] }}
+                </div>
               </div>
               <div class="text-end">
-                <span class="badge {% if h['status']=='done' %}bg-success{% else %}bg-secondary{% endif %}">{{ h['status'] }}</span>
-                <div class="text-muted small mt-1">{{ h['itens_importados'] }}/{{ h['itens_novos'] }}</div>
+                <span class="badge rounded-pill {% if h['status']=='done' %}bg-success{% else %}bg-warning text-dark{% endif %} mb-2 shadow-sm">
+                    {{ h['status']|upper }}
+                </span>
+                <div class="fw-black text-dark" style="font-size:0.85rem;" title="Aceites / Lidos">{{ h['itens_importados'] }} <span class="text-muted fw-normal">/ {{ h['itens_novos'] }}</span></div>
               </div>
             </div>
           </a>
         {% else %}
-          <div class="text-muted small py-2">Ainda sem importações.</div>
+          <div class="text-center text-muted py-5 px-3 bg-light">
+              <i class="bi bi-folder-x fs-1 d-block mb-3 opacity-25"></i>
+              Ainda não processou nenhum ficheiro bancário.
+          </div>
         {% endfor %}
-      </div>
-
-      <div class="text-muted small mt-3">
-        Dica: combine importação + regras para reduzir 90% do trabalho manual.
       </div>
     </div>
   </div>

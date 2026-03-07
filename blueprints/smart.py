@@ -31,6 +31,10 @@ _PENDING_HINTS = (
     "pendente", "a pagar", "pagar", "vencer", "vencimento", "boleto", "conta de", "fatura",
 )
 
+# MELHORIA: Formatação limpa de moeda BRL global
+def _fmt_brl_simples(v: float) -> str:
+    return f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
 
 def _extract_date(text: str) -> Tuple[Optional[str], str]:
     t = text
@@ -104,6 +108,19 @@ def _extract_money(text: str) -> Tuple[Optional[int], Optional[str], str]:
     return cent, token, t
 
 
+def _extract_parcelas(text: str) -> Tuple[int, str]:
+    """NOVIDADE: Deteção de parcelas via texto livre."""
+    m = re.search(r'\b(?:em\s+)?(\d+)\s*[xX]\b', text, flags=re.IGNORECASE)
+    if m:
+        return max(1, int(m.group(1))), text.replace(m.group(0), " ")
+    
+    m = re.search(r'\b(\d+)\s*vezes\b', text, flags=re.IGNORECASE)
+    if m:
+        return max(1, int(m.group(1))), text.replace(m.group(0), " ")
+        
+    return 1, text
+
+
 def _infer_sign(text: str, centavos_abs: int) -> int:
     tl = text.lower()
     if any(k in tl for k in _INCOME_HINTS):
@@ -142,11 +159,8 @@ def _default_meio_pagamento(conn, uid: int) -> str:
     if cartao:
         return f"cartao_{int(cartao['id'])}"
 
-    cur = conn.execute(
-        "INSERT INTO contas (nome, saldo_inicial, saldo_atual, usuario_id, compartilhada) VALUES (?,?,?,?,0)",
-        ("Carteira", 0, 0, uid),
-    )
-    return f"conta_{int(cur.lastrowid)}"
+    # BUGFIX: Removido o INSERT "sujo" que corrompia a base de dados
+    return "dinheiro"
 
 
 def parse_entrada_rapida(conn, uid: int, texto: str, *, default_mes: Optional[str] = None) -> Dict[str, Any]:
@@ -166,8 +180,10 @@ def parse_entrada_rapida(conn, uid: int, texto: str, *, default_mes: Optional[st
     if cent is None or int(cent) == 0:
         return {"ok": False, "error": "Não consegui identificar um valor (ex.: 'R$ 50')."}
 
+    parcelas, t3 = _extract_parcelas(t2)
+
     valor = _infer_sign(t1, abs(int(cent)))
-    desc = _clean_desc(t2) or "Entrada rápida"
+    desc = _clean_desc(t3) or "Entrada rápida"
     meio = _default_meio_pagamento(conn, uid)
 
     realizado = "SIM"
@@ -176,7 +192,6 @@ def parse_entrada_rapida(conn, uid: int, texto: str, *, default_mes: Optional[st
         realizado = "NAO"
         vencimento = dt
 
-    # categoria por regras/histórico
     cat_id = None
     sub_id = None
     cat_nome = ""
@@ -194,7 +209,6 @@ def parse_entrada_rapida(conn, uid: int, texto: str, *, default_mes: Optional[st
     except Exception:
         pass
 
-    # coerência de sinal com tipo
     if cat_id:
         try:
             tipo = conn.execute("SELECT tipo FROM categorias WHERE id = ?", (cat_id,)).fetchone()
@@ -216,10 +230,11 @@ def parse_entrada_rapida(conn, uid: int, texto: str, *, default_mes: Optional[st
         "data_pagamento": dt if realizado == "SIM" and not meio.startswith("cartao_") else None,
         "realizado": "NAO" if meio.startswith("cartao_") else realizado,
         "meio_pagamento": meio,
+        "parcelas": parcelas,
         "id_categoria": cat_id,
         "id_subcategoria": sub_id,
-        "categoria_nome": cat_nome,  # legado - mantido para compatibilidade
-        "cat_nome": cat_nome,            # BUG-N05 FIX: alias esperado por lancar_texto.py
+        "categoria_nome": cat_nome,
+        "cat_nome": cat_nome,
         "fonte_categoria": fonte,
         "confianca_categoria": confianca,
     }
@@ -258,16 +273,21 @@ def responder_assistente(conn, uid: int, pergunta: str, mes: str) -> Dict[str, A
         dia_atual = hoje.day if (hoje.year == ano and hoje.month == mes_num) else dias_mes
         dias_rest = max(1, dias_mes - dia_atual + 1)
 
-        restante = max(0.0, base - desp_r)
+        restante = base - desp_r
+        
+        # BUGFIX: Impede budget diário negativo
+        if restante <= 0:
+            return {
+                "ok": True,
+                "answer": f"⚠️ O seu orçamento planeado já **estourou** neste mês (R$ {_fmt_brl_simples(desp_r)} de R$ {_fmt_brl_simples(base)}). Recomendamos cautela máxima!"
+            }
+
         lim_dia = restante / dias_rest
         lim_sem = lim_dia * 7
 
-        def fmt(v: float) -> str:
-            return f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
-
         return {
             "ok": True,
-            "answer": f"Pelo seu orçamento, você tem cerca de **R$ {fmt(lim_dia)} por dia** (≈ R$ {fmt(lim_sem)} por semana). Restante: **R$ {fmt(restante)}** em {dias_rest} dia(s).",
+            "answer": f"Pelo seu orçamento, você tem cerca de **R$ {_fmt_brl_simples(lim_dia)} por dia** (≈ R$ {_fmt_brl_simples(lim_sem)} por semana). Restante: **R$ {_fmt_brl_simples(restante)}** em {dias_rest} dia(s).",
         }
 
     if any(k in p for k in ("maiores gastos", "top gastos", "onde gastei", "por categoria")):
@@ -282,18 +302,18 @@ def responder_assistente(conn, uid: int, pergunta: str, mes: str) -> Dict[str, A
                 LIMIT 5""",
             (uid, mes),
         ).fetchall()
+        
         if not rows:
             return {"ok": True, "answer": "Ainda não há despesas realizadas nesse mês."}
-
-        def fmt(v: float) -> str:
-            return f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
         linhas = []
         for r in rows:
             v = abs(_centavos_to_reais(r["t"], 0.0))
-            linhas.append(f"• {r['cat']}: R$ {fmt(v)}")
+            linhas.append(f"• {r['cat']}: R$ {_fmt_brl_simples(v)}")
 
         return {
             "ok": True,
             "answer": "Principais despesas de " + mes + ":\n" + "\n".join(linhas),
         }
+        
+    return {"ok": False, "answer": "Desculpe, não entendi a pergunta. Tente perguntar 'quanto posso gastar' ou 'maiores gastos'."}

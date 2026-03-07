@@ -5,65 +5,68 @@
 
 {% block content %}
 <div class="py-3 py-lg-4">
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
   <div>
-    <h3 class="fw-bold text-body mb-0"><i class="bi bi-clipboard-check me-1"></i>Auditoria</h3>
-    <div class="text-muted small">Checklist rápido para encontrar furos: itens sem categoria, vencidos, duplicados e divergências de cartão.</div>
+    <h1 class="section-title mb-1"><i class="bi bi-clipboard-check-fill me-2 text-primary"></i>Centro de Auditoria</h1>
+    <p class="section-subtitle mb-0">Detetive automático para encontrar falhas, duplicados e esquecimentos no seu Livro Caixa.</p>
   </div>
 
-  <form method="GET" class="d-flex gap-2 align-items-end">
-    <div>
-      <label class="form-label text-muted small fw-bold mb-1">Mês (Check cartões)</label>
-      <input type="month" class="form-control" name="mes" value="{{ mes if mes|length==7 else '' }}" placeholder="YYYY-MM">
-    </div>
-    <button class="btn btn-outline-info fw-bold" type="submit">Atualizar</button>
-  </form>
-
-  <form method="POST" action="{{ url_for('dashboard.auditoria_recalcular_saldos') }}" onsubmit="return confirm('Recalcular saldos de todas as contas? Isso ajusta o saldo_atual a partir do razão (lançamentos + transferências + pagamentos de fatura).');">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <button class="btn btn-outline-secondary fw-bold"><i class="bi bi-arrow-clockwise me-1"></i>Recalcular saldos</button>
-  </form>
+  <div class="d-flex gap-2 flex-wrap align-items-center">
+      <form method="GET" class="d-flex gap-2 align-items-center form-loading m-0">
+        <div class="input-group shadow-sm" style="border-radius:var(--r-md);overflow:hidden;">
+            <span class="input-group-text bg-white border-end-0 fw-bold text-muted small">Cartões de</span>
+            <input type="month" class="form-control border-start-0 fw-bold" name="mes" value="{{ mes if mes|length==7 else '' }}" onchange="this.form.submit()">
+        </div>
+      </form>
+    
+      <form method="POST" action="{{ url_for('dashboard.auditoria_recalcular_saldos') }}" class="m-0 form-loading" onsubmit="return confirm('Forçar o motor a ler todos os registos do passado e recalcular os saldos matemáticos atuais de todas as contas?');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn btn-dark fw-bold shadow-sm rounded-pill px-4"><i class="bi bi-calculator-fill me-2"></i>Calcular Saldos (Hard Reset)</button>
+      </form>
+  </div>
 </div>
 
-<div class="row g-3">
-  <div class="col-lg-6">
-    <div class="card p-4 border-top border-warning border-4 h-100">
-      <div class="d-flex justify-content-between align-items-center">
-        <h5 class="fw-bold text-body mb-0"><i class="bi bi-tag-x me-1 text-danger"></i>Itens sem categoria</h5>
-        <a class="btn btn-sm btn-outline-warning fw-bold" href="{{ url_for('lancamentos.lancamentos', sem_categoria=1) }}">Ver no extrato</a>
+<div class="row g-4">
+  
+  <div class="col-12 col-xl-6">
+    <div class="card p-0 shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;border-top:5px solid var(--warning)!important;">
+      <div class="card-header bg-white p-4 border-bottom d-flex justify-content-between align-items-center">
+        <div>
+            <h5 class="fw-bold text-dark mb-0"><i class="bi bi-tag-fill me-2 text-warning"></i>Despesas Sem Categoria</h5>
+            <div class="text-muted small mt-1">Lançamentos órfãos que estragam os gráficos (Últimos 60 dias).</div>
+        </div>
+        <a class="btn btn-sm btn-outline-warning fw-bold text-dark rounded-pill shadow-sm" href="{{ url_for('lancamentos.lancamentos', sem_categoria=1) }}">Corrigir no Extrato</a>
       </div>
-      <div class="text-muted small mt-2">Últimos 60 dias (limite 200 itens).</div>
 
-      <div class="table-responsive mt-3">
-        <table class="table table-hover align-middle mb-0" style="min-width: 760px;">
-          <thead>
+      <div class="table-responsive bg-light h-100" style="max-height:400px;overflow-y:auto;">
+        <table class="table table-hover align-middle mb-0" style="min-width: 600px;">
+          <thead style="background:var(--surface-2);position:sticky;top:0;z-index:2;">
             <tr>
-              <th>Data</th>
-              <th>Descrição</th>
-              <th>Fornecedor</th>
-              <th class="text-end">Valor</th>
-              <th>Meio</th>
-              <th>Status</th>
+              <th class="ps-4 text-muted small fw-bold py-3">DATA</th>
+              <th class="text-muted small fw-bold py-3">DESCRIÇÃO</th>
+              <th class="text-end text-muted small fw-bold py-3">VALOR</th>
+              <th class="text-center text-muted small fw-bold py-3">ESTADO</th>
             </tr>
           </thead>
           <tbody>
             {% for it in sem_cat %}
-              <tr>
-                <td>{{ it.data_competencia }}</td>
-                <td class="fw-bold">{{ it.descricao }}</td>
-                <td>{{ it.cliente_fornecedor or '-' }}</td>
-                <td class="text-end {% if it.valor < 0 %}text-danger{% else %}text-success{% endif %}">{{ (it.valor|abs)|brl }}</td>
-                <td><span class="badge bg-secondary">{{ it.meio_nome or it.meio_pagamento }}</span></td>
+              <tr style="border-left:3px solid transparent;">
+                <td class="ps-4 text-muted small"><i class="bi bi-calendar-event me-1"></i>{{ it.data_competencia }}</td>
                 <td>
+                    <div class="fw-bold text-dark">{{ it.descricao }}</div>
+                    <div class="text-muted" style="font-size:0.75rem;">{{ it.meio_nome or it.meio_pagamento }}</div>
+                </td>
+                <td class="text-end fw-black {% if it.valor < 0 %}text-danger{% else %}text-success{% endif %}">{{ (it.valor|abs)|brl }}</td>
+                <td class="text-center pe-3">
                   {% if (it.realizado or 'SIM') == 'SIM' %}
-                    <span class="badge bg-success">Pago</span>
+                    <span class="badge" style="background:var(--receita-bg);color:var(--receita);"><i class="bi bi-check-lg"></i></span>
                   {% else %}
-                    <span class="badge bg-warning text-body">Pendente</span>
+                    <span class="badge" style="background:var(--pendente-bg);color:var(--pendente);"><i class="bi bi-hourglass-split"></i></span>
                   {% endif %}
                 </td>
               </tr>
             {% else %}
-              <tr><td colspan="6" class="text-center text-muted py-4">Tudo certo: nenhum item sem categoria nos últimos 60 dias.</td></tr>
+              <tr><td colspan="4" class="text-center text-muted py-5"><i class="bi bi-check-circle-fill text-success fs-1 opacity-50 d-block mb-3"></i>Tudo categorizado com sucesso!</td></tr>
             {% endfor %}
           </tbody>
         </table>
@@ -71,36 +74,37 @@
     </div>
   </div>
 
-  <div class="col-lg-6">
-    <div class="card p-4 border-top border-danger border-4 h-100">
-      <div class="d-flex justify-content-between align-items-center">
-        <h5 class="fw-bold text-body mb-0"><i class="bi bi-alarm me-1 text-warning"></i>Pendentes vencidos</h5>
-        <a class="btn btn-sm btn-outline-danger fw-bold" href="{{ url_for('lancamentos.lancamentos', pendentes_vencidos=1) }}">Ver no extrato</a>
+  <div class="col-12 col-xl-6">
+    <div class="card p-0 shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;border-top:5px solid var(--despesa)!important;">
+      <div class="card-header bg-white p-4 border-bottom d-flex justify-content-between align-items-center">
+        <div>
+            <h5 class="fw-bold text-dark mb-0"><i class="bi bi-alarm-fill me-2 text-danger"></i>Esquecimentos Vencidos</h5>
+            <div class="text-muted small mt-1">Contas em atraso (Vencimento anterior a hoje).</div>
+        </div>
+        <a class="btn btn-sm btn-outline-danger fw-bold rounded-pill shadow-sm" href="{{ url_for('lancamentos.lancamentos', pendentes_vencidos=1) }}">Pagar no Extrato</a>
       </div>
-      <div class="text-muted small mt-2">Itens com <b>realizado = NAO</b> e vencimento anterior a hoje (limite 200).</div>
 
-      <div class="table-responsive mt-3">
-        <table class="table table-hover align-middle mb-0" style="min-width: 760px;">
-          <thead>
+      <div class="table-responsive bg-light h-100" style="max-height:400px;overflow-y:auto;">
+        <table class="table table-hover align-middle mb-0" style="min-width: 600px;">
+          <thead style="background:var(--surface-2);position:sticky;top:0;z-index:2;">
             <tr>
-              <th>Venc.</th>
-              <th>Descrição</th>
-              <th>Fornecedor</th>
-              <th class="text-end">Valor</th>
-              <th>Meio</th>
+              <th class="ps-4 text-muted small fw-bold py-3">DATA LIMITE</th>
+              <th class="text-muted small fw-bold py-3">COBRANÇA</th>
+              <th class="text-end text-muted small fw-bold py-3">VALOR EM DÍVIDA</th>
             </tr>
           </thead>
           <tbody>
             {% for it in vencidos %}
-              <tr>
-                <td class="text-warning fw-bold">{{ it.vencimento or it.data_competencia }}</td>
-                <td class="fw-bold">{{ it.descricao }}</td>
-                <td>{{ it.cliente_fornecedor or '-' }}</td>
-                <td class="text-end text-danger fw-bold">{{ (it.valor|abs)|brl }}</td>
-                <td><span class="badge bg-secondary">{{ it.meio_nome or it.meio_pagamento }}</span></td>
+              <tr style="border-left:3px solid var(--despesa);">
+                <td class="ps-4 text-danger fw-bold small"><i class="bi bi-exclamation-circle-fill me-1"></i>{{ it.vencimento or it.data_competencia }}</td>
+                <td>
+                    <div class="fw-bold text-dark">{{ it.descricao }}</div>
+                    <div class="text-muted" style="font-size:0.75rem;">{{ it.meio_nome or it.meio_pagamento }}</div>
+                </td>
+                <td class="text-end pe-4 text-danger fw-black fs-6">{{ (it.valor|abs)|brl }}</td>
               </tr>
             {% else %}
-              <tr><td colspan="5" class="text-center text-muted py-4">Sem pendências vencidas. <i class="bi bi-check-circle-fill text-success me-1"></i></td></tr>
+              <tr><td colspan="3" class="text-center text-muted py-5"><i class="bi bi-emoji-smile-fill text-success fs-1 opacity-50 d-block mb-3"></i>Sem furos. Tudo pago a tempo e horas!</td></tr>
             {% endfor %}
           </tbody>
         </table>
@@ -108,80 +112,74 @@
     </div>
   </div>
 
-  <div class="col-lg-7">
-    <div class="card p-4 border-top border-info border-4 h-100">
-      <h5 class="fw-bold text-body mb-2"><i class="bi bi-credit-card-2-front me-1 text-primary"></i>Check cartões</h5>
-      <div class="text-muted small">Compara o valor total das compras do cartão no período com o pagamento registrado. Selecione o mês desejado no filtro acima.</div>
+  <div class="col-12 col-xl-7">
+    <div class="card p-0 shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;border-top:5px solid var(--purple)!important;">
+      <div class="card-header bg-white p-4 border-bottom">
+        <h5 class="fw-bold text-dark mb-0"><i class="bi bi-credit-card-2-front-fill me-2 text-purple"></i>Auditoria de Cartões ({{ mes if mes|length==7 else 'Mês Atual' }})</h5>
+        <div class="text-muted small mt-1">Confronto matemático entre os gastos totais e as faturas marcadas como pagas.</div>
+      </div>
 
-      <div class="table-responsive mt-3">
-        <table class="table table-hover align-middle mb-0" style="min-width: 760px;">
-          <thead>
+      <div class="table-responsive bg-light h-100">
+        <table class="table table-hover align-middle mb-0" style="min-width: 600px;">
+          <thead style="background:var(--surface-2);">
             <tr>
-              <th>Cartão</th>
-              <th>Mês</th>
-              <th class="text-end">Fatura</th>
-              <th class="text-end">Pago</th>
-              <th class="text-end">Dif</th>
-              <th>Status</th>
+              <th class="ps-4 text-muted small fw-bold py-3">CARTÃO</th>
+              <th class="text-end text-muted small fw-bold py-3">SOMA DOS GASTOS</th>
+              <th class="text-end text-muted small fw-bold py-3">FATURA PAGA</th>
+              <th class="text-end text-muted small fw-bold py-3">DISCREPÂNCIA</th>
+              <th class="pe-4 text-center text-muted small fw-bold py-3">VEREDITO</th>
             </tr>
           </thead>
           <tbody>
             {% for c in check_cartoes %}
-              <tr>
-                <td class="fw-bold">{{ c.cartao }}</td>
-                <td>{{ c.ano_mes }}</td>
-                <td class="text-end">R$ {{ "%.2f"|format(c.total_fatura) }}</td>
-                <td class="text-end">R$ {{ "%.2f"|format(c.pago) }}</td>
-                <td class="text-end {% if c.ok %}text-success{% else %}text-warning{% endif %}">R$ {{ "%.2f"|format(c.diff) }}</td>
-                <td>
+              <tr style="border-left:3px solid {% if c.ok %}var(--receita){% else %}var(--despesa){% endif %};">
+                <td class="ps-4 fw-bold text-dark">{{ c.cartao }}</td>
+                <td class="text-end text-muted fw-bold">R$ {{ "%.2f"|format(c.total_fatura) }}</td>
+                <td class="text-end fw-black" style="color:var(--purple);">R$ {{ "%.2f"|format(c.pago) }}</td>
+                <td class="text-end fw-bold {% if c.ok %}text-success{% else %}text-danger{% endif %}">R$ {{ "%.2f"|format(c.diff) }}</td>
+                <td class="pe-4 text-center">
                   {% if c.ok %}
-                    <span class="badge bg-success">OK</span>
+                    <span class="badge" style="background:var(--receita-bg);color:var(--receita);"><i class="bi bi-check-lg"></i> OK</span>
                   {% else %}
-                    <span class="badge bg-warning text-body">Verificar</span>
+                    <span class="badge" style="background:var(--despesa-bg);color:var(--despesa);border:1px solid var(--despesa-b);">FALHA</span>
                   {% endif %}
                 </td>
               </tr>
             {% else %}
-              <tr><td colspan="6" class="text-center text-muted py-4">Sem dados suficientes para checar cartões neste mês.</td></tr>
+              <tr><td colspan="5" class="text-center text-muted py-5">Sem dados suficientes do cartão neste mês civil.</td></tr>
             {% endfor %}
           </tbody>
         </table>
-      </div>
-
-      <div class="text-muted small mt-3">
-        Dica: se você registra compras no cartão como pendentes, o “Pago” só fica OK quando você registra o pagamento da fatura na tela de Faturas.
       </div>
     </div>
   </div>
 
-  <div class="col-lg-5">
-    <div class="card p-4 border-top border-theme border-4 h-100">
-      <h5 class="fw-bold text-body mb-2"><i class="bi bi-copy me-1 text-info"></i>Possíveis duplicados</h5>
-      <div class="text-muted small">Detecta lançamentos possivelmente duplicados agrupando por similaridade de data, valor e descrição. Exibe os 50 maiores grupos.</div>
+  <div class="col-12 col-xl-5">
+    <div class="card p-0 shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;border-top:5px solid var(--info)!important;">
+      <div class="card-header bg-white p-4 border-bottom">
+        <h5 class="fw-bold text-dark mb-0"><i class="bi bi-files me-2 text-info"></i>Caça Duplicados</h5>
+        <div class="text-muted small mt-1">Sonda matemática que procura clones baseados em Hash (Data + Valor + Nome).</div>
+      </div>
 
-      <div class="table-responsive mt-3">
+      <div class="table-responsive bg-light h-100" style="max-height:400px;overflow-y:auto;">
         <table class="table table-hover align-middle mb-0">
-          <thead>
+          <thead style="background:var(--surface-2);position:sticky;top:0;z-index:2;">
             <tr>
-              <th>Qtd</th>
-              <th>Fingerprint</th>
+              <th class="ps-4 text-muted small fw-bold py-3" style="width:80px;">CLONES</th>
+              <th class="text-muted small fw-bold py-3 pe-4">IMPRESSÃO DIGITAL (HASH)</th>
             </tr>
           </thead>
           <tbody>
             {% for d in duplicados %}
-              <tr>
-                <td class="fw-bold text-warning">{{ d.qtd }}</td>
-                <td style="max-width:320px; word-break:break-all;" class="text-muted">{{ d.fingerprint }}</td>
+              <tr style="border-left:3px solid var(--warning);">
+                <td class="ps-4 fw-black text-danger fs-5">{{ d.qtd }}</td>
+                <td class="text-muted font-monospace pe-4" style="font-size:0.75rem; word-break:break-all;">{{ d.fingerprint }}</td>
               </tr>
             {% else %}
-              <tr><td colspan="2" class="text-center text-muted py-4">Nenhum duplicado detectado. <i class="bi bi-check-circle-fill text-success me-1"></i></td></tr>
+              <tr><td colspan="2" class="text-center text-muted py-5"><i class="bi bi-shield-check fs-1 d-block mb-3 opacity-25 text-info"></i>Base de dados imaculada.</td></tr>
             {% endfor %}
           </tbody>
         </table>
-      </div>
-
-      <div class="text-muted small mt-3">
-        Sugestão: se houver duplicados, prefira apagar pelo extrato usando filtros por data/valor e conferindo o meio de pagamento.
       </div>
     </div>
   </div>

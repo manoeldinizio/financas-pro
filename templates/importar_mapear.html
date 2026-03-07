@@ -1,133 +1,122 @@
 {% extends "base.html" %}
-{% block title %}Mapear Colunas — FinançasPro {% endblock %}
+{% block title %}Mapeamento de Excel — FinançasPro {% endblock %}
 
 {% block content %}
 <div class="py-3 py-lg-4">
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
   <div>
-    <h3 class="fw-bold text-body mb-0"><i class="bi bi-puzzle me-1"></i>Mapear colunas do CSV</h3>
-    <div class="text-muted small">Escolha quais colunas são Data / Descrição / Valor (ou Crédito & Débito) antes de criar o rascunho.</div>
+    <h1 class="section-title mb-1"><i class="bi bi-puzzle-fill me-2" style="color:var(--brand);"></i>Instruir o Motor CSV</h1>
+    <p class="section-subtitle mb-0">Diga ao sistema como ler as colunas estranhas do banco.</p>
   </div>
-  <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('importacao.importar') }}">← Voltar</a>
+  <a class="btn btn-outline-secondary fw-bold rounded-pill bg-white shadow-sm" href="{{ url_for('importacao.importar') }}">
+      <i class="bi bi-arrow-left me-2"></i>Abortar
+  </a>
 </div>
 
-<div class="card p-4 border-top border-info border-4">
-  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+<div class="card shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);overflow:hidden;">
+  <div class="card-header bg-white p-4 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
     <div>
-      <div class="text-muted small">Arquivo</div>
-      <div class="fw-bold">{{ filename }}</div>
+      <div class="text-muted small fw-bold">ARQUIVO EM ANÁLISE</div>
+      <div class="fw-bold fs-5 text-dark"><i class="bi bi-file-earmark-spreadsheet-fill text-success me-2"></i>{{ filename }}</div>
     </div>
-    <span class="badge bg-info text-body">CSV</span>
+    <span class="badge rounded-pill bg-success shadow-sm px-3 py-2 fw-bold" style="letter-spacing:1px;">FORMATO CSV</span>
   </div>
 
-  <hr class="border-theme my-3">
+  <div class="card-body p-4 bg-light">
+      <form method="POST" class="row g-4 form-loading">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="token" value="{{ token }}">
+        <input type="hidden" name="acao" value="mapear">
 
-  <form method="POST" class="row g-3">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <input type="hidden" name="token" value="{{ token }}">
-    <input type="hidden" name="acao" value="mapear">
-
-    <div class="col-md-4">
-      <label class="form-label text-muted small fw-bold">Coluna de Data</label>
-      <select class="form-select" name="col_data" required>
-        <option value="">Selecione...</option>
-        {% for c in cols %}
-          <option value="{{ c }}" {% if sugestao.data == c %}selected{% endif %}>{{ c }}</option>
-        {% endfor %}
-      </select>
-    </div>
-
-    <div class="col-md-4">
-      <label class="form-label text-muted small fw-bold">Coluna de Descrição</label>
-      <select class="form-select" name="col_desc" required>
-        <option value="">Selecione...</option>
-        {% for c in cols %}
-          <option value="{{ c }}" {% if sugestao.descricao == c %}selected{% endif %}>{{ c }}</option>
-        {% endfor %}
-      </select>
-    </div>
-
-    <div class="col-md-4">
-      <label class="form-label text-muted small fw-bold">Coluna de Cliente/Fornecedor (opcional)</label>
-      <select class="form-select" name="col_forn">
-        <option value="">(não usar)</option>
-        {% for c in cols %}
-          <option value="{{ c }}" {% if sugestao.fornecedor == c %}selected{% endif %}>{{ c }}</option>
-        {% endfor %}
-      </select>
-    </div>
-
-    <div class="col-12">
-      <div class="d-flex flex-wrap gap-3 align-items-center">
-        <div class="form-check">
-          <input class="form-check-input" type="radio" name="modo_valor" id="modo_valor" value="valor" checked>
-          <label class="form-check-label text-muted small fw-bold" for="modo_valor">Tenho uma coluna <b>Valor</b></label>
+        <div class="col-12 col-md-4">
+          <label class="form-label text-muted small fw-bold"><i class="bi bi-calendar-event text-primary me-1"></i>Onde está a Data?</label>
+          <select class="form-select form-select-lg fw-bold" name="col_data" required>
+            <option value="">Encontrar Coluna...</option>
+            {% for c in cols %}<option value="{{ c }}" {% if sugestao.data == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+          </select>
         </div>
-        <div class="form-check">
-          <input class="form-check-input" type="radio" name="modo_valor" id="modo_creddeb" value="creddeb">
-          <label class="form-check-label text-muted small fw-bold" for="modo_creddeb">Tenho colunas <b>Crédito</b> e/ou <b>Débito</b></label>
+
+        <div class="col-12 col-md-4">
+          <label class="form-label text-muted small fw-bold"><i class="bi bi-card-text text-primary me-1"></i>Onde está a Descrição?</label>
+          <select class="form-select form-select-lg fw-bold" name="col_desc" required>
+            <option value="">Encontrar Coluna...</option>
+            {% for c in cols %}<option value="{{ c }}" {% if sugestao.descricao == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+          </select>
         </div>
-      </div>
-    </div>
 
-    <div class="col-md-6" id="box_valor">
-      <label class="form-label text-muted small fw-bold">Coluna de Valor</label>
-      <select class="form-select" name="col_val">
-        <option value="">Selecione...</option>
-        {% for c in cols %}
-          <option value="{{ c }}" {% if sugestao.valor == c %}selected{% endif %}>{{ c }}</option>
-        {% endfor %}
-      </select>
-      <div class="text-muted small mt-1">Aceita formatos tipo <code>1.234,56</code>, <code>-99,90</code>, <code>R$ 10,00</code>. Você também pode colar valores que o sistema converte para centavos automaticamente.</div>
-    </div>
+        <div class="col-12 col-md-4">
+          <label class="form-label text-muted small fw-bold"><i class="bi bi-shop text-primary me-1"></i>Beneficiário/Loja (Opcional)</label>
+          <select class="form-select form-select-lg fw-bold" name="col_forn">
+            <option value="">Ignorar esta coluna</option>
+            {% for c in cols %}<option value="{{ c }}" {% if sugestao.fornecedor == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+          </select>
+        </div>
 
-    <div class="col-md-3 d-none" id="box_cred">
-      <label class="form-label text-muted small fw-bold">Coluna de Crédito</label>
-      <select class="form-select" name="col_cred">
-        <option value="">(não usar)</option>
-        {% for c in cols %}
-          <option value="{{ c }}" {% if sugestao.credito == c %}selected{% endif %}>{{ c }}</option>
-        {% endfor %}
-      </select>
-    </div>
+        <div class="col-12 mt-4 pt-4 border-top">
+          <h6 class="fw-bold text-dark mb-3"><i class="bi bi-cash-stack text-success me-2"></i>Como a matemática está formatada?</h6>
+          <div class="d-flex flex-wrap gap-4 align-items-center mb-4 p-3 bg-white rounded-3 border">
+            <div class="form-check m-0">
+              <input class="form-check-input mt-1" type="radio" name="modo_valor" id="modo_valor" value="valor" checked style="width:20px;height:20px;">
+              <label class="form-check-label text-dark fw-bold ms-2 mt-1" for="modo_valor">Coluna Única (Valor +/-)</label>
+            </div>
+            <div class="form-check m-0">
+              <input class="form-check-input mt-1" type="radio" name="modo_valor" id="modo_creddeb" value="creddeb" style="width:20px;height:20px;">
+              <label class="form-check-label text-dark fw-bold ms-2 mt-1" for="modo_creddeb">Duas Colunas (Crédito & Débito separados)</label>
+            </div>
+          </div>
+        </div>
 
-    <div class="col-md-3 d-none" id="box_deb">
-      <label class="form-label text-muted small fw-bold">Coluna de Débito</label>
-      <select class="form-select" name="col_deb">
-        <option value="">(não usar)</option>
-        {% for c in cols %}
-          <option value="{{ c }}" {% if sugestao.debito == c %}selected{% endif %}>{{ c }}</option>
-        {% endfor %}
-      </select>
-    </div>
+        <div class="col-12 col-md-6" id="box_valor">
+          <label class="form-label text-muted small fw-bold">Onde está o Valor?</label>
+          <select class="form-select form-select-lg fw-bold border-success" name="col_val">
+            <option value="">Selecionar a coluna matemática...</option>
+            {% for c in cols %}<option value="{{ c }}" {% if sugestao.valor == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+          </select>
+          <div class="form-text mt-2"><i class="bi bi-info-circle-fill me-1"></i>A IA limpará símbolos como <code>R$</code> ou letras automaticamente.</div>
+        </div>
 
-    <div class="col-12 d-flex flex-wrap gap-2 justify-content-end">
-      <button class="btn btn-outline-danger" type="submit" name="acao" value="cancel">Cancelar</button>
-      <button class="btn btn-info fw-bold" type="submit">Criar rascunho</button>
-    </div>
-  </form>
+        <div class="col-12 col-md-6 d-none" id="box_cred">
+          <label class="form-label text-success small fw-bold">Onde está a coluna das Receitas (+)?</label>
+          <select class="form-select form-select-lg fw-bold border-success" name="col_cred">
+            <option value="">Ignorar</option>
+            {% for c in cols %}<option value="{{ c }}" {% if sugestao.credito == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+          </select>
+        </div>
+
+        <div class="col-12 col-md-6 d-none" id="box_deb">
+          <label class="form-label text-danger small fw-bold">Onde está a coluna das Despesas (-)?</label>
+          <select class="form-select form-select-lg fw-bold border-danger" name="col_deb">
+            <option value="">Ignorar</option>
+            {% for c in cols %}<option value="{{ c }}" {% if sugestao.debito == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+          </select>
+        </div>
+
+        <div class="col-12 mt-5 text-end border-top pt-4">
+          <button class="btn btn-outline-danger fw-bold rounded-pill px-4 me-2" type="submit" name="acao" value="cancel">Cancelar Operação</button>
+          <button class="btn btn-brand fw-bold rounded-pill px-5 shadow-sm btn-lg" type="submit"><i class="bi bi-cpu-fill me-2"></i>Gerar Rascunho Seguro</button>
+        </div>
+      </form>
+  </div>
 </div>
 
-<div class="card p-4 mt-3 border-top border-theme border-4">
-  <h5 class="fw-bold text-body mb-3"><i class="bi bi-eye me-1 text-info"></i>Prévia do arquivo (primeiras linhas)</h5>
-  <div class="table-responsive">
+<div class="card shadow-sm border-0" style="border-radius:var(--r-xl);overflow:hidden;">
+  <div class="card-header bg-white p-4 border-bottom">
+      <h6 class="fw-bold text-dark mb-0"><i class="bi bi-eyeglasses text-info me-2"></i>Raio-X das primeiras linhas</h6>
+  </div>
+  <div class="table-responsive bg-white" style="max-height:400px;overflow-y:auto;">
     <table class="table table-hover align-middle mb-0" style="min-width: 900px;">
-      <thead>
+      <thead style="background:var(--surface-2);position:sticky;top:0;">
         <tr>
-          {% for c in cols %}
-            <th>{{ c }}</th>
-          {% endfor %}
+          {% for c in cols %}<th class="text-muted small fw-bold py-3">{{ c }}</th>{% endfor %}
         </tr>
       </thead>
       <tbody>
         {% for r in preview_rows %}
           <tr>
-            {% for c in cols %}
-              <td class="text-muted">{{ r[c] }}</td>
-            {% endfor %}
+            {% for c in cols %}<td class="text-dark py-2" style="font-size:0.85rem;">{{ r[c] }}</td>{% endfor %}
           </tr>
         {% else %}
-          <tr><td colspan="{{ cols|length }}" class="text-center text-muted py-3">Sem dados para prévia.</td></tr>
+          <tr><td colspan="{{ cols|length }}" class="text-center text-muted py-5"><i class="bi bi-bug fs-3 d-block mb-2"></i>Não consegui ler o ficheiro. Erro de formatação do banco?</td></tr>
         {% endfor %}
       </tbody>
     </table>

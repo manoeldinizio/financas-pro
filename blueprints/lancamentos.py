@@ -106,7 +106,6 @@ def lancamentos():
             _criar_lancamento_from_form(conn, uid)
 
             conn.commit()
-            # No /lancamentos, voltamos para a listagem mantendo o filtro atual
             return redirect(url_for('lancamentos.lancamentos', mes=request.args.get('mes', ''), ano=request.args.get('ano', '')))
 
         # =========================
@@ -119,9 +118,6 @@ def lancamentos():
         if request.headers.get("X-Requested-With") == "XMLHttpRequest":
             cat_nome = (request.args.get("cat_nome") or "").strip()
             mes_json = mes_raw or datetime.now().strftime("%Y-%m")
-            # FIX v21: quando a query usa alias (l), o WHERE da visão Casa
-            # precisa aplicar o mesmo alias. Caso contrário, "usuario_id" fica
-            # ambíguo com JOINs e quebra o drill-down do dashboard.
             where_vis, params_vis, _, _ = _visao_where(conn, uid, alias="l")
             query = (
                 f"SELECT l.id, l.data_competencia, l.descricao, l.valor, "
@@ -134,13 +130,16 @@ def lancamentos():
             )
             params_list = list(params_vis) + [mes_json]
             if cat_nome:
-                query += " AND LOWER(COALESCE(c.nome,'')) = LOWER(?)"
-                params_list.append(cat_nome)
+                # BUGFIX: O dashboard envia "Sem categoria", então precisamos procurar por NULL e não pela string.
+                if cat_nome.lower() == "sem categoria":
+                    query += " AND l.id_categoria IS NULL"
+                else:
+                    query += " AND LOWER(COALESCE(c.nome,'')) = LOWER(?)"
+                    params_list.append(cat_nome)
+                    
             query += " ORDER BY l.data_competencia DESC LIMIT 50"
             rows = conn.execute(query, params_list).fetchall()
-            # _centavos_to_reais já é importado no topo do arquivo.
-            # NÃO reimportar aqui, senão o Python entende como variável local
-            # e pode quebrar o fluxo normal com UnboundLocalError.
+            
             result = [{
                 "id": r["id"],
                 "data_competencia": r["data_competencia"],
@@ -178,11 +177,8 @@ def lancamentos():
             f"WHERE {where_sql}"
         )
 
-        # Escopo da busca
         scope = (request.args.get("scope") or "").strip().upper()
 
-        # Por padrão, filtra pelo período selecionado.
-        # Se scope=ALL, removemos o filtro de data (busca global).
         if scope != "ALL":
             if periodo_tipo == "ANO":
                 query += " AND strftime('%Y', l.data_competencia) = ?"
@@ -191,7 +187,6 @@ def lancamentos():
                 query += " AND strftime('%Y-%m', l.data_competencia) = ?"
                 params.append(str(mes_ym))
 
-        # FIX v6: busca também inclui notas e tags
         if request.args.get("busca"):
             query += " AND (l.descricao LIKE ? OR l.cliente_fornecedor LIKE ? OR l.notas LIKE ? OR l.tags LIKE ?)"
             busca_like = f"%{request.args.get('busca')}%"
@@ -216,7 +211,6 @@ def lancamentos():
             query += " AND COALESCE(l.realizado,'SIM') = ?"
             params.append(request.args.get("estado"))
 
-        # NEW v6: filtro por tag
         if request.args.get("tag"):
             query += " AND l.tags LIKE ?"
             params.append(f"%{request.args.get('tag')}%")
@@ -271,13 +265,18 @@ def lancamentos():
             except Exception:
                 subs_filtro = []
 
-        # NEW v6: lista de tags distintas do usuário para autocomplete
-        tags_disponiveis = [
-            r["t"] for r in conn.execute(
-                "SELECT DISTINCT tags AS t FROM lancamentos WHERE usuario_id = ? AND tags IS NOT NULL AND tags != '' ORDER BY tags LIMIT 50",
-                (uid,)
-            ).fetchall()
-        ]
+        # BUGFIX UX: Separa as tags que estavam vindo aglutinadas por vírgula no banco
+        tags_raw = conn.execute(
+            "SELECT DISTINCT tags AS t FROM lancamentos WHERE usuario_id = ? AND tags IS NOT NULL AND tags != ''",
+            (uid,)
+        ).fetchall()
+        tags_set = set()
+        for r in tags_raw:
+            for t in str(r["t"]).split(","):
+                ts = t.strip()
+                if ts:
+                    tags_set.add(ts)
+        tags_disponiveis = sorted(list(tags_set))[:50]
 
         extrato = []
         total_receitas_periodo = 0.0
@@ -341,11 +340,6 @@ def lancamentos():
 @bp.route("/lancar", methods=["GET", "POST"])
 @login_required
 def lancar():
-    """Tela rápida de lançamento (URL diferente de /lancamentos).
-
-    Objetivo: no mobile, separar claramente *Adicionar* (Lançar) da tela de
-    *Extrato/Listagem* (Lançamentos).
-    """
     uid = int(current_user.id)
     with get_db_connection() as conn:
         if request.method == "POST":
@@ -354,7 +348,6 @@ def lancar():
             flash("Lançamento salvo!", "success")
             return redirect(url_for('lancamentos.lancar'))
 
-        # GET: carregamos apenas o necessário para o formulário (mais rápido)
         categorias = conn.execute(
             "SELECT * FROM categorias WHERE (usuario_id = ? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1",
             (uid,),
@@ -369,12 +362,18 @@ def lancar():
         for ca in cartoes:
             ca["limite"] = _centavos_to_reais(ca.get("limite"), 0.0)
 
-        tags_disponiveis = [
-            r["t"] for r in conn.execute(
-                "SELECT DISTINCT tags AS t FROM lancamentos WHERE usuario_id = ? AND tags IS NOT NULL AND tags != '' ORDER BY tags LIMIT 50",
-                (uid,)
-            ).fetchall()
-        ]
+        # BUGFIX UX: Separa as tags (mesma lógica do extrato para reaproveitamento limpo)
+        tags_raw = conn.execute(
+            "SELECT DISTINCT tags AS t FROM lancamentos WHERE usuario_id = ? AND tags IS NOT NULL AND tags != ''",
+            (uid,)
+        ).fetchall()
+        tags_set = set()
+        for r in tags_raw:
+            for t in str(r["t"]).split(","):
+                ts = t.strip()
+                if ts:
+                    tags_set.add(ts)
+        tags_disponiveis = sorted(list(tags_set))[:50]
 
         hoje = datetime.now()
         ano_raw = hoje.strftime("%Y")
@@ -517,7 +516,9 @@ def editar_lancamento(id: int):
             ca["limite"] = _centavos_to_reais(ca.get("limite"), 0.0)
 
         lanc_view = dict(lanc)
-        lanc_view["valor"] = _centavos_to_reais(lanc_view.get("valor"), 0.0)
+        # BUGFIX UX: Se for uma despesa, exibir na edição o valor absoluto (positivo),
+        # evitando que o usuário precise lidar com hífens (-50,00) que bagunçam o input.
+        lanc_view["valor"] = abs(_centavos_to_reais(lanc_view.get("valor"), 0.0))
 
         return render_template(
             "editar_lancamento.html",
@@ -643,7 +644,7 @@ def pagar_lancamento(id: int):
 
 
 # =============================================================================
-# NEW v6: MARCAR MÚLTIPLOS PENDENTES COMO PAGOS (batch)
+# MARCAR MÚLTIPLOS PENDENTES COMO PAGOS (batch)
 # =============================================================================
 
 @bp.route("/pagar_pendentes_lote", methods=["POST"])
@@ -689,4 +690,3 @@ def pagar_pendentes_lote():
         mes=request.args.get("mes", ""),
         ano=request.args.get("ano", ""),
     ))
-

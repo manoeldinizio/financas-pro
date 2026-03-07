@@ -16,8 +16,8 @@ from flask_login import current_user, login_required
 
 from database import get_db_connection
 from settings import APP_VERSION
-from common import _visao_where, _card_cycle_info, _balance_conta_ate, sanitize_excel_dataframe  # FIX #16: _calcular_ano_mes_fatura removida daqui
-from services import _ajustar_saldo_conta, _conta_id_from_meio, _cartao_id_from_meio, _parse_centavos, _centavos_to_reais, _safe_ymd, _calcular_ano_mes_fatura  # FIX #16: importado diretamente da fonte
+from common import _visao_where, _card_cycle_info, _balance_conta_ate, sanitize_excel_dataframe
+from services import _ajustar_saldo_conta, _conta_id_from_meio, _cartao_id_from_meio, _parse_centavos, _centavos_to_reais, _safe_ymd, _calcular_ano_mes_fatura
 
 bp = Blueprint("contas", __name__)
 
@@ -32,7 +32,6 @@ def conta_cartao():
     dt_fim = f"{mes}-{calendar.monthrange(y, m)[1]:02d}"
 
     with get_db_connection() as conn:
-        # Visão "Casa" (se habilitada) inclui lançamentos compartilhados.
         _, _, modo_casa_eff, casa_id = _visao_where(conn, uid)
         casa_id_view = casa_id if modo_casa_eff else None
 
@@ -79,18 +78,29 @@ def conta_cartao():
         cartoes_view = []
         for ca in cartoes:
             meio = f"cartao_{ca['id']}"
-            # Ciclo de cartão: usa ano_mes_ciclo quando disponível (mês do fechamento)
             ciclo_expr = "COALESCE(ano_mes_ciclo, ano_mes_fatura, strftime('%Y-%m', data_competencia))"
+            
+            # Total do ciclo atual
             total_ciclo_cent = abs(int(conn.execute(f"SELECT COALESCE(SUM(valor),0) AS total FROM lancamentos WHERE usuario_id = ? AND meio_pagamento = ? AND {ciclo_expr} = ?", (uid, meio, mes)).fetchone()["total"] or 0))
-            pendente_cent = abs(int(conn.execute(f"SELECT COALESCE(SUM(valor),0) AS total FROM lancamentos WHERE usuario_id = ? AND meio_pagamento = ? AND {ciclo_expr} = ? AND COALESCE(realizado,'SIM') = 'NAO'", (uid, meio, mes)).fetchone()["total"] or 0))
+            pendente_ciclo_cent = abs(int(conn.execute(f"SELECT COALESCE(SUM(valor),0) AS total FROM lancamentos WHERE usuario_id = ? AND meio_pagamento = ? AND {ciclo_expr} = ? AND COALESCE(realizado,'SIM') = 'NAO'", (uid, meio, mes)).fetchone()["total"] or 0))
+            
+            # BUGFIX: Limite disponível deve descontar o pendente GLOBAL (todos os meses em aberto) e não apenas o do mês atual.
+            pendente_global_cent = abs(int(conn.execute(
+                f"SELECT COALESCE(SUM(valor),0) AS total FROM lancamentos "
+                f"WHERE usuario_id = ? AND meio_pagamento = ? AND COALESCE(realizado,'SIM') = 'NAO'",
+                (uid, meio)
+            ).fetchone()["total"] or 0))
+
             total_ciclo = _centavos_to_reais(total_ciclo_cent, 0.0)
-            pendente = _centavos_to_reais(pendente_cent, 0.0)
+            pendente_ciclo = _centavos_to_reais(pendente_ciclo_cent, 0.0)
+            pendente_global = _centavos_to_reais(pendente_global_cent, 0.0)
+            
             pf = conn.execute("SELECT valor, data_pagamento FROM pagamentos_fatura WHERE usuario_id = ? AND cartao_id = ? AND ano_mes = ?", (uid, ca["id"], mes)).fetchone()
 
             cartoes_view.append({
                 "id": ca["id"], "nome": ca["nome"], "conta_nome": ca["conta_nome"], "limite": float(ca["limite"] or 0.0),
-                "total_ciclo": total_ciclo, "pendente": pendente, "pago": max(0.0, total_ciclo - pendente),
-                "disponivel": max(0.0, float(ca["limite"] or 0.0) - pendente), "fechamento": int(ca["dia_fechamento"] or 1),
+                "total_ciclo": total_ciclo, "pendente": pendente_ciclo, "pago": max(0.0, total_ciclo - pendente_ciclo),
+                "disponivel": max(0.0, float(ca["limite"] or 0.0) - pendente_global), "fechamento": int(ca["dia_fechamento"] or 1),
                 "vencimento": int(ca["dia_vencimento"] or 10), "fatura_paga": bool(pf), "fatura_pago_valor": _centavos_to_reais(pf["valor"], 0.0) if pf else 0.0,
                 "fatura_pago_data": pf["data_pagamento"] if pf else None,
             })
@@ -111,12 +121,10 @@ def faturas():
             data_pag   = _safe_ymd(request.form.get("data_pagamento"))
             meio       = f"cartao_{cartao_id}"
 
-            # Pagamento da fatura por **ciclo** (mês do fechamento).
-            # Usa ano_mes_ciclo quando disponível; fallback para ano_mes_fatura/data_competencia.
-            # Isso evita que lançamentos criados sem 'realizado'='NAO'
-            # (bug corrigido em lancamentos.py) silencie o pagamento.
             ciclo_expr = "COALESCE(ano_mes_ciclo, ano_mes_fatura, strftime('%Y-%m', data_competencia))"
-            total_cent = abs(int(
+            
+            # BUGFIX: Removido o abs() para lidar corretamente com faturas que possuem saldo líquido positivo (reembolsos maiores que despesas).
+            total_real = int(
                 conn.execute(
                     f"SELECT COALESCE(SUM(valor), 0) AS total "
                     f"FROM lancamentos "
@@ -126,7 +134,7 @@ def faturas():
                     f"  AND COALESCE(realizado,'SIM') = 'NAO'",
                     (uid, meio, mes_fatura)
                 ).fetchone()["total"] or 0
-            ))
+            )
 
             ja_pago = conn.execute(
                 "SELECT 1 FROM pagamentos_fatura "
@@ -136,11 +144,14 @@ def faturas():
 
             if ja_pago:
                 flash("Esta fatura já foi paga anteriormente.", "warning")
-            elif total_cent == 0:
+            elif total_real == 0:
                 flash("Nenhum lançamento pendente encontrado para este ciclo.", "info")
             else:
                 try:
-                    _ajustar_saldo_conta(conn, conta_id, -total_cent, uid)
+                    # Se total_real for negativo (despesa normal), ele reduzirá o saldo da conta.
+                    # Se for positivo (reembolso), aumentará o saldo da conta.
+                    _ajustar_saldo_conta(conn, conta_id, total_real, uid)
+                    
                     conn.execute(
                         f"UPDATE lancamentos "
                         f"SET realizado = 'SIM', data_pagamento = ? "
@@ -154,7 +165,7 @@ def faturas():
                         "INSERT INTO pagamentos_fatura "
                         "(cartao_id, ano_mes, conta_id, valor, data_pagamento, tag, usuario_id) "
                         "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                        (cartao_id, mes_fatura, conta_id, total_cent,
+                        (cartao_id, mes_fatura, conta_id, abs(total_real),
                          data_pag, f"FAT-{uuid.uuid4().hex[:10]}", uid)
                     )
                     conn.commit()
@@ -180,7 +191,7 @@ def faturas():
 
 
 # =============================================================================
-# IMPORTAÇÃO (CSV E OFX)
+# IMPORTAÇÃO E TRANSFERÊNCIAS
 # =============================================================================
 
 
@@ -190,8 +201,14 @@ def transferencias():
     uid = int(current_user.id)
     with get_db_connection() as conn:
         if request.method == "POST":
-            valor = abs(_parse_centavos(request.form.get("valor")))
             origem, destino = int(request.form.get("conta_origem")), int(request.form.get("conta_destino"))
+            
+            # BUGFIX: Impede transferência para a mesma conta (anulando o efeito e sujando o extrato).
+            if origem == destino:
+                flash("A conta de origem e destino não podem ser a mesma.", "warning")
+                return redirect(url_for("contas.transferencias"))
+
+            valor = abs(_parse_centavos(request.form.get("valor")))
             _ajustar_saldo_conta(conn, origem, -valor, uid); _ajustar_saldo_conta(conn, destino, +valor, uid)
             conn.execute("INSERT INTO transferencias (data_competencia, valor, descricao, conta_origem, conta_destino, tag, usuario_id) VALUES (?, ?, ?, ?, ?, ?, ?)", (_safe_ymd(request.form.get("data")), valor, request.form.get("descricao"), origem, destino, f"TRF-{uuid.uuid4().hex[:10]}", uid))
             conn.commit()
@@ -200,7 +217,7 @@ def transferencias():
         contas = [dict(c) for c in conn.execute("SELECT * FROM contas WHERE usuario_id = ?", (uid,)).fetchall()]
         for c in contas:
             c["saldo_atual"] = _centavos_to_reais(c.get("saldo_atual"), 0.0)
-        # FIX: buscar nomes das contas junto com o histórico para exibir no template
+        
         contas_map = {c["id"]: c["nome"] for c in contas}
         historico = [dict(h) for h in conn.execute(
             "SELECT t.*, co.nome AS conta_origem_nome, cd.nome AS conta_destino_nome "
@@ -245,10 +262,6 @@ def deletar_conta(id: int):
     return redirect(url_for("config.index_contas"))
 
 
-# FIX #13 / FIX #20: Rota para editar conta existente (nome e saldo inicial)
-# BUG CORRIGIDO: ao alterar saldo_inicial, saldo_atual era ignorado e ficava desatualizado.
-# Solução: após atualizar saldo_inicial, recalcula saldo_atual via _balance_conta_ate
-# que soma: saldo_inicial + lançamentos realizados + transferências - pagamentos de fatura.
 @bp.route("/editar_conta/<int:id>", methods=["POST"])
 @login_required
 def editar_conta(id: int):
@@ -263,16 +276,19 @@ def editar_conta(id: int):
         if not ok:
             flash("Conta não encontrada.", "warning")
             return redirect(url_for("config.index_contas"))
-        # Passo 1: persiste nome e novo saldo_inicial
+        
         conn.execute(
             "UPDATE contas SET nome = ?, saldo_inicial = ? WHERE id = ? AND usuario_id = ?",
             (nome, saldo_ini, id, uid),
         )
-        # Passo 2: recalcula saldo_atual = saldo_inicial + Σlançamentos realizados
-        #          + transferências entrada - transferências saída - pagamentos fatura
-        #          (usa _balance_conta_ate que já lê o novo saldo_inicial do banco)
+        
+        # BUGFIX: Pegar o contexto do Modo Casa antes de recalcular o saldo.
+        # Caso contrário, o saldo_atual ficará errado para contas com lançamentos compartilhados.
+        _, _, modo_casa_eff, casa_id = _visao_where(conn, uid)
+        casa_id_view = casa_id if modo_casa_eff else None
+        
         today_ymd = date.today().strftime("%Y-%m-%d")
-        novo_saldo_atual = _balance_conta_ate(conn, uid, id, today_ymd, None)
+        novo_saldo_atual = _balance_conta_ate(conn, uid, id, today_ymd, casa_id_view)
         conn.execute(
             "UPDATE contas SET saldo_atual = ? WHERE id = ? AND usuario_id = ?",
             (int(novo_saldo_atual), id, uid),
@@ -291,7 +307,6 @@ def deletar_cartao(id: int):
     return redirect(url_for("config.index_contas"))
 
 
-# FIX #13: Rota para editar cartão existente (nome, limite, datas, conta vinculada)
 @bp.route("/editar_cartao/<int:id>", methods=["POST"])
 @login_required
 def editar_cartao(id: int):
@@ -332,9 +347,12 @@ def editar_cartao(id: int):
 def exportar_relatorio():
     uid = int(current_user.id)
     with get_db_connection() as conn:
-        # Extrato completo (lançamentos + transferências + pagamentos de fatura)
+        # BUGFIX: Utiliza _visao_where para incluir lançamentos do Modo Casa na exportação,
+        # garantindo que o Excel reflita o que o usuário vê em tela.
+        where_sql, params, _, _ = _visao_where(conn, uid, alias="l")
+        
         df_lanc = pd.read_sql_query(
-            """
+            f"""
             SELECT
               l.data_competencia AS 'Data Competência',
               COALESCE(l.data_pagamento,'') AS 'Data Pagamento',
@@ -354,14 +372,13 @@ def exportar_relatorio():
             FROM lancamentos l
             LEFT JOIN categorias c ON c.id = l.id_categoria
             LEFT JOIN subcategorias s ON s.id = l.id_subcategoria
-            WHERE l.usuario_id = ?
+            WHERE {where_sql}
             ORDER BY DATE(COALESCE(l.data_pagamento,l.data_competencia)) ASC, l.id ASC
             """,
             conn,
-            params=[uid],
+            params=params,
         )
 
-        # Valores em centavos -> reais
         if "Valor" in df_lanc.columns:
             df_lanc["Valor"] = pd.to_numeric(df_lanc["Valor"], errors="coerce").fillna(0).astype("int64") / 100.0
 
@@ -406,7 +423,7 @@ def exportar_relatorio():
         )
         if "Valor" in df_faturas.columns:
             df_faturas["Valor"] = pd.to_numeric(df_faturas["Valor"], errors="coerce").fillna(0).astype("int64") / 100.0
-    # Segurança: evita formula injection no Excel
+            
     df_lanc = sanitize_excel_dataframe(df_lanc)
     df_transf = sanitize_excel_dataframe(df_transf)
     df_faturas = sanitize_excel_dataframe(df_faturas)
@@ -417,7 +434,6 @@ def exportar_relatorio():
         df_transf.to_excel(writer, index=False, sheet_name="Transferências")
         df_faturas.to_excel(writer, index=False, sheet_name="Pagto Faturas")
 
-        # Ajuste simples de largura de colunas
         for name, df in [("Lançamentos", df_lanc), ("Transferências", df_transf), ("Pagto Faturas", df_faturas)]:
             try:
                 ws = writer.sheets.get(name)
@@ -431,9 +447,3 @@ def exportar_relatorio():
                 pass
     output.seek(0)
     return send_file(output, download_name="Extrato.xlsx", as_attachment=True)
-
-
-# =============================================================================
-# AUXILIAR: SALDO ATÉ UMA DATA (para tela Conta/Cartão)
-# =============================================================================
-

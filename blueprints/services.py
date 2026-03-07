@@ -165,11 +165,7 @@ def _card_due_date_from_closing(closing_date: date, dia_fechamento: int, dia_ven
     return date(y, m, dia_ok)
 
 def _calcular_ano_mes_fatura(data_competencia_ymd: str, dia_fechamento: int, dia_vencimento: int) -> str:
-    """Retorna o **mês de vencimento** (YYYY-MM) da compra (fatura).
-
-    Observação: este campo é útil para mostrar quando a fatura vence.
-    Para o mês do **ciclo** (fechamento), use `_calcular_ano_mes_ciclo`.
-    """
+    """Retorna o **mês de vencimento** (YYYY-MM) da compra (fatura)."""
     try:
         compra = datetime.strptime(data_competencia_ymd, "%Y-%m-%d").date()
     except Exception:
@@ -187,15 +183,7 @@ def _calcular_ano_mes_fatura(data_competencia_ymd: str, dia_fechamento: int, dia
 
 
 def _calcular_ano_mes_ciclo(data_competencia_ymd: str, dia_fechamento: int) -> str:
-    """Retorna o **mês do ciclo** (YYYY-MM) em que a compra entra.
-
-    Regra: uma compra entra no ciclo cujo fechamento é o próximo "dia_fechamento"
-    a partir da data de compra.
-
-    Ex.: fechamento=20
-      - compra em 10/02 -> ciclo 2026-02
-      - compra em 25/02 -> ciclo 2026-03
-    """
+    """Retorna o **mês do ciclo** (YYYY-MM) em que a compra entra."""
     try:
         compra = datetime.strptime(data_competencia_ymd, "%Y-%m-%d").date()
     except Exception:
@@ -222,7 +210,7 @@ def _sha256(s: str) -> str:
     """SHA-256 para deduplicação de transações (SHA-1 é criptograficamente fraco desde 2017)."""
     return hashlib.sha256(s.encode("utf-8", "ignore")).hexdigest()
 
-# Alias mantido para compatibilidade com código legado que ainda chame _sha1
+# Alias mantido para compatibilidade
 _sha1 = _sha256
 
 def _fingerprint(usuario_id: int, meio_pagamento: str, data_ymd: str, valor_centavos: int, descricao: str) -> str:
@@ -247,7 +235,6 @@ def _apply_regras(conn: sqlite3.Connection, usuario_id: int, descricao: str, cli
             if operador == "contains": ok = padrao in alvo
             elif operador == "startswith": ok = alvo.startswith(padrao)
             elif operador == "regex":
-                # Proteção contra ReDoS: usa biblioteca `regex` com timeout.
                 try:
                     _pat = r["padrao"] or ""
                     if len(_pat) > 200:
@@ -267,10 +254,7 @@ def _apply_regras(conn: sqlite3.Connection, usuario_id: int, descricao: str, cli
 # =============================================================================
 
 def _sugerir_categoria_por_historico(conn, uid: int, descricao: str, valor_centavos: int) -> dict:
-    """Sugere categoria com base no histórico do usuário para descrições similares.
-    
-    Retorna dict com id_categoria, nome_categoria, confianca (0.0-1.0).
-    """
+    """Sugere categoria com base no histórico do usuário para descrições similares."""
     if not descricao or not descricao.strip():
         return {}
     
@@ -281,7 +265,6 @@ def _sugerir_categoria_por_historico(conn, uid: int, descricao: str, valor_centa
         return {}
     
     try:
-        # Busca lançamentos recentes com descrição similar
         resultados = conn.execute(
             """SELECT l.id_categoria, c.nome AS cat_nome,
                       COUNT(*) AS freq,
@@ -332,16 +315,11 @@ def _sugerir_categoria_por_historico(conn, uid: int, descricao: str, valor_centa
 
 
 def _detectar_recorrentes_suspeitos(conn, uid: int, meses: int = 3) -> list:
-    """Detecta lançamentos que aparecem mensalmente com mesmo valor,
-    mas NÃO estão cadastrados como assinaturas recorrentes.
-    
-    Útil para sugerir que o usuário cadastre a assinatura.
-    """
+    """Detecta lançamentos mensais constantes, ignorando os já cadastrados."""
     try:
         from datetime import date
         hoje = date.today().strftime('%Y-%m')
         
-        # Pega lançamentos dos últimos N meses
         rows = conn.execute(
             """SELECT descricao, valor, COUNT(DISTINCT strftime('%Y-%m', data_competencia)) AS meses_distintos,
                       MIN(strftime('%Y-%m', data_competencia)) AS primeiro,
@@ -355,15 +333,15 @@ def _detectar_recorrentes_suspeitos(conn, uid: int, meses: int = 3) -> list:
             (uid, f'-{meses}', meses)
         ).fetchall()
         
-        # Filtra os que já são assinaturas cadastradas
-        assinaturas = set()
-        for r in conn.execute("SELECT lower(descricao) FROM recorrentes WHERE usuario_id = ? AND COALESCE(ativo,1)=1", (uid,)).fetchall():
-            assinaturas.add(r[0])
+        assinaturas = [r[0].lower().strip() for r in conn.execute("SELECT descricao FROM recorrentes WHERE usuario_id = ? AND COALESCE(ativo,1)=1", (uid,)).fetchall() if r[0]]
         
         suspeitos = []
         for row in rows:
-            desc_lower = (row['descricao'] or '').lower()
-            if desc_lower not in assinaturas:
+            desc_lower = (row['descricao'] or '').lower().strip()
+            # FIX UX-005: Permite match parcial para evitar que 'Netflix *1/1' seja sugerido se 'Netflix' já for assinatura.
+            is_cadastrado = any((ass in desc_lower) or (desc_lower in ass) for ass in assinaturas)
+            
+            if not is_cadastrado:
                 suspeitos.append({
                     'descricao': row['descricao'],
                     'valor_centavos': row['valor'],
@@ -376,14 +354,10 @@ def _detectar_recorrentes_suspeitos(conn, uid: int, meses: int = 3) -> list:
 
 def _score_saude_financeira(receitas: float, despesas: float, reserva_atual: float,
                              reserva_alvo: float, metas_ativas: int) -> dict:
-    """Calcula score de saúde financeira (0-100) com base nos KPIs.
-    
-    Retorna dict com score, nivel ('Crítico'/'Atenção'/'Bom'/'Ótimo'), dicas.
-    """
+    """Calcula score de saúde financeira (0-100) com base nos KPIs."""
     score = 0
     dicas = []
     
-    # 1. Taxa de poupança (até 40 pts)
     if receitas > 0:
         taxa = (receitas - despesas) / receitas * 100
         if taxa >= 20:
@@ -400,7 +374,6 @@ def _score_saude_financeira(receitas: float, despesas: float, reserva_atual: flo
     else:
         dicas.append("📥 Registre suas receitas para calcular a taxa de poupança.")
     
-    # 2. Reserva de emergência (até 35 pts)
     if reserva_alvo > 0:
         pct_reserva = min(reserva_atual / reserva_alvo * 100, 100)
         if pct_reserva >= 100:
@@ -415,10 +388,9 @@ def _score_saude_financeira(receitas: float, despesas: float, reserva_atual: flo
             score += 0
             dicas.append("🛟 Você não tem reserva de emergência. Comece hoje!")
     else:
-        score += 15  # Sem alvo definido, neutro
+        score += 15
         dicas.append("🎯 Configure a meta de reserva em Preferências.")
     
-    # 3. Metas ativas (até 25 pts)
     if metas_ativas >= 3:
         score += 25
     elif metas_ativas >= 1:
@@ -428,7 +400,6 @@ def _score_saude_financeira(receitas: float, despesas: float, reserva_atual: flo
         score += 0
         dicas.append("🎯 Sem metas cadastradas. Defina objetivos financeiros!")
     
-    # Nível
     if score >= 80:
         nivel = 'Ótimo'
         cor = '#3fb950'
@@ -450,10 +421,6 @@ def _score_saude_financeira(receitas: float, despesas: float, reserva_atual: flo
 # ══════════════════════════════════════════════════════════════════════════
 
 def detectar_assinaturas_ativas(conn, uid: int, meses: int = 3) -> list:
-    """
-    Detecta cobranças recorrentes com mesmo valor+descrição em múltiplos meses.
-    Retorna lista de assinaturas prováveis com valor mensal total.
-    """
     from datetime import date
     hoje = date.today()
     inicio = f"{hoje.year - (1 if hoje.month <= meses else 0)}-{(hoje.month - meses) % 12 or 12:02d}-01"
@@ -476,10 +443,6 @@ def detectar_assinaturas_ativas(conn, uid: int, meses: int = 3) -> list:
 
 
 def detectar_cobranças_duplicadas(conn, uid: int, dias: int = 90) -> list:
-    """
-    Detecta lançamentos com mesmo valor e descrição similar dentro de 3 dias.
-    Possíveis cobranças duplicadas ou indevidas.
-    """
     from datetime import date, timedelta
     inicio = (date.today() - timedelta(days=dias)).isoformat()
     rows = conn.execute(
@@ -509,10 +472,6 @@ def detectar_cobranças_duplicadas(conn, uid: int, dias: int = 90) -> list:
 
 
 def prever_fechamento_mes(conn, uid: int, mes_ym: str, casa_id=None) -> dict:
-    """
-    Com base nos gastos dos dias decorridos, projeta como o mês vai fechar.
-    Retorna projeção de despesas, receitas e saldo ao final do mês.
-    """
     from datetime import date, datetime
     import calendar
     try:
@@ -563,12 +522,13 @@ def calcular_fluxo_caixa_90dias(conn, uid: int) -> list:
     baseado nos recorrentes cadastrados.
     """
     from datetime import date, timedelta
+    import calendar
     hoje = date.today()
     semanas = []
     try:
-        # Buscar recorrentes ativos
+        # FIX DB-004: Colunas corrigidas para corresponder à estrutura real da tabela 'recorrentes'
         recorrentes = conn.execute(
-            """SELECT descricao, valor, frequencia, proximo_vencimento
+            """SELECT descricao, valor, dia_vencimento
                FROM recorrentes WHERE usuario_id = ? AND COALESCE(ativo,1)=1""",
             (uid,)
         ).fetchall()
@@ -584,17 +544,23 @@ def calcular_fluxo_caixa_90dias(conn, uid: int) -> list:
             inicio_sem = hoje + timedelta(weeks=w)
             fim_sem = inicio_sem + timedelta(days=6)
             entradas = saidas = 0.0
+            
             for rec in recorrentes:
                 try:
-                    prox = date.fromisoformat(rec["proximo_vencimento"] or "")
-                    if inicio_sem <= prox <= fim_sem:
-                        v = float(rec["valor"] or 0) / 100
-                        if v > 0:
-                            entradas += v
-                        else:
-                            saidas += abs(v)
+                    dia_v = int(rec["dia_vencimento"] or 1)
+                    # Verifica dia a dia dentro da semana em análise se ocorre um vencimento
+                    for d in range(7):
+                        curr_date = inicio_sem + timedelta(days=d)
+                        dia_real = min(dia_v, calendar.monthrange(curr_date.year, curr_date.month)[1])
+                        if curr_date.day == dia_real:
+                            v = float(rec["valor"] or 0) / 100
+                            if v > 0:
+                                entradas += v
+                            else:
+                                saidas += abs(v)
                 except Exception:
                     pass
+                    
             saldo_corrente = saldo_corrente + entradas - saidas
             semanas.append({
                 "semana": w + 1,
@@ -604,7 +570,9 @@ def calcular_fluxo_caixa_90dias(conn, uid: int) -> list:
                 "saidas": round(saidas, 2),
                 "saldo_projetado": round(saldo_corrente, 2),
             })
-    except Exception:
+    except Exception as e:
+        import logging
+        logging.getLogger(__name__).error(f"Erro no fluxo de caixa 90d: {e}")
         pass
     return semanas
 
@@ -612,7 +580,6 @@ def calcular_fluxo_caixa_90dias(conn, uid: int) -> list:
 def salvar_score_historico(conn, uid: int, mes_ym: str,
                            score: int, nivel: str,
                            receitas: float = 0, despesas: float = 0) -> None:
-    """Salva o score financeiro mensal no histórico."""
     try:
         conn.execute(
             """INSERT INTO score_historico (usuario_id, ano_mes, score, nivel, receitas, despesas)
@@ -627,7 +594,6 @@ def salvar_score_historico(conn, uid: int, mes_ym: str,
 
 
 def get_score_historico(conn, uid: int, meses: int = 12) -> list:
-    """Retorna histórico de scores dos últimos N meses."""
     try:
         rows = conn.execute(
             """SELECT ano_mes, score, nivel FROM score_historico

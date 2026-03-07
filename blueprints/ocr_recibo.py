@@ -5,7 +5,7 @@ from flask import Blueprint, jsonify, request
 from flask_login import current_user, login_required
 from database import get_db_connection
 from common import _inserir_lancamento, _validar_categoria_subcategoria
-from services import _centavos_to_reais, _safe_ymd
+from services import _centavos_to_reais, _safe_ymd, _normalizar_valor_por_categoria
 
 bp = Blueprint("ocr_recibo", __name__)
 
@@ -19,7 +19,7 @@ def _ocr_disponivel() -> bool:
         return False
 
 
-def _extrair_dados_recibo(img_bytes: bytes) -> dict:
+def _extrair_dados_recibo(img_bytes: bytes, conn=None, uid: int=0) -> dict:
     """Extrai dados de recibo/nota fiscal via OCR."""
     try:
         import pytesseract
@@ -55,13 +55,24 @@ def _extrair_dados_recibo(img_bytes: bytes) -> dict:
             if not re.search(r'\d{2}/\d{2}/\d{4}', linha) and len(linha) > 3:
                 descricao = linha[:80]
                 break
-
-        return {
+                
+        resultado = {
             "valor": valor,
             "data": data_str,
             "descricao": descricao or "Compra",
             "texto_completo": texto[:500],
         }
+
+        # NOVIDADE: Adivinha a Categoria com base no Histórico via Inteligência Jaccard!
+        if conn and uid and descricao and valor:
+            from services_v21_additions import sugerir_categoria_alta_confianca
+            sug = sugerir_categoria_alta_confianca(conn, uid, descricao, valor, limiar=0.8)
+            if sug and sug.get("id_categoria"):
+                resultado["id_categoria"] = sug["id_categoria"]
+                resultado["nome_categoria"] = sug["nome_categoria"]
+
+        return resultado
+        
     except Exception as e:
         return {"erro": str(e)}
 
@@ -71,17 +82,27 @@ def _extrair_dados_recibo(img_bytes: bytes) -> dict:
 def analisar():
     if not _ocr_disponivel():
         return jsonify({"erro": "OCR não disponível. Instale pytesseract e Pillow."}), 503
+        
+    uid = int(current_user.id)
     data = request.get_json(silent=True) or {}
     img_b64 = data.get("imagem")
+    
     if not img_b64:
         return jsonify({"erro": "Imagem obrigatória."}), 400
+        
     try:
+        if "," in img_b64:
+            img_b64 = img_b64.split(",", 1)[1]
         img_bytes = base64.b64decode(img_b64)
     except Exception:
         return jsonify({"erro": "Imagem inválida."}), 400
-    resultado = _extrair_dados_recibo(img_bytes)
+        
+    with get_db_connection() as conn:
+        resultado = _extrair_dados_recibo(img_bytes, conn, uid)
+        
     if "erro" in resultado:
         return jsonify(resultado), 500
+        
     return jsonify(resultado)
 
 
@@ -90,21 +111,33 @@ def analisar():
 def salvar():
     uid = int(current_user.id)
     data = request.get_json(silent=True) or {}
-    valor = data.get("valor")
+    
+    try:
+        valor = int(data.get("valor") or 0)
+    except (ValueError, TypeError):
+        return jsonify({"erro": "Valor inválido."}), 400
+        
     descricao = (data.get("descricao") or "Compra").strip()
     data_comp = _safe_ymd(data.get("data") or date.today().isoformat())
     id_categoria = data.get("id_categoria")
     meio = data.get("meio_pagamento") or ""
-    if not valor:
-        return jsonify({"erro": "Valor obrigatório."}), 400
+    
+    if not valor or valor == 0:
+        return jsonify({"erro": "Valor obrigatório e deve ser diferente de zero."}), 400
+        
     with get_db_connection() as conn:
         id_cat, sub_id = _validar_categoria_subcategoria(
             conn, uid, str(id_categoria) if id_categoria else None, None
         )
+        
+        # BUGFIX: Previne corrupção de sinal de valores de devolução/reembolso
+        valor_norm = _normalizar_valor_por_categoria(conn, id_cat, valor)
+        
         _inserir_lancamento(
-            conn, uid, -abs(int(valor)), descricao, None,
+            conn, uid, valor_norm, descricao, None,
             int(id_cat) if id_cat else None, sub_id,
             meio, data_comp, None, None, "SIM", 0
         )
         conn.commit()
+        
     return jsonify({"ok": True, "mensagem": f"'{descricao}' salvo com sucesso!"})

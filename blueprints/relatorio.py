@@ -59,9 +59,12 @@ def _pdf_relatorio_mensal(mes: str, total_receitas: float, total_despesas: float
     y -= 6 * mm
     c.setFont("Helvetica", 9)
     top = sorted(por_categoria or [], key=lambda x: float(x.get('valor') or 0), reverse=True)[:10]
+    
     for item in top:
+        # BUGFIX: Controle rigoroso de quebra de página
         if y < 30 * mm:
-            c.showPage(); y = h - 18*mm
+            c.showPage()
+            y = h - 18 * mm
             c.setFont("Helvetica-Bold", 12)
             c.drawString(18 * mm, y, "Top despesas por categoria (cont.)")
             y -= 6 * mm
@@ -71,15 +74,24 @@ def _pdf_relatorio_mensal(mes: str, total_receitas: float, total_despesas: float
         y -= 4.5 * mm
 
     # Despesas (top 20)
-    y -= 8 * mm
+    # BUGFIX: Respeita a altura do bloco anterior antes de imprimir o título
+    if y < 40 * mm:
+        c.showPage()
+        y = h - 18 * mm
+    else:
+        y -= 8 * mm
+        
     c.setFont("Helvetica-Bold", 12)
     c.drawString(18 * mm, y, "Despesas (últimas 20)")
     y -= 6 * mm
     c.setFont("Helvetica", 8.8)
     last = (despesas or [])[:20]
+    
     for r in last:
+        # BUGFIX: Controle de quebra de página
         if y < 20 * mm:
-            c.showPage(); y = h - 18*mm
+            c.showPage()
+            y = h - 18 * mm
             c.setFont("Helvetica-Bold", 12)
             c.drawString(18 * mm, y, "Despesas (cont.)")
             y -= 6 * mm
@@ -105,8 +117,6 @@ def relatorio_mes():
     mes = (request.args.get("mes") or datetime.now().strftime("%Y-%m")).strip()
 
     with get_db_connection() as conn:
-        # FIX BUG #3: usar alias="l" para evitar "ambiguous column name: usuario_id"
-        # em queries com JOIN nas tabelas categorias/subcategorias
         where_visao, params_visao, modo_casa, casa_id = _visao_where(conn, uid, alias="l")
 
         # Receitas
@@ -165,7 +175,6 @@ def relatorio_mes():
         saldo = total_receitas - total_despesas
         taxa_poupanca = (saldo / total_receitas * 100.0) if total_receitas > 0 else 0.0
 
-        # Despesas por categoria — FIX: alias l. para evitar ambiguidade
         cat_rows = conn.execute(
             f"SELECT c.nome AS cat_nome, COALESCE(SUM(l.valor), 0) AS total "
             f"FROM lancamentos l LEFT JOIN categorias c ON l.id_categoria = c.id "
@@ -178,7 +187,6 @@ def relatorio_mes():
             for r in cat_rows
         ]
 
-        # Histórico 6 meses (receitas x despesas) para gráfico de linha
         historico_meses = []
         for i in range(5, -1, -1):
             m_hist = _add_months(mes + "-01", -i)[:7]
@@ -198,11 +206,9 @@ def relatorio_mes():
                 "despesas": abs(_centavos_to_reais(d_hist["total"], 0.0)),
             })
 
-        # Saldo acumulado (contas)
         contas = conn.execute("SELECT nome, saldo_atual FROM contas WHERE usuario_id = ? ORDER BY nome", (uid,)).fetchall()
         contas_view = [{"nome": c["nome"], "saldo": _centavos_to_reais(c["saldo_atual"], 0.0)} for c in contas]
 
-        # Exportações
         export = (request.args.get("export") or "").strip().lower()
         if export in ("pdf", "xlsx"):
             if export == "pdf":
@@ -215,7 +221,6 @@ def relatorio_mes():
                     _log.getLogger(__name__).error("Erro ao gerar PDF: %s", e)
                     abort(500)
 
-            # XLSX (layout básico)
             df_receitas = sanitize_excel_dataframe(pd.DataFrame(receitas))
             df_despesas = sanitize_excel_dataframe(pd.DataFrame(despesas))
             df_por_categoria = sanitize_excel_dataframe(pd.DataFrame(por_categoria))

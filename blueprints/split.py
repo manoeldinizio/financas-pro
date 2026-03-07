@@ -1,6 +1,7 @@
 """
-blueprints/split.py — Acerto de Contas Proporcional (v25)
-Inspirado no Splitwise: divisão de despesas entre membros da casa ou pessoas externas.
+blueprints/split.py — Acerto de Contas Proporcional (v25 Turbinado)
+Inspirado no Splitwise: divisão de despesas entre membros da casa ou pessoas externas,
+agora com sincronização automática para o Orçamento principal.
 """
 from __future__ import annotations
 
@@ -10,7 +11,8 @@ from flask import Blueprint, flash, jsonify, redirect, render_template, request,
 from flask_login import current_user, login_required
 
 from database import get_db_connection
-from services import _parse_centavos, _centavos_to_reais, _safe_ymd
+from services import _parse_centavos, _centavos_to_reais, _safe_ymd, _normalizar_valor_por_categoria
+from common import _inserir_lancamento
 from settings import APP_VERSION
 
 bp = Blueprint("split", __name__)
@@ -59,27 +61,26 @@ def acertos():
                 div["valor"] = _centavos_to_reais(div.get("valor"), 0.0)
             d["divisoes"] = divs
 
-        # ── Cálculo do saldo: quem deve a quem ──────────────────────────────
-        # Monta mapa: membro_id → saldo líquido (positivo = a receber, negativo = a pagar)
+        # ── Cálculo do saldo: quem deve a quem (apenas pendentes) ───────────
         saldo_map: dict[int, float] = {m["id"]: 0.0 for m in membros}
 
         for d in despesas:
             pago_id = d.get("pago_por")
             if pago_id not in saldo_map:
                 continue
-            valor_total = float(d.get("valor_total") or 0.0)
+            
             for div in d.get("divisoes", []):
                 mid = div.get("membro_id")
-                if mid == pago_id:
+                # BUGFIX: Dívidas já pagas ou da própria pessoa não entram no saldo pendente ativo
+                if mid == pago_id or div.get("pago"):
                     continue
-                if div.get("pago"):
-                    continue
+                    
                 val = float(div.get("valor") or 0.0)
                 if mid in saldo_map:
-                    saldo_map[mid] -= val        # deve
-                saldo_map[pago_id] += val        # a receber
+                    saldo_map[mid] -= val        # Quem não pagou, deve
+                saldo_map[pago_id] += val        # Quem pagou a conta inteira, tem a receber
 
-        # Algoritmo de simplificação de dívidas (inspirado no Splitwise)
+        # Algoritmo de simplificação de dívidas
         acertos_list = _simplificar_dividas(membros, saldo_map)
 
         # Totais do mês
@@ -105,9 +106,7 @@ def acertos():
 
 
 def _simplificar_dividas(membros, saldo_map):
-    """Algoritmo greedy de simplificação de dívidas (O(n log n)).
-    Retorna lista de {'de': nome_quem_paga, 'para': nome_quem_recebe, 'valor': float}.
-    """
+    """Algoritmo greedy de simplificação de dívidas."""
     id_to_nome = {m["id"]: m["nome"] for m in membros}
     credores = []   # (saldo, id) — quem tem a receber
     devedores = []  # (saldo, id) — quem deve
@@ -155,23 +154,41 @@ def adicionar_membro():
     uid = int(current_user.id)
     nome = (request.form.get("nome") or "").strip()
     email = (request.form.get("email") or "").strip() or None
+    
+    # NOVIDADE: Validação nativa para identificar o "eu" do sistema
+    is_usuario_principal = 1 if request.form.get("is_eu") else 0
+    
     if not nome:
         flash("Nome do membro é obrigatório.", "warning")
         return redirect(url_for("split.acertos"))
 
     with get_db_connection() as conn:
-        # Verifica duplicata
+        # Se marcou como principal, desmarca o anterior
+        if is_usuario_principal:
+            try:
+                conn.execute("UPDATE split_membros SET is_usuario_principal = 0 WHERE usuario_id = ?", (uid,))
+            except Exception:
+                pass 
+
         existe = conn.execute(
             "SELECT 1 FROM split_membros WHERE usuario_id=? AND LOWER(nome)=LOWER(?)",
             (uid, nome)
         ).fetchone()
+        
         if existe:
             flash(f"Membro '{nome}' já existe.", "warning")
         else:
-            conn.execute(
-                "INSERT INTO split_membros (usuario_id, nome, email) VALUES (?,?,?)",
-                (uid, nome, email)
-            )
+            try:
+                conn.execute(
+                    "INSERT INTO split_membros (usuario_id, nome, email, is_usuario_principal) VALUES (?,?,?,?)",
+                    (uid, nome, email, is_usuario_principal)
+                )
+            except Exception:
+                # Fallback caso a migração da coluna is_usuario_principal ainda não tenha rodado
+                conn.execute(
+                    "INSERT INTO split_membros (usuario_id, nome, email) VALUES (?,?,?)",
+                    (uid, nome, email)
+                )
             conn.commit()
             flash(f"Membro '{nome}' adicionado.", "success")
 
@@ -204,8 +221,11 @@ def adicionar_despesa():
     data_comp = _safe_ymd(request.form.get("data_competencia") or date.today().isoformat())
     id_categoria = request.form.get("id_categoria") or None
     pago_por = request.form.get("pago_por") or None
-    tipo_split = request.form.get("tipo_split") or "igual"  # igual | percentual | personalizado
+    tipo_split = request.form.get("tipo_split") or "igual" 
     mes = request.form.get("mes") or datetime.now().strftime("%Y-%m")
+
+    # Flag para sincronizar com o orçamento principal
+    sincronizar_orcamento = 1 if request.form.get("sincronizar_orcamento") else 0
 
     if not descricao:
         flash("Descrição obrigatória.", "warning")
@@ -215,16 +235,22 @@ def adicionar_despesa():
         return redirect(url_for("split.acertos", mes=mes))
 
     with get_db_connection() as conn:
-        # Valida membro
+        # Puxa o membro que é "eu" no sistema para poder sincronizar
+        try:
+            eu_row = conn.execute("SELECT id FROM split_membros WHERE usuario_id=? AND is_usuario_principal=1", (uid,)).fetchone()
+            meu_membro_id = int(eu_row["id"]) if eu_row else None
+        except Exception:
+            meu_membro_id = None
+
         membro_pago = conn.execute(
             "SELECT id FROM split_membros WHERE id=? AND usuario_id=?",
             (int(pago_por), uid)
         ).fetchone()
+        
         if not membro_pago:
             flash("Membro 'pago por' inválido.", "danger")
             return redirect(url_for("split.acertos", mes=mes))
 
-        # Cria a despesa
         cur = conn.execute(
             """INSERT INTO split_despesas
                (descricao, valor_total, data_competencia, id_categoria, pago_por, usuario_id)
@@ -235,10 +261,8 @@ def adicionar_despesa():
         )
         despesa_id = cur.lastrowid
 
-        # Membros a dividir
         membros_ids_raw = request.form.getlist("membros_div") or []
         if not membros_ids_raw:
-            # divide com todos os membros
             membros_ids_raw = [str(r["id"]) for r in conn.execute(
                 "SELECT id FROM split_membros WHERE usuario_id=?", (uid,)
             ).fetchall()]
@@ -258,7 +282,10 @@ def adicionar_despesa():
 
         n = len(membros_ids)
         valor_abs = abs(int(valor_total))
+        soma_verificacao = 0
+        minha_parte = 0
 
+        # Criação das divisões
         if tipo_split == "igual":
             base = valor_abs // n
             resto = valor_abs % n
@@ -268,27 +295,52 @@ def adicionar_despesa():
                     "INSERT INTO split_divisoes (despesa_id, membro_id, valor, percentual) VALUES (?,?,?,?)",
                     (despesa_id, mid, v, round(100.0 / n, 2))
                 )
+                if mid == meu_membro_id: minha_parte = v
+
         elif tipo_split == "percentual":
             for mid in membros_ids:
-                pct_key = f"pct_{mid}"
-                pct = float(request.form.get(pct_key) or (100.0 / n))
+                pct = float(request.form.get(f"pct_{mid}") or (100.0 / n))
                 v = int(round(valor_abs * pct / 100))
+                soma_verificacao += v
                 conn.execute(
                     "INSERT INTO split_divisoes (despesa_id, membro_id, valor, percentual) VALUES (?,?,?,?)",
                     (despesa_id, mid, v, pct)
                 )
+                if mid == meu_membro_id: minha_parte = v
+                
         else:  # personalizado
             for mid in membros_ids:
-                val_key = f"val_{mid}"
-                v = _parse_centavos(request.form.get(val_key) or "0")
-                pct = round(abs(int(v)) / valor_abs * 100, 2) if valor_abs else 0.0
+                v = _parse_centavos(request.form.get(f"val_{mid}") or "0")
+                pct = round(abs(int(v)) / max(1, valor_abs) * 100, 2)
+                soma_verificacao += abs(int(v))
                 conn.execute(
                     "INSERT INTO split_divisoes (despesa_id, membro_id, valor, percentual) VALUES (?,?,?,?)",
                     (despesa_id, mid, abs(int(v)), pct)
                 )
+                if mid == meu_membro_id: minha_parte = abs(int(v))
+                
+            # MELHORIA: Proteção contra matemática falha do utilizador
+            if abs(soma_verificacao - valor_abs) > 5: 
+                conn.execute("DELETE FROM split_despesas WHERE id=?", (despesa_id,))
+                conn.commit()
+                flash(f"A soma das partes personalizadas não bate com o valor total de {_centavos_to_reais(valor_abs)}.", "danger")
+                return redirect(url_for("split.acertos", mes=mes))
+
+        # NOVIDADE: Sincronização Mestre! Lança a quota parte no Orçamento
+        if sincronizar_orcamento and minha_parte > 0 and id_categoria:
+            valor_real = _normalizar_valor_por_categoria(conn, int(id_categoria), minha_parte)
+            
+            conta_padrao = conn.execute("SELECT id FROM contas WHERE usuario_id=? LIMIT 1", (uid,)).fetchone()
+            meio = f"conta_{conta_padrao['id']}" if conta_padrao else "dinheiro"
+            
+            _inserir_lancamento(
+                conn, uid, valor_real, f"{descricao} (Minha quota Split)", None, 
+                int(id_categoria), None, meio, data_comp, data_comp, None, "SIM", 0
+            )
 
         conn.commit()
-    flash(f"Despesa '{descricao}' registrada e dividida.", "success")
+        
+    flash(f"Despesa '{descricao}' registada e dividida.", "success")
     return redirect(url_for("split.acertos", mes=mes))
 
 
@@ -314,7 +366,6 @@ def marcar_pago(div_id: int):
     uid = int(current_user.id)
     mes = request.form.get("mes") or datetime.now().strftime("%Y-%m")
     with get_db_connection() as conn:
-        # Verifica que a despesa pertence ao usuário
         div_row = conn.execute(
             """SELECT sdiv.id FROM split_divisoes sdiv
                JOIN split_despesas sd ON sd.id = sdiv.despesa_id
@@ -327,7 +378,7 @@ def marcar_pago(div_id: int):
                 (date.today().isoformat(), div_id)
             )
             conn.commit()
-            flash("Pagamento registrado.", "success")
+            flash("Pagamento registado. O seu saldo pendente com esta pessoa foi atualizado.", "success")
     return redirect(url_for("split.acertos", mes=mes))
 
 

@@ -5,302 +5,270 @@
 {% block content %}
 <div class="py-3 py-lg-4">
 
-  <!-- Cabeçalho + Navegação de mês -->
-  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
     <div>
-      <h4 class="fw-bold mb-0"><i class="bi bi-file-earmark-text me-1"></i>Relatório Mensal</h4>
-      <small class="text-muted">Análise detalhada de receitas e despesas</small>
+      <h1 class="section-title mb-1"><i class="bi bi-file-earmark-text-fill text-brand me-2"></i>Dossiê de {{ mes }}</h1>
+      <p class="section-subtitle mb-0">Dissecação cirúrgica de todos os movimentos do mês especificado.</p>
     </div>
-    <div class="d-flex flex-wrap gap-2">
-      <form method="GET" class="d-flex align-items-center gap-2">
-        <input type="month" name="mes" value="{{ mes }}" class="form-control form-control-sm" style="width:160px;">
-        <button class="btn btn-sm btn-outline-info">Ver</button>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      <form method="GET" class="d-flex align-items-center gap-2 form-loading m-0">
+        <input type="month" name="mes" value="{{ mes }}" class="form-control form-control-sm fw-bold shadow-sm" style="width:160px;" onchange="this.form.submit()">
       </form>
-      <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('relatorio.relatorio_mes', mes=mes, export='pdf') }}"><i class="bi bi-download me-1"></i> PDF</a>
-      <a class="btn btn-sm btn-outline-success" href="{{ url_for('relatorio.relatorio_mes', mes=mes, export='xlsx') }}"><i class="bi bi-download me-1"></i> XLSX</a>
+      <a class="btn btn-sm btn-outline-danger fw-bold rounded-pill px-3 shadow-sm bg-white" href="{{ url_for('relatorio.relatorio_mes', mes=mes, export='pdf') }}">
+          <i class="bi bi-filetype-pdf me-1"></i>Gerar PDF
+      </a>
+      <a class="btn btn-sm btn-outline-success fw-bold rounded-pill px-3 shadow-sm bg-white" href="{{ url_for('relatorio.relatorio_mes', mes=mes, export='xlsx') }}">
+          <i class="bi bi-file-earmark-excel-fill me-1"></i>Excel RAW
+      </a>
     </div>
   </div>
 
-  <!-- KPIs principais -->
   <div class="row g-3 mb-4">
-    <div class="col-6 col-md-3">
-      <div class="kpi-card text-center">
-        <div class="kpi-label">Receitas</div>
-        <div class="kpi-value valor-positivo">R$ {{ "%.2f"|format(total_receitas) }}</div>
+    <div class="col-6 col-lg-3">
+      <div class="kpi-card text-center h-100" style="border-top:3px solid var(--receita);">
+        <div class="kpi-label"><i class="bi bi-graph-up-arrow text-success me-1"></i>Faturação</div>
+        <div class="kpi-value text-success">{{ total_receitas | brl }}</div>
       </div>
     </div>
-    <div class="col-6 col-md-3">
-      <div class="kpi-card text-center">
-        <div class="kpi-label">Despesas</div>
-        <div class="kpi-value valor-negativo">R$ {{ "%.2f"|format(total_despesas) }}</div>
+    <div class="col-6 col-lg-3">
+      <div class="kpi-card text-center h-100" style="border-top:3px solid var(--despesa);">
+        <div class="kpi-label"><i class="bi bi-graph-down-arrow text-danger me-1"></i>Despesas Liquidadas</div>
+        <div class="kpi-value text-danger">{{ total_despesas | brl }}</div>
       </div>
     </div>
-    <div class="col-6 col-md-3">
-      <div class="kpi-card text-center">
-        <div class="kpi-label">Saldo</div>
-        <div class="kpi-value {% if saldo >= 0 %}valor-positivo{% else %}valor-negativo{% endif %}">
-          R$ {{ "%.2f"|format(saldo) }}
+    <div class="col-6 col-lg-3">
+      <div class="kpi-card text-center h-100" style="border-top:3px solid var(--brand);">
+        <div class="kpi-label"><i class="bi bi-piggy-bank-fill text-brand me-1"></i>Balanço Restante</div>
+        <div class="kpi-value fw-black {% if saldo >= 0 %}text-primary{% else %}text-danger{% endif %}">
+          {{ saldo | brl }}
         </div>
       </div>
     </div>
-    <div class="col-6 col-md-3">
-      <div class="kpi-card text-center">
-        <div class="kpi-label">Taxa de Poupança</div>
-        <div class="kpi-value {% if taxa_poupanca >= 20 %}valor-positivo{% elif taxa_poupanca >= 10 %}valor-neutro{% else %}valor-negativo{% endif %}">
+    <div class="col-6 col-lg-3">
+      <div class="kpi-card text-center h-100" style="border-top:3px solid var(--purple);">
+        <div class="kpi-label"><i class="bi bi-battery-charging text-purple me-1"></i>Índice de Retenção</div>
+        <div class="kpi-value fw-black {% if taxa_poupanca >= 20 %}text-success{% elif taxa_poupanca >= 10 %}text-dark{% else %}text-danger{% endif %}">
           {{ "%.1f"|format(taxa_poupanca) }}%
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Gráficos: Histórico + Por Categoria -->
-  <div class="row g-3 mb-4">
-    <!-- Gráfico de barras: histórico 6 meses -->
-    <div class="col-12 col-lg-7">
-      <div class="card h-100">
-        <div class="card-header d-flex align-items-center justify-content-between">
-          <span class="fw-semibold"><i class="bi bi-bar-chart-line-fill me-1 text-primary"></i> Evolução 6 Meses</span>
-        </div>
-        <div class="card-body">
-          <div class="chart-container" style="height:260px;">
-            <canvas id="chartHistorico"></canvas>
-          </div>
+  <div class="row g-4 mb-5">
+    <div class="col-12 col-xl-7">
+      <div class="card border-0 shadow-sm p-4 h-100" style="border-radius:var(--r-xl);">
+        <h6 class="fw-bold mb-4 text-dark"><i class="bi bi-activity text-primary me-2"></i>Contexto Histórico (Meio Ano)</h6>
+        <div class="chart-container" style="position:relative; height:280px; width:100%;">
+          <canvas id="chartHistorico"></canvas>
         </div>
       </div>
     </div>
-    <!-- Gráfico de pizza: por categoria -->
-    <div class="col-12 col-lg-5">
-      <div class="card h-100">
-        <div class="card-header">
-          <span class="fw-semibold"><i class="bi bi-pie-chart-fill me-1"></i>Despesas por Categoria</span>
-        </div>
-        <div class="card-body d-flex align-items-center justify-content-center">
+    
+    <div class="col-12 col-xl-5">
+      <div class="card border-0 shadow-sm p-4 h-100" style="border-radius:var(--r-xl);">
+        <h6 class="fw-bold mb-4 text-dark"><i class="bi bi-pie-chart-fill text-warning me-2"></i>Fatia do Bolo</h6>
+        <div class="d-flex align-items-center justify-content-center h-100 pb-3">
           {% if por_categoria %}
-          <div class="chart-container" style="height:260px;width:100%;">
+          <div class="chart-container" style="position:relative; height:240px; width:100%;">
             <canvas id="chartCategorias"></canvas>
           </div>
           {% else %}
-          <p class="text-muted text-center mb-0">Sem despesas no período.</p>
+          <div class="text-muted text-center"><i class="bi bi-slash-circle fs-1 d-block mb-2 opacity-25"></i>Mês sem atividade registada.</div>
           {% endif %}
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Tabela de despesas por categoria (detalhada) -->
-  {% if por_categoria %}
-  <div class="card mb-4">
-    <div class="card-header fw-semibold"><i class="bi bi-tags me-1"></i> Despesas por Categoria</div>
-    <div class="card-body p-0">
-      <table class="table table-hover mb-0">
-        <thead>
-          <tr>
-            <th>Categoria</th>
-            <th class="text-end">Valor</th>
-            <th style="width:220px;">Participação</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% set total_cat = por_categoria | sum(attribute='valor') %}
-          {% for item in por_categoria | sort(attribute='valor', reverse=True) %}
-          <tr>
-            <td>{{ item.cat }}</td>
-            <td class="text-end valor-negativo">R$ {{ "%.2f"|format(item.valor) }}</td>
-            <td>
-              {% set pct = (item.valor / total_cat * 100) if total_cat > 0 else 0 %}
-              <div class="progress" style="height:8px;">
-                <div class="progress-bar bg-danger" style="width:{{ pct|round(1) }}%"></div>
-              </div>
-              <small class="text-muted">{{ "%.1f"|format(pct) }}%</small>
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </div>
-  {% endif %}
-
-  <!-- Tabelas de lançamentos: Receitas e Despesas lado a lado (accordion) -->
-  <div class="accordion mb-4" id="accordionLancamentos">
-    <!-- Receitas -->
-    <div class="accordion-item border-0 mb-2" style="background:var(--surface);">
+  <h4 class="fw-bold text-dark mb-3"><i class="bi bi-hdd-rack-fill text-muted me-2"></i>Livro Razão Analítico</h4>
+  
+  <div class="accordion accordion-flush shadow-sm border" id="accordionLancamentos" style="border-radius:var(--r-xl);overflow:hidden;background:var(--surface);">
+    
+    <div class="accordion-item border-0 border-bottom">
       <h2 class="accordion-header">
-        <button class="accordion-button collapsed fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#collapseReceitas">
-          <i class="bi bi-check-circle-fill text-success me-1"></i>Receitas <span class="badge bg-success ms-2">{{ receitas|length }}</span>
-          <span class="ms-auto me-3 valor-positivo fw-bold">R$ {{ "%.2f"|format(total_receitas) }}</span>
+        <button class="accordion-button fw-bold py-4" type="button" data-bs-toggle="collapse" data-bs-target="#collapseReceitas" style="font-size:1.1rem;background:var(--surface);">
+          <div class="d-flex align-items-center w-100 justify-content-between pe-3">
+              <div class="text-success"><i class="bi bi-arrow-up-circle-fill me-2"></i>Receitas & Entradas <span class="badge bg-success rounded-pill ms-2" style="font-size:0.7rem;">{{ receitas|length }} Vias</span></div>
+              <div class="fs-5 text-success">{{ total_receitas | brl }}</div>
+          </div>
         </button>
       </h2>
-      <div id="collapseReceitas" class="accordion-collapse collapse" data-bs-parent="#accordionLancamentos">
+      <div id="collapseReceitas" class="accordion-collapse collapse show" data-bs-parent="#accordionLancamentos">
         <div class="accordion-body p-0">
           {% if receitas %}
-          <div class="table-scroll">
-            <table class="table table-hover table-sm mb-0">
-              <thead>
+          <div class="table-responsive bg-light">
+            <table class="table table-hover align-middle mb-0" style="min-width:700px;">
+              <thead style="background:var(--surface-2);">
                 <tr>
-                  <th>Data</th><th>Descrição</th><th>Categoria</th><th>Meio</th><th class="text-end">Valor</th>
+                  <th class="ps-4 py-3 text-muted small fw-bold">DATA EFETIVA</th>
+                  <th class="py-3 text-muted small fw-bold">NATUREZA DO CRÉDITO</th>
+                  <th class="py-3 text-muted small fw-bold">GAVETA MESTRE</th>
+                  <th class="py-3 text-muted small fw-bold">DESTINO</th>
+                  <th class="pe-4 text-end py-3 text-muted small fw-bold">MONTANTE</th>
                 </tr>
               </thead>
               <tbody>
                 {% for r in receitas %}
-                <tr>
-                  <td class="text-muted small">{{ r.data_competencia }}</td>
-                  <td>{{ r.descricao }}{% if r.cliente_fornecedor %}<br><small class="text-muted">{{ r.cliente_fornecedor }}</small>{% endif %}</td>
-                  <td><small class="text-muted">{{ r.cat_nome or '–' }}</small></td>
-                  <td><small class="text-muted">{{ r.meio_pagamento }}</small></td>
-                  <td class="text-end valor-positivo">R$ {{ "%.2f"|format(r.valor) }}</td>
+                <tr style="border-left:3px solid var(--receita);">
+                  <td class="ps-4 text-dark fw-bold" style="font-size:0.9rem;">{{ r.data_competencia }}</td>
+                  <td>
+                      <div class="fw-bold text-dark">{{ r.descricao }}</div>
+                      {% if r.cliente_fornecedor %}<div class="text-muted small">{{ r.cliente_fornecedor }}</div>{% endif %}
+                  </td>
+                  <td><span class="badge bg-light text-dark border">{{ r.cat_nome or 'Não Classificado' }}</span></td>
+                  <td class="text-muted small"><i class="bi bi-wallet2 me-1"></i>{{ r.meio_pagamento }}</td>
+                  <td class="pe-4 text-end fw-black text-success">{{ r.valor | brl }}</td>
                 </tr>
                 {% endfor %}
               </tbody>
             </table>
           </div>
           {% else %}
-          <p class="text-muted p-3 mb-0">Nenhuma receita no período.</p>
+          <div class="text-muted p-5 text-center bg-light"><i class="bi bi-wind fs-3 d-block mb-2 opacity-50"></i>Nenhum oxigénio financeiro entrou neste período.</div>
           {% endif %}
         </div>
       </div>
     </div>
 
-    <!-- Despesas -->
-    <div class="accordion-item border-0" style="background:var(--surface);">
+    <div class="accordion-item border-0">
       <h2 class="accordion-header">
-        <button class="accordion-button collapsed fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#collapseDespesas">
-          <i class="bi bi-cash-coin me-1"></i> Despesas <span class="badge bg-danger ms-2">{{ despesas|length }}</span>
-          <span class="ms-auto me-3 valor-negativo fw-bold">R$ {{ "%.2f"|format(total_despesas) }}</span>
+        <button class="accordion-button collapsed fw-bold py-4" type="button" data-bs-toggle="collapse" data-bs-target="#collapseDespesas" style="font-size:1.1rem;background:var(--surface);">
+          <div class="d-flex align-items-center w-100 justify-content-between pe-3">
+              <div class="text-danger"><i class="bi bi-arrow-down-circle-fill me-2"></i>Despesas & Saídas <span class="badge bg-danger rounded-pill ms-2" style="font-size:0.7rem;">{{ despesas|length }} Vias</span></div>
+              <div class="fs-5 text-danger">{{ total_despesas | brl }}</div>
+          </div>
         </button>
       </h2>
       <div id="collapseDespesas" class="accordion-collapse collapse" data-bs-parent="#accordionLancamentos">
         <div class="accordion-body p-0">
           {% if despesas %}
-          <div class="table-scroll">
-            <table class="table table-hover table-sm mb-0">
-              <thead>
+          <div class="table-responsive bg-light">
+            <table class="table table-hover align-middle mb-0" style="min-width:900px;">
+              <thead style="background:var(--surface-2);">
                 <tr>
-                  <th>Data</th><th>Descrição</th><th>Categoria</th><th>Meio</th>
-                  <th>Status</th><th class="text-end">Valor</th>
+                  <th class="ps-4 py-3 text-muted small fw-bold">DATA GASTO</th>
+                  <th class="py-3 text-muted small fw-bold">ALVO DO PAGAMENTO</th>
+                  <th class="py-3 text-muted small fw-bold">ESTRUTURA CATEGÓRICA</th>
+                  <th class="py-3 text-muted small fw-bold">FONTE CUSTEADORA</th>
+                  <th class="py-3 text-center text-muted small fw-bold">SITUAÇÃO</th>
+                  <th class="pe-4 text-end py-3 text-muted small fw-bold">VALOR</th>
                 </tr>
               </thead>
               <tbody>
                 {% for r in despesas %}
-                <tr>
-                  <td class="text-muted small">{{ r.data_competencia }}</td>
-                  <td>{{ r.descricao }}{% if r.cliente_fornecedor %}<br><small class="text-muted">{{ r.cliente_fornecedor }}</small>{% endif %}</td>
-                  <td><small class="text-muted">{{ r.cat_nome or '–' }}{% if r.sub_nome %} › {{ r.sub_nome }}{% endif %}</small></td>
-                  <td><small class="text-muted">{{ r.meio_pagamento }}</small></td>
+                <tr class="{% if r.realizado == 'NAO' %}opacity-75{% endif %}" style="border-left:3px solid var(--despesa);">
+                  <td class="ps-4 text-dark fw-bold" style="font-size:0.9rem;">{{ r.data_competencia }}</td>
                   <td>
+                      <div class="fw-bold text-dark">{{ r.descricao }}</div>
+                      {% if r.cliente_fornecedor %}<div class="text-primary fw-semibold small">{{ r.cliente_fornecedor }}</div>{% endif %}
+                  </td>
+                  <td>
+                      <span class="badge" style="background:var(--brand-lt);color:var(--brand);">{{ r.cat_nome or 'Geral' }}</span>
+                      {% if r.sub_nome %}<span class="text-muted small ms-1">› {{ r.sub_nome }}</span>{% endif %}
+                  </td>
+                  <td class="text-muted small"><i class="bi bi-credit-card-2-front me-1"></i>{{ r.meio_pagamento }}</td>
+                  <td class="text-center">
                     {% if r.realizado == 'SIM' %}
-                    <span class="badge badge-receita"><i class="bi bi-check-lg me-1"></i> Pago</span>
+                    <span class="badge rounded-pill px-3" style="background:var(--receita-bg);color:var(--receita);border:1px solid var(--receita-b);">PAGO</span>
                     {% else %}
-                    <span class="badge badge-despesa"><i class="bi bi-hourglass-split text-warning me-1"></i>Pendente</span>
+                    <span class="badge rounded-pill px-3" style="background:var(--pendente-bg);color:var(--pendente);border:1px solid rgba(224,123,0,.22);">PENDENTE</span>
                     {% endif %}
                   </td>
-                  <td class="text-end valor-negativo">R$ {{ "%.2f"|format(r.valor) }}</td>
+                  <td class="pe-4 text-end fw-black text-danger">{{ r.valor | brl }}</td>
                 </tr>
                 {% endfor %}
               </tbody>
             </table>
           </div>
           {% else %}
-          <p class="text-muted p-3 mb-0">Nenhuma despesa no período.</p>
+          <div class="text-muted p-5 text-center bg-light"><i class="bi bi-shield-check fs-3 d-block mb-2 text-success"></i>Bolsos selados! Zero gastos no período.</div>
           {% endif %}
         </div>
       </div>
     </div>
   </div>
-
-  <!-- Saldos das contas -->
-  {% if contas %}
-  <div class="card mb-4">
-    <div class="card-header fw-semibold"><i class="bi bi-bank me-1 text-primary"></i>Saldo das Contas</div>
-    <div class="card-body py-2">
-      <div class="row g-2">
-        {% for c in contas %}
-        <div class="col-6 col-md-4 col-lg-3">
-          <div class="kpi-card text-center">
-            <div class="kpi-label">{{ c.nome }}</div>
-            <div class="kpi-value {% if c.saldo >= 0 %}valor-positivo{% else %}valor-negativo{% endif %} fs-5">
-              R$ {{ "%.2f"|format(c.saldo) }}
-            </div>
-          </div>
-        </div>
-        {% endfor %}
-      </div>
-    </div>
-  </div>
-  {% endif %}
 
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-// helpers para cores do tema (Chart.js NÃO resolve var(--...) dentro do canvas)
+// INTEGRAÇÃO DE TEMA DINÂMICO
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-const THEME = {
-  blue: css('--accent-blue') || '#2563eb',
-  green: css('--accent-green') || '#16a34a',
-  red: css('--accent-red') || '#dc2626',
-  yellow: css('--accent-yellow') || '#d97706',
-  purple: css('--accent-purple') || '#7c3aed',
-  textMuted: css('--text-muted') || '#64748b',
-  text: css('--text-primary') || '#0f172a',
-  bg: css('--bg-secondary') || '#ffffff',
-  border: css('--border-color') || '#e5e7eb'
-};
-const GRID = 'rgba(100,116,139,0.25)';
-function hexToRgba(hex, a){
-  const h = String(hex||'').replace('#','').trim();
-  const full = (h.length===3) ? h.split('').map(c=>c+c).join('') : h;
-  const n = parseInt(full || '000000', 16);
-  const r = (n>>16)&255, g=(n>>8)&255, b=n&255;
-  return `rgba(${r},${g},${b},${a})`;
-}
 
-// ── Gráfico Histórico 6 meses ──────────────────────────────────────────────
-const histData = {{ historico_meses | tojson }};
-const labelsHist = histData.map(h => h.mes);
-const recHist   = histData.map(h => h.receitas);
-const despHist  = histData.map(h => h.despesas);
-const saldoHist = histData.map(h => +(h.receitas - h.despesas).toFixed(2));
+document.addEventListener('DOMContentLoaded', function() {
+    const THEME = {
+      blue: css('--investido') || '#2563eb',
+      green: css('--receita') || '#10B981',
+      red: css('--despesa') || '#EF4444',
+      yellow: css('--pendente') || '#d97706',
+      purple: css('--purple') || '#7c3aed',
+      brand: css('--brand') || '#FF385C',
+      textMuted: css('--text-3') || '#9CA3AF',
+      text: css('--text-1') || '#111827',
+      bg: css('--surface') || '#ffffff',
+      border: css('--border') || '#e5e7eb'
+    };
 
-new Chart(document.getElementById('chartHistorico'), {
-  type: 'bar',
-  data: {
-    labels: labelsHist,
-    datasets: [
-      { label: 'Receitas',  data: recHist,   backgroundColor: 'rgba(63,185,80,0.55)',  borderColor: THEME.green, borderWidth:1.5, borderRadius:4 },
-      { label: 'Despesas',  data: despHist,  backgroundColor: 'rgba(248,81,73,0.55)',  borderColor: THEME.red, borderWidth:1.5, borderRadius:4 },
-      { label: 'Saldo',     data: saldoHist, type: 'line', borderColor: THEME.blue, backgroundColor: hexToRgba(THEME.blue, 0.10), borderWidth:2, tension:0.3, pointRadius:4, fill:true }
-    ]
-  },
-  options: {
-    responsive: true, maintainAspectRatio: false,
-    plugins: { legend: { labels: { color:THEME.text, boxWidth:12 } } },
-    scales: {
-      x: { ticks: { color:THEME.textMuted }, grid: { color:GRID } },
-      y: { ticks: { color:THEME.textMuted, callback: v => 'R$'+v.toLocaleString('pt-BR',{minimumFractionDigits:0}) }, grid: { color:GRID } }
+    function hexToRgba(hex, a){
+      const h = String(hex||'').replace('#','').trim();
+      const full = (h.length===3) ? h.split('').map(c=>c+c).join('') : h;
+      const n = parseInt(full || '000000', 16);
+      return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`;
     }
-  }
-});
 
-// ── Gráfico Categorias (pizza) ─────────────────────────────────────────────
-{% if por_categoria %}
-const catData = {{ por_categoria | tojson }};
-const PALETTE = [THEME.red,THEME.yellow,THEME.blue,THEME.green,'#a5d6ff','#ffa657','#d2a8ff',THEME.blue,'#56d364','#e3b341'];
-new Chart(document.getElementById('chartCategorias'), {
-  type: 'doughnut',
-  data: {
-    labels: catData.map(c => c.cat),
-    datasets: [{ data: catData.map(c => c.valor), backgroundColor: PALETTE, borderWidth: 0 }]
-  },
-  options: {
-    responsive: true, maintainAspectRatio: false,
-    plugins: {
-      legend: { position:'bottom', labels: { color:THEME.text, boxWidth:12, font:{size:11} } },
-      tooltip: { callbacks: { label: ctx => ` R$ ${ctx.parsed.toLocaleString('pt-BR',{minimumFractionDigits:2})}` } }
-    }
-  }
+    // ── Gráfico Histórico 6 meses ──────────────────────────────────────────────
+    const histData = {{ historico_meses | tojson }};
+    
+    new Chart(document.getElementById('chartHistorico'), {
+      type: 'bar',
+      data: {
+        labels: histData.map(h => h.mes),
+        datasets: [
+          { label: 'Entradas',  data: histData.map(h => h.receitas), backgroundColor: hexToRgba(THEME.green, 0.7), borderColor: THEME.green, borderWidth:1, borderRadius:4, barPercentage: 0.7 },
+          { label: 'Saídas',  data: histData.map(h => h.despesas), backgroundColor: hexToRgba(THEME.red, 0.7), borderColor: THEME.red, borderWidth:1, borderRadius:4, barPercentage: 0.7 },
+          { label: 'Linha d\'Água', data: histData.map(h => +(h.receitas - h.despesas).toFixed(2)), type: 'line', borderColor: THEME.brand, backgroundColor: hexToRgba(THEME.brand, 0.1), borderWidth:3, tension:0.4, pointRadius:5, fill:true }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { 
+            legend: { labels: { color:THEME.text, boxWidth:12, font:{weight:'bold'} } },
+            tooltip: { callbacks: { label: ctx => ` R$ ${ctx.parsed.y.toLocaleString('pt-BR',{minimumFractionDigits:2})}` } }
+        },
+        scales: {
+          x: { ticks: { color:THEME.textMuted, font:{weight:'bold'} }, grid: { display: false } },
+          y: { ticks: { color:THEME.textMuted, callback: v => 'R$ '+(v/1000).toFixed(0)+'k' }, grid: { color: THEME.border, borderDash: [5, 5] } }
+        }
+      }
+    });
+
+    // ── Gráfico Categorias (pizza) ─────────────────────────────────────────────
+    {% if por_categoria %}
+    const catData = {{ por_categoria | tojson }};
+    const PALETTE = [THEME.brand, THEME.purple, THEME.yellow, THEME.blue, THEME.green, '#EC4899', '#14B8A6', '#F97316', '#6366F1', '#8B5CF6'];
+    
+    new Chart(document.getElementById('chartCategorias'), {
+      type: 'doughnut',
+      data: {
+        labels: catData.map(c => c.cat),
+        datasets: [{ 
+            data: catData.map(c => c.valor), 
+            backgroundColor: PALETTE, 
+            borderWidth: 2,
+            borderColor: THEME.bg,
+            hoverOffset: 8
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, cutout: '65%',
+        plugins: {
+          legend: { position:'bottom', labels: { color:THEME.textMuted, boxWidth:10, font:{size:11} } },
+          tooltip: { callbacks: { label: ctx => ` R$ ${ctx.parsed.toLocaleString('pt-BR',{minimumFractionDigits:2})}` } }
+        }
+      }
+    });
+    {% endif %}
 });
-{% endif %}
 </script>
 {% endblock %}

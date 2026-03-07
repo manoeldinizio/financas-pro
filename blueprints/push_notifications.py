@@ -1,11 +1,5 @@
 """Blueprint de Push Notifications via Web Push API (VAPID).
 Fase 3 — UX e Retenção: notificações push nativas no PWA.
-
-Dependências opcionais:
-    pip install pywebpush
-
-Se pywebpush não estiver instalado, o endpoint ainda funciona mas não
-envia notificações reais (modo graceful degradation).
 """
 from __future__ import annotations
 
@@ -63,46 +57,56 @@ def _send_push(subscription_info: dict, payload: dict) -> bool:
         return False
 
 
-# ── Rota: retorna VAPID public key ───────────────────────────────────────────
 @bp.route("/api/push/vapid-key", methods=["GET"])
 def vapid_key():
     _, pub_key, _ = _get_vapid_keys()
     return jsonify({"publicKey": pub_key or ""})
 
 
-# ── Rota: salva subscrição do usuário ────────────────────────────────────────
 @bp.route("/api/push/subscribe", methods=["POST"])
 @login_required
 def subscribe():
     uid = int(current_user.id)
     data = request.get_json(silent=True) or {}
     subscription = data.get("subscription")
-    if not subscription:
+    if not subscription or not isinstance(subscription, dict):
         return jsonify({"ok": False, "error": "subscription obrigatório"}), 400
 
+    endpoint = subscription.get("endpoint", "")
     sub_json = json.dumps(subscription)
+    
     with get_db_connection() as conn:
-        # FIX N02: tabela é criada em database.iniciar_banco_automatico().
-        # Mantemos o CREATE TABLE IF NOT EXISTS como fallback para bases antigas.
+        # BUGFIX: Criação de tabela mais segura e adição de coluna 'endpoint' real 
+        # para evitar o problema de deduplicação de JSON do UNIQUE.
         conn.execute("""
             CREATE TABLE IF NOT EXISTS push_subscriptions (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 usuario_id INTEGER NOT NULL,
                 subscription TEXT NOT NULL,
                 created_at TEXT NOT NULL DEFAULT (datetime('now')),
-                UNIQUE(usuario_id, subscription),
                 FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
             )
         """)
+        
+        # Migração silenciosa caso o banco já exista mas não tenha a coluna endpoint
+        try:
+            conn.execute("ALTER TABLE push_subscriptions ADD COLUMN endpoint TEXT")
+            conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_push_endpoint ON push_subscriptions(usuario_id, endpoint)")
+        except Exception:
+            pass
+
+        # Apaga registros antigos daquele mesmo dispositivo antes de salvar o novo
+        conn.execute("DELETE FROM push_subscriptions WHERE usuario_id = ? AND (endpoint = ? OR subscription LIKE ?)", 
+                     (uid, endpoint, f"%{endpoint}%"))
+                     
         conn.execute(
-            "INSERT OR IGNORE INTO push_subscriptions (usuario_id, subscription) VALUES (?, ?)",
-            (uid, sub_json)
+            "INSERT INTO push_subscriptions (usuario_id, endpoint, subscription) VALUES (?, ?, ?)",
+            (uid, endpoint, sub_json)
         )
         conn.commit()
     return jsonify({"ok": True})
 
 
-# ── Rota: remove subscrição ──────────────────────────────────────────────────
 @bp.route("/api/push/unsubscribe", methods=["POST"])
 @login_required
 def unsubscribe():
@@ -111,9 +115,10 @@ def unsubscribe():
     endpoint = data.get("endpoint")
     with get_db_connection() as conn:
         if endpoint:
+            # Tenta apagar pela nova coluna primeiro, fallback para o LIKE no JSON antigo
             conn.execute(
-                "DELETE FROM push_subscriptions WHERE usuario_id = ? AND subscription LIKE ?",
-                (uid, f'%{endpoint}%')
+                "DELETE FROM push_subscriptions WHERE usuario_id = ? AND (endpoint = ? OR subscription LIKE ?)",
+                (uid, endpoint, f'%{endpoint}%')
             )
         else:
             conn.execute("DELETE FROM push_subscriptions WHERE usuario_id = ?", (uid,))
@@ -121,25 +126,28 @@ def unsubscribe():
     return jsonify({"ok": True})
 
 
-# ── Rota: dispara notificação de teste ───────────────────────────────────────
 @bp.route("/api/push/test", methods=["POST"])
 @login_required
 def test_push():
+    if not _WEBPUSH_AVAILABLE:
+        return jsonify({"ok": False, "error": "A biblioteca pywebpush não está instalada no servidor."})
+        
     uid = int(current_user.id)
     enviados = _disparar_push_usuario(uid, {
         "title": "🔔 Finanças Pro",
-        "body": "Notificações push funcionando corretamente!",
+        "body": "Suas notificações estão configuradas e funcionando!",
         "icon": "/static/icons/icon-192.png",
         "url": "/dashboard",
     })
+    
+    if enviados == 0:
+        return jsonify({"ok": False, "error": "Nenhum dispositivo registrado encontrado para este usuário."})
+        
     return jsonify({"ok": True, "enviados": enviados})
 
 
-# ── Helper: dispara push para todos os dispositivos de um usuário ─────────
 def _disparar_push_usuario(uid: int, payload: dict) -> int:
-    """Envia notificação para todos os dispositivos do usuário.
-    Retorna o número de envios bem-sucedidos.
-    """
+    """Envia notificação para todos os dispositivos do usuário."""
     if not _WEBPUSH_AVAILABLE:
         return 0
 
@@ -153,18 +161,17 @@ def _disparar_push_usuario(uid: int, payload: dict) -> int:
                 return 0
 
             subs = conn.execute(
-                "SELECT id, subscription FROM push_subscriptions WHERE usuario_id = ?",
+                "SELECT subscription FROM push_subscriptions WHERE usuario_id = ?",
                 (uid,)
             ).fetchall()
 
             for row in subs:
                 try:
                     sub_info = json.loads(row["subscription"])
-                    ok = _send_push(sub_info, payload)
-                    if ok:
+                    if _send_push(sub_info, payload):
                         enviados += 1
                 except Exception:
-                    pass
+                    continue
     except Exception as e:
         log.error(f"[Push] Erro ao buscar subscrições: {e}")
 
@@ -173,9 +180,7 @@ def _disparar_push_usuario(uid: int, payload: dict) -> int:
 
 # ── Job: verificar vencimentos e enviar lembretes ───────────────────────────
 def job_lembretes_vencimentos():
-    """Deve ser chamado pelo APScheduler diariamente às 08:00.
-    Verifica vencimentos nos próximos 2 dias e envia push notifications.
-    """
+    """Deve ser chamado pelo APScheduler diariamente (ex: às 08:00)."""
     if not _WEBPUSH_AVAILABLE:
         return
 
@@ -185,14 +190,15 @@ def job_lembretes_vencimentos():
 
     try:
         with get_db_connection() as conn:
+            # BUGFIX: Data formatada direto no banco para aparecer bonita na notificação (ex: 07/03)
             rows = conn.execute(
                 """SELECT DISTINCT l.usuario_id, l.descricao,
-                          COALESCE(l.vencimento, l.data_competencia) AS venc
+                          strftime('%d/%m', COALESCE(l.vencimento, l.data_competencia)) AS venc_formatado
                    FROM lancamentos l
                    WHERE COALESCE(l.realizado,'SIM') = 'NAO'
                      AND date(COALESCE(l.vencimento, l.data_competencia))
                          BETWEEN date(?) AND date(?)
-                   ORDER BY l.usuario_id, venc""",
+                   ORDER BY l.usuario_id, COALESCE(l.vencimento, l.data_competencia)""",
                 (hoje_str, limite)
             ).fetchall()
 
@@ -200,19 +206,37 @@ def job_lembretes_vencimentos():
         for r in rows:
             uid = r["usuario_id"]
             por_usuario.setdefault(uid, []).append(
-                f"{r['descricao']} ({r['venc']})"
+                f"{r['descricao']} ({r['venc_formatado']})"
             )
 
         for uid, items in por_usuario.items():
-            body = (f"Você tem {len(items)} lançamento(s) vencendo em breve: "
+            body = (f"Você tem {len(items)} vencimento(s) em breve: "
                     f"{', '.join(items[:3])}")
             if len(items) > 3:
                 body += f" e mais {len(items) - 3}..."
+                
             _disparar_push_usuario(uid, {
-                "title": "⚠️ Vencimentos Próximos",
+                "title": "⚠️ Atenção aos Vencimentos",
                 "body": body,
                 "icon": "/static/icons/icon-192.png",
-                "url": "/lancamentos",
+                "url": "/lancamentos?pendentes_vencidos=1",
             })
     except Exception as e:
         log.error(f"[Push] Erro no job_lembretes_vencimentos: {e}")
+
+
+# 🚀 NOVIDADE: Alerta Proativo de Orçamento Estourado
+def alerta_push_orcamento(usuario_id: int, categoria_nome: str, pct_uso: float):
+    """
+    Função para ser chamada por outros arquivos (ex: services.py) quando um lançamento 
+    fizer o usuário ultrapassar a meta de gastos de uma categoria específica.
+    """
+    if not _WEBPUSH_AVAILABLE or pct_uso < 80:
+        return
+        
+    _disparar_push_usuario(usuario_id, {
+        "title": "📉 Alerta de Orçamento",
+        "body": f"Cuidado! Você já atingiu {pct_uso:.1f}% do seu orçamento planejado para '{categoria_nome}'.",
+        "icon": "/static/icons/icon-192.png",
+        "url": "/orcamento",
+    })

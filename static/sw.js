@@ -1,15 +1,13 @@
 /* ================================================================
-   SERVICE WORKER — Finanças Pro v46.0
-   Estratégia: Cache-first para assets estáticos,
-               Network-first para páginas HTML com fallback de cache.
-   Push Notifications: suporte nativo via Web Push API.
+   SERVICE WORKER — FinançasPro v46 (Robusto e Confiável)
+   Estratégia Híbrida: 
+     - Estáticos (CSS/JS/Imagens): Cache-First
+     - Navegação (HTML/APIs): Network-First
    ================================================================ */
 
-const CACHE_NAME = 'financas-pro-v46-0';
+const CACHE_NAME = 'financas-pro-v46-gold';
 const OFFLINE_URL = '/offline';
 
-// FIX E01: Removido '/static/css/app.css' (não existe) do precache.
-// FIX E03: Mantido apenas o essencial; navegação usa cache como fallback real.
 const PRECACHE_URLS = [
   '/offline',
   '/manifest.json',
@@ -17,43 +15,36 @@ const PRECACHE_URLS = [
   '/static/icons/icon-512.png',
 ];
 
-// ── Instalação: pré-carga item a item (não falha tudo por um item) ──────────
+// ── Instalação Segura ───────────────────────────────────────────
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(async cache => {
-      // Adicionamos cada URL individualmente: se uma falhar, as outras são cacheadas
+      // Ignora falhas de ficheiros que possam faltar no deploy
       for (const url of PRECACHE_URLS) {
-        try {
-          await cache.add(url);
-        } catch (err) {
-          console.warn('[SW] Precache falhou para:', url, err);
-        }
+        try { await cache.add(url); } 
+        catch (err) { console.warn('[FinançasPro SW] Falha não crítica no Precache:', url); }
       }
     })
   );
-  self.skipWaiting();
+  self.skipWaiting(); // Força a ativação imediata (Ideal para PWA's)
 });
 
-// ── Ativação: limpa caches antigos ─────────────────────────────────────────
+// ── Limpeza de Lixo da Nuvem ──────────────────────────────────────
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys().then(keys =>
-      Promise.all(
-        keys
-          .filter(k => k !== CACHE_NAME)
-          .map(k => caches.delete(k))
-      )
+      Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
     )
   );
-  self.clients.claim();
+  self.clients.claim(); // Assume o controlo imediato das páginas
 });
 
-// ── Fetch: estratégia por tipo de recurso ───────────────────────────────────
+// ── O Cérebro (Fetch Interceptor) ─────────────────────────────────
 self.addEventListener('fetch', event => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // Ignora requisições não-HTTP e de outros domínios (exceto CDN críticos)
+  // Ignora chamadas estranhas, extensões do Chrome, ou iframes.
   if (!request.url.startsWith('http')) return;
   if (url.origin !== self.location.origin &&
       !url.hostname.includes('cdn.jsdelivr.net') &&
@@ -62,15 +53,12 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // APIs e formulários: sempre rede, sem cache
-  if (request.method !== 'GET' ||
-      url.pathname.startsWith('/api/') ||
-      url.pathname.includes('csrf')) {
-    return;
+  // 1. API Calls e Formulários de Dinheiro (SEMPRE REDE, NUNCA CACHE)
+  if (request.method !== 'GET' || url.pathname.startsWith('/api/') || url.pathname.includes('csrf')) {
+    return; // Passa direto para a internet real
   }
 
-  // Navegação HTML — Network-first com fallback apenas para /offline.
-  // Segurança: não cacheamos páginas HTML do app (podem conter dados financeiros).
+  // 2. Navegação de Páginas HTML (Tenta Rede, se falhar vai para "Aviso de Sem Internet")
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request).catch(() => caches.match(OFFLINE_URL))
@@ -78,26 +66,19 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // FIX E03: manifest.json incluído na regra de cache estático
-  if (url.pathname.startsWith('/static/') ||
-      url.pathname.endsWith('.js') ||
-      url.pathname.endsWith('.css') ||
-      url.pathname.endsWith('.json') ||
-      url.pathname.endsWith('.woff2') ||
-      url.pathname.endsWith('.png') ||
-      url.pathname.endsWith('.ico')) {
+  // 3. Ficheiros Estáticos (Ícones, Bibliotecas JS)
+  if (url.pathname.startsWith('/static/') || url.pathname.endsWith('.js') ||
+      url.pathname.endsWith('.css') || url.pathname.endsWith('.woff2') || url.pathname.endsWith('.png')) {
     event.respondWith(
       caches.match(request).then(cached => {
-        if (cached) return cached;
+        if (cached) return cached; // Resposta super rápida da memória
         return fetch(request).then(response => {
           if (response && response.status === 200) {
             const responseClone = response.clone();
-            caches.open(CACHE_NAME).then(cache => {
-              cache.put(request, responseClone);
-            });
+            caches.open(CACHE_NAME).then(cache => cache.put(request, responseClone));
           }
           return response;
-        }).catch(() => new Response('', { status: 408 }));
+        }).catch(() => new Response('', { status: 408 })); // Falha sem quebrar a app
       })
     );
     return;
@@ -105,69 +86,47 @@ self.addEventListener('fetch', event => {
 });
 
 // ================================================================
-// PUSH NOTIFICATIONS (v24)
+// CENTRAL DE NOTIFICAÇÕES PUSH IN-NATIVAS
 // ================================================================
-
 self.addEventListener('push', event => {
   let data = {};
-  try {
-    data = event.data ? event.data.json() : {};
-  } catch {
-    data = { title: 'Finanças Pro', body: event.data ? event.data.text() : '' };
-  }
+  try { data = event.data ? event.data.json() : {}; } 
+  catch { data = { title: 'FinançasPro', body: event.data ? event.data.text() : '' }; }
 
-  const title = data.title || '🔔 Finanças Pro';
+  const title = data.title || '🔔 Alerta Financeiro';
   const options = {
-    body: data.body || 'Você tem uma nova notificação.',
+    body: data.body || 'Acesse a aplicação para rever o seu Orçamento.',
     icon: data.icon || '/static/icons/icon-192.png',
-    // FIX E02: Corrigido de icon-72.png (inexistente) para icon-192.png
     badge: '/static/icons/icon-192.png',
     vibrate: [200, 100, 200],
-    data: {
-      url: data.url || '/dashboard',
-      dateOfArrival: Date.now(),
-    },
+    data: { url: data.url || '/dashboard', dateOfArrival: Date.now() },
     actions: [
-      { action: 'open', title: 'Abrir App' },
-      { action: 'dismiss', title: 'Dispensar' },
+      { action: 'open', title: 'Abrir Painel' },
+      { action: 'dismiss', title: 'Dispensar Aviso' }
     ],
     requireInteraction: false,
     tag: data.tag || 'financas-pro-notification',
     renotify: true,
   };
 
-  event.waitUntil(
-    self.registration.showNotification(title, options)
-  );
+  event.waitUntil(self.registration.showNotification(title, options));
 });
 
-// Ao clicar na notificação
 self.addEventListener('notificationclick', event => {
   event.notification.close();
-
   if (event.action === 'dismiss') return;
 
-  const targetUrl = (event.notification.data && event.notification.data.url)
-    ? event.notification.data.url
-    : '/dashboard';
+  const targetUrl = (event.notification.data && event.notification.data.url) ? event.notification.data.url : '/dashboard';
 
   event.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true })
-      .then(clientList => {
-        for (const client of clientList) {
-          if (client.url.includes(self.location.origin) && 'focus' in client) {
-            client.navigate(targetUrl);
-            return client.focus();
-          }
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clientList => {
+      for (const client of clientList) {
+        if (client.url.includes(self.location.origin) && 'focus' in client) {
+          client.navigate(targetUrl);
+          return client.focus();
         }
-        if (clients.openWindow) {
-          return clients.openWindow(targetUrl);
-        }
-      })
+      }
+      if (clients.openWindow) return clients.openWindow(targetUrl);
+    })
   );
-});
-
-// Notificação fechada
-self.addEventListener('notificationclose', event => {
-  // Registro analítico opcional
 });

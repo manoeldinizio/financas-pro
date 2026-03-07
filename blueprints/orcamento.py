@@ -41,6 +41,11 @@ def orcamento():
                     (uid, prev),
                 ).fetchall()
 
+                # FIX UX-002: Feedback real caso o mês anterior esteja vazio
+                if not rows_prev:
+                    flash(f"Nenhuma meta encontrada em {prev} para copiar.", "info")
+                    return redirect(url_for("orcamento.orcamento", mes=mes))
+
                 for r in rows_prev:
                     cid = int(r["id_categoria"])
                     sid = r["id_subcategoria"]
@@ -96,10 +101,10 @@ def orcamento():
                         )
                     inseridos += 1
                 conn.commit()
-                flash(
-                    f"✨ Previsão Inteligente: {inseridos} categoria(s) preenchida(s) automaticamente para {mes}.",
-                    "success",
-                )
+                if inseridos > 0:
+                    flash(f"✨ Previsão Inteligente: {inseridos} categoria(s) preenchida(s) automaticamente para {mes}.", "success")
+                else:
+                    flash("✨ Previsão Inteligente: O orçamento já estava preenchido ou não há dados suficientes.", "info")
                 return redirect(url_for("orcamento.orcamento", mes=mes))
 
             # Atualiza configuração
@@ -109,23 +114,36 @@ def orcamento():
                 (incluir_pendentes_flag, uid),
             )
 
+            # FIX SEC-001: Valida se as categorias/subs enviadas no form realmente pertencem a este usuário ou são globais
+            valid_cats = {r["id"] for r in conn.execute("SELECT id FROM categorias WHERE (usuario_id=? OR usuario_id IS NULL)", (uid,)).fetchall()}
+            valid_subs = {r["id"]: r["id_categoria"] for r in conn.execute("SELECT id, id_categoria FROM subcategorias WHERE (usuario_id=? OR usuario_id IS NULL)", (uid,)).fetchall()}
+
             # Salvar metas (categoria e sub)
             for k, v in request.form.items():
                 if not k.startswith("orc_"):
                     continue
 
                 raw = (v or "").strip()
-                val = _parse_centavos(raw) if raw else 0
+                # FIX UX-001: Impede metas negativas forçando valor absoluto
+                val = abs(_parse_centavos(raw)) if raw else 0
 
                 if k.startswith("orc_cat_"):
                     cat_id = int(k.split("_")[-1])
+                    if cat_id not in valid_cats:
+                        continue
+                        
                     existing = conn.execute(
                         "SELECT id FROM orcamentos WHERE usuario_id=? AND ano_mes=? AND id_categoria=? AND id_subcategoria IS NULL",
                         (uid, mes, cat_id),
                     ).fetchone()
+                    
                     if existing:
-                        conn.execute("UPDATE orcamentos SET valor=? WHERE id=?", (val, existing["id"]))
-                    else:
+                        # FIX DB-001: Se o usuário zerou a meta, apagamos do banco para economizar espaço
+                        if val == 0:
+                            conn.execute("DELETE FROM orcamentos WHERE id=?", (existing["id"],))
+                        else:
+                            conn.execute("UPDATE orcamentos SET valor=? WHERE id=?", (val, existing["id"]))
+                    elif val > 0:
                         conn.execute(
                             "INSERT INTO orcamentos (usuario_id, ano_mes, id_categoria, id_subcategoria, valor) VALUES (?, ?, ?, NULL, ?)",
                             (uid, mes, cat_id, val),
@@ -133,13 +151,18 @@ def orcamento():
 
                 elif k.startswith("orc_sub_"):
                     sid = int(k.split("_")[-1])
-                    row = conn.execute("SELECT id_categoria FROM subcategorias WHERE id = ?", (sid,)).fetchone()
-                    if row:
+                    if sid not in valid_subs:
+                        continue
+                        
+                    # FIX DB-001: Limpeza automática do banco se zerar a subcategoria
+                    if val == 0:
+                        conn.execute("DELETE FROM orcamentos WHERE usuario_id=? AND ano_mes=? AND id_categoria=? AND id_subcategoria=?", (uid, mes, valid_subs[sid], sid))
+                    else:
                         conn.execute(
                             "INSERT INTO orcamentos (usuario_id, ano_mes, id_categoria, id_subcategoria, valor) "
                             "VALUES (?, ?, ?, ?, ?) "
                             "ON CONFLICT(usuario_id, ano_mes, id_categoria, id_subcategoria) DO UPDATE SET valor=excluded.valor",
-                            (uid, mes, int(row["id_categoria"]), sid, val),
+                            (uid, mes, valid_subs[sid], sid, val),
                         )
 
             conn.commit()

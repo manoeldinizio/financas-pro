@@ -4,6 +4,7 @@ Usa APScheduler para:
   1. Backup diário do banco SQLite → .gz local
   2. Envio opcional para Google Drive (se credenciais configuradas)
   3. Disparo de lembretes push de vencimentos
+  4. Manutenção de performance do banco de dados (VACUUM)
 
 Ativação em app.py:
     from blueprints.backup_scheduler import init_scheduler
@@ -30,11 +31,7 @@ BACKUP_KEEP_DAYS = int(os.environ.get("BACKUP_KEEP_DAYS", "30"))
 
 
 def _criar_backup_local() -> Optional[str]:
-    """Cria snapshot consistente do SQLite e compacta em .gz (evita backup corrompido).
-
-    FIX CRITICO: versao anterior tinha dead code (segundo bloco try/except apos
-    o return None — codigo nunca executado). Versao atual tem fluxo unico limpo.
-    """
+    """Cria snapshot consistente do SQLite e compacta em .gz (evita backup corrompido)."""
     try:
         from database import DB_PATH
         if not os.path.exists(DB_PATH):
@@ -138,6 +135,22 @@ def job_backup_diario():
     log.info("[Backup] Concluido.")
 
 
+# NOVIDADE: Auto-Manutenção do SQLite (Evita lentidão ao longo dos anos)
+def job_manutencao_banco():
+    """Executa VACUUM e ANALYZE para desfragmentar e otimizar o banco de dados."""
+    try:
+        from database import DB_PATH
+        if not os.path.exists(DB_PATH):
+            return
+        log.info("[Database] Iniciando manutencao semanal (VACUUM e ANALYZE)...")
+        with sqlite3.connect(DB_PATH, timeout=60) as conn:
+            conn.execute("VACUUM;")
+            conn.execute("ANALYZE;")
+        log.info("[Database] Manutencao concluida com sucesso.")
+    except Exception as e:
+        log.error("[Database] Erro na manutencao do banco: %s", e)
+
+
 def init_scheduler(app):
     """Inicializa APScheduler com os jobs agendados."""
     try:
@@ -152,6 +165,7 @@ def init_scheduler(app):
 
     scheduler = BackgroundScheduler(timezone="America/Sao_Paulo")
 
+    # Backup diário
     scheduler.add_job(
         func=job_backup_diario,
         trigger=CronTrigger(hour=3, minute=0),
@@ -161,6 +175,17 @@ def init_scheduler(app):
         misfire_grace_time=3600,
     )
 
+    # Manutenção semanal do banco de dados (Domingo às 4:00)
+    scheduler.add_job(
+        func=job_manutencao_banco,
+        trigger="cron",
+        day_of_week="sun",
+        hour=4,
+        minute=0,
+        id="manutencao_banco",
+        replace_existing=True,
+    )
+
     def _job_lembretes():
         try:
             from blueprints.push_notifications import job_lembretes_vencimentos
@@ -168,6 +193,7 @@ def init_scheduler(app):
         except Exception as e:
             log.error("[Scheduler] Erro no job de lembretes: %s", e)
 
+    # Vencimentos (Push Diário)
     scheduler.add_job(
         func=_job_lembretes,
         trigger=CronTrigger(hour=8, minute=0),
@@ -177,7 +203,7 @@ def init_scheduler(app):
         misfire_grace_time=3600,
     )
 
-    # v26: Resumo semanal (toda segunda às 8h)
+    # Resumo semanal (Push toda segunda às 8h)
     scheduler.add_job(
         func=job_resumo_semanal,
         trigger="cron",
@@ -188,7 +214,7 @@ def init_scheduler(app):
         replace_existing=True,
     )
 
-    # v26: Aporte automático em metas (todo dia 1 do mês às 6h)
+    # Aporte automático em metas (todo dia 1 do mês às 6h)
     scheduler.add_job(
         func=job_aporte_automatico_metas,
         trigger="cron",
@@ -199,22 +225,20 @@ def init_scheduler(app):
         replace_existing=True,
     )
 
-    # Telegram — vencimentos diários às 8h
+    # Telegram — vencimentos diários às 8h05
     scheduler.add_job(
         func=job_telegram_vencimentos,
         trigger="cron", hour=8, minute=5,
         id="telegram_vencimentos", replace_existing=True,
     )
 
-    # Telegram — resumo semanal (segunda 8h)
+    # Telegram — resumo semanal (segunda 8h10)
     scheduler.add_job(
         func=job_telegram_resumo_semanal,
         trigger="cron", day_of_week="mon", hour=8, minute=10,
         id="telegram_resumo_semanal", replace_existing=True,
     )
 
-    # FIX #3: scheduler.start() movido para DEPOIS de todos os jobs serem registrados,
-    # garantindo que nenhum job seja perdido por race condition na inicialização.
     scheduler.start()
     log.info("[Scheduler] Iniciado com %d job(s).", len(scheduler.get_jobs()))
 
@@ -251,8 +275,10 @@ def job_resumo_semanal():
                          AND data_competencia BETWEEN ? AND ?""",
                     (uid, semana_inicio.isoformat(), semana_fim.isoformat())
                 ).fetchone()
+                
                 if not row or (row["rec"] == 0 and row["desp"] == 0):
                     continue
+                    
                 saldo = row["rec"] - row["desp"]
                 sinal = "📈" if saldo >= 0 else "📉"
                 msg = (
@@ -260,14 +286,22 @@ def job_resumo_semanal():
                     f"R$ {row['rec']:.2f} recebidos. "
                     f"Saldo: R$ {saldo:+.2f}"
                 )
+                
                 try:
-                    from blueprints.push_notifications import _enviar_push_usuario
-                    _enviar_push_usuario(uid, "Resumo Semanal 📊", msg, "/dashboard")
-                except Exception:
-                    pass
+                    # BUGFIX: O Push Notification agora recebe um Dicionário de Payload
+                    from blueprints.push_notifications import _disparar_push_usuario
+                    payload = {
+                        "title": "Resumo Semanal 📊",
+                        "body": msg,
+                        "icon": "/static/icons/icon-192.png",
+                        "url": "/dashboard"
+                    }
+                    _disparar_push_usuario(uid, payload)
+                except Exception as push_err:
+                    log.error("[Scheduler] Erro ao enviar Push do Resumo Semanal: %s", push_err)
+                    
     except Exception as e:
-        import logging
-        logging.getLogger(__name__).error("[Scheduler] Erro no resumo semanal: %s", e)
+        log.error("[Scheduler] Erro no resumo semanal: %s", e)
 
 
 # ── v26: Job de aporte automático em metas ────────────────────────────────
@@ -276,10 +310,10 @@ def job_aporte_automatico_metas():
     """Executa aportes automáticos configurados nas metas."""
     from database import get_db_connection, DB_PATH
     from datetime import date
-    import os, logging
+    import os
     if not os.path.exists(DB_PATH):
         return
-    log = logging.getLogger(__name__)
+
     try:
         with get_db_connection() as conn:
             regras = conn.execute(
@@ -332,8 +366,7 @@ def job_telegram_vencimentos():
         from blueprints.telegram_bot import notificar_vencimentos_telegram
         notificar_vencimentos_telegram()
     except Exception as e:
-        import logging
-        logging.getLogger(__name__).error("[Scheduler] Telegram vencimentos: %s", e)
+        log.error("[Scheduler] Telegram vencimentos: %s", e)
 
 
 def job_telegram_resumo_semanal():
@@ -342,5 +375,4 @@ def job_telegram_resumo_semanal():
         from blueprints.telegram_bot import notificar_resumo_semanal_telegram
         notificar_resumo_semanal_telegram()
     except Exception as e:
-        import logging
-        logging.getLogger(__name__).error("[Scheduler] Telegram resumo semanal: %s", e)
+        log.error("[Scheduler] Telegram resumo semanal: %s", e)

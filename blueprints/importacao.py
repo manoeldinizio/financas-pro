@@ -28,6 +28,7 @@ def _decode_upload(data: bytes) -> str:
         except Exception: continue
     return data.decode("utf-8", "ignore")
 
+
 def _parse_ofx_upload(text: str) -> List[Dict[str, Any]]:
     out = []
     blocks = re.findall(r"<STMTTRN>(.*?)</STMTTRN>", text.replace("\r", ""), flags=re.I | re.S)
@@ -35,25 +36,34 @@ def _parse_ofx_upload(text: str) -> List[Dict[str, Any]]:
         m_dt = re.search(r"<DTPOSTED>([^<\n]+)", b, flags=re.I)
         m_amt = re.search(r"<TRNAMT>([^<\n]+)", b, flags=re.I)
         if not m_dt or not m_amt: continue
+        
         dt8 = "".join(ch for ch in (m_dt.group(1) or "").strip() if ch.isdigit())[:8]
         if len(dt8) != 8: continue
+        
         amt = _parse_centavos((m_amt.group(1) or "").strip())
-        name = (re.search(r"<NAME>([^<\n]+)", b, flags=re.I).group(1) if re.search(r"<NAME>([^<\n]+)", b, flags=re.I) else "") or ""
-        memo = (re.search(r"<MEMO>([^<\n]+)", b, flags=re.I).group(1) if re.search(r"<MEMO>([^<\n]+)", b, flags=re.I) else "") or ""
-        out.append({"data": f"{dt8[0:4]}-{dt8[4:6]}-{dt8[6:8]}", "descricao": (name.strip() or memo.strip() or "Transação").strip(), "cliente_fornecedor": name.strip() or None, "valor": amt})
+        
+        # FIX PERF-001: Busca feita apenas uma vez, melhorando a performance em arquivos gigantes
+        m_name = re.search(r"<NAME>([^<\n]+)", b, flags=re.I)
+        m_memo = re.search(r"<MEMO>([^<\n]+)", b, flags=re.I)
+        
+        name = m_name.group(1) if m_name else ""
+        memo = m_memo.group(1) if m_memo else ""
+        
+        out.append({
+            "data": f"{dt8[0:4]}-{dt8[4:6]}-{dt8[6:8]}", 
+            "descricao": (name.strip() or memo.strip() or "Transação").strip(), 
+            "cliente_fornecedor": name.strip() or None, 
+            "valor": amt
+        })
     return out
 
-def _tmp_upload_dir() -> str:
-    """Diretório temporário para uploads (CSV) do fluxo de importação.
 
-    Motivo: ambientes de produção/containers podem ser *read-only* na pasta do app.
-    Preferimos um local sempre gravável (instance_path ou /tmp).
-    """
+def _tmp_upload_dir() -> str:
+    """Diretório temporário para uploads (CSV) do fluxo de importação."""
     base = getattr(current_app, 'instance_path', None) or tempfile.gettempdir()
     path = os.path.join(base, "minhas_financas_uploads")
     os.makedirs(path, exist_ok=True)
     return path
-
 
 
 def _cleanup_tmp_uploads(path: str, max_age_hours: int = 24, max_files: int = 50) -> None:
@@ -92,8 +102,9 @@ def _cleanup_tmp_uploads(path: str, max_age_hours: int = 24, max_files: int = 50
                 except Exception:
                     pass
     except Exception:
-        # silencioso: limpeza não pode quebrar a importação
         return
+
+
 def _read_csv_dataframe(text: str) -> pd.DataFrame:
     import io, csv
     try: delim = csv.Sniffer().sniff(text[:5000], delimiters=";,|\t").delimiter
@@ -103,6 +114,7 @@ def _read_csv_dataframe(text: str) -> pd.DataFrame:
     df.columns = [str(c).strip() for c in df.columns]
     return df
 
+
 def _suggest_csv_mapping(df: pd.DataFrame) -> Dict[str, Optional[str]]:
     cols_l = {str(c).lower(): str(c) for c in df.columns}
     def pick(*cands):
@@ -110,7 +122,15 @@ def _suggest_csv_mapping(df: pd.DataFrame) -> Dict[str, Optional[str]]:
             for k, orig in cols_l.items():
                 if cand in k: return orig
         return None
-    return {"data": pick("data", "date", "dt"), "descricao": pick("descr", "hist", "memo", "desc", "lan", "name"), "valor": pick("valor", "amount", "vl", "value", "montante"), "credito": pick("cred", "credito", "entrada"), "debito": pick("deb", "debito", "saida"), "fornecedor": pick("fornec", "favore", "cliente", "benef", "payee", "pessoa")}
+    return {
+        "data": pick("data", "date", "dt"), 
+        "descricao": pick("descr", "hist", "memo", "desc", "lan", "name"), 
+        "valor": pick("valor", "amount", "vl", "value", "montante"), 
+        "credito": pick("cred", "credito", "entrada"), 
+        "debito": pick("deb", "debito", "saida"), 
+        "fornecedor": pick("fornec", "favore", "cliente", "benef", "payee", "pessoa")
+    }
+
 
 def _coerce_money(x: Any) -> Optional[int]:
     if x is None:
@@ -124,6 +144,7 @@ def _coerce_money(x: Any) -> Optional[int]:
         return _parse_centavos(s)
     except Exception:
         return None
+
 
 def _criar_importacao_e_itens(conn: sqlite3.Connection, uid: int, filename: str, tipo_arq: str, meio_pagamento: str, itens: List[Dict[str, Any]], aplicar_regras: int) -> int:
     cur = conn.execute("INSERT INTO importacoes (usuario_id, nome_arquivo, tipo_arquivo, meio_pagamento, status) VALUES (?, ?, ?, ?, 'draft')", (uid, filename, tipo_arq, meio_pagamento))
@@ -147,6 +168,7 @@ def _criar_importacao_e_itens(conn: sqlite3.Connection, uid: int, filename: str,
     conn.execute("UPDATE importacoes SET itens_total = ?, itens_novos = ?, itens_duplicados = ? WHERE id = ? AND usuario_id = ?", (len(itens), novos, dups, import_id, uid))
     conn.commit()
     return import_id
+
 
 def _confirmar_importacao(conn: sqlite3.Connection, uid: int, import_id: int, cartao_pendente: int):
     imp = conn.execute("SELECT * FROM importacoes WHERE id = ? AND usuario_id = ?", (import_id, uid)).fetchone()
@@ -176,15 +198,12 @@ def _confirmar_importacao(conn: sqlite3.Connection, uid: int, import_id: int, ca
     return redirect(url_for("lancamentos.lancamentos"))
 
 
-
 @bp.route("/importar", methods=["GET", "POST"])
 @login_required
 def importar():
     uid = int(current_user.id)
     with get_db_connection() as conn:
         if request.method == "POST":
-
-            # Limpeza preventiva de uploads temporários
             _cleanup_tmp_uploads(_tmp_upload_dir())
             acao = (request.form.get("acao") or "upload").strip()
             if acao == "upload":
@@ -201,7 +220,6 @@ def importar():
                     token = uuid.uuid4().hex
                     path = os.path.join(_tmp_upload_dir(), f"{token}__{secure_filename(filename)}")
                     with open(path, "wb") as f: f.write(data_bytes)
-                    # OBS: sessão padrão do Flask é cookie-based. Evite crescer demais.
                     mp = session.get('import_map', {}) or {}
                     mp[token] = {'uid': uid, 'filename': filename, 'meio_pagamento': meio_pagamento, 'aplicar_regras': 1 if request.form.get("aplicar_regras") else 0, 'importar_auto': 1 if request.form.get("importar_auto_criar") else 0, 'inverter': 1 if request.form.get("importar_inverter_sinal") else 0, 'cartao_pendente': 1 if request.form.get("importar_cartao_pendente") else 0}
                     if len(mp) > 5:
@@ -278,8 +296,8 @@ def importar_mapear():
         if token in mp:
             mp.pop(token, None)
             session["import_map"] = mp
-        # Limpeza preventiva de uploads temporários
         _cleanup_tmp_uploads(_tmp_upload_dir())
+        
         with get_db_connection() as conn:
             import_id = _criar_importacao_e_itens(conn, uid, filename, "CSV", meta.get("meio_pagamento"), itens, meta.get("aplicar_regras"))
             if meta.get("importar_auto"): return _confirmar_importacao(conn, uid, import_id, meta.get("cartao_pendente"))
@@ -310,11 +328,17 @@ def importar_revisar(importacao_id: int):
             imp_dict['meio_nome'] = mp
         
         if request.method == "POST":
+            # FIX UX-004: Captura a página para devolver o usuário ao mesmo lugar após salvar
+            page_str = request.form.get("page") or request.args.get("page") or 1
             acao = request.form.get("acao")
-            if acao == "confirm": return _confirmar_importacao(conn, uid, importacao_id, 1 if request.form.get("importar_cartao_pendente") else 0)
+            
+            if acao == "confirm": 
+                return _confirmar_importacao(conn, uid, importacao_id, 1 if request.form.get("importar_cartao_pendente") else 0)
             if acao == "save_item":
                 item_id = int(request.form.get("item_id") or 0)
-                dt, desc, val = _safe_ymd(request.form.get(f"data_{item_id}")), (request.form.get(f"descricao_{item_id}") or "").strip(), int(_coerce_money(request.form.get(f"valor_{item_id}")) or 0)
+                dt = _safe_ymd(request.form.get(f"data_{item_id}"))
+                desc = (request.form.get(f"descricao_{item_id}") or "").strip()
+                val = int(_coerce_money(request.form.get(f"valor_{item_id}")) or 0)
                 cat_id = int(request.form.get(f"id_categoria_{item_id}")) if request.form.get(f"id_categoria_{item_id}") else None
                 sub_id = int(request.form.get(f"id_subcategoria_{item_id}")) if request.form.get(f"id_subcategoria_{item_id}") else None
                 cat_id, sub_id = _validar_categoria_subcategoria(conn, uid, cat_id, sub_id)
@@ -323,7 +347,9 @@ def importar_revisar(importacao_id: int):
                     (dt, desc, val, cat_id, sub_id, 1 if request.form.get(f"ignorado_{item_id}") else 0, item_id, uid),
                 )
                 conn.commit()
-            return redirect(url_for("importacao.importar_revisar", importacao_id=importacao_id))
+            
+            # Repassa o parâmetro da página de volta
+            return redirect(url_for("importacao.importar_revisar", importacao_id=importacao_id, page=page_str))
 
         page, per_page = int(request.args.get("page") or 1), 200
         itens_rows = conn.execute("SELECT e.*, c.nome AS cat_nome, s.nome AS sub_nome FROM extrato_itens e LEFT JOIN categorias c ON c.id = e.id_categoria LEFT JOIN subcategorias s ON s.id = e.id_subcategoria WHERE e.importacao_id = ? AND e.usuario_id = ? ORDER BY e.duplicado DESC, e.ignorado DESC, date(e.data) DESC LIMIT ? OFFSET ?", (importacao_id, uid, per_page, (page - 1) * per_page)).fetchall()
@@ -331,7 +357,6 @@ def importar_revisar(importacao_id: int):
         for it in itens:
             it["valor"] = _centavos_to_reais(it.get("valor"), 0.0)
 
-        # ── NOVO v21: Conciliação One-Click ───────────────────────────────
         from services_v21_additions import sugerir_categoria_alta_confianca
         for it in itens:
             if it.get("id_categoria") is None and not it.get("ignorado") and not it.get("duplicado"):
@@ -353,8 +378,3 @@ def importar_revisar(importacao_id: int):
         categorias = conn.execute("SELECT id, nome FROM categorias WHERE (usuario_id = ? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1 ORDER BY tipo, nome", (uid,)).fetchall()
         
         return render_template("importar_revisar.html", cfg=_ensure_user_config(conn, uid), importacao=imp_dict, itens=itens, categorias=[dict(c) for c in categorias], page=page, per_page=per_page, total=conn.execute("SELECT COUNT(1) AS n FROM extrato_itens WHERE importacao_id = ? AND usuario_id = ?", (importacao_id, uid)).fetchone()["n"], stats=dict(conn.execute("SELECT SUM(CASE WHEN duplicado=1 THEN 1 ELSE 0 END) AS dups, SUM(CASE WHEN ignorado=1 THEN 1 ELSE 0 END) AS ign, SUM(CASE WHEN duplicado=0 AND ignorado=0 AND aplicado=0 THEN 1 ELSE 0 END) AS pend, SUM(CASE WHEN duplicado=0 AND ignorado=0 AND aplicado=0 AND id_categoria IS NULL THEN 1 ELSE 0 END) AS semcat FROM extrato_itens WHERE importacao_id = ? AND usuario_id = ?", (importacao_id, uid)).fetchone()), app_version=APP_VERSION)
-
-
-# =============================================================================
-# OUTRAS ROTAS DE NEGÓCIOS
-# =============================================================================

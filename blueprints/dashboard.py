@@ -301,11 +301,12 @@ def dashboard():
 
         # v26: Persistir score no histórico
         try:
+            # FIX BUG-01: Usar as variáveis reais do mês convertidas para centavos.
             salvar_score_historico(
                 conn, uid, mes_atual,
                 saude.get('score', 0), saude.get('nivel', ''),
-                total_receitas if 'total_receitas' in dir() else 0,
-                total_despesas if 'total_despesas' in dir() else 0,
+                int(receitas_mes * 100),
+                int(despesas_mes * 100),
             )
         except Exception:
             pass
@@ -384,7 +385,6 @@ def dashboard():
             reserva_pct=reserva_pct,
             app_version=APP_VERSION,
             mes=mes_atual,
-            # Novos dados de gráficos v1.5
             donut_labels=json.dumps(donut_labels),
             donut_values=json.dumps(donut_values),
             trend_labels=json.dumps(seis_meses),
@@ -472,17 +472,14 @@ def auditoria():
                 f"WHERE usuario_id = ? AND meio_pagamento = ? AND {ciclo_expr} = ?",
                 (uid, meio, mes_chk),
             ).fetchone()["total"], 0.0))
+            
+            # FIX BUG-02: Otimização na consulta de pagamentos da fatura
             pag_row = conn.execute(
-                "SELECT 1 FROM pagamentos_fatura WHERE usuario_id = ? AND cartao_id = ? AND ano_mes = ?",
+                "SELECT COALESCE(SUM(valor),0) AS total_pago FROM pagamentos_fatura WHERE usuario_id = ? AND cartao_id = ? AND ano_mes = ?",
                 (uid, cid, mes_chk)
             ).fetchone()
-            pago = _centavos_to_reais(
-                conn.execute(
-                    "SELECT COALESCE(valor,0) AS valor FROM pagamentos_fatura WHERE usuario_id = ? AND cartao_id = ? AND ano_mes = ?",
-                    (uid, cid, mes_chk),
-                ).fetchone()["valor"] if pag_row else 0,
-                0.0,
-            )
+            pago = _centavos_to_reais(pag_row["total_pago"] if pag_row else 0, 0.0)
+            
             diff = round(float(pago) - float(total_fatura), 2)
             ok = abs(diff) <= 0.01
             if total_fatura > 0 or pago > 0:

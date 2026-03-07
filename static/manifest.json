@@ -1,160 +1,38 @@
 {
   "name": "FinançasPro",
   "short_name": "FinançasPro",
-  "description": "Controle financeiro pessoal e familiar — gerencie receitas, despesas, metas e patrimônio.",
+  "description": "O seu cofre financeiro digital pessoal e familiar.",
   "start_url": "/dashboard?source=pwa",
   "scope": "/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait-primary",
-  "background_color": "#FF385C",
+  "background_color": "#F9FAFB",
   "theme_color": "#FF385C",
   "lang": "pt-BR",
   "dir": "ltr",
-  "categories": [
-    "finance",
-    "productivity"
-  ],
+  "categories": ["finance", "productivity"],
   "id": "/financas-pro",
   "prefer_related_applications": false,
   "icons": [
-    {
-      "src": "/static/icons/icon-72.png",
-      "sizes": "72x72",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/static/icons/icon-96.png",
-      "sizes": "96x96",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/static/icons/icon-128.png",
-      "sizes": "128x128",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/static/icons/icon-144.png",
-      "sizes": "144x144",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/static/icons/icon-152.png",
-      "sizes": "152x152",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/static/icons/icon-180.png",
-      "sizes": "180x180",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/static/icons/icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/static/icons/icon-192-maskable.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "maskable"
-    },
-    {
-      "src": "/static/icons/icon-256.png",
-      "sizes": "256x256",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/static/icons/icon-384.png",
-      "sizes": "384x384",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/static/icons/icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/static/icons/icon-512-maskable.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
-    }
+    { "src": "/static/icons/icon-72.png", "sizes": "72x72", "type": "image/png", "purpose": "any" },
+    { "src": "/static/icons/icon-96.png", "sizes": "96x96", "type": "image/png", "purpose": "any" },
+    { "src": "/static/icons/icon-128.png", "sizes": "128x128", "type": "image/png", "purpose": "any" },
+    { "src": "/static/icons/icon-144.png", "sizes": "144x144", "type": "image/png", "purpose": "any" },
+    { "src": "/static/icons/icon-152.png", "sizes": "152x152", "type": "image/png", "purpose": "any" },
+    { "src": "/static/icons/icon-180.png", "sizes": "180x180", "type": "image/png", "purpose": "any" },
+    { "src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/static/icons/icon-192-maskable.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/static/icons/icon-256.png", "sizes": "256x256", "type": "image/png", "purpose": "any" },
+    { "src": "/static/icons/icon-384.png", "sizes": "384x384", "type": "image/png", "purpose": "any" },
+    { "src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/static/icons/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    {
-      "name": "Dashboard",
-      "short_name": "Painel",
-      "url": "/dashboard",
-      "icons": [
-        {
-          "src": "/static/icons/icon-96.png",
-          "sizes": "96x96",
-          "type": "image/png"
-        }
-      ]
-    },
-    {
-      "name": "Novo Lançamento",
-      "short_name": "Lançar",
-      "url": "/lancar",
-      "icons": [
-        {
-          "src": "/static/icons/icon-96.png",
-          "sizes": "96x96",
-          "type": "image/png"
-        }
-      ]
-    },
-    {
-      "name": "Orçamento",
-      "short_name": "Orçamento",
-      "url": "/orcamento",
-      "icons": [
-        {
-          "src": "/static/icons/icon-96.png",
-          "sizes": "96x96",
-          "type": "image/png"
-        }
-      ]
-    },
-    {
-      "name": "Assistente IA",
-      "short_name": "Assistente",
-      "url": "/assistente",
-      "icons": [
-        {
-          "src": "/static/icons/icon-96.png",
-          "sizes": "96x96",
-          "type": "image/png"
-        }
-      ]
-    },
-    {
-      "name": "Telegram Bot",
-      "short_name": "Telegram",
-      "url": "/telegram/configurar",
-      "icons": [
-        {
-          "src": "/static/icons/icon-96.png",
-          "sizes": "96x96",
-          "type": "image/png"
-        }
-      ]
-    }
-  ],
-  "display_override": [
-    "standalone",
-    "minimal-ui"
-  ],
-  "screenshots": []
+    { "name": "Painel de Bordo", "short_name": "Painel", "url": "/dashboard", "icons": [{ "src": "/static/icons/icon-96.png", "sizes": "96x96", "type": "image/png" }] },
+    { "name": "Lançamento Rápido", "short_name": "Novo Gasto", "url": "/lancar", "icons": [{ "src": "/static/icons/icon-96.png", "sizes": "96x96", "type": "image/png" }] },
+    { "name": "Balanço Mensal", "short_name": "Orçamento", "url": "/orcamento", "icons": [{ "src": "/static/icons/icon-96.png", "sizes": "96x96", "type": "image/png" }] },
+    { "name": "Oráculo IA", "short_name": "Chatbot", "url": "/assistente", "icons": [{ "src": "/static/icons/icon-96.png", "sizes": "96x96", "type": "image/png" }] },
+    { "name": "Telegram App", "short_name": "Telegram", "url": "/telegram/configurar", "icons": [{ "src": "/static/icons/icon-96.png", "sizes": "96x96", "type": "image/png" }] }
+  ]
 }

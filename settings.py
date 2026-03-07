@@ -2,7 +2,6 @@ import os
 import secrets
 from pathlib import Path
 
-
 def _is_production() -> bool:
     v = (os.environ.get("PRODUCTION") or "").strip().lower()
     if v in ("1", "true", "yes", "y", "on"):
@@ -10,17 +9,19 @@ def _is_production() -> bool:
     env = (os.environ.get("FLASK_ENV") or os.environ.get("ENV") or "").strip().lower()
     return env == "production"
 
-
 _env_secret = os.environ.get("SECRET_KEY")
+
 if _env_secret:
     APP_SECRET = _env_secret
 else:
     if _is_production():
         raise RuntimeError(
-            "SECRET_KEY não configurada. Em produção, defina a variável de "
-            "ambiente SECRET_KEY para garantir sessões/CSRF estáveis."
+            "SECRET_KEY não configurada! Em produção, defina a variável de "
+            "ambiente SECRET_KEY para garantir que as sessões e tokens CSRF "
+            "permaneçam estáveis e seguros."
         )
-    # FIX ERRO-003: persiste a chave em arquivo para dev (evita invalidar sessões a cada restart)
+        
+    # FIX ERRO-003: Persiste a chave em arquivo para dev (evita invalidar sessões a cada restart)
     _SECRET_FILE = Path(__file__).parent / ".secret_key"
     if _SECRET_FILE.exists():
         APP_SECRET = _SECRET_FILE.read_text(encoding="utf-8").strip()
@@ -28,8 +29,12 @@ else:
         APP_SECRET = secrets.token_hex(32)
         try:
             _SECRET_FILE.write_text(APP_SECRET, encoding="utf-8")
-        except Exception:
-            pass  # se não conseguir salvar, usa o gerado (comportamento anterior)
+        except Exception as e:
+            import logging
+            logging.getLogger(__name__).warning(
+                f"Aviso: Não foi possível guardar a SECRET_KEY no disco ({e}). "
+                f"A aplicação irá gerar uma nova em cada reinício. Utilize a variável de ambiente SECRET_KEY."
+            )
 
 APP_VERSION = "v46"
 
@@ -50,7 +55,7 @@ VAPID_CLAIMS_EMAIL = os.environ.get("VAPID_CLAIMS_EMAIL", "admin@financaspro.app
 # ── Cotações via Brapi ─────────────────────────────────────────────────────
 BRAPI_TOKEN = os.environ.get("BRAPI_TOKEN", "")
 
-# ── v26: E-mail para recuperação de senha ─────────────────────────────────
+# ── E-mail para recuperação de senha ───────────────────────────────────────
 SMTP_HOST     = os.environ.get("SMTP_HOST", "")
 SMTP_PORT     = int(os.environ.get("SMTP_PORT", "587"))
 SMTP_USER     = os.environ.get("SMTP_USER", "")
@@ -59,35 +64,37 @@ SMTP_FROM     = os.environ.get("SMTP_FROM", "noreply@financaspro.app")
 # SMTP_USE_SSL=true → conexão SSL direta (porta 465); false → STARTTLS (porta 587)
 SMTP_USE_SSL  = os.environ.get("SMTP_USE_SSL", "false").strip().lower() in ("1", "true", "yes")
 
-# ── v26: Múltiplas moedas ─────────────────────────────────────────────────
+# ── Múltiplas moedas ───────────────────────────────────────────────────────
 MOEDA_PADRAO  = os.environ.get("MOEDA_PADRAO", "BRL")
 
-# ── v26: Open Finance (Pluggy) ────────────────────────────────────────────
+# ── Open Finance (Pluggy) ──────────────────────────────────────────────────
 PLUGGY_CLIENT_ID     = os.environ.get("PLUGGY_CLIENT_ID", "")
 PLUGGY_CLIENT_SECRET = os.environ.get("PLUGGY_CLIENT_SECRET", "")
 
-# ── v26: Google Sheets ────────────────────────────────────────────────────
+# ── Google Sheets ──────────────────────────────────────────────────────────
 GSHEETS_CREDENTIALS = os.environ.get("GSHEETS_CREDENTIALS_JSON", "")
 GSHEETS_SPREADSHEET_ID = os.environ.get("GSHEETS_SPREADSHEET_ID", "")
 
-# ── v27: Telegram Bot ─────────────────────────────────────────────────────
+# ── Telegram Bot ───────────────────────────────────────────────────────────
 TELEGRAM_BOT_TOKEN  = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_WEBHOOK_SECRET = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "")
 # URL base do app (necessária para registrar o webhook no Telegram)
 APP_BASE_URL = os.environ.get("APP_BASE_URL", "")
 
-# ── IA: Chaves de API (lidas centralizadamente para status no painel) ────────
+# ── IA: Chaves de API (lidas centralizadamente para status no painel) ──────
 OPENAI_API_KEY     = os.environ.get("OPENAI_API_KEY", "").strip()
 GEMINI_API_KEY     = os.environ.get("GEMINI_API_KEY", "").strip()
 ANTHROPIC_API_KEY  = os.environ.get("ANTHROPIC_API_KEY", "").strip()
 
-# ── v38: Logging do sistema ───────────────────────────────────────────────
+# ── Logging do sistema ─────────────────────────────────────────────────────
 # LOG_DIR: pasta onde os arquivos .log são gerados (padrão: ./logs/ na raiz do projeto)
 LOG_DIR       = os.environ.get("LOG_DIR", "")
 # LOG_LEVEL: DEBUG | INFO | WARNING | ERROR (padrão: INFO em prod, DEBUG em dev)
 LOG_LEVEL     = os.environ.get("LOG_LEVEL", "DEBUG" if not os.environ.get("PRODUCTION") else "INFO")
 # LOG_MAX_DAYS: quantos dias de arquivos rotativos manter (padrão: 30)
 LOG_MAX_DAYS  = int(os.environ.get("LOG_MAX_DAYS", "30"))
+
+# ── Controlo de Acesso e Registo ───────────────────────────────────────────
 # INVITE_CODE: se definido, o formulário de cadastro exigirá este código.
 # Deixe vazio ("") para desabilitar a verificação (qualquer um pode se cadastrar).
 INVITE_CODE     = os.environ.get("INVITE_CODE", "").strip()

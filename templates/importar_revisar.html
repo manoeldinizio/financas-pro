@@ -1,147 +1,192 @@
 {% extends "base.html" %}
 {% block title %}Revisar Importação — FinançasPro {% endblock %}
+{% block page_key %}revisar{% endblock %}
 
 {% block content %}
 <div class="py-3 py-lg-4">
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
   <div>
-    <h3 class="fw-bold text-body mb-0"><i class="bi bi-eye me-1"></i>Revisar importação</h3>
-    <div class="text-muted small">Edite, ignore itens, aplique regras e confirme quando estiver ok.</div>
+    <h1 class="section-title mb-1"><i class="bi bi-eye-fill me-2" style="color:var(--brand);"></i>Inspeção Manual</h1>
+    <p class="section-subtitle mb-0">Audite os cálculos da IA antes da gravação definitiva no Livro Caixa.</p>
   </div>
   <div class="d-flex flex-wrap gap-2">
-    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('importacao.importar', importacao_id=importacao['id']) }}">← Prévia</a>
-    <a class="btn btn-sm btn-outline-info" href="{{ url_for('config.regras') }}"><i class="bi bi-cpu me-1"></i>Regras</a>
+    <a class="btn btn-outline-secondary fw-bold rounded-pill bg-white shadow-sm" href="{{ url_for('importacao.importar', importacao_id=importacao['id']) }}">
+        <i class="bi bi-arrow-left me-2"></i>Voltar à Resumo
+    </a>
+    <a class="btn btn-outline-info fw-bold rounded-pill bg-white shadow-sm" href="{{ url_for('config.regras') }}">
+        <i class="bi bi-cpu-fill me-1"></i>Regras
+    </a>
   </div>
 </div>
 
-<div class="card p-4 border-top border-warning border-4">
-  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+<div class="card shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);overflow:hidden;border-top:5px solid var(--warning)!important;">
+  <div class="card-header bg-white p-4 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-3">
     <div>
-      <div class="fw-bold">{{ importacao['nome_arquivo'] or ('Importação #' ~ importacao['id']) }}</div>
-      <div class="text-muted small">{{ importacao['tipo_arquivo'] }} • {{ importacao.get('meio_nome') or importacao['meio_pagamento'] }} • {{ importacao['created_at'] }}</div>
-    </div>
-    <span class="badge {% if importacao['status']=='done' %}bg-success{% else %}bg-secondary{% endif %}">{{ importacao['status'] }}</span>
-  </div>
-
-  <div class="row g-2 mt-3">
-    <div class="col-md-3"><div class="text-muted small">Total</div><div class="fw-bold">{{ total }}</div></div>
-    <div class="col-md-3"><div class="text-muted small">Duplicados</div><div class="fw-bold text-warning">{{ stats['dups'] or 0 }}</div></div>
-    <div class="col-md-3"><div class="text-muted small">Ignorados</div><div class="fw-bold text-secondary">{{ stats['ign'] or 0 }}</div></div>
-    <div class="col-md-3"><div class="text-muted small">Pendentes</div><div class="fw-bold text-info">{{ stats['pend'] or 0 }}</div></div>
-    <div class="col-md-3 mt-2"><div class="text-muted small">Sem categoria</div><div class="fw-bold text-danger">{{ stats['semcat'] or 0 }}</div></div>
-  </div>
-
-  {% if importacao['status'] != 'done' %}
-  <hr class="border-theme my-3">
-
-  <div class="d-flex flex-wrap gap-2 justify-content-end">
-    <form method="POST" class="m-0">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <input type="hidden" name="acao" value="apply_rules_missing">
-      <button class="btn btn-outline-info btn-sm"><i class="bi bi-stars text-warning"></i> Aplicar regras nos sem categoria</button>
-    </form>
-
-    <form method="POST" class="m-0">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <input type="hidden" name="acao" value="confirm">
-      <div class="d-flex flex-wrap gap-2 align-items-center">
-        <div class="form-check">
-          <input class="form-check-input" type="checkbox" name="importar_cartao_pendente" id="importar_cartao_pendente2" {% if cfg.importar_cartao_pendente %}checked{% endif %}>
-          <label class="form-check-label text-muted small fw-bold" for="importar_cartao_pendente2">Cartão: pendente</label>
-        </div>
-        <button class="btn btn-warning fw-bold btn-sm"><i class="bi bi-check-circle-fill text-success me-1"></i>Confirmar importação</button>
+      <div class="fw-black fs-5 text-dark"><i class="bi bi-hdd-network-fill text-muted me-2"></i>{{ importacao['nome_arquivo'] or ('Importação Lote #' ~ importacao['id']) }}</div>
+      <div class="text-muted small mt-1 fw-bold">
+          <span class="badge bg-light text-dark border me-1">{{ importacao['tipo_arquivo']|upper }}</span>
+          <i class="bi bi-bank mx-1"></i>{{ importacao.get('meio_nome') or importacao['meio_pagamento'] }}
+          <i class="bi bi-clock mx-1"></i>{{ importacao['created_at'] }}
       </div>
-    </form>
+    </div>
+    <span class="badge rounded-pill fs-6 px-3 shadow-sm {% if importacao['status']=='done' %}bg-success{% else %}bg-warning text-dark{% endif %}">
+        {% if importacao['status']=='done' %}<i class="bi bi-check-all me-1"></i>CONSOLIDADO{% else %}<i class="bi bi-pencil-square me-1"></i>A AGUARDAR REVISÃO{% endif %}
+    </span>
   </div>
-  {% endif %}
+
+  <div class="card-body bg-light p-4">
+      <div class="row g-3 mb-2">
+        <div class="col-6 col-md-2">
+            <div class="p-3 bg-white border rounded-4 text-center shadow-sm">
+                <div class="text-muted fw-bold" style="font-size:0.6rem;letter-spacing:1px;">TOTAL</div>
+                <div class="fw-black fs-5 text-dark">{{ total }}</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-2">
+            <div class="p-3 bg-white border rounded-4 text-center shadow-sm">
+                <div class="text-muted fw-bold" style="font-size:0.6rem;letter-spacing:1px;">DUPLICADOS</div>
+                <div class="fw-black fs-5 text-warning">{{ stats['dups'] or 0 }}</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-2">
+            <div class="p-3 bg-white border rounded-4 text-center shadow-sm">
+                <div class="text-muted fw-bold" style="font-size:0.6rem;letter-spacing:1px;">IGNORADOS</div>
+                <div class="fw-black fs-5 text-secondary">{{ stats['ign'] or 0 }}</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="p-3 bg-white border rounded-4 text-center shadow-sm border-info" style="border-width:2px!important;">
+                <div class="text-info fw-bold" style="font-size:0.6rem;letter-spacing:1px;">LIMPOS E PRONTOS</div>
+                <div class="fw-black fs-5 text-info">{{ stats['pend'] or 0 }}</div>
+            </div>
+        </div>
+        <div class="col-12 col-md-3">
+            <div class="p-3 bg-white border rounded-4 text-center shadow-sm {% if (stats['semcat'] or 0) > 0 %}border-danger{% endif %}" style="border-width:2px!important;">
+                <div class="{% if (stats['semcat'] or 0) > 0 %}text-danger{% else %}text-muted{% endif %} fw-bold" style="font-size:0.6rem;letter-spacing:1px;">ORFANOS (S/ CATEGORIA)</div>
+                <div class="fw-black fs-5 {% if (stats['semcat'] or 0) > 0 %}text-danger{% else %}text-muted{% endif %}">{{ stats['semcat'] or 0 }}</div>
+            </div>
+        </div>
+      </div>
+
+      {% if importacao['status'] != 'done' %}
+      <div class="mt-4 p-3 bg-white border rounded-4 shadow-sm d-flex flex-wrap gap-3 justify-content-between align-items-center">
+        <form method="POST" class="m-0 form-loading">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="acao" value="apply_rules_missing">
+          <button class="btn btn-outline-brand fw-bold rounded-pill" style="border-color:var(--brand);color:var(--brand);">
+              <i class="bi bi-stars me-1 text-warning"></i>Tentar Adivinhar Vazios (IA)
+          </button>
+        </form>
+
+        <form method="POST" class="m-0 d-flex flex-wrap gap-3 align-items-center form-loading">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="acao" value="confirm">
+          <div class="form-check m-0 bg-light p-2 px-3 border rounded-pill">
+            <input class="form-check-input mt-1 ms-1" type="checkbox" name="importar_cartao_pendente" id="importar_cartao_pendente2" {% if cfg.importar_cartao_pendente %}checked{% endif %}>
+            <label class="form-check-label text-dark fw-bold small ms-2" for="importar_cartao_pendente2">Guardar como Pendente</label>
+          </div>
+          <button class="btn btn-success fw-bold rounded-pill px-4 shadow-sm btn-lg"><i class="bi bi-check2-circle me-2"></i>Registrar Definitivo</button>
+        </form>
+      </div>
+      {% endif %}
+  </div>
 </div>
 
-<div class="card p-4 mt-3 border-top border-theme border-4">
-  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-    <div class="text-muted small">Página {{ page }} • mostrando {{ per_page }} por vez</div>
+<div class="card shadow-sm border-0 mb-5" style="border-radius:var(--r-xl);overflow:hidden;">
+  <div class="card-header bg-white p-3 border-bottom d-flex flex-wrap justify-content-between align-items-center">
+    <div class="text-muted small fw-bold"><i class="bi bi-file-earmark-code-fill me-1"></i>Página {{ page }} • {{ per_page }} Linhas Simultâneas</div>
     <div class="d-flex gap-2">
       {% if page > 1 %}
-        <a class="btn btn-sm btn-outline-light" href="{{ url_for('importacao.importar_revisar', importacao_id=importacao['id'], page=page-1, per_page=per_page) }}">←</a>
+        <a class="btn btn-sm btn-outline-secondary fw-bold rounded-pill px-3" href="{{ url_for('importacao.importar_revisar', importacao_id=importacao['id'], page=page-1, per_page=per_page) }}"><i class="bi bi-chevron-left me-1"></i>Ant</a>
       {% endif %}
       {% if (page * per_page) < total %}
-        <a class="btn btn-sm btn-outline-light" href="{{ url_for('importacao.importar_revisar', importacao_id=importacao['id'], page=page+1, per_page=per_page) }}">→</a>
+        <a class="btn btn-sm btn-outline-secondary fw-bold rounded-pill px-3" href="{{ url_for('importacao.importar_revisar', importacao_id=importacao['id'], page=page+1, per_page=per_page) }}">Seg<i class="bi bi-chevron-right ms-1"></i></a>
       {% endif %}
     </div>
   </div>
 
-  
-  <form method="POST" id="form_table" class="m-0">
+  <form method="POST" id="form_table" class="m-0 form-loading">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="acao" value="save_item">
     <input type="hidden" name="item_id" id="item_id_field" value="">
 
-    <div class="table-responsive">
-      <table class="table table-hover align-middle" style="min-width: 1200px;">
-        <thead>
+    <div class="table-responsive" style="max-height:800px;">
+      <table class="table table-hover align-middle mb-0 bg-white" style="min-width: 1400px;">
+        <thead style="background:var(--surface-2);position:sticky;top:0;z-index:2;">
           <tr>
-            <th>ID</th>
-            <th>Data</th>
-            <th>Descrição</th>
-            <th>Fornecedor</th>
-            <th class="text-end">Valor</th>
-            <th>Categoria</th>
-            <th>Sub</th>
-            <th>Dup?</th>
-            <th>Ign</th>
-            <th>Ação</th>
+            <th class="ps-3 text-muted small fw-bold py-3">ALERTA</th>
+            <th class="text-muted small fw-bold py-3" style="width:140px;">DATA</th>
+            <th class="text-muted small fw-bold py-3" style="min-width:200px;">DESCRIÇÃO CORRIGIDA</th>
+            <th class="text-muted small fw-bold py-3">BENEFICIÁRIO / LOJA</th>
+            <th class="text-end text-muted small fw-bold py-3" style="width:130px;">MOVIMENTO</th>
+            <th class="text-muted small fw-bold py-3" style="min-width:200px;">GAVETA MESTRE</th>
+            <th class="text-muted small fw-bold py-3" style="min-width:180px;">SUBCATEGORIA</th>
+            <th class="text-center text-muted small fw-bold py-3">APAGAR?</th>
+            <th class="text-end pe-3 text-muted small fw-bold py-3">MANUAL</th>
           </tr>
         </thead>
         <tbody>
           {% for it in itens %}
-            <tr {% if it['duplicado'] %}class="table-warning"{% endif %}>
-              <td class="text-muted">{{ it['id'] }}</td>
+            <tr class="{% if it['duplicado'] %}table-warning border-warning{% elif not it['id_categoria'] %}table-danger border-danger{% endif %}" style="border-left:4px solid transparent;">
+              
+              <td class="ps-3 text-center">
+                {% if it['duplicado'] %}
+                  <i class="bi bi-exclamation-triangle-fill text-warning fs-5" title="Transação Duplicada"></i>
+                {% elif not it['id_categoria'] %}
+                  <i class="bi bi-question-circle-fill text-danger fs-5" title="A IA não soube categorizar"></i>
+                {% else %}
+                  <i class="bi bi-check-circle-fill text-success fs-5"></i>
+                {% endif %}
+              </td>
 
               <td>
-                <input type="date" class="form-control form-control-sm" name="data_{{ it['id'] }}" value="{{ it['data'] }}" {% if importacao['status']=='done' %}disabled{% endif %}>
+                <input type="date" class="form-control form-control-sm text-muted fw-bold" name="data_{{ it['id'] }}" value="{{ it['data'] }}" {% if importacao['status']=='done' %}disabled{% endif %}>
               </td>
+              
               <td>
-                <input type="text" class="form-control form-control-sm" name="descricao_{{ it['id'] }}" value="{{ it['descricao'] }}" {% if importacao['status']=='done' %}disabled{% endif %}>
+                <input type="text" class="form-control form-control-sm fw-bold text-dark" name="descricao_{{ it['id'] }}" value="{{ it['descricao'] }}" {% if importacao['status']=='done' %}disabled{% endif %}>
               </td>
+              
               <td>
-                <input type="text" class="form-control form-control-sm" name="cliente_fornecedor_{{ it['id'] }}" value="{{ it['cliente_fornecedor'] or '' }}" {% if importacao['status']=='done' %}disabled{% endif %}>
+                <input type="text" class="form-control form-control-sm text-primary fw-semibold" name="cliente_fornecedor_{{ it['id'] }}" value="{{ it['cliente_fornecedor'] or '' }}" {% if importacao['status']=='done' %}disabled{% endif %}>
               </td>
+              
               <td class="text-end">
-                <input type="text" inputmode="numeric" class="form-control form-control-sm text-end money-input" name="valor_{{ it['id'] }}" value="{{ "%.2f"|format(it['valor']) }}" {% if importacao['status']=='done' %}disabled{% endif %}>
+                <input type="text" inputmode="numeric" class="form-control form-control-sm text-end fw-black money-input {% if it['valor'] > 0 %}text-success{% else %}text-danger{% endif %}" name="valor_{{ it['id'] }}" value="{{ "%.2f"|format(it['valor']) }}" {% if importacao['status']=='done' %}disabled{% endif %}>
               </td>
 
               <td>
-                <select class="form-select form-select-sm cat-select" name="id_categoria_{{ it['id'] }}" data-item="{{ it['id'] }}" {% if importacao['status']=='done' %}disabled{% endif %}>
-                  <option value="">(sem)</option>
+                <select class="form-select form-select-sm cat-select fw-bold {% if not it['id_categoria'] %}border-danger text-danger{% endif %}" name="id_categoria_{{ it['id'] }}" data-item="{{ it['id'] }}" {% if importacao['status']=='done' %}disabled{% endif %}>
+                  <option value="">-- FORÇAR ESCOLHA --</option>
                   {% for c in categorias %}
-                    <option value="{{ c['id'] }}" {% if it['id_categoria']==c['id'] %}selected{% endif %}>{{ c['tipo'] }} • {{ c['nome'] }}</option>
+                    <option value="{{ c['id'] }}" {% if it['id_categoria']==c['id'] %}selected{% endif %}>{{ c['nome'] }} ({{ c['tipo'][0] }})</option>
                   {% endfor %}
                 </select>
               </td>
 
               <td>
-                <select class="form-select form-select-sm sub-select" name="id_subcategoria_{{ it['id'] }}" id="sub_{{ it['id'] }}" data-item="{{ it['id'] }}" data-selected="{{ it['id_subcategoria'] or '' }}" {% if importacao['status']=='done' %}disabled{% endif %}>
-                  <option value="">(sem)</option>
+                <select class="form-select form-select-sm sub-select fw-semibold" name="id_subcategoria_{{ it['id'] }}" id="sub_{{ it['id'] }}" data-item="{{ it['id'] }}" data-selected="{{ it['id_subcategoria'] or '' }}" {% if importacao['status']=='done' %}disabled{% endif %}>
+                  <option value="">Sem subcategoria</option>
                 </select>
               </td>
 
-              <td>
-                {% if it['duplicado'] %}<span class="badge bg-warning text-body">SIM</span>{% else %}<span class="badge bg-success">NÃO</span>{% endif %}
-              </td>
-
               <td class="text-center">
-                <input type="checkbox" class="form-check-input" name="ignorado_{{ it['id'] }}" {% if it['ignorado'] %}checked{% endif %} {% if importacao['status']=='done' %}disabled{% endif %}>
+                <div class="form-check form-switch d-inline-block m-0">
+                    <input type="checkbox" class="form-check-input" name="ignorado_{{ it['id'] }}" {% if it['ignorado'] %}checked{% endif %} {% if importacao['status']=='done' %}disabled{% endif %} style="cursor:pointer;width:32px;height:16px;">
+                </div>
               </td>
 
-              <td class="text-end">
+              <td class="text-end pe-3">
                 {% if importacao['status'] != 'done' %}
-                  <button class="btn btn-sm btn-outline-light" type="submit" onclick="return prepSave({{ it['id'] }});">Salvar</button>
+                  <button class="btn btn-sm btn-brand fw-bold shadow-sm" type="submit" onclick="return prepSave({{ it['id'] }});" style="font-size:0.7rem;padding:4px 10px;"><i class="bi bi-save2 me-1"></i>Fixar</button>
                 {% else %}
-                  <span class="text-muted small">—</span>
+                  <i class="bi bi-lock-fill text-muted"></i>
                 {% endif %}
               </td>
             </tr>
           {% else %}
-            <tr><td colspan="10" class="text-center text-muted py-3">Sem itens nesta página.</td></tr>
+            <tr><td colspan="9" class="text-center text-muted py-5"><i class="bi bi-check-circle text-success fs-1 opacity-50 d-block mb-2"></i>Página vazia. O seu trabalho aqui está feito.</td></tr>
           {% endfor %}
         </tbody>
       </table>
@@ -150,6 +195,9 @@
 </div>
 </div>
 
+{% endblock %}
+
+{% block scripts %}
 <script>
   function prepSave(id){
     const f = document.getElementById('item_id_field');
@@ -162,28 +210,33 @@
     if(!subSel) return;
 
     const selected = subSel.getAttribute('data-selected');
-    subSel.innerHTML = '<option value="">(sem)</option>';
+    subSel.innerHTML = '<option value="">Sem subcategoria</option>';
 
     if(!catId) return;
 
     try{
       const res = await fetch('/api/subcategorias/' + catId);
       const data = await res.json();
+      const escHTML = s => String(s||'').replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
       for(const s of data){
         const opt = document.createElement('option');
         opt.value = s.id;
-        opt.textContent = s.nome;
+        opt.textContent = escHTML(s.nome);
         if(selected && String(s.id) === String(selected)) opt.selected = true;
         subSel.appendChild(opt);
       }
     } catch(e) {}
   }
 
-  // inicial: carrega subcategorias de cada linha
+  // Injecta Subcategorias instantaneamente
   document.querySelectorAll('.cat-select').forEach(sel => {
     const itemId = sel.getAttribute('data-item');
     loadSubs(sel.value, itemId);
+    
     sel.addEventListener('change', () => {
+      // Se mudar, a linha de perigo desaparece
+      sel.classList.remove('border-danger');
+      sel.classList.remove('text-danger');
       const subSel = document.getElementById('sub_' + itemId);
       if(subSel) subSel.setAttribute('data-selected','');
       loadSubs(sel.value, itemId);

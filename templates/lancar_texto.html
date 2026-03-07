@@ -1,134 +1,97 @@
 {% extends "base.html" %}
-{% block title %}Lançar por Texto — FinançasPro {% endblock %}
+{% block title %}Assistente Inteligente — FinançasPro {% endblock %}
 {% block page_key %}lancar_texto{% endblock %}
 
 {% block content %}
 <div class="py-3 py-lg-4">
 
-  <!-- Header -->
-  <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+  <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-3">
     <div>
-      <h4 class="fw-bold mb-0">
-        <i class="bi bi-chat-dots-fill me-2" style="color:var(--brand);"></i>Lançamento por Texto
-      </h4>
-      <div class="text-muted small">Digite em português e a IA extrai os dados automaticamente</div>
+      <h1 class="section-title mb-1">
+        <i class="bi bi-stars me-2" style="color:var(--brand);"></i>Robô de Registo
+      </h1>
+      <p class="section-subtitle mb-0">Escreva em português normal. A IA trata da burocracia.</p>
     </div>
-    <a href="{{ url_for('lancamentos.lancamentos') }}" class="btn btn-outline-secondary btn-sm">
-      <i class="bi bi-journal-text me-1"></i>Ver todos
+    <a href="{{ url_for('lancamentos.lancamentos') }}" class="btn btn-outline-secondary fw-bold rounded-pill">
+      <i class="bi bi-journal-text me-1"></i>Ver Livro Caixa
     </a>
   </div>
 
   <div class="row g-4">
 
-    <!-- Coluna esquerda: Chat / Input -->
     <div class="col-12 col-lg-7">
-      <div class="card h-100">
-        <div class="card-header d-flex align-items-center gap-2">
-          <div class="rounded-circle d-flex align-items-center justify-content-center"
-               style="width:32px;height:32px;background:var(--brand);color:white;font-size:.85rem;">
+      <div class="card h-100 shadow-sm" style="border-radius:var(--r-xl);overflow:hidden;">
+        <div class="card-header d-flex align-items-center gap-3 py-3" style="background:var(--surface);border-bottom:1px solid var(--border);">
+          <div class="rounded-circle d-flex align-items-center justify-content-center shadow-sm"
+               style="width:40px;height:40px;background:linear-gradient(135deg, var(--brand), var(--purple));color:white;font-size:1.1rem;">
             <i class="bi bi-robot"></i>
           </div>
-          <span class="fw-bold">Assistente de Lançamentos</span>
+          <div>
+              <div class="fw-bold fs-5 lh-1">Oráculo FinançasPro</div>
+              <div class="text-success small fw-bold" style="font-size:0.75rem;"><i class="bi bi-circle-fill me-1" style="font-size:0.4rem;"></i>Online e pronto a ouvir</div>
+          </div>
         </div>
-        <div class="card-body d-flex flex-column" style="min-height:400px;">
-
-          <!-- Área de mensagens -->
-          <div id="chatArea" class="flex-fill overflow-auto mb-3 pe-2" 
-               style="max-height:400px;min-height:200px;scrollbar-width:thin;">
-
-            <!-- Mensagem inicial do bot -->
-            <div class="d-flex gap-2 mb-3">
-              <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
-                   style="width:32px;height:32px;background:var(--brand-lt);color:var(--brand);">
-                <i class="bi bi-robot"></i>
-              </div>
-              <div class="p-3 rounded-3" style="background:var(--surface-2);max-width:85%;border:1px solid var(--border);">
-                <p class="mb-2">Olá! Descreva seu gasto em texto livre. Por exemplo:</p>
-                <ul class="mb-0 ps-3 small text-muted">
-                  <li><em>"Comprei R$ 120 de mercado hoje no débito"</em></li>
-                  <li><em>"Paguei 50 reais de gasolina ontem"</em></li>
-                  <li><em>"Conta de luz 189,90 no débito"</em></li>
-                  <li><em>"Salário 3200 reais recebido hoje"</em></li>
-                  <li><em>"Pizza 45 reais no cartão"</em></li>
+        
+        <div class="card-body d-flex flex-column p-0" style="background:var(--surface-2);">
+          <div id="chatArea" class="flex-fill overflow-auto p-4" style="height:450px;scrollbar-width:thin;">
+            <div class="d-flex gap-3 mb-4">
+              <div class="rounded-circle shadow-sm flex-shrink-0" style="width:36px;height:36px;background:var(--brand-lt);color:var(--brand);display:flex;align-items:center;justify-content:center;"><i class="bi bi-robot"></i></div>
+              <div class="p-3 rounded-4 shadow-sm" style="background:var(--surface);border:1px solid var(--border);border-top-left-radius:4px;max-width:85%;">
+                <p class="mb-2 fw-medium text-dark">Olá! Conte-me como foi a sua movimentação. Exemplos reais:</p>
+                <ul class="mb-0 ps-3 small text-muted lh-lg">
+                  <li><em>"Paguei R$ 120 de mercado hoje no cartão"</em></li>
+                  <li><em>"Uber 18 reais ontem"</em></li>
+                  <li><em>"A minha empresa depositou Salário de 3200 no banco"</em></li>
+                  <li><em>"Devolução da Zara de 45 euros hoje"</em></li>
                 </ul>
               </div>
             </div>
-
-          </div><!-- /chatArea -->
-
-          <!-- Input -->
-          <div class="mt-auto">
-            <div class="input-group">
-              <input type="text" id="inputTexto" class="form-control"
-                     placeholder="Ex: Comprei 40 reais de pão hoje no débito..."
-                     style="border-radius:var(--r-full) 0 0 var(--r-full);"
-                     autocomplete="off">
-              <button class="btn btn-brand" id="btnAnalisar"
-                      style="border-radius:0 var(--r-full) var(--r-full) 0;">
-                <i class="bi bi-send-fill"></i>
-              </button>
-            </div>
-            <div class="d-flex flex-wrap gap-1 mt-2">
-              <span class="text-muted small me-1">Exemplos:</span>
-              {% for ex in [
-                'Almoço 25 reais hoje',
-                'Uber 18 reais no débito',
-                'Farmácia R$ 45,00 ontem',
-                'Netflix 55 reais cartão',
-                'Salário 3000 hoje'
-              ] %}
-              <button class="btn btn-sm" style="background:var(--surface-2);border:1px solid var(--border);border-radius:20px;font-size:.75rem;"
-                      onclick="preencherExemplo('{{ ex }}')">{{ ex }}</button>
-              {% endfor %}
-            </div>
           </div>
 
-        </div>
-      </div>
-    </div><!-- /col -->
-
-    <!-- Coluna direita: Últimos lançamentos -->
-    <div class="col-12 col-lg-5">
-      <div class="card">
-        <div class="card-header">
-          <span class="fw-bold"><i class="bi bi-clock-history me-2"></i>Últimos lançamentos</span>
-        </div>
-        {% if historico %}
-        <ul class="list-group list-group-flush">
-          {% for h in historico %}
-          <li class="list-group-item d-flex justify-content-between align-items-center py-2">
-            <div>
-              <div class="fw-semibold small">{{ h.descricao }}</div>
-              <div class="text-muted" style="font-size:.75rem;">
-                {{ h.data_competencia }}
-                {% if h.cat_nome %} · {{ h.cat_nome }}{% endif %}
-              </div>
+          <div class="p-3" style="background:var(--surface);border-top:1px solid var(--border);">
+            <div class="d-flex flex-wrap gap-2 mb-3">
+              {% for ex in ['🍕 Jantar 35€ ontem', '🚗 Abastecimento 40€ hoje', '💰 Salário 2000 na conta'] %}
+              <button class="btn btn-sm text-muted rounded-pill" style="background:var(--surface-2);border:1px solid var(--border);font-size:.75rem;font-weight:600;" onclick="preencherExemplo('{{ ex }}')">{{ ex }}</button>
+              {% endfor %}
             </div>
-            <span class="fw-bold small {% if h.valor < 0 %}text-danger{% else %}text-success{% endif %}">
-              {{ h.valor | brl }}
-            </span>
-          </li>
-          {% endfor %}
-        </ul>
-        {% else %}
-        <div class="card-body text-center text-muted py-4">
-          <i class="bi bi-clock-history fs-3 d-block mb-2"></i>
-          Nenhum lançamento ainda.
+            <div class="input-group input-group-lg shadow-sm" style="border-radius:var(--r-lg);">
+              <input type="text" id="inputTexto" class="form-control fw-medium" placeholder="Ex: Comprei 40€ de pão hoje com a conta bancária..." style="border-radius:var(--r-lg) 0 0 var(--r-lg);border-right:none;font-size:1rem;" autocomplete="off">
+              <button class="btn btn-brand" id="btnAnalisar" style="border-radius:0 var(--r-lg) var(--r-lg) 0;padding-left:1.5rem;padding-right:1.5rem;">
+                <i class="bi bi-send-fill fs-5"></i>
+              </button>
+            </div>
+          </div>
         </div>
-        {% endif %}
       </div>
+    </div>
 
-      <!-- Card de dicas -->
-      <div class="card mt-3" style="border-left:4px solid var(--brand);">
-        <div class="card-body">
-          <div class="fw-bold mb-2"><i class="bi bi-lightbulb me-2 text-warning"></i>Dicas de uso</div>
-          <ul class="small text-muted mb-0 ps-3">
-            <li>Mencione o <strong>valor</strong> (R$, reais)</li>
-            <li>Diga <strong>quando</strong> foi (hoje, ontem, 15/03)</li>
-            <li>Mencione o <strong>meio</strong> (débito, cartão, pix)</li>
-            <li>A <strong>categoria</strong> é detectada automaticamente</li>
-            <li>Você pode <strong>confirmar ou corrigir</strong> antes de salvar</li>
-          </ul>
+    <div class="col-12 col-lg-5">
+      <div class="card shadow-sm h-100" style="border-radius:var(--r-xl);">
+        <div class="card-header py-3" style="background:transparent;border-bottom:1px solid var(--border);">
+          <span class="fw-bold fs-6"><i class="bi bi-clock-history me-2" style="color:var(--text-3);"></i>Trabalhos Recentes da IA</span>
+        </div>
+        <div class="card-body p-0">
+            {% if historico %}
+            <ul class="list-group list-group-flush" id="live-historico">
+              {% for h in historico[:8] %}
+              <li class="list-group-item d-flex justify-content-between align-items-center py-3 px-4 border-bottom">
+                <div>
+                  <div class="fw-bold" style="font-size:0.9rem;">{{ h.descricao }}</div>
+                  <div class="text-muted" style="font-size:.75rem;"><i class="bi bi-calendar3 me-1"></i>{{ h.data_competencia }} {% if h.cat_nome %}<i class="bi bi-tag-fill ms-2 me-1"></i>{{ h.cat_nome }}{% endif %}</div>
+                </div>
+                <span class="fw-bold px-2 py-1 rounded" style="font-size:0.9rem; background:{% if h.valor < 0 %}var(--despesa-bg){% else %}var(--receita-bg){% endif %}; color:{% if h.valor < 0 %}var(--despesa){% else %}var(--receita){% endif %};">
+                  {{ h.valor | brl }}
+                </span>
+              </li>
+              {% endfor %}
+            </ul>
+            {% else %}
+            <div class="text-center text-muted py-5 px-3">
+              <i class="bi bi-inbox fs-1 d-block mb-3" style="opacity:0.3;"></i>
+              <div class="fw-bold mb-1 text-dark">Nenhuma ordem executada</div>
+              <div style="font-size:0.85rem;">Os lançamentos que fizer com a ajuda do Robô aparecerão aqui.</div>
+            </div>
+            {% endif %}
         </div>
       </div>
     </div>
@@ -136,32 +99,30 @@
   </div>
 </div>
 
-<!-- ── Modal de confirmação ──────────────────────────────────────── -->
-<div class="modal fade" id="modalConfirmar" tabindex="-1">
-  <div class="modal-dialog">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title fw-bold"><i class="bi bi-check-circle me-2 text-success"></i>Confirmar Lançamento</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+<div class="modal fade" id="modalConfirmar" tabindex="-1" data-bs-backdrop="static">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content shadow-lg" style="border-radius:var(--r-xl);border:none;">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title fw-bold fs-4"><i class="bi bi-shield-check me-2 text-success"></i>Análise Concluída</h5>
       </div>
-      <div class="modal-body">
-        <!-- Preview -->
-        <div id="previewCard" class="p-3 rounded-3 mb-3" style="background:var(--surface-2);border:1px solid var(--border);">
-          <div class="d-flex justify-content-between align-items-center mb-2">
-            <span class="fw-bold" id="previewDesc">—</span>
-            <span class="fw-bold fs-5" id="previewValor" style="color:var(--color-despesa);">R$ 0,00</span>
+      <div class="modal-body pt-3 pb-4">
+        
+        <p class="text-muted small mb-3">Reverifique os dados matemáticos extraídos pelo processador de linguagem natural antes de fechar a operação.</p>
+        
+        <div id="previewCard" class="p-4 rounded-4 mb-4 text-center position-relative" style="background:var(--surface-2);border:2px dashed var(--border);">
+          <div class="fw-bold text-dark fs-5 mb-1" id="previewDesc">—</div>
+          <div class="fw-black" id="previewValor" style="font-size:3rem;line-height:1;letter-spacing:-2px;">R$ 0,00</div>
+          
+          <div class="d-flex gap-2 flex-wrap justify-content-center mt-3">
+            <span class="badge rounded-pill shadow-sm" style="background:var(--surface);border:1px solid var(--border);color:var(--text-1);font-size:0.8rem;padding:6px 12px;"><i class="bi bi-calendar3 me-2 text-muted"></i><span id="previewData">—</span></span>
+            <span class="badge rounded-pill shadow-sm" style="background:var(--brand-lt);color:var(--brand);font-size:0.8rem;padding:6px 12px;" id="previewCat">—</span>
+            <span class="badge rounded-pill shadow-sm" style="background:var(--surface);border:1px solid var(--border);color:var(--text-1);font-size:0.8rem;padding:6px 12px;" id="previewMeio">—</span>
           </div>
-          <div class="d-flex gap-2 flex-wrap">
-            <span class="badge" style="background:var(--surface-2);border:1px solid var(--border);color:var(--text-1);">
-              <i class="bi bi-calendar3 me-1"></i><span id="previewData">—</span>
-            </span>
-            <span class="badge" style="background:var(--brand-lt);color:var(--brand);" id="previewCat">—</span>
-            <span class="badge" style="background:var(--surface-2);border:1px solid var(--border);color:var(--text-1);" id="previewMeio">—</span>
-          </div>
-          <div class="mt-2">
-            <div class="d-flex align-items-center gap-2">
-              <span class="small text-muted">Confiança:</span>
-              <div class="progress flex-fill" style="height:6px;">
+          
+          <div class="mt-4 pt-3 border-top" style="border-style:dashed!important;">
+            <div class="d-flex align-items-center justify-content-center gap-2">
+              <span class="small text-muted fw-bold text-uppercase" style="letter-spacing:1px;font-size:0.65rem;">IA Confidence</span>
+              <div class="progress" style="height:6px;width:120px;border-radius:99px;">
                 <div class="progress-bar" id="previewConfiancaBar" style="width:0%;"></div>
               </div>
               <span class="small fw-bold" id="previewConfianca">0%</span>
@@ -169,48 +130,43 @@
           </div>
         </div>
 
-        <!-- Formulário de correção -->
         <div class="accordion" id="accordionCorrecao">
-          <div class="accordion-item border-0">
+          <div class="accordion-item border-0" style="background:transparent;">
             <h2 class="accordion-header">
-              <button class="accordion-button collapsed fw-semibold py-2" type="button" data-bs-toggle="collapse" data-bs-target="#correcaoCollapse" style="background:transparent;box-shadow:none;">
-                <i class="bi bi-pencil me-2"></i>Corrigir dados
+              <button class="accordion-button collapsed fw-bold rounded-3" type="button" data-bs-toggle="collapse" data-bs-target="#correcaoCollapse" style="background:var(--surface-3)!important;box-shadow:none;color:var(--text-2)!important;font-size:0.9rem;">
+                <i class="bi bi-sliders me-2"></i>Intervenção Manual (Corrigir Alguma Coisa)
               </button>
             </h2>
             <div id="correcaoCollapse" class="accordion-collapse collapse">
-              <div class="accordion-body pt-2 px-0">
-                <div class="row g-2">
+              <div class="accordion-body px-0 pb-0 pt-3">
+                <div class="row g-3">
                   <div class="col-12">
-                    <label class="form-label fw-semibold small mb-1">Descrição</label>
-                    <input type="text" id="confDesc" class="form-control form-control-sm">
+                    <label class="form-label fw-bold small text-muted mb-1">Descrição Real</label>
+                    <input type="text" id="confDesc" class="form-control">
                   </div>
                   <div class="col-6">
-                    <label class="form-label fw-semibold small mb-1">Valor</label>
-                    <input type="text" id="confValor" class="form-control form-control-sm" placeholder="0,00">
+                    <label class="form-label fw-bold small text-muted mb-1">Valor Final Absoluto</label>
+                    <input type="text" id="confValor" class="form-control fw-bold" placeholder="0,00">
                   </div>
                   <div class="col-6">
-                    <label class="form-label fw-semibold small mb-1">Data</label>
-                    <input type="date" id="confData" class="form-control form-control-sm">
+                    <label class="form-label fw-bold small text-muted mb-1">Data Real</label>
+                    <input type="date" id="confData" class="form-control">
                   </div>
                   <div class="col-12">
-                    <label class="form-label fw-semibold small mb-1">Categoria</label>
-                    <select id="confCat" class="form-select form-select-sm">
+                    <label class="form-label fw-bold small text-muted mb-1">Cofre de Categoria</label>
+                    <select id="confCat" class="form-select fw-bold">
                       <option value="">Sem categoria</option>
                       {% for cat in categorias %}
-                      <option value="{{ cat.id }}">{{ cat.tipo }}: {{ cat.nome }}</option>
+                      <option value="{{ cat.id }}" data-tipo="{{ cat.tipo }}">{{ cat.tipo|upper }}: {{ cat.nome }}</option>
                       {% endfor %}
                     </select>
                   </div>
                   <div class="col-12">
-                    <label class="form-label fw-semibold small mb-1">Meio de Pagamento</label>
-                    <select id="confMeio" class="form-select form-select-sm">
-                      <option value="dinheiro">Dinheiro</option>
-                      {% for c in contas %}
-                      <option value="conta_{{ c.id }}">Conta: {{ c.nome }}</option>
-                      {% endfor %}
-                      {% for ca in cartoes %}
-                      <option value="cartao_{{ ca.id }}">Cartão: {{ ca.nome }}</option>
-                      {% endfor %}
+                    <label class="form-label fw-bold small text-muted mb-1">Gaveta Monetária (Meio)</label>
+                    <select id="confMeio" class="form-select fw-bold">
+                      <option value="dinheiro">Dinheiro Físico</option>
+                      {% for c in contas %}<option value="conta_{{ c.id }}">🏦 Conta: {{ c.nome }}</option>{% endfor %}
+                      {% for ca in cartoes %}<option value="cartao_{{ ca.id }}">💳 Cartão: {{ ca.nome }}</option>{% endfor %}
                     </select>
                   </div>
                 </div>
@@ -219,10 +175,10 @@
           </div>
         </div>
       </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
-        <button type="button" class="btn btn-brand" id="btnSalvar">
-          <i class="bi bi-check-lg me-1"></i>Salvar Lançamento
+      <div class="modal-footer border-0 p-3 pt-0 d-flex gap-2">
+        <button type="button" class="btn btn-outline-danger flex-fill fw-bold py-2" data-bs-dismiss="modal">Abortar</button>
+        <button type="button" class="btn btn-success flex-fill fw-bold py-2 fs-6 shadow" id="btnSalvar">
+          <i class="bi bi-hdd-fill me-2"></i>Registrar no Livro
         </button>
       </div>
     </div>
@@ -231,34 +187,43 @@
 
 <script>
 const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
-let dadosExtraidos = {};
+let dadosExtraidos = {}; // Memória Cache do Oráculo
 
 function preencherExemplo(texto) {
-    document.getElementById('inputTexto').value = texto;
-    document.getElementById('inputTexto').focus();
+    const i = document.getElementById('inputTexto');
+    i.value = texto.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF] /g, ''); // Remove emojis do exemplo antes de pôr no input
+    i.focus();
 }
 
 function formatarBRL(valor) {
     const v = parseFloat(valor) || 0;
     const abs = Math.abs(v);
     const s = abs.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-    return (v < 0 ? '-' : '') + 'R$ ' + s;
+    return (v < 0 ? '- ' : '+ ') + 'R$ ' + s;
+}
+
+function escHTML(s) {
+    return String(s||'').replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 }
 
 function adicionarMensagem(tipo, conteudo, html = false) {
     const area = document.getElementById('chatArea');
     const isUser = tipo === 'usuario';
     const div = document.createElement('div');
-    div.className = 'd-flex gap-2 mb-3' + (isUser ? ' flex-row-reverse' : '');
+    div.className = 'd-flex gap-3 mb-4' + (isUser ? ' flex-row-reverse' : '');
+    
     const avatar = document.createElement('div');
-    avatar.className = 'rounded-circle d-flex align-items-center justify-content-center flex-shrink-0';
-    avatar.style.cssText = `width:32px;height:32px;background:${isUser ? 'var(--text-1)' : 'var(--brand-lt)'};color:${isUser ? 'white' : 'var(--brand)'};font-size:.85rem;`;
+    avatar.className = 'rounded-circle shadow-sm flex-shrink-0 d-flex align-items-center justify-content-center';
+    avatar.style.cssText = `width:36px;height:36px;background:${isUser ? 'var(--text-1)' : 'var(--brand-lt)'};color:${isUser ? 'white' : 'var(--brand)'};font-size:1.1rem;`;
     avatar.innerHTML = isUser ? '<i class="bi bi-person-fill"></i>' : '<i class="bi bi-robot"></i>';
+    
     const bubble = document.createElement('div');
-    bubble.className = 'p-3 rounded-3';
-    bubble.style.cssText = `background:${isUser ? 'var(--brand)' : 'var(--surface-2)'};color:${isUser ? 'white' : 'inherit'};max-width:85%;border:${isUser ? 'none' : '1px solid var(--border)'};`;
-    if(html) bubble.innerHTML = conteudo;
-    else bubble.textContent = conteudo;
+    bubble.className = 'p-3 rounded-4 shadow-sm';
+    const borderR = isUser ? 'border-top-right-radius:4px;' : 'border-top-left-radius:4px;';
+    bubble.style.cssText = `background:${isUser ? 'var(--text-1)' : 'var(--surface)'};color:${isUser ? 'white' : 'var(--text-1)'};max-width:85%;border:${isUser ? 'none' : '1px solid var(--border)'};${borderR}line-height:1.5;`;
+    
+    if(html) bubble.innerHTML = conteudo; else bubble.textContent = conteudo;
+    
     div.appendChild(avatar);
     div.appendChild(bubble);
     area.appendChild(div);
@@ -266,141 +231,138 @@ function adicionarMensagem(tipo, conteudo, html = false) {
 }
 
 async function analisarTexto() {
-    const texto = document.getElementById('inputTexto').value.trim();
+    const input = document.getElementById('inputTexto');
+    const texto = input.value.trim();
     if(!texto) return;
 
     adicionarMensagem('usuario', texto);
-    document.getElementById('inputTexto').value = '';
+    input.value = '';
     document.getElementById('btnAnalisar').disabled = true;
 
-    // Indicador de carregamento
-    adicionarMensagem('bot', '<div class="d-flex gap-1 align-items-center"><span class="spinner-border spinner-border-sm"></span> Analisando...</div>', true);
+    adicionarMensagem('bot', '<div class="d-flex align-items-center gap-2"><div class="spinner-border spinner-border-sm" style="color:var(--brand);"></div> <span class="fw-bold" style="color:var(--brand);">O Motor NLP está a ler...</span></div>', true);
 
     try {
         const resp = await fetch('/api/lancar-texto/analisar', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRFToken': csrfToken,
-            },
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
             body: JSON.stringify({texto}),
         });
 
-        // Remove indicador de loading
+        // Remove o balão de "A ler..."
         document.getElementById('chatArea').lastChild.remove();
 
         const data = await resp.json();
-
-        if(data.erro) {
-            adicionarMensagem('bot', `❌ ${data.erro}`);
-            return;
-        }
+        if(data.erro) { adicionarMensagem('bot', `❌ <strong class="text-danger">Bloqueio Sistémico:</strong> ${escHTML(data.erro)}`, true); return; }
 
         dadosExtraidos = data;
 
-        // Monta preview HTML
-        const sinal = data.valor < 0 ? '-' : '+';
-        const cor = data.valor < 0 ? 'var(--color-despesa)' : 'var(--color-receita)';
+        // BUGFIX DO SINAL: A API devolve o valor já com sinal negativo se for despesa!
+        const isReceita = (data.valor > 0); 
+        const cor = isReceita ? 'var(--receita)' : 'var(--despesa)';
+        
         const html = `
-            <div class="mb-2">
-                <strong>Entendi! Veja o que extraí:</strong>
-            </div>
-            <div style="background:var(--surface);border-radius:8px;padding:12px;border:1px solid var(--border);">
-                <div class="d-flex justify-content-between mb-2">
-                    <span class="fw-bold">${data.descricao}</span>
-                    <span class="fw-bold" style="color:${cor};">${formatarBRL(data.valor_reais)}</span>
+            <div class="mb-3 fw-bold"><i class="bi bi-lightning-charge-fill me-1 text-warning"></i>Extracção limpa e concluída.</div>
+            <div style="background:var(--surface-2);border-radius:12px;padding:16px;border:1px solid var(--border);">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <span class="fw-bold fs-6">${escHTML(data.descricao)}</span>
+                    <span class="fw-black fs-5" style="color:${cor};">${formatarBRL(data.valor_reais)}</span>
                 </div>
-                <div class="d-flex flex-wrap gap-1 mb-2">
-                    <span class="badge" style="background:rgba(0,0,0,.06);color:inherit;">📅 ${data.data}</span>
-                    ${data.cat_nome ? `<span class="badge" style="background:var(--brand-lt);color:var(--brand);">🏷️ ${data.cat_nome}</span>` : ''}
-                    <span class="badge" style="background:rgba(0,0,0,.06);color:inherit;">💳 ${data.meio_nome}</span>
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <span class="badge bg-white text-dark border"><i class="bi bi-calendar-event me-1"></i>${escHTML(data.data)}</span>
+                    ${data.cat_nome ? `<span class="badge" style="background:var(--brand-lt);color:var(--brand);"><i class="bi bi-tag-fill me-1"></i>${escHTML(data.cat_nome)}</span>` : ''}
+                    <span class="badge bg-white text-dark border"><i class="bi bi-wallet2 me-1"></i>${escHTML(data.meio_nome)}</span>
                 </div>
                 <div class="d-flex align-items-center gap-2">
-                    <small class="text-muted">Confiança: ${data.confianca}%</small>
-                    <div class="progress flex-fill" style="height:5px;">
-                        <div class="progress-bar ${data.confianca >= 70 ? 'bg-success' : data.confianca >= 40 ? 'bg-warning' : 'bg-danger'}"
+                    <small class="text-muted fw-bold" style="font-size:0.65rem;letter-spacing:1px;">CONFIANÇA NLP:</small>
+                    <div class="progress flex-fill" style="height:6px;border-radius:99px;">
+                        <div class="progress-bar ${data.confianca >= 80 ? 'bg-success' : data.confianca >= 50 ? 'bg-warning' : 'bg-danger'}"
                              style="width:${data.confianca}%"></div>
                     </div>
                 </div>
             </div>
-            <div class="mt-2">
-                <button class="btn btn-sm btn-brand me-2" onclick="abrirConfirmacao()">
-                    <i class="bi bi-check-lg me-1"></i>Confirmar
-                </button>
-                <button class="btn btn-sm btn-outline-secondary" onclick="this.closest('.d-flex.gap-2.mb-3').remove()">
-                    Cancelar
-                </button>
+            <div class="mt-3 d-flex gap-2">
+                <button class="btn btn-success fw-bold px-4 flex-fill shadow-sm" onclick="abrirConfirmacao()"><i class="bi bi-check2-circle me-1"></i>É isto mesmo</button>
+                <button class="btn btn-outline-danger fw-bold flex-fill" onclick="this.closest('.d-flex.mb-4').remove()"><i class="bi bi-x-lg"></i></button>
             </div>`;
         adicionarMensagem('bot', html, true);
 
-        // Preenche o modal de confirmação com os dados extraídos
+        // Preenche Shadow Form para caso o utilizador abra a edição
         document.getElementById('confDesc').value = data.descricao || '';
         document.getElementById('confData').value = data.data || '';
-
-        // Valor (converte centavos para reais formatado)
+        
         const valorAbs = Math.abs(data.valor || 0) / 100;
         document.getElementById('confValor').value = valorAbs.toFixed(2).replace('.', ',');
-
-        // Categoria
-        const catSel = document.getElementById('confCat');
-        catSel.value = data.id_categoria || '';
-
-        // Meio de pagamento
-        const meioSel = document.getElementById('confMeio');
-        meioSel.value = data.meio_pagamento || 'dinheiro';
+        document.getElementById('confCat').value = data.id_categoria || '';
+        document.getElementById('confMeio').value = data.meio_pagamento || 'dinheiro';
 
     } catch(e) {
         document.getElementById('chatArea').lastChild?.remove();
-        adicionarMensagem('bot', '❌ Erro ao processar. Tente novamente.');
+        adicionarMensagem('bot', '❌ <strong class="text-danger">Erro de Rede.</strong> Os servidores da IA não responderam.', true);
     } finally {
         document.getElementById('btnAnalisar').disabled = false;
+        document.getElementById('inputTexto').focus();
     }
 }
 
 function abrirConfirmacao() {
-    // Preview no modal
-    document.getElementById('previewDesc').textContent = dadosExtraidos.descricao || '—';
+    document.getElementById('previewDesc').innerHTML = escHTML(dadosExtraidos.descricao) || '—';
+    
+    // Cor e Sinal Baseados no Motor da API
+    const isReceita = (dadosExtraidos.valor > 0);
     const valorR = (dadosExtraidos.valor_reais || 0);
     const valorEl = document.getElementById('previewValor');
+    
     valorEl.textContent = formatarBRL(valorR);
-    valorEl.style.color = valorR < 0 ? 'var(--color-despesa)' : 'var(--color-receita)';
+    valorEl.style.color = isReceita ? 'var(--receita)' : 'var(--despesa)';
+    
     document.getElementById('previewData').textContent = dadosExtraidos.data || '—';
-    document.getElementById('previewCat').textContent = dadosExtraidos.cat_nome ? `🏷️ ${dadosExtraidos.cat_nome}` : '🏷️ Sem categoria';
-    document.getElementById('previewMeio').textContent = `💳 ${dadosExtraidos.meio_nome || '—'}`;
+    document.getElementById('previewCat').innerHTML = dadosExtraidos.cat_nome ? `<i class="bi bi-tag-fill me-1"></i>${escHTML(dadosExtraidos.cat_nome)}` : '<i class="bi bi-slash-circle me-1"></i>Livre';
+    document.getElementById('previewMeio').innerHTML = `<i class="bi bi-wallet2 me-1"></i>${escHTML(dadosExtraidos.meio_nome || '—')}`;
+    
     const conf = dadosExtraidos.confianca || 0;
     document.getElementById('previewConfianca').textContent = `${conf}%`;
     const bar = document.getElementById('previewConfiancaBar');
     bar.style.width = `${conf}%`;
-    bar.className = `progress-bar ${conf >= 70 ? 'bg-success' : conf >= 40 ? 'bg-warning' : 'bg-danger'}`;
+    bar.className = `progress-bar ${conf >= 80 ? 'bg-success' : conf >= 50 ? 'bg-warning' : 'bg-danger'}`;
 
     new bootstrap.Modal(document.getElementById('modalConfirmar')).show();
 }
 
 document.getElementById('btnSalvar').addEventListener('click', async () => {
+    // Recolhe a "verdade" que está dentro do formulário manual colapsável (caso o utilizador tenha alterado)
     const desc = document.getElementById('confDesc').value.trim();
+    const dataVal = document.getElementById('confData').value;
+    const catSel = document.getElementById('confCat');
+    const catId = catSel.value || null;
+    const meio = document.getElementById('confMeio').value;
+    
     const valorStr = document.getElementById('confValor').value.replace(',', '.').replace(/[^\d.]/g, '');
     const valorFloat = parseFloat(valorStr) || 0;
-    // Mantém o sinal original (despesa = negativo, receita = positivo)
-    const e_receita = dadosExtraidos.e_receita;
-    const valorCentavos = Math.round(valorFloat * 100) * (e_receita ? 1 : -1);
-    const dataVal = document.getElementById('confData').value;
-    const catId = document.getElementById('confCat').value || null;
-    const meio = document.getElementById('confMeio').value;
+    
+    // BUGFIX CRÍTICO DA MATEMÁTICA: O Sinal
+    // Tenta primeiro descobrir o sinal pela Categoria que o utilizador escolheu no Select Manual
+    let ehReceita = false;
+    if (catId) {
+        const opt = catSel.options[catSel.selectedIndex];
+        ehReceita = (opt.dataset.tipo === 'Receita');
+    } else {
+        // Se ele não mudou a categoria, mantém o sinal que a API decidiu inicialmente
+        ehReceita = (dadosExtraidos.valor > 0);
+    }
+    
+    const valorCentavos = Math.round(valorFloat * 100) * (ehReceita ? 1 : -1);
 
-    if(!desc) { alert('Descrição obrigatória.'); return; }
-    if(!valorCentavos) { alert('Valor inválido.'); return; }
+    if(!desc) { alert('A descrição é inegociável para a auditoria.'); return; }
+    if(valorCentavos === 0) { alert('Matemática inválida. O valor não pode ser zero.'); return; }
 
     const btn = document.getElementById('btnSalvar');
     btn.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Salvando...';
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>A gravar na Cloud...';
 
     try {
         const resp = await fetch('/api/lancar-texto/salvar', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRFToken': csrfToken,
-            },
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
             body: JSON.stringify({
                 descricao: desc,
                 valor: valorCentavos,
@@ -410,46 +372,24 @@ document.getElementById('btnSalvar').addEventListener('click', async () => {
             }),
         });
         const data = await resp.json();
-
         bootstrap.Modal.getInstance(document.getElementById('modalConfirmar')).hide();
 
         if(data.ok) {
-            adicionarMensagem('bot', `✅ ${data.mensagem}`);
-            // Atualiza histórico
-            atualizarHistorico();
+            adicionarMensagem('bot', `<div class="d-flex align-items-center gap-2"><i class="bi bi-check-circle-fill text-success fs-5"></i> <strong>Missão Cumprida!</strong> O registo foi inserido no Livro Caixa oficial.</div>`, true);
+            setTimeout(() => location.reload(), 1500); // Reload força o card lateral a dar render atualizado por Jinja
         } else {
-            adicionarMensagem('bot', `❌ ${data.erro || 'Erro ao salvar.'}`);
+            adicionarMensagem('bot', `❌ Ocorreu um embargo do sistema: ${escHTML(data.erro)}`, true);
         }
     } catch(e) {
-        adicionarMensagem('bot', '❌ Erro ao salvar. Tente novamente.');
+        adicionarMensagem('bot', '❌ Acidente técnico. O Servidor recusou a gravação de estado.', true);
     } finally {
         btn.disabled = false;
-        btn.innerHTML = '<i class="bi bi-check-lg me-1"></i>Salvar Lançamento';
+        btn.innerHTML = '<i class="bi bi-hdd-fill me-2"></i>Registrar no Livro';
     }
 });
 
-async function atualizarHistorico() {
-    try {
-        const resp = await fetch('/api/lancar-texto/historico');
-        const data = await resp.json();
-        const lista = document.querySelector('.card .list-group');
-        if(!lista || !data.length) return;
-        lista.innerHTML = data.slice(0,10).map(h => `
-            <li class="list-group-item d-flex justify-content-between align-items-center py-2">
-                <div>
-                    <div class="fw-semibold small">${h.descricao}</div>
-                    <div class="text-muted" style="font-size:.75rem;">${h.data_competencia}${h.cat_nome ? ' · ' + h.cat_nome : ''}</div>
-                </div>
-                <span class="fw-bold small ${h.valor < 0 ? 'text-danger' : 'text-success'}">${formatarBRL(h.valor)}</span>
-            </li>
-        `).join('');
-    } catch(e) {}
-}
-
-// Enter para analisar
-document.getElementById('inputTexto').addEventListener('keypress', e => {
-    if(e.key === 'Enter') analisarTexto();
-});
+// Ação de enter natural
+document.getElementById('inputTexto').addEventListener('keypress', e => { if(e.key === 'Enter') analisarTexto(); });
 document.getElementById('btnAnalisar').addEventListener('click', analisarTexto);
 </script>
 {% endblock %}

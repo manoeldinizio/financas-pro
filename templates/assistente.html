@@ -1,363 +1,380 @@
 {% extends "base.html" %}
-{% block title %}Assistente IA — FinançasPro {% endblock %}
+{% block title %}Oráculo (IA) — FinançasPro {% endblock %}
 {% block page_key %}assistente{% endblock %}
-<script>
-// v26: Assistente multi-turno
-const chatHistory = [];
-const originalForm = document.querySelector('form[action*="assistente"], form');
 
-if (originalForm) {
-  const chatDiv = document.createElement('div');
-  chatDiv.id = 'chat-history';
-  chatDiv.className = 'mb-3';
-  chatDiv.style.cssText = 'max-height:400px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;';
-  originalForm.parentNode.insertBefore(chatDiv, originalForm);
-
-  originalForm.addEventListener('submit', async function(e) {
-    e.preventDefault();
-    const pergunta = this.querySelector('[name="q"]')?.value?.trim();
-    if (!pergunta) return;
-
-    // Adicionar mensagem do usuário no chat
-    // FIX XSS-001 v39: escape HTML antes de injetar input do usuário no DOM
-    const _esc = s => s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
-    chatDiv.innerHTML += `<div class="d-flex justify-content-end"><div class="bg-danger text-white rounded-3 px-3 py-2" style="max-width:80%;font-size:0.9rem">${_esc(pergunta)}</div></div>`;
-
-    const btn = this.querySelector('button[type="submit"]');
-    if (btn) { btn.disabled = true; btn.textContent = '⏳ Pensando...'; }
-
-    // Enviar com histórico
-    try {
-      const r = await fetch('{{ url_for("assistente.api_assistente") }}', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pergunta, historico: chatHistory.slice(-5) })
-      });
-      const d = await r.json();
-      const resp = d.resposta || d.erro || 'Sem resposta.';
-      chatHistory.push({ pergunta, resposta: resp });
-
-      chatDiv.innerHTML += `<div class="d-flex"><div class="bg-light border rounded-3 px-3 py-2" style="max-width:85%;font-size:0.9rem">${resp.replace(/\n/g,'<br>')}</div></div>`;
-      chatDiv.scrollTop = chatDiv.scrollHeight;
-
-      if (this.querySelector('[name="q"]')) this.querySelector('[name="q"]').value = '';
-    } catch(err) {
-      chatDiv.innerHTML += `<div class="text-danger small">Erro ao consultar assistente.</div>`;
-    } finally {
-      if (btn) { btn.disabled = false; btn.textContent = '✉️ Perguntar'; }
-    }
-  });
-}
-</script>
 {% block head %}
 <style>
-.chat-wrap{
+.chat-wrap {
   background: var(--surface);
-  border:1px solid var(--border);
-  border-radius: var(--r-lg);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
   box-shadow: var(--shadow-sm);
-  overflow:hidden;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
-.chat-log{
+.chat-log {
   height: 56vh;
-  min-height: 360px;
-  overflow:auto;
-  padding: 1rem;
-  background: linear-gradient(180deg, rgba(255,56,92,.06), transparent 26%);
+  min-height: 400px;
+  overflow-y: auto;
+  padding: 1.5rem;
+  background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface) 100%);
+  flex-fill: 1;
 }
-.msg{
-  display:flex;
-  margin-bottom: .75rem;
-}
-.msg.user{ justify-content:flex-end; }
-.bubble{
+.msg { display: flex; margin-bottom: 1.2rem; }
+.msg.user { justify-content: flex-end; }
+.bubble {
   max-width: 82%;
-  padding: .75rem .9rem;
-  border-radius: 16px;
-  border:1px solid var(--border);
-  box-shadow: var(--shadow-xs);
-  font-size: .95rem;
-  line-height: 1.45;
-}
-.msg.user .bubble{
-  background: var(--brand);
-  color:#fff;
-  border-color: transparent;
-  border-top-right-radius: 6px;
-}
-.msg.bot .bubble{
-  background: var(--surface);
-  color: var(--text-1);
-  border-top-left-radius: 6px;
-}
-.chat-input{
-  padding: .9rem;
-  border-top:1px solid var(--border);
-  background: var(--surface);
-}
-.quick-btn{
-  border:1px solid var(--border);
-  background: var(--surface-2);
-  color: var(--text-1);
-  border-radius: 999px;
-  padding: .35rem .7rem;
-  font-size: .82rem;
-  font-weight: 700;
-}
-.quick-btn:hover{ background: rgba(0,0,0,.05); }
-.side-card{
-  background: var(--surface);
-  border:1px solid var(--border);
-  border-radius: var(--r-lg);
+  padding: 1rem 1.25rem;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  word-wrap: break-word;
   box-shadow: var(--shadow-sm);
 }
-.kpi-mini{
-  display:flex;justify-content:space-between;align-items:center;
-  padding:.55rem 0;border-bottom:1px solid var(--border);
+.msg.user .bubble {
+  background: var(--brand);
+  color: #fff;
+  border-radius: 18px 18px 0px 18px;
+  border: none;
 }
-.kpi-mini:last-child{ border-bottom:none; }
-.kpi-mini .lbl{ color: var(--text-2); font-size:.82rem; font-weight:700; }
-.kpi-mini .val{ font-weight:800; }
+.msg.bot .bubble {
+  background: var(--surface);
+  color: var(--text-1);
+  border-radius: 18px 18px 18px 0px;
+  border: 1px solid var(--border);
+}
+.bot-avatar, .user-avatar-chat {
+  width: 36px; height: 36px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.1rem; flex-shrink: 0; box-shadow: var(--shadow-sm);
+}
+.bot-avatar { background: var(--brand-lt); color: var(--brand); margin-right: 12px; }
+.user-avatar-chat { background: var(--text-1); color: var(--surface); margin-left: 12px; }
+
+.chat-input-area {
+  padding: 1.25rem;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.quick-btn {
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-2);
+  border-radius: 999px;
+  padding: 0.4rem 0.85rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  transition: all 0.2s;
+}
+.quick-btn:hover { background: var(--brand-lt); color: var(--brand); border-color: var(--brand-border); transform: translateY(-1px); }
+
+.kpi-mini { display: flex; justify-content: space-between; align-items: center; padding: 0.7rem 0; border-bottom: 1px solid var(--border); }
+.kpi-mini:last-child { border-bottom: none; padding-bottom: 0; }
+.kpi-mini .lbl { color: var(--text-2); font-size: 0.85rem; font-weight: 700; }
+.kpi-mini .val { font-weight: 800; font-size: 0.95rem; }
 </style>
 {% endblock %}
 
 {% block content %}
-
 <div class="py-3 py-lg-4">
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
   <div>
-    <h1 class="section-title mb-1"><i class="bi bi-robot me-2" style="color:var(--brand);"></i>Assistente</h1>
-    <p class="section-subtitle mb-0">Pergunte sobre seu mês, orçamento, reserva ou “cabe no bolso?”</p>
+    <h1 class="section-title mb-1"><i class="bi bi-robot me-2" style="color:var(--brand);"></i>Oráculo Pessoal</h1>
+    <p class="section-subtitle mb-0">IA desenhada para analisar os seus gastos e dar conselhos matemáticos.</p>
   </div>
   <div class="d-flex gap-2 align-items-center flex-wrap">
-    <form method="GET" action="{{ url_for('assistente.assistente') }}" class="d-flex gap-2 align-items-center">
-      <input type="month" name="mes" value="{{ mes }}" class="form-control form-control-sm"
-             onchange="this.form.submit()" style="width:auto;min-width:140px;">
+    <form method="GET" action="{{ url_for('assistente.assistente') }}" class="d-flex gap-2 form-loading">
+      <input type="month" name="mes" value="{{ mes }}" class="form-control form-control-sm fw-bold shadow-sm" onchange="this.form.submit()" style="width:160px;cursor:pointer;">
     </form>
-    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('config.config') }}">
-      <i class="bi bi-sliders me-1"></i>Preferências
+    <a class="btn btn-sm btn-outline-secondary fw-bold rounded-pill bg-white shadow-sm" href="{{ url_for('config.config') }}">
+      <i class="bi bi-sliders me-1"></i>Motor de IA
     </a>
   </div>
 </div>
 
-<div class="row g-3">
-  <!-- Chat -->
-  <div class="col-lg-7">
-    <div class="chat-wrap">
-      <div class="chat-log" id="chatLog" aria-live="polite" aria-label="Conversa do assistente">
+<div class="row g-4">
+  
+  <div class="col-12 col-xl-7">
+    <div class="chat-wrap h-100">
+        
+      <div class="bg-white p-3 border-bottom d-flex align-items-center gap-3">
+          <div class="bot-avatar" style="width:44px;height:44px;font-size:1.4rem;background:linear-gradient(135deg, var(--brand), var(--purple));color:white;"><i class="bi bi-stars"></i></div>
+          <div>
+              <div class="fw-bold fs-5 text-dark lh-1">Oráculo FinançasPro</div>
+              <div class="text-success small fw-bold mt-1" style="font-size:0.7rem;"><i class="bi bi-circle-fill me-1" style="font-size:0.4rem;"></i>Conectado à Base de Dados: {{ mes }}</div>
+          </div>
+      </div>
+        
+      <div class="chat-log" id="chatLog" aria-live="polite">
         <div class="msg bot">
+          <div class="bot-avatar"><i class="bi bi-robot"></i></div>
           <div class="bubble">
-            <b>Oi!</b> Eu posso resumir seu mês, apontar riscos (orçamento / pendências / reserva) e sugerir próximos passos.
-            <div class="mt-2 text-muted" style="font-size:.85rem;">
-              Dica: se você quiser uma resposta objetiva de compra, use o bloco <b>“Cabe no bolso?”</b> ao lado.
+            <p class="fw-bold mb-2 text-dark">Olá! Analisei os seus dados de {{ mes }}.</p>
+            Posso desenhar um resumo do mês, identificar para onde está a fugir o seu dinheiro, ou dizer-lhe exatamente o que fazer para melhorar a sua Saúde Financeira.
+            <div class="mt-3 text-muted" style="font-size:0.8rem;border-top:1px solid var(--border);padding-top:10px;">
+              <i class="bi bi-lightbulb-fill text-warning me-1"></i><strong>Dica:</strong> Se quiser simular uma compra urgente, use a calculadora "Cabe no bolso?" ao lado.
             </div>
           </div>
         </div>
       </div>
 
-      <div class="chat-input">
-        <div class="d-flex flex-wrap gap-2 mb-2">
-          <button class="quick-btn" type="button" data-q="Me dê um resumo do mês {{ mes }}.">Resumo do mês</button>
-          <button class="quick-btn" type="button" data-q="Quais categorias estão mais pressionando meu orçamento em {{ mes }}?">Orçamento</button>
-          <button class="quick-btn" type="button" data-q="Como está minha reserva de emergência e o que eu faço para melhorar?">Reserva</button>
-          <button class="quick-btn" type="button" data-q="Me dê 3 ações práticas para melhorar minha saúde financeira este mês.">3 ações</button>
+      <div class="chat-input-area">
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          <button class="quick-btn" type="button" data-q="Faz-me um resumo financeiro de {{ mes }}.">📊 Resumo do Mês</button>
+          <button class="quick-btn" type="button" data-q="Quais são as 3 categorias onde gastei mais em {{ mes }}?">📉 Onde gastei mais?</button>
+          <button class="quick-btn" type="button" data-q="A minha Reserva de Emergência está saudável? O que devo fazer?">🛡️ Avaliar Reserva</button>
+          <button class="quick-btn" type="button" data-q="Dá-me 3 conselhos drásticos para cortar despesas este mês.">✂️ Dicas de Corte</button>
         </div>
 
-        <form id="chatForm" class="d-flex gap-2">
-          <input type="text" class="form-control" id="chatInput" placeholder="Escreva sua pergunta…" value="{{ q }}" autocomplete="off">
-          <button class="btn btn-brand fw-bold" type="submit" id="btnSend">
-            <i class="bi bi-send me-1"></i>Enviar
+        <form id="chatForm" class="d-flex gap-2 bg-light p-2 rounded-pill border">
+          <input type="text" class="form-control border-0 bg-transparent fw-medium" id="chatInput" placeholder="Pergunte qualquer coisa ao seu Gestor..." value="{{ q }}" autocomplete="off" style="box-shadow:none;">
+          <button class="btn btn-brand fw-bold rounded-pill px-4 shadow-sm" type="submit" id="btnSend">
+            <i class="bi bi-send-fill fs-6"></i>
           </button>
         </form>
 
-        <div class="text-muted small mt-2">
-          <i class="bi bi-shield-check me-1"></i>
-          O assistente usa apenas os dados do seu sistema (e, se você ligar um provedor, a resposta pode passar por API externa).
+        <div class="text-center text-muted mt-3" style="font-size:0.65rem;">
+          <i class="bi bi-lock-fill me-1 text-success"></i>O Oráculo apenas processa os números brutos do mês e obedece aos limites estritos das APIs seguras (OpenAI/Claude/Gemini).
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Lateral -->
-  <div class="col-lg-5">
-    <div class="side-card p-3 mb-3">
-      <div class="d-flex justify-content-between align-items-start">
+  <div class="col-12 col-xl-5">
+    
+    <div class="card shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);overflow:hidden;">
+      <div class="card-header bg-white p-4 border-bottom d-flex justify-content-between align-items-center">
         <div>
-          <div class="fw-bold"><i class="bi bi-clipboard-data me-1" style="color:var(--pendente);"></i>KPIs do mês</div>
-          <div class="text-muted small">Base: {{ snapshot.mes }}</div>
+          <div class="fw-bold text-dark"><i class="bi bi-clipboard-data-fill me-2 text-primary"></i>Contexto Fornecido à IA</div>
+          <div class="text-muted small">Os números exatos que o Oráculo está a analisar</div>
         </div>
         {% if snapshot.saude_financeira and snapshot.saude_financeira.score is not none %}
-          <span class="badge" style="background: {{ snapshot.saude_financeira.cor or '#8b949e' }}; color:#fff;">
-            Saúde {{ snapshot.saude_financeira.score }}/100
-          </span>
+          <div class="text-center px-3 py-1 rounded-3" style="background: {{ snapshot.saude_financeira.cor or '#8b949e' }}; color:#fff;">
+              <div style="font-size:0.6rem;letter-spacing:1px;font-weight:700;">SAÚDE SCORE</div>
+              <div class="fw-black fs-4 lh-1">{{ snapshot.saude_financeira.score }}<span style="font-size:1rem;">/100</span></div>
+          </div>
         {% endif %}
       </div>
 
-      <div class="mt-2">
-        <div class="kpi-mini">
-          <span class="lbl">Receitas</span>
-          <span class="val" style="color:var(--color-receita);">{{ snapshot.kpis.receitas_mes|brl }}</span>
-        </div>
-        <div class="kpi-mini">
-          <span class="lbl">Despesas</span>
-          <span class="val" style="color:var(--color-despesa);">{{ snapshot.kpis.despesas_mes|brl }}</span>
-        </div>
-        <div class="kpi-mini">
-          <span class="lbl">Saldo</span>
-          <span class="val">{{ snapshot.kpis.saldo_mes|brl }}</span>
-        </div>
-        <div class="kpi-mini">
-          <span class="lbl">Taxa poupança</span>
-          <span class="val">{{ snapshot.kpis.taxa_poupanca_pct|pct(1) }}</span>
-        </div>
-        <div class="kpi-mini">
-          <span class="lbl">Disponível (contas)</span>
-          <span class="val">{{ snapshot.kpis.disponivel|brl }}</span>
-        </div>
-        <div class="kpi-mini">
-          <span class="lbl">Reserva (gap)</span>
-          <span class="val">{{ snapshot.kpis.reserva_gap|brl }}</span>
+      <div class="card-body p-4 bg-light">
+        <div class="p-3 bg-white border rounded-4 shadow-sm">
+            <div class="kpi-mini">
+              <span class="lbl">Soma das Receitas</span>
+              <span class="val text-success">{{ snapshot.kpis.receitas_mes|brl }}</span>
+            </div>
+            <div class="kpi-mini">
+              <span class="lbl">Soma das Despesas</span>
+              <span class="val text-danger">{{ snapshot.kpis.despesas_mes|brl }}</span>
+            </div>
+            <div class="kpi-mini">
+              <span class="lbl">Saldo do Período</span>
+              <span class="val text-dark fw-black">{{ snapshot.kpis.saldo_mes|brl }}</span>
+            </div>
+            <div class="kpi-mini">
+              <span class="lbl">Dinheiro Imediato nas Contas</span>
+              <span class="val text-primary">{{ snapshot.kpis.disponivel|brl }}</span>
+            </div>
+            <div class="kpi-mini">
+              <span class="lbl">Falta p/ Reserva Segurança</span>
+              <span class="val text-warning">{{ snapshot.kpis.reserva_gap|brl }}</span>
+            </div>
+            <div class="kpi-mini">
+              <span class="lbl">Esforço de Poupança</span>
+              <span class="val badge {% if snapshot.kpis.taxa_poupanca_pct >= 20 %}bg-success{% elif snapshot.kpis.taxa_poupanca_pct >= 0 %}bg-warning text-dark{% else %}bg-danger{% endif %} fs-6">{{ snapshot.kpis.taxa_poupanca_pct|pct(1) }}</span>
+            </div>
         </div>
       </div>
     </div>
 
-    <div class="side-card p-3">
-      <div class="fw-bold mb-2"><i class="bi bi-magic me-1" style="color:var(--brand);"></i>Cabe no bolso?</div>
+    <div class="card shadow-sm border-0" style="border-radius:var(--r-xl);overflow:hidden;border-top:5px solid var(--brand)!important;">
+      <div class="card-header bg-white p-4 border-bottom">
+        <h5 class="fw-bold text-dark mb-1"><i class="bi bi-cart-x-fill me-2 text-brand"></i>Calculadora: "Cabe no bolso?"</h5>
+        <div class="text-muted small">Mande a IA cruzar o seu orçamento com esta compra impulsiva.</div>
+      </div>
 
-      <form id="cnbForm" class="row g-2 align-items-end">
-        <div class="col-6">
-          <label class="form-label text-muted small fw-bold mb-1">Valor</label>
-          <input type="number" step="0.01" min="0" class="form-control" id="cnbValor" placeholder="0,00">
-        </div>
-        <div class="col-6">
-          <label class="form-label text-muted small fw-bold mb-1">Parcelas</label>
-          <input type="number" min="1" max="48" class="form-control" id="cnbParcelas" value="1">
-        </div>
-        <div class="col-12">
-          <button class="btn btn-success w-100 fw-bold" type="submit">
-            <i class="bi bi-check2-circle me-1"></i>Verificar agora
-          </button>
-        </div>
-        <div class="col-12">
-          <div id="cnbResult" class="small text-muted"></div>
-        </div>
-      </form>
-
-      <div class="text-muted small mt-2">
-        Considera: saldo projetado, recorrentes pendentes, orçamento restante e distância da reserva-alvo.
+      <div class="card-body p-4 bg-light">
+        <form id="cnbForm" class="row g-3">
+          <div class="col-12 col-sm-7">
+            <label class="form-label text-muted small fw-bold"><i class="bi bi-tag-fill me-1"></i>Preço do Artigo (R$)</label>
+            <input type="number" step="0.01" min="0" class="form-control form-control-lg fw-bold" id="cnbValor" placeholder="Ex: 500,00" style="border-color:var(--border);">
+          </div>
+          <div class="col-12 col-sm-5">
+            <label class="form-label text-muted small fw-bold"><i class="bi bi-arrow-repeat me-1"></i>Prestações</label>
+            <input type="number" min="1" max="48" class="form-control form-control-lg fw-bold text-center" id="cnbParcelas" value="1" style="border-color:var(--border);">
+          </div>
+          <div class="col-12 mt-4">
+            <button class="btn btn-brand btn-lg w-100 fw-bold shadow-sm rounded-pill" type="submit">
+              <i class="bi bi-magic me-2"></i>Simular Risco
+            </button>
+          </div>
+          <div class="col-12 mt-2">
+            <div id="cnbResult" class="p-3 rounded-4" style="display:none;background:var(--surface);border:1px solid var(--border);"></div>
+          </div>
+        </form>
       </div>
     </div>
+    
   </div>
 </div>
 
+</div>
+{% endblock %}
+
+{% block scripts %}
 <script>
 (function(){
-  const csrf = "{{ csrf_token }}";
+  const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
 
-  // ── Chat ──────────────────────────────────────────────────────────
+  // ── IA Chat Multi-Turno ────────────────────────────────────────────
   const log = document.getElementById("chatLog");
   const form = document.getElementById("chatForm");
   const input = document.getElementById("chatInput");
   const btn = document.getElementById("btnSend");
+  const chatHistory = [];
 
-  function scrollBottom(){
+  function scrollBottom() {
     if(!log) return;
     log.scrollTop = log.scrollHeight;
   }
 
-  function addMsg(role, html){
+  function addMsg(role, html) {
     const wrap = document.createElement("div");
     wrap.className = "msg " + (role === "user" ? "user" : "bot");
+    
+    const avatar = document.createElement("div");
+    avatar.className = role === "user" ? "user-avatar-chat" : "bot-avatar";
+    avatar.innerHTML = role === "user" ? '<i class="bi bi-person-fill"></i>' : '<i class="bi bi-robot"></i>';
+    
     const bubble = document.createElement("div");
     bubble.className = "bubble";
-    bubble.innerHTML = html;
+    
+    // Tratamento de conversão Markdown Simplificado (Negritos e Quebras)
+    let processedHtml = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+    processedHtml = processedHtml.replace(/\n/g, '<br>');
+    
+    bubble.innerHTML = processedHtml;
+    
+    if (role === "bot") wrap.appendChild(avatar);
     wrap.appendChild(bubble);
+    if (role === "user") wrap.appendChild(avatar);
+    
     log.appendChild(wrap);
     scrollBottom();
   }
 
-  async function sendQuestion(q){
+  async function sendQuestion(q) {
     const pergunta = (q || "").trim();
     if(!pergunta) return;
-    addMsg("user", pergunta.replace(/</g,"&lt;").replace(/>/g,"&gt;"));
+    
+    const _esc = s => s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    addMsg("user", _esc(pergunta));
+    
     input.value = "";
     btn.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Enviando';
+    const btnContent = btn.innerHTML;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
 
-    try{
+    try {
       const resp = await fetch("{{ url_for('assistente.api_assistente') }}", {
         method: "POST",
         headers: {"Content-Type":"application/json", "X-CSRFToken": csrf},
-        body: JSON.stringify({mensagem: pergunta, mes: "{{ mes }}"})
+        body: JSON.stringify({
+            mensagem: pergunta, 
+            mes: "{{ mes }}",
+            historico: chatHistory.slice(-6) // Envia as últimas 3 interações (Pergunta/Resposta)
+        })
       });
       const data = await resp.json();
-      if(!resp.ok){
+      
+      if(!resp.ok) {
         const errMsg = resp.status === 429
-          ? '⏳ Limite de requisições atingido na API de IA. Aguarde alguns segundos e tente novamente, ou mude para o provedor "Local (heurístico)" nas configurações.'
-          : (data?.error || "Erro ao responder.");
-        addMsg("bot", `<span class="text-danger">${errMsg}</span>`);
+          ? '⏳ O Provedor de IA impôs um limite de velocidade (Rate Limit). Espere uns segundos.'
+          : (data?.error || "Erro de ligação ao Oráculo.");
+        addMsg("bot", `<span class="text-danger fw-bold"><i class="bi bi-exclamation-octagon-fill me-1"></i> ${errMsg}</span>`);
       } else {
-        addMsg("bot", data.answer || "—");
+        const respostaReal = data.answer || data.resposta || "—";
+        addMsg("bot", respostaReal);
+        // Grava no histórico para memória contínua
+        chatHistory.push({ pergunta: pergunta, resposta: respostaReal });
       }
-    }catch(e){
-      addMsg("bot", '<span class="text-danger">Falha ao consultar a API.</span>');
-    }finally{
+    } catch(e) {
+      addMsg("bot", '<span class="text-danger fw-bold"><i class="bi bi-wifi-off me-1"></i> Falha ao consultar a API. Tente mudar o modelo nas Configurações.</span>');
+    } finally {
       btn.disabled = false;
-      btn.innerHTML = '<i class="bi bi-send me-1"></i>Enviar';
+      btn.innerHTML = btnContent;
+      input.focus();
     }
   }
 
-  form?.addEventListener("submit", (e)=>{
+  form?.addEventListener("submit", (e) => {
     e.preventDefault();
     sendQuestion(input.value);
   });
 
-  document.querySelectorAll("[data-q]").forEach((b)=>{
-    b.addEventListener("click", ()=> sendQuestion(b.getAttribute("data-q") || ""));
+  document.querySelectorAll(".quick-btn").forEach((b) => {
+    b.addEventListener("click", () => sendQuestion(b.getAttribute("data-q") || ""));
   });
 
-  // ── "Cabe no bolso?" ─────────────────────────────────────────────
+  // ── "Cabe no bolso?" Simulador Frio ───────────────────────────────
   const cnbForm = document.getElementById("cnbForm");
   const elValor = document.getElementById("cnbValor");
   const elParcelas = document.getElementById("cnbParcelas");
   const out = document.getElementById("cnbResult");
 
-  cnbForm?.addEventListener("submit", async (e)=>{
+  cnbForm?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const valor = parseFloat((elValor?.value||"0").replace(",", "."));
     const parcelas = parseInt(elParcelas?.value||"1",10) || 1;
-    if(!valor || valor <= 0){
-      out.innerHTML = '<span class="text-warning">Informe um valor válido.</span>';
+    
+    out.style.display = 'block';
+    
+    if(!valor || valor <= 0) {
+      out.innerHTML = '<span class="text-warning fw-bold"><i class="bi bi-exclamation-triangle-fill me-2"></i>Informe um valor acima de zero.</span>';
       return;
     }
-    out.innerHTML = '<span class="text-muted">Calculando…</span>';
-    try{
+    
+    const btn = cnbForm.querySelector('button[type="submit"]');
+    btn.disabled = true;
+    out.innerHTML = '<div class="d-flex align-items-center gap-2"><span class="spinner-border spinner-border-sm text-brand"></span><span class="text-muted fw-bold">A processar limites...</span></div>';
+    
+    try {
       const resp = await fetch("{{ url_for('assistente.api_cabe_no_bolso') }}", {
         method: "POST",
         headers: {"Content-Type":"application/json", "X-CSRFToken": csrf},
         body: JSON.stringify({valor, parcelas, mes: "{{ mes }}"})
       });
       const data = await resp.json();
-      if(!resp.ok){
-        out.innerHTML = `<span class="text-danger">${data?.error || "Erro ao calcular."}</span>`;
+      
+      if(!resp.ok) {
+        out.innerHTML = `<span class="text-danger fw-bold"><i class="bi bi-x-circle-fill me-2"></i>${data?.error || "Algoritmo indisponível."}</span>`;
         return;
       }
-      const badge = data.ok
-        ? '<span class="badge bg-success me-2">OK</span>'
-        : '<span class="badge bg-danger me-2">Atenção</span>';
-      out.innerHTML = `${badge}<b>${data.titulo || ""}</b><div class="text-muted">${data.resumo || ""}</div>`;
-    }catch(err){
-      out.innerHTML = '<span class="text-danger">Falha ao consultar a API.</span>';
+      
+      const isOk = data.ok;
+      const htmlOut = `
+        <div class="d-flex align-items-center gap-2 mb-2">
+            <span class="badge rounded-pill shadow-sm fs-6 px-3 ${isOk ? 'bg-success' : 'bg-danger'}">
+                <i class="bi ${isOk ? 'bi-check-lg' : 'bi-x-lg'} me-1"></i>${isOk ? 'Aprovado' : 'Perigo'}
+            </span>
+            <span class="fw-black text-dark fs-6 lh-1">${data.titulo || ""}</span>
+        </div>
+        <div class="text-muted" style="font-size:0.8rem;line-height:1.4;">${data.resumo || ""}</div>
+      `;
+      out.innerHTML = htmlOut;
+    } catch(err) {
+      out.innerHTML = '<span class="text-danger fw-bold">Falha de ligação ao Oráculo.</span>';
+    } finally {
+      btn.disabled = false;
     }
   });
 
-  // Auto-disparo se veio com q na URL
+  // Auto-disparo se a página for acedida com ?q=... (Deep Linking)
   const initial = "{{ q|e }}";
-  if(initial && initial.length > 0){
+  if(initial && initial.length > 0) {
     sendQuestion(initial);
   }
 })();
 </script>
-
-</div>
 {% endblock %}

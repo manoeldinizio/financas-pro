@@ -1,147 +1,176 @@
 {% extends "base.html" %}
-
 {% block title %}Categorias — FinançasPro {% endblock %}
 {% block page_key %}categorias{% endblock %}
 
 {% block content %}
 <div class="py-3 py-lg-4">
-<h3 class="mb-4 fw-bold" style="color:var(--text-1);"><i class="bi bi-diagram-3 me-1"></i>Estrutura de Categorias e Subcategorias</h3>
 
-<div class="row">
-    <div class="col-md-4 mb-4">
-        <div class="card p-4 border-top border-warning border-4 mb-4">
-            <h5 class="fw-bold text-warning mb-3">1. Categoria Principal</h5>
-            <form method="POST">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <input type="hidden" name="tipo_form" value="categoria">
-                <div class="mb-3">
-                    <input type="text" class="form-control fw-bold" name="nome" placeholder="Ex: Habitação, Transporte" required>
-                </div>
-                <div class="mb-3">
-                    <select class="form-select" name="tipo" required>
-                        <option value="Despesa">📉 Despesa</option>
-                        <option value="Receita">📈 Receita</option>
-                    </select>
-                </div>
-                <button type="submit" class="btn btn-warning w-100 fw-bold shadow-sm">Criar Categoria</button>
-            </form>
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+  <div>
+    <h1 class="section-title mb-1"><i class="bi bi-tags-fill me-2 text-primary"></i>Gestão de Categorias</h1>
+    <p class="section-subtitle mb-0">Organize a árvore de classificação das suas receitas e despesas.</p>
+  </div>
+  <a href="{{ url_for('config.config') }}" class="btn btn-outline-secondary fw-bold rounded-pill shadow-sm bg-white">
+      <i class="bi bi-arrow-left me-2"></i>Voltar a Configurações
+  </a>
+</div>
+
+<div class="row g-4">
+    <div class="col-12 col-xl-4">
+        <div class="card shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);overflow:hidden;border-top:5px solid var(--warning)!important;">
+            <div class="card-header bg-white p-4 border-bottom">
+                <h5 class="fw-bold text-dark mb-0"><i class="bi bi-diagram-3-fill me-2 text-warning"></i>1. Categoria Mestra</h5>
+            </div>
+            <div class="card-body p-4 bg-light">
+                <form method="POST" class="form-loading row g-3">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="tipo_form" value="categoria">
+                    
+                    <div class="col-12">
+                        <label class="form-label text-muted small fw-bold">Nome da Categoria</label>
+                        <input type="text" class="form-control form-control-lg fw-bold" name="nome" placeholder="Ex: Habitação, Carro..." required>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label text-muted small fw-bold">Natureza</label>
+                        <select class="form-select form-select-lg fw-bold" name="tipo" required>
+                            <option value="Despesa">📉 Saída (Despesa)</option>
+                            <option value="Receita">📈 Entrada (Receita)</option>
+                        </select>
+                    </div>
+                    <div class="col-12 mt-4 text-end border-top pt-3">
+                        <button type="submit" class="btn btn-warning w-100 fw-bold rounded-pill shadow-sm text-dark"><i class="bi bi-plus-circle-fill me-2"></i>Criar Categoria</button>
+                    </div>
+                </form>
+            </div>
         </div>
 
-        <div class="card p-4 border-top border-info border-4">
-            <h5 class="fw-bold text-info mb-3">2. Adicionar Subcategoria</h5>
-            <form method="POST">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <input type="hidden" name="tipo_form" value="subcategoria">
-                <div class="mb-3">
-                    <select class="form-select" name="id_categoria" required>
-                        <option value="">Vincular a qual categoria?</option>
-                        {% set receitas = categorias | selectattr('tipo', 'equalto', 'Receita') | list %}
-                        {% set despesas = categorias | selectattr('tipo', 'ne', 'Receita') | list %}
-                        {% if receitas %}
-                        <optgroup label="📈 RECEITAS">
-                            {% for cat in receitas %}
-                            <option value="{{ cat['id'] }}">{{ cat['nome'] }}</option>
-                            {% endfor %}
-                        </optgroup>
-                        {% endif %}
-                        {% if despesas %}
-                        <optgroup label="📉 DESPESAS">
-                            {% for cat in despesas %}
-                            <option value="{{ cat['id'] }}">{{ cat['nome'] }}</option>
-                            {% endfor %}
-                        </optgroup>
-                        {% endif %}
-                    </select>
-                </div>
-                <div class="mb-3">
-                    <input type="text" class="form-control fw-bold" name="nome_sub" placeholder="Ex: Aluguel, Uber, Salário..." required>
-                </div>
-                <button type="submit" class="btn btn-info text-white w-100 fw-bold shadow-sm">Criar Subcategoria</button>
-            </form>
+        <div class="card shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);overflow:hidden;border-top:5px solid var(--info)!important;">
+            <div class="card-header bg-white p-4 border-bottom">
+                <h5 class="fw-bold text-dark mb-0"><i class="bi bi-node-plus-fill me-2 text-info"></i>2. Subdivisão (Micro)</h5>
+            </div>
+            <div class="card-body p-4 bg-light">
+                <form method="POST" class="form-loading row g-3">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="tipo_form" value="subcategoria">
+                    
+                    <div class="col-12">
+                        <label class="form-label text-muted small fw-bold">Pertence a que Gaveta?</label>
+                        <select class="form-select form-select-lg fw-bold" name="id_categoria" required>
+                            <option value="">Selecionar gaveta mãe...</option>
+                            {% set receitas = categorias | selectattr('tipo', 'equalto', 'Receita') | list %}
+                            {% set despesas = categorias | selectattr('tipo', 'ne', 'Receita') | list %}
+                            {% if receitas %}
+                            <optgroup label="📈 ENTRADAS">
+                                {% for cat in receitas %}<option value="{{ cat['id'] }}">{{ cat['nome'] }}</option>{% endfor %}
+                            </optgroup>
+                            {% endif %}
+                            {% if despesas %}
+                            <optgroup label="📉 SAÍDAS">
+                                {% for cat in despesas %}<option value="{{ cat['id'] }}">{{ cat['nome'] }}</option>{% endfor %}
+                            </optgroup>
+                            {% endif %}
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label text-muted small fw-bold">Nome da Subcategoria</label>
+                        <input type="text" class="form-control form-control-lg fw-bold" name="nome_sub" placeholder="Ex: Renda, Combustível..." required>
+                    </div>
+                    <div class="col-12 mt-4 text-end border-top pt-3">
+                        <button type="submit" class="btn btn-info text-white w-100 fw-bold rounded-pill shadow-sm"><i class="bi bi-plus-circle-fill me-2"></i>Adicionar Sub</button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
 
-    <div class="col-md-8 mb-4">
-        <!-- FIX BUG-4: tabela de categorias principais com botão de desativar -->
-        <div class="table-custom shadow-sm p-3 mb-4">
-            <h5 class="fw-bold text-body mb-3 px-2">Categorias Principais</h5>
-            <div class="table-responsive">
-                <table class="table table-hover mb-0 align-middle" style="min-width: 400px;">
-                    <thead>
+    <div class="col-12 col-xl-8">
+        
+        <div class="card shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);overflow:hidden;">
+            <div class="card-header bg-white p-4 border-bottom d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold text-dark mb-0">Categorias Principais</h6>
+                <span class="badge bg-light text-dark border">{{ categorias|length }} Ativas</span>
+            </div>
+            <div class="table-responsive bg-white" style="max-height:400px;overflow-y:auto;">
+                <table class="table table-hover mb-0 align-middle">
+                    <thead style="background:var(--surface-2);position:sticky;top:0;z-index:2;">
                         <tr>
-                            <th>Nome</th>
-                            <th>Tipo</th>
-                            <th class="text-end">Ações</th>
+                            <th class="ps-4 py-3 text-muted small fw-bold">NOME DA CATEGORIA</th>
+                            <th class="py-3 text-muted small fw-bold">NATUREZA</th>
+                            <th class="pe-4 py-3 text-muted small fw-bold text-end">AÇÕES</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for cat in categorias %}
-                        <tr>
-                            <td class="fw-bold">{{ cat['nome'] }}</td>
+                        <tr style="border-left: 3px solid {% if cat['tipo'] == 'Receita' %}var(--receita){% else %}var(--despesa){% endif %};">
+                            <td class="ps-4 py-3 fw-bold text-dark">{{ cat['nome'] }}</td>
                             <td>
                                 {% if cat['tipo'] == 'Receita' %}
-                                    <span class="badge bg-success shadow-sm">📈 Receita</span>
+                                    <span class="badge" style="background:var(--receita-bg);color:var(--receita);"><i class="bi bi-arrow-up-right-circle-fill me-1"></i>Receita</span>
                                 {% else %}
-                                    <span class="badge bg-danger shadow-sm">📉 Despesa</span>
+                                    <span class="badge" style="background:var(--despesa-bg);color:var(--despesa);"><i class="bi bi-arrow-down-right-circle-fill me-1"></i>Despesa</span>
                                 {% endif %}
                             </td>
-                            <td class="text-end">
+                            <td class="pe-4 text-end">
                                 {% if cat.get('usuario_id') %}
-                                <form action="{{ url_for('config.deletar_categoria', id=cat['id']) }}" method="POST" class="d-inline">
+                                <form action="{{ url_for('config.deletar_categoria', id=cat['id']) }}" method="POST" class="d-inline form-loading" onsubmit="return confirm('Ao desativar esta categoria, as subcategorias filhas também serão desativadas. O histórico de transações antigas é mantido intacto. Confirma?');">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('Desativar esta categoria? Subcategorias filhas também serão desativadas. O histórico de lançamentos é preservado.');" title="Desativar categoria"><i class="bi bi-trash3"></i></button>
+                                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3" title="Ocultar Categoria"><i class="bi bi-archive-fill me-1"></i>Arquivar</button>
                                 </form>
                                 {% else %}
-                                <span class="text-muted small" title="Categoria padrão do sistema">Padrão</span>
+                                <span class="badge bg-light text-muted border px-3 py-2 rounded-pill"><i class="bi bi-lock-fill me-1"></i>Padrão do Sistema</span>
                                 {% endif %}
                             </td>
                         </tr>
                         {% else %}
-                        <tr><td colspan="3" class="text-center text-muted py-3">Nenhuma categoria cadastrada.</td></tr>
+                        <tr><td colspan="3" class="text-center text-muted py-5">Nenhuma categoria encontrada.</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
         </div>
 
-        <div class="table-custom shadow-sm p-3">
-            <h5 class="fw-bold text-body mb-3 px-2">Subcategorias (Árvore Financeira)</h5>
-            <div class="table-responsive">
-                <table class="table table-hover mb-0 align-middle" style="min-width: 500px;">
-                    <thead>
+        <div class="card shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);overflow:hidden;">
+            <div class="card-header bg-white p-4 border-bottom d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold text-dark mb-0">Árvore de Subcategorias</h6>
+                <span class="badge bg-light text-dark border">{{ subcategorias|length }} Ramificações</span>
+            </div>
+            <div class="table-responsive bg-white" style="max-height:500px;overflow-y:auto;">
+                <table class="table table-hover mb-0 align-middle">
+                    <thead style="background:var(--surface-2);position:sticky;top:0;z-index:2;">
                         <tr>
-                            <th>Categoria Principal</th>
-                            <th>Subcategoria</th>
-                            <th>Tipo</th>
-                            <th class="text-end">Ações</th>
+                            <th class="ps-4 py-3 text-muted small fw-bold">GAVETA MÃE</th>
+                            <th class="py-3 text-muted small fw-bold">SUBCATEGORIA</th>
+                            <th class="py-3 text-muted small fw-bold text-center">TIPO</th>
+                            <th class="pe-4 py-3 text-muted small fw-bold text-end">AÇÕES</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for sub in subcategorias %}
                         <tr>
-                            <td class="fw-bold text-muted">{{ sub['cat_nome'] }}</td>
-                            <td class="fw-bold">{{ sub['nome'] }}</td>
-                            <td>
+                            <td class="ps-4 py-3 text-muted fw-bold" style="font-size:0.85rem;"><i class="bi bi-diagram-3 me-2"></i>{{ sub['cat_nome'] }}</td>
+                            <td class="fw-bold text-dark">{{ sub['nome'] }}</td>
+                            <td class="text-center">
                                 {% if sub['tipo'] == 'Receita' %}
-                                    <span class="badge bg-success shadow-sm">📈 Receita</span>
+                                    <span class="text-success fw-bold" style="font-size:0.8rem;"><i class="bi bi-arrow-up text-success"></i>REC</span>
                                 {% else %}
-                                    <span class="badge bg-danger shadow-sm">📉 Despesa</span>
+                                    <span class="text-danger fw-bold" style="font-size:0.8rem;"><i class="bi bi-arrow-down text-danger"></i>DESP</span>
                                 {% endif %}
                             </td>
-                            <td class="text-end">
-                                <form action="{{ url_for('config.deletar_subcategoria', id=sub['id']) }}" method="POST" class="d-inline">
+                            <td class="pe-4 text-end">
+                                <form action="{{ url_for('config.deletar_subcategoria', id=sub['id']) }}" method="POST" class="d-inline form-loading" onsubmit="return confirm('Confirma a exclusão? Lançamentos associados ficarão apenas na categoria principal.');">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('Tem certeza? Os lançamentos passados ficarão sem subcategoria.');" title="Excluir"><i class="bi bi-trash3"></i></button>
+                                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3" title="Excluir"><i class="bi bi-trash3-fill me-1"></i>Remover</button>
                                 </form>
                             </td>
                         </tr>
                         {% else %}
-                        <tr><td colspan="4" class="text-center text-muted py-5">Cadastre suas categorias e subcategorias ao lado para começar.</td></tr>
+                        <tr><td colspan="4" class="text-center text-muted py-5"><i class="bi bi-diagram-3 fs-1 d-block mb-3 opacity-25"></i>Crie subcategorias para permitir micro-gestão orçamental.</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
         </div>
+
     </div>
 </div>
 </div>

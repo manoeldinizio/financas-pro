@@ -5,54 +5,63 @@
 
 {% block content %}
 <div class="py-3 py-lg-4">
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
   <div>
-    <h3 class="fw-bold text-body mb-0"><i class="bi bi-bullseye me-1 text-success"></i>Orçamento</h3>
-    <div class="text-muted small">Defina metas e acompanhe o realizado por competência.</div>
+    <h1 class="section-title mb-1"><i class="bi bi-bullseye me-2" style="color:var(--brand);"></i>Teto de Gastos</h1>
+    <p class="section-subtitle mb-0">Defina limites mensais rigorosos e deixe a IA prever o seu consumo.</p>
   </div>
 
-  <form method="GET" action="{{ url_for('orcamento.orcamento') }}" class="d-flex gap-2 align-items-center">
-    <label class="text-muted small fw-bold mb-0 d-none d-sm-block">MÊS</label>
-    <input type="month" name="mes" value="{{ mes }}" class="form-control form-control-sm" onchange="this.form.submit()" style="width:auto;">
-    <button class="btn btn-sm btn-outline-secondary">OK</button>
+  <form method="GET" action="{{ url_for('orcamento.orcamento') }}" class="d-flex gap-2 align-items-center form-loading">
+    <div class="input-group shadow-sm" style="border-radius:var(--r-md);overflow:hidden;">
+        <span class="input-group-text bg-white border-end-0 fw-bold text-muted small"><i class="bi bi-calendar-event me-2"></i>MÊS</span>
+        <input type="month" name="mes" value="{{ mes }}" class="form-control border-start-0 fw-bold" onchange="this.form.submit()" style="max-width:160px;cursor:pointer;">
+    </div>
   </form>
 </div>
 
 <div class="row g-3 mb-4">
-  <div class="col-12 col-md-3">
-    <div class="card p-3 border-top border-success border-4">
-      <div class="text-muted small fw-bold">META RECEITAS</div>
-      <div class="fs-4 fw-bold text-success">{{ total_orc_rec|brl }}</div>
-      <div class="text-muted small">Realizado: {{ total_real_rec|brl }}</div>
-    </div>
-  </div>
-  <div class="col-12 col-md-3">
-    <div class="card p-3 border-top border-danger border-4">
-      <div class="text-muted small fw-bold">META DESPESAS</div>
-      <div class="fs-4 fw-bold text-danger">{{ total_orc_desp|brl }}</div>
-      <div class="text-muted small">Realizado: {{ total_real_desp|brl }}</div>
-    </div>
-  </div>
-  <div class="col-12 col-md-6">
-    <div class="card p-3 h-100 bg-transparent border-theme">
-      <div class="d-flex justify-content-between">
-        <span class="text-muted small fw-bold">Ações rápidas</span>
+  <div class="col-12 col-md-4 col-lg-3">
+    <div class="kpi-card h-100" style="border-top:4px solid var(--receita);background:var(--surface);">
+      <div class="kpi-label text-muted"><i class="bi bi-arrow-up-right-circle-fill text-success me-1"></i>EXPECTATIVA RECEITAS</div>
+      <div class="kpi-value text-success mb-1">{{ total_orc_rec|brl }}</div>
+      <div class="kpi-sub d-flex justify-content-between border-top pt-2 mt-2">
+          <span>Realizado:</span> <strong class="text-dark">{{ total_real_rec|brl }}</strong>
       </div>
-      <div class="mt-2 d-flex gap-2 flex-wrap">
-        <form method="POST" onsubmit="return confirm('Copiar as metas de categorias e subcategorias do mês anterior para {{ mes }}? (As já preenchidas neste mês não serão apagadas).');">
+    </div>
+  </div>
+  
+  <div class="col-12 col-md-4 col-lg-3">
+    <div class="kpi-card h-100" style="border-top:4px solid var(--despesa);background:var(--surface);">
+      <div class="kpi-label text-muted"><i class="bi bi-arrow-down-right-circle-fill text-danger me-1"></i>LIMITE DESPESAS</div>
+      <div class="kpi-value text-danger mb-1">{{ total_orc_desp|brl }}</div>
+      <div class="kpi-sub d-flex justify-content-between border-top pt-2 mt-2">
+          <span>Consumido:</span> <strong class="text-dark">{{ total_real_desp|brl }}</strong>
+      </div>
+    </div>
+  </div>
+  
+  <div class="col-12 col-md-4 col-lg-6">
+    <div class="card p-3 h-100 shadow-sm" style="background:linear-gradient(135deg, var(--surface), var(--surface-2));border:1px solid var(--border);">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <span class="fw-bold text-dark"><i class="bi bi-lightning-charge-fill text-warning me-2"></i>Ações Automáticas</span>
+        <span class="badge bg-warning text-dark shadow-sm" style="font-size:0.6rem;letter-spacing:1px;">PRO</span>
+      </div>
+      <p class="text-muted small mb-3">Preencha o seu orçamento com um clique usando o histórico matemático ou inteligência artificial.</p>
+      
+      <div class="d-flex gap-2 flex-wrap mt-auto">
+        <form method="POST" onsubmit="return confirm('Copiar todas as metas de categorias e subcategorias do mês anterior para {{ mes }}? (Valores já preenchidos neste mês NÃO serão apagados).');" class="form-loading flex-fill">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="acao" value="copiar_mes_anterior">
           <input type="hidden" name="mes" value="{{ mes }}">
-          <button class="btn btn-sm btn-outline-info"><i class="bi bi-files me-1"></i>Copiar do mês anterior</button>
+          <button class="btn btn-sm btn-outline-secondary w-100 fw-bold" style="background:var(--surface);"><i class="bi bi-files me-2"></i>Duplicar do Mês Anterior</button>
         </form>
-        <!-- NOVO v21: Preenchimento Preditivo Ponderado -->
-        <form method="POST" onsubmit="return confirm('Preencher com Previsto Inteligente?\n\nO sistema calcula a média ponderada dos últimos 3 meses (mês passado tem peso maior), ignorando gastos atípicos.\n\nSomente categorias com valor zero serão preenchidas.');">
+        
+        <form method="POST" onsubmit="return confirm('Mágica Preditiva: O sistema calculará a média ponderada dos últimos 3 meses (removendo atípicos) e preencherá os buracos vazios. Continuar?');" class="form-loading flex-fill">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="acao" value="preencher_preditivo">
           <input type="hidden" name="mes" value="{{ mes }}">
-          <button class="btn btn-sm btn-outline-warning fw-bold">
-            <i class="bi bi-magic me-1"></i>Prever com IA
-            <span class="badge bg-warning text-dark ms-1" style="font-size:.65rem;">Novo</span>
+          <button class="btn btn-sm w-100 fw-bold shadow-sm" style="background:var(--brand-lt);color:var(--brand);border:1px solid var(--brand-border);">
+            <i class="bi bi-magic me-2"></i>Prever com IA
           </button>
         </form>
       </div>
@@ -60,37 +69,43 @@
   </div>
 </div>
 
-<form method="POST" class="card p-4 border-top border-info border-4">
+<form method="POST" class="card shadow-sm border-0 mb-5" style="border-radius:var(--r-xl);overflow:hidden;">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <input type="hidden" name="mes" value="{{ mes }}">
 
-  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-    <h5 class="fw-bold text-body mb-0">Definição de Metas</h5>
-    <div class="d-flex align-items-center gap-3">
-      <div class="form-check form-switch m-0">
-        <input class="form-check-input" type="checkbox" id="incluir_pendentes" name="incluir_pendentes" value="1" {% if incluir_pendentes %}checked{% endif %}>
-        <label class="form-check-label text-muted small" for="incluir_pendentes">
-          No 'Realizado', incluir pendentes
+  <div class="card-header p-4 d-flex flex-wrap justify-content-between align-items-center gap-3" style="background:var(--surface);border-bottom:1px solid var(--border);">
+    <div>
+        <h5 class="fw-bold text-dark mb-1">Cofres por Categoria</h5>
+        <div class="text-muted small">Atribua os fundos limite para cada secção da sua vida.</div>
+    </div>
+    
+    <div class="d-flex align-items-center gap-3 bg-light p-2 px-3 rounded-pill border">
+      <div class="form-check form-switch m-0 d-flex align-items-center gap-2">
+        <input class="form-check-input mt-0" type="checkbox" id="incluir_pendentes" name="incluir_pendentes" value="1" {% if incluir_pendentes %}checked{% endif %} style="cursor:pointer;">
+        <label class="form-check-label text-dark fw-semibold small" for="incluir_pendentes" style="cursor:pointer;">
+          Contar <span class="text-warning fw-bold">Pendentes</span> no gasto?
         </label>
       </div>
-      <button type="submit" class="btn btn-info fw-bold shadow-sm">Salvar Orçamento</button>
+      <div style="width:1px;height:20px;background:var(--border);"></div>
+      <button type="submit" class="btn btn-brand btn-sm fw-bold px-4 rounded-pill shadow-sm"><i class="bi bi-save2-fill me-2"></i>Salvar Regras</button>
     </div>
   </div>
 
-  <div class="accordion" id="accOrcamento">
+  <div class="accordion accordion-flush" id="accOrcamento">
     {% for c in categorias %}
       {% set cid = c.id %}
-      <div class="accordion-item bg-transparent border-theme mb-2" style="border-radius: 8px; overflow:hidden;">
+      <div class="accordion-item" style="background:var(--surface);border-bottom:1px solid var(--border);">
         <h2 class="accordion-header" id="h_{{ cid }}">
-          <button class="accordion-button collapsed bg-transparent text-body" type="button" data-bs-toggle="collapse" data-bs-target="#c_{{ cid }}">
+          <button class="accordion-button collapsed px-4 py-3" type="button" data-bs-toggle="collapse" data-bs-target="#c_{{ cid }}" style="font-size:1.05rem;font-weight:700;">
             <div class="w-100 d-flex justify-content-between pe-3 align-items-center">
-              <div>
-                {% if c.tipo == 'Receita' %}<i class="bi bi-circle-fill text-success me-1"></i>{% else %}<i class="bi bi-circle-fill text-danger me-1"></i>{% endif %}
-                <span class="fw-bold ms-1">{{ c.nome }}</span>
+              <div class="d-flex align-items-center gap-2">
+                <div style="width:10px;height:10px;border-radius:50%;background:{% if c.tipo == 'Receita' %}var(--receita){% else %}var(--despesa){% endif %};"></div>
+                <span class="text-dark">{{ c.nome }}</span>
               </div>
-              <div class="text-end d-flex align-items-center gap-3" style="min-width: 220px;">
+              
+              <div class="text-end d-flex align-items-center gap-3">
                 {% set orc_total_c = orc_cat_total.get(cid, 0.0) %}
-                {# FIX: somar subcategorias no total real para o badge % do header #}
+                {# FIX: Somar subcategorias no total real do Badge #}
                 {% set ns_real = namespace(v=(real_map.get((cid, None), 0.0) or 0.0)) %}
                 {% if c.subs %}
                   {% for s in c.subs %}
@@ -98,19 +113,23 @@
                   {% endfor %}
                 {% endif %}
                 {% set real_total_c = ns_real.v %}
-                <span class="text-muted small">Meta: <strong>{{ orc_total_c|brl }}</strong></span>
+                
+                <span class="text-muted small fw-normal d-none d-sm-inline">Teto: <strong class="text-dark">{{ orc_total_c|brl }}</strong></span>
+                
                 {% if orc_total_c > 0 %}
                   {% set pct_header = ([((real_total_c / orc_total_c * 100) if orc_total_c > 0 else 0), 150]|min) %}
-                  <span class="badge {% if pct_header >= 100 %}bg-danger{% elif pct_header >= 80 %}bg-warning text-body{% else %}bg-success{% endif %}" style="font-size:0.75rem;">{{ "%.0f"|format(pct_header) }}%</span>
+                  <span class="badge rounded-pill shadow-sm" style="background:{% if pct_header >= 100 %}var(--despesa){% elif pct_header >= 80 %}#F5A623{% else %}var(--receita){% endif %};font-size:0.8rem;padding:6px 10px;">{{ "%.0f"|format(pct_header) }}%</span>
+                {% else %}
+                  <span class="badge bg-light text-muted border rounded-pill fw-normal" style="font-size:0.75rem;">Sem Limite</span>
                 {% endif %}
               </div>
             </div>
           </button>
         </h2>
+        
         <div id="c_{{ cid }}" class="accordion-collapse collapse" data-bs-parent="#accOrcamento">
-          <div class="accordion-body border-top border-theme" style="background-color: var(--surface-2);">
+          <div class="accordion-body px-4 py-4" style="background:var(--surface-2);border-top:1px dashed var(--border);">
 
-            {# Meta por categoria (funciona mesmo sem subcategorias) #}
             {% set meta_cat = orc_map.get((cid, None), 0.0) %}
             {% set real_cat = (real_map.get((cid, None), 0.0) or 0.0) %}
             {% if c.subs %}
@@ -121,53 +140,56 @@
             {% set dif_cat = (meta_cat - real_cat) %}
             {% set pct_cat = ([((real_cat / meta_cat * 100) if meta_cat > 0 else 0), 150]|min) %}
 
-            <div class="row g-2 align-items-end mb-2">
-              <div class="col-12 col-md-3">
-                <label class="form-label text-muted small fw-bold mb-1">Meta categoria (R$)</label>
-                <div class="input-group input-group-sm">
-                  <input type="text" inputmode="numeric" class="form-control money-input" name="orc_cat_{{ cid }}" value="{{ "%.2f"|format(meta_cat) if meta_cat else '' }}" placeholder="0,00" id="orc-cat-input-{{ cid }}">
-                  <!-- FIX I03: Botão de sugestão preditiva -->
-                  <button type="button" class="btn btn-outline-secondary btn-sugestao-pred"
-                          data-cat-id="{{ cid }}" data-mes="{{ mes }}"
-                          data-target="orc-cat-input-{{ cid }}"
-                          title="Sugerir valor baseado no histórico dos últimos 3 meses">
-                    <i class="bi bi-magic"></i>
+            <div class="row g-3 align-items-center p-3 rounded-4 bg-white border mb-3 shadow-sm">
+              <div class="col-12 col-md-4">
+                <label class="form-label text-muted small fw-bold mb-2"><i class="bi bi-wallet2 me-1"></i>LIMITE GLOBAL (R$)</label>
+                <div class="input-group">
+                  <input type="text" inputmode="numeric" class="form-control form-control-lg money-input fw-bold text-dark" name="orc_cat_{{ cid }}" value="{{ "%.2f"|format(meta_cat) if meta_cat else '' }}" placeholder="0,00" id="orc-cat-input-{{ cid }}">
+                  <button type="button" class="btn btn-light border btn-sugestao-pred" data-cat-id="{{ cid }}" data-mes="{{ mes }}" data-target="orc-cat-input-{{ cid }}" title="Calcular média ideal com IA">
+                    <i class="bi bi-magic" style="color:var(--brand);"></i>
                   </button>
                 </div>
               </div>
-              <div class="col-12 col-md-3">
-                <div class="text-muted small fw-bold">Realizado</div>
-                <div class="fw-bold {% if real_cat > meta_cat and meta_cat > 0 %}text-danger{% else %}text-info{% endif %}">{{ real_cat|brl }}</div>
+              
+              <div class="col-4 col-md-2 text-center border-start">
+                <div class="text-uppercase text-muted fw-bold" style="font-size:0.65rem;letter-spacing:1px;">JÁ GASTO</div>
+                <div class="fw-bold fs-6 {% if real_cat > meta_cat and meta_cat > 0 %}text-danger{% else %}text-dark{% endif %}">{{ real_cat|brl }}</div>
               </div>
-              <div class="col-12 col-md-3">
-                <div class="text-muted small fw-bold">Diferença</div>
-                <div class="fw-bold {% if dif_cat < 0 %}text-danger{% else %}text-success{% endif %}">{{ dif_cat|brl }}</div>
+              
+              <div class="col-4 col-md-3 text-center border-start">
+                <div class="text-uppercase text-muted fw-bold" style="font-size:0.65rem;letter-spacing:1px;">ESPAÇO LIVRE</div>
+                <div class="fw-bold fs-6 {% if dif_cat < 0 %}text-danger{% else %}text-success{% endif %}">{{ dif_cat|brl }}</div>
               </div>
-              <div class="col-12 col-md-3 text-end">
+              
+              <div class="col-4 col-md-3 text-center border-start">
+                <div class="text-uppercase text-muted fw-bold" style="font-size:0.65rem;letter-spacing:1px;">PRESSÃO</div>
                 {% if meta_cat > 0 %}
-                  <span class="badge {% if pct_cat >= 100 %}bg-danger{% elif pct_cat >= 80 %}bg-warning text-body{% else %}bg-success{% endif %}" style="font-size:0.9rem;">{{ "%.0f"|format(pct_cat) }}%</span>
+                  <div class="fw-black fs-5 {% if pct_cat >= 100 %}text-danger{% elif pct_cat >= 80 %}text-warning{% else %}text-success{% endif %}">{{ "%.0f"|format(pct_cat) }}%</div>
                 {% else %}
-                  <span class="badge bg-secondary">Sem meta</span>
+                  <span class="text-muted small">Livre</span>
                 {% endif %}
               </div>
+              
+              {% if meta_cat > 0 %}
+              <div class="col-12 mt-3 pt-2">
+                <div class="progress shadow-sm" style="height:8px;border-radius:99px;background:var(--surface-3);">
+                  <div class="progress-bar {% if pct_cat >= 100 %}bg-danger{% elif pct_cat >= 80 %}bg-warning{% else %}bg-success{% endif %}" role="progressbar" style="width:{{ [pct_cat, 100]|min|round(0) }}%;"></div>
+                </div>
+              </div>
+              {% endif %}
             </div>
-            {% if meta_cat > 0 %}
-            <div class="progress mb-3" style="height:8px;">
-              <div class="progress-bar {% if pct_cat >= 100 %}bg-danger{% elif pct_cat >= 80 %}bg-warning{% else %}bg-success{% endif %}"
-                   role="progressbar" style="width:{{ [pct_cat, 100]|min|round(0) }}%;"></div>
-            </div>
-            {% endif %}
 
             {% if c.subs %}
-              <div class="row">
-                <div class="col-12 col-lg-12">
-                  <table class="table table-sm table-hover align-middle mb-0 mt-2">
-                    <thead>
+              <div class="mt-4">
+                <h6 class="fw-bold text-dark small mb-2"><i class="bi bi-diagram-3-fill text-muted me-2"></i>Micro-Gestão (Subcategorias)</h6>
+                <div class="table-responsive rounded-3 border bg-white">
+                  <table class="table table-sm table-hover align-middle mb-0">
+                    <thead style="background:var(--surface-2);">
                       <tr>
-                        <th>Subcategoria</th>
-                        <th style="width:140px;">Meta (R$)</th>
-                        <th class="text-end">Realizado</th>
-                        <th class="text-end">Dif.</th>
+                        <th class="ps-3 py-2 text-muted small fw-bold">NOME</th>
+                        <th style="width:160px;" class="py-2 text-muted small fw-bold">LIMITE (R$)</th>
+                        <th class="text-end py-2 text-muted small fw-bold">GASTO</th>
+                        <th class="text-end pe-3 py-2 text-muted small fw-bold">SOBRA</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -177,34 +199,34 @@
                         {% set real = real_map.get((cid, sid), 0.0) %}
                         {% set dif = (meta - real) %}
                         <tr>
-                          <td class="fw-bold">{{ s.nome }}</td>
+                          <td class="ps-3 fw-semibold text-dark" style="font-size:0.9rem;">{{ s.nome }}</td>
                           <td>
-                            <input type="text" inputmode="numeric" class="form-control form-control-sm money-input" name="orc_sub_{{ sid }}" value="{{ "%.2f"|format(meta) if meta else '' }}" placeholder="0,00">
+                            <input type="text" inputmode="numeric" class="form-control form-control-sm money-input fw-bold" name="orc_sub_{{ sid }}" value="{{ "%.2f"|format(meta) if meta else '' }}" placeholder="0,00" style="background:var(--surface-2);">
                           </td>
-                          <td class="text-end">{{ real|brl }}</td>
-                          <td class="text-end {% if dif < 0 %}text-danger{% else %}text-success{% endif %}">{{ dif|brl }}</td>
+                          <td class="text-end fw-medium" style="font-size:0.9rem;">{{ real|brl }}</td>
+                          <td class="text-end pe-3 fw-bold {% if dif < 0 %}text-danger{% else %}text-success{% endif %}" style="font-size:0.9rem;">{{ dif|brl }}</td>
                         </tr>
-                      {% else %}
-                        <tr><td colspan="4" class="text-muted">Sem subcategorias.</td></tr>
                       {% endfor %}
                     </tbody>
                   </table>
                 </div>
               </div>
             {% else %}
-              <div class="text-muted small">Categoria sem subcategorias. Você pode definir a meta acima. <i class="bi bi-check-circle-fill text-success me-1"></i></div>
+              <div class="text-muted small mt-2 px-2"><i class="bi bi-info-circle me-1"></i>Categoria plana (sem subdivisões). A gestão é feita apenas no valor global acima.</div>
             {% endif %}
+            
           </div>
         </div>
       </div>
     {% endfor %}
   </div>
 </form>
+</div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-// ── FIX I03: Sugestão preditiva de orçamento ─────────────────────────────
+// ── IA: Sugestão preditiva visual ─────────────────────────────────────────
 (function () {
   const CSRF = document.querySelector('input[name="csrf_token"]')?.value || '';
 
@@ -217,26 +239,32 @@
 
       const origHtml = this.innerHTML;
       this.disabled = true;
-      this.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+      this.innerHTML = '<span class="spinner-border spinner-border-sm" style="color:var(--brand);"></span>';
 
       try {
-        const resp = await fetch(
-          `/api/orcamento/sugestao_preditiva?cat_id=${catId}&mes=${mes}`,
-          { headers: { 'X-CSRFToken': CSRF } }
-        );
+        const resp = await fetch(`/api/orcamento/sugestao_preditiva?cat_id=${catId}&mes=${mes}`, { headers: { 'X-CSRFToken': CSRF } });
         const data = await resp.json();
+        
         if (data.ok && data.valor_reais > 0) {
-          // Preenche o input com o valor sugerido (formatado pt-BR)
           const formatted = data.valor_reais.toFixed(2).replace('.', ',');
           target.value = formatted;
-          target.dispatchEvent(new Event('input'));
-          target.classList.add('border-success');
-          setTimeout(() => target.classList.remove('border-success'), 2000);
+          target.dispatchEvent(new Event('input')); // Aciona a máscara de dinheiro
+          
+          // Efeito visual de sucesso no input
+          target.style.transition = 'all 0.3s ease';
+          target.style.backgroundColor = 'var(--receita-bg)';
+          target.style.color = 'var(--receita)';
+          setTimeout(() => {
+              target.style.backgroundColor = '';
+              target.style.color = '';
+          }, 1500);
+          
+          showToast('Previsão IA aplicada: R$ ' + formatted, 'success');
         } else {
-          alert('Sugestão não disponível para esta categoria (histórico insuficiente).');
+          showToast('Dados insuficientes nos últimos 3 meses para prever.', 'warning');
         }
       } catch (e) {
-        alert('Erro ao buscar sugestão: ' + e.message);
+        showToast('Falha ao comunicar com o Oráculo.', 'danger');
       } finally {
         this.disabled = false;
         this.innerHTML = origHtml;
@@ -245,5 +273,4 @@
   });
 })();
 </script>
-</div>
 {% endblock %}

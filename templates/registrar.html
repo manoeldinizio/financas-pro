@@ -12,13 +12,15 @@
         <input type="text" id="nome" name="nome" class="form-control"
                placeholder="Ex: João Silva" required autofocus autocomplete="name">
     </div>
+    
     <div class="mb-3">
         <label class="form-label" for="reg-email">E-mail</label>
         <input type="email" id="reg-email" name="email" class="form-control"
                placeholder="seu@email.com" required autocomplete="email">
     </div>
+    
     <div class="mb-{% if invite_obrigatorio %}3{% else %}4{% endif %}">
-        <label class="form-label" for="reg-senha">Senha</label>
+        <label class="form-label" for="reg-senha">Senha Segura</label>
         <div class="input-group-pass">
             <input type="password" id="reg-senha" name="senha" class="form-control"
                    minlength="8" placeholder="Mínimo 8 caracteres" required autocomplete="new-password">
@@ -26,41 +28,52 @@
                 <i class="bi bi-eye" id="regPassIcon"></i>
             </button>
         </div>
+        
         <div style="font-size:.75rem;color:var(--text-3);margin-top:8px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;">
             <div style="font-weight:700;color:var(--text-2);margin-bottom:6px;"><i class="bi bi-shield-check me-1" style="color:#00A699;"></i>A senha deve conter:</div>
-            <div id="req-len"  style="margin:2px 0;"><i class="bi bi-circle me-1"></i>Mínimo de 8 caracteres</div>
-            <div id="req-mai"  style="margin:2px 0;"><i class="bi bi-circle me-1"></i>Pelo menos 1 letra maiúscula (A-Z)</div>
-            <div id="req-min"  style="margin:2px 0;"><i class="bi bi-circle me-1"></i>Pelo menos 1 letra minúscula (a-z)</div>
-            <div id="req-num"  style="margin:2px 0;"><i class="bi bi-circle me-1"></i>Pelo menos 1 número (0-9)</div>
-            <div id="req-esp"  style="margin:2px 0;"><i class="bi bi-circle me-1"></i>Pelo menos 1 caractere especial (!@#$%...)</div>
+            <div id="req-len" style="margin:2px 0;transition: color 0.3s;"><i class="bi bi-circle me-1"></i>Mínimo de 8 caracteres</div>
+            <div id="req-mai" style="margin:2px 0;transition: color 0.3s;"><i class="bi bi-circle me-1"></i>Pelo menos 1 letra maiúscula (A-Z)</div>
+            <div id="req-min" style="margin:2px 0;transition: color 0.3s;"><i class="bi bi-circle me-1"></i>Pelo menos 1 letra minúscula (a-z)</div>
+            <div id="req-num" style="margin:2px 0;transition: color 0.3s;"><i class="bi bi-circle me-1"></i>Pelo menos 1 número (0-9)</div>
+            <div id="req-esp" style="margin:2px 0;transition: color 0.3s;"><i class="bi bi-circle me-1"></i>Pelo menos 1 caractere especial (!@#$%...)</div>
         </div>
     </div>
 
-    {# BUG-S01 FIX v32: Campo de código de convite — exibido apenas quando INVITE_CODE está ativo #}
+    {# Campo de código de convite dinâmico controlado pelo Backend #}
     {% if invite_obrigatorio %}
     <div class="mb-4">
         <label class="form-label" for="invite_code">Código de Convite</label>
         <input type="text" id="invite_code" name="invite_code" class="form-control"
-               placeholder="Digite o código fornecido pelo administrador" required autocomplete="off">
+               placeholder="Código fornecido pelo administrador" required autocomplete="off"
+               style="text-transform: uppercase; font-family: monospace;">
         <div style="font-size:.75rem;color:var(--text-3);margin-top:5px;">
-            <i class="bi bi-key me-1" style="color:#F5A623;"></i>Este sistema exige código de convite para novos cadastros.
+            <i class="bi bi-key-fill me-1" style="color:#F5A623;"></i>Este sistema é fechado e exige convite.
         </div>
     </div>
     {% endif %}
 
     <button type="submit" class="btn-auth" id="btnRegister">
         <i class="bi bi-person-plus-fill"></i>
-        Criar conta gratuita
+        Criar conta
     </button>
 </form>
-<script>
-function toggleRegSenha(){var i=document.getElementById('reg-senha'),ic=document.getElementById('regPassIcon');if(i.type==='password'){i.type='text';ic.className='bi bi-eye-slash';}else{i.type='password';ic.className='bi bi-eye';}}
-document.getElementById('registerForm')?.addEventListener('submit',function(){var b=document.getElementById('btnRegister');if(b){b.disabled=true;b.innerHTML='<span class="spinner-border spinner-border-sm me-2"></span>Criando conta...';}});
 
-// Live password strength checker
+<script>
+function toggleRegSenha() {
+    var i = document.getElementById('reg-senha');
+    var ic = document.getElementById('regPassIcon');
+    if(i.type === 'password'){
+        i.type = 'text'; ic.className = 'bi bi-eye-slash';
+    } else {
+        i.type = 'password'; ic.className = 'bi bi-eye';
+    }
+}
+
+// Live password strength checker com validação RegExp em tempo real
 (function(){
   var inp = document.getElementById('reg-senha');
   if(!inp) return;
+  
   var rules = [
     {id:'req-len', test: function(v){return v.length >= 8;}},
     {id:'req-mai', test: function(v){return /[A-Z]/.test(v);}},
@@ -68,6 +81,7 @@ document.getElementById('registerForm')?.addEventListener('submit',function(){va
     {id:'req-num', test: function(v){return /[0-9]/.test(v);}},
     {id:'req-esp', test: function(v){return /[^A-Za-z0-9]/.test(v);}},
   ];
+  
   inp.addEventListener('input', function(){
     rules.forEach(function(r){
       var el = document.getElementById(r.id);

@@ -18,7 +18,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from database import get_db_connection
 from models import User
-from common import registrar_auditoria  # BUG-005 v45: era importado inline 5x
+from common import registrar_auditoria
 
 bp = Blueprint("auth", __name__)
 logger = logging.getLogger(__name__)
@@ -31,8 +31,6 @@ def _init_limiter(app) -> None:
     try:
         from flask_limiter import Limiter
         from flask_limiter.util import get_remote_address
-        # BUG-L01 FIX v33: storage_uri explícito suprime UserWarning do Flask-Limiter
-        # em produção. Se REDIS_URL estiver definido, usa Redis; senão, in-memory explícito.
         import os as _os
         _redis_url = _os.environ.get("REDIS_URL", "").strip()
         _storage_uri = _redis_url if _redis_url else "memory://"
@@ -48,26 +46,19 @@ def _rate_limit(limit_str: str):
     return decorator
 
 def _validar_email(email: str) -> bool:
-    """FIX ERRO-009: Valida formato de e-mail com regex."""
     import re as _re
     return bool(_re.match(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$', email))
 
 
 def _url_next_segura(next_url: str | None) -> str:
-    """FIX SEC-005: Valida que o parâmetro 'next' é uma URL relativa ao mesmo host.
-    Previne Open Redirect (ex.: next=//evil.com ou next=https://phishing.site).
-    Retorna a URL apenas se for segura (relativa e sem esquema externo).
-    """
     if not next_url:
         return url_for("dashboard.dashboard")
     parsed = urlparse(next_url)
-    # Rejeita qualquer URL com esquema (http/https) ou netloc (//evil.com)
     if parsed.scheme or parsed.netloc:
         return url_for("dashboard.dashboard")
     return next_url
 
 
-# FIX ERRO-005: Validação de senha robusta (maiúscula, minúscula, número, especial)
 def _validar_senha(senha: str):
     import re as _re
     if not senha or len(senha) < 8:
@@ -78,8 +69,6 @@ def _validar_senha(senha: str):
         return "A senha deve conter pelo menos uma letra minúscula."
     if not _re.search(r'[0-9]', senha):
         return "A senha deve conter pelo menos um número."
-    # FIX (2026-03-06): regex anterior gerava SyntaxError por conter aspas simples dentro de string com aspas simples
-    # Aceita qualquer caractere que NÃO seja letra ou número
     if not _re.search(r"[^A-Za-z0-9]", senha):
         return "A senha deve conter pelo menos um caractere especial (!@#$%...)."
     _senhas_comuns = {'password', '12345678', 'qwerty123', 'admin123', '87654321', 'password1', 'abc12345'}
@@ -97,7 +86,6 @@ def login():
     if request.method == "POST":
         email = (request.form.get("email") or "").strip().lower()
         senha = request.form.get("senha") or ""
-        # FIX ERRO-009: validar formato de e-mail antes de consultar o banco
         if not _validar_email(email):
             flash("E-mail ou senha incorretos.", "danger")
             return redirect(url_for("auth.login"))
@@ -106,11 +94,9 @@ def login():
             if not u or not check_password_hash(u["senha"], senha):
                 flash("E-mail ou senha incorretos.", "danger")
                 return redirect(url_for("auth.login"))
-            # BUG-A01 FIX v34: bloquear login de contas desativadas pelo admin
             if int(u["ativo"] if u["ativo"] is not None else 1) == 0:
                 flash("Sua conta está desativada. Entre em contato com o administrador.", "danger")
                 return redirect(url_for("auth.login"))
-            # Verificar 2FA
             fa = conn.execute("SELECT * FROM usuario_2fa WHERE usuario_id=? AND ativo=1", (u["id"],)).fetchone()
             if fa:
                 session["2fa_uid"] = u["id"]
@@ -139,7 +125,6 @@ def login_2fa():
                 flash("Código inválido ou expirado.", "danger")
                 return redirect(url_for("auth.login_2fa"))
             u = conn.execute("SELECT * FROM usuarios WHERE id=?", (uid,)).fetchone()
-            # BUG-A01 FIX v34: bloquear 2FA de contas desativadas
             if int(u["ativo"] if u["ativo"] is not None else 1) == 0:
                 flash("Sua conta está desativada. Entre em contato com o administrador.", "danger")
                 session.pop("2fa_uid", None)
@@ -161,8 +146,6 @@ def login_2fa():
 def registrar():
     from settings import INVITE_CODE, REGISTRO_ABERTO
 
-    # BUG-S01 FIX v32: Verificação de registro aberto / código de convite
-    # Se REGISTRO_ABERTO=false e não há INVITE_CODE, bloqueia qualquer cadastro
     if not REGISTRO_ABERTO and not INVITE_CODE:
         flash("O cadastro de novos usuários está desabilitado. Entre em contato com o administrador.", "warning")
         return redirect(url_for("auth.login"))
@@ -172,12 +155,10 @@ def registrar():
         email = (request.form.get("email") or "").strip().lower()
         senha = request.form.get("senha") or ""
 
-        # FIX ERRO-009: validar formato de e-mail
         if not _validar_email(email):
             flash("E-mail inválido. Verifique o endereço informado.", "warning")
             return redirect(url_for("auth.registrar"))
 
-        # BUG-S01 FIX v32: Validar código de convite quando INVITE_CODE está definido
         if INVITE_CODE:
             codigo_informado = (request.form.get("invite_code") or "").strip()
             if codigo_informado != INVITE_CODE:
@@ -192,7 +173,6 @@ def registrar():
             if conn.execute("SELECT id FROM usuarios WHERE LOWER(email)=?", (email,)).fetchone():
                 flash("E-mail já cadastrado.", "warning")
                 return redirect(url_for("auth.registrar"))
-            # BUG-A01 FIX v34: primeiro usuário cadastrado recebe is_admin=1 automaticamente
             total_usuarios = conn.execute("SELECT COUNT(*) AS c FROM usuarios").fetchone()["c"]
             novo_is_admin = 1 if total_usuarios == 0 else 0
             conn.execute(
@@ -212,11 +192,10 @@ def registrar():
     return render_template("registrar.html", invite_obrigatorio=bool(INVITE_CODE))
 
 
-# ── Logout ────────────────────────────────────────────────────────────────
+# ── Alterar Senha / Logout ────────────────────────────────────────────────
 @bp.route("/alterar-senha", methods=["GET", "POST"])
 @login_required
 def alterar_senha():
-    """SENHA-002 v44: permite ao usuário logado trocar sua própria senha."""
     if request.method == "POST":
         senha_atual = request.form.get("senha_atual") or ""
         nova_senha  = request.form.get("nova_senha")  or ""
@@ -269,7 +248,6 @@ def recuperar_senha():
                     "INSERT INTO senha_tokens (usuario_id, token, expira_em) VALUES (?,?,?)",
                     (u["id"], token, expira)
                 )
-                # FIX MAINT-001: remove tokens expirados ou já usados para não acumular lixo no banco
                 conn.execute(
                     "DELETE FROM senha_tokens WHERE usado = 1 OR expira_em <= datetime('now')"
                 )
@@ -309,22 +287,17 @@ def redefinir_senha(token: str):
 
 
 def _enviar_email_recuperacao(email: str, token: str) -> None:
-    """
-    BUG-S02 FIX v32:
-    - Adicionado suporte a SSL direto (SMTP_USE_SSL=true, porta 465)
-    - Erros de SMTP agora são logados em vez de descartados silenciosamente
-    - Verificação prévia de configuração com mensagem de erro clara no log
-    """
     from settings import SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM, APP_BASE_URL, SMTP_USE_SSL
     if not SMTP_HOST or not SMTP_USER:
         logger.error(
             "[SMTP] Recuperação de senha: SMTP_HOST ou SMTP_USER não configurados. "
             "Defina as variáveis SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS e SMTP_FROM "
-            "nas variáveis de ambiente do Railway (ou .env local)."
+            "nas variáveis de ambiente do servidor."
         )
         return
     try:
-        base = (APP_BASE_URL or "").rstrip("/")
+        # Usa APP_BASE_URL se existir. Se não, usa a URL inteligente do Flask (request.host_url)
+        base = (APP_BASE_URL or request.host_url).rstrip("/")
         link = f"{base}/redefinir-senha/{token}"
         msg = MIMEText(
             f"Clique no link para redefinir sua senha:\n\n{link}\n\n"
@@ -336,13 +309,11 @@ def _enviar_email_recuperacao(email: str, token: str) -> None:
         msg["To"]      = email
 
         if SMTP_USE_SSL:
-            # SSL direto (porta 465)
             context = ssl.create_default_context()
             with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, context=context) as s:
                 s.login(SMTP_USER, SMTP_PASS)
                 s.sendmail(SMTP_FROM, [email], msg.as_string())
         else:
-            # STARTTLS (porta 587 — padrão Gmail/Outlook)
             with smtplib.SMTP(SMTP_HOST, SMTP_PORT) as s:
                 s.ehlo()
                 s.starttls()
@@ -354,17 +325,14 @@ def _enviar_email_recuperacao(email: str, token: str) -> None:
     except smtplib.SMTPAuthenticationError:
         logger.error(
             "[SMTP] Falha de autenticação ao enviar e-mail para %s. "
-            "Verifique SMTP_USER e SMTP_PASS. Para Gmail, use uma Senha de App "
-            "(https://myaccount.google.com/apppasswords).", email
+            "Verifique SMTP_USER e SMTP_PASS.", email
         )
     except smtplib.SMTPConnectError:
         logger.error(
-            "[SMTP] Não foi possível conectar ao servidor %s:%s. "
-            "Verifique SMTP_HOST e SMTP_PORT. Para SSL direto, defina SMTP_USE_SSL=true e SMTP_PORT=465.",
+            "[SMTP] Não foi possível conectar ao servidor %s:%s.",
             SMTP_HOST, SMTP_PORT
         )
     except Exception as exc:
-        # FIX ERRO-007: Não logar o exc completo no nível error (pode conter info sensível)
         logger.error("[SMTP] Erro inesperado ao enviar e-mail para %s: %s", email, type(exc).__name__)
         logger.debug("[SMTP] Stack trace completo:", exc_info=True)
 
@@ -397,12 +365,10 @@ def configurar_2fa():
                 flash("2FA desativado.", "info")
                 return redirect(url_for("config.config"))
 
-        # Gerar novo secret para exibir QR
         u = conn.execute("SELECT email FROM usuarios WHERE id=?", (uid,)).fetchone()
         secret = fa["secret"] if fa else pyotp.random_base32()
         totp = pyotp.TOTP(secret)
         uri = totp.provisioning_uri(name=u["email"], issuer_name="FinançasPro")
-        # Gerar QR code em base64
         qr_img = qrcode.make(uri)
         buf = io.BytesIO()
         qr_img.save(buf, format="PNG")

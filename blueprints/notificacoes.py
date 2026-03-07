@@ -20,8 +20,6 @@ def notificacoes():
     return render_template("notificacoes.html", notificacoes=items)
 
 
-# ── FIX: endpoint principal que o base.html consome via JS ─────────────────
-# GET /api/notificacoes?limit=N  →  {notificacoes: [...], total_nao_lidas: N}
 @bp.route("/api/notificacoes")
 @login_required
 def api_notificacoes():
@@ -48,8 +46,6 @@ def api_notificacoes():
     return jsonify({"notificacoes": rows, "total_nao_lidas": total_nao_lidas})
 
 
-# ── FIX: marcar notificação individual como lida ───────────────────────────
-# POST /api/notificacoes/<id>/ler
 @bp.route("/api/notificacoes/<int:nid>/ler", methods=["POST"])
 @login_required
 def api_marcar_lida(nid: int):
@@ -60,11 +56,11 @@ def api_marcar_lida(nid: int):
             (nid, uid)
         )
         conn.commit()
-    return jsonify({"ok": True})
+        # FIX UX-001: Devolve o saldo atualizado de não lidas para atualizar o 'badge' do sininho na hora
+        restantes = conn.execute("SELECT COUNT(*) AS c FROM notificacoes WHERE usuario_id=? AND lida=0", (uid,)).fetchone()["c"]
+    return jsonify({"ok": True, "total_nao_lidas": restantes})
 
 
-# ── FIX: marcar TODAS as notificações como lidas ───────────────────────────
-# POST /api/notificacoes/marcar-todas
 @bp.route("/api/notificacoes/marcar-todas", methods=["POST"])
 @login_required
 def api_marcar_todas():
@@ -75,28 +71,25 @@ def api_marcar_todas():
             (uid,)
         )
         conn.commit()
-    return jsonify({"ok": True})
+    return jsonify({"ok": True, "total_nao_lidas": 0})
 
 
-# ── mantidos por compatibilidade com código legado ─────────────────────────
-@bp.route("/api/notificacoes/nao-lidas")
+@bp.route("/api/notificacoes/limpar", methods=["POST"])
 @login_required
-def api_nao_lidas():
+def limpar():
     uid = int(current_user.id)
     with get_db_connection() as conn:
-        count = conn.execute(
-            "SELECT COUNT(*) AS c FROM notificacoes WHERE usuario_id=? AND lida=0",
+        # Apaga apenas as que já foram lidas para não sumir com avisos importantes não vistos
+        conn.execute(
+            "DELETE FROM notificacoes WHERE usuario_id=? AND lida=1",
             (uid,)
-        ).fetchone()["c"]
-        recentes = [dict(r) for r in conn.execute(
-            """SELECT id, tipo, titulo, mensagem, url, criado_em
-               FROM notificacoes WHERE usuario_id=? AND lida=0
-               ORDER BY criado_em DESC LIMIT 5""",
-            (uid,)
-        ).fetchall()]
-    return jsonify({"count": count, "recentes": recentes})
+        )
+        conn.commit()
+        restantes = conn.execute("SELECT COUNT(*) AS c FROM notificacoes WHERE usuario_id=? AND lida=0", (uid,)).fetchone()["c"]
+    return jsonify({"ok": True, "total_nao_lidas": restantes})
 
 
+# Rota mantida por compatibilidade com código legado
 @bp.route("/api/notificacoes/marcar-lida", methods=["POST"])
 @login_required
 def marcar_lida():
@@ -105,27 +98,8 @@ def marcar_lida():
     nid = data.get("id")
     with get_db_connection() as conn:
         if nid:
-            conn.execute(
-                "UPDATE notificacoes SET lida=1 WHERE id=? AND usuario_id=?",
-                (nid, uid)
-            )
+            conn.execute("UPDATE notificacoes SET lida=1 WHERE id=? AND usuario_id=?", (nid, uid))
         else:
-            conn.execute(
-                "UPDATE notificacoes SET lida=1 WHERE usuario_id=?",
-                (uid,)
-            )
-        conn.commit()
-    return jsonify({"ok": True})
-
-
-@bp.route("/api/notificacoes/limpar", methods=["POST"])
-@login_required
-def limpar():
-    uid = int(current_user.id)
-    with get_db_connection() as conn:
-        conn.execute(
-            "DELETE FROM notificacoes WHERE usuario_id=? AND lida=1",
-            (uid,)
-        )
+            conn.execute("UPDATE notificacoes SET lida=1 WHERE usuario_id=?", (uid,))
         conn.commit()
     return jsonify({"ok": True})

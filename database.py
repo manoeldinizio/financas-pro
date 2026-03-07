@@ -11,7 +11,6 @@ import tempfile
 from pathlib import Path
 
 
-
 _logger_db = logging.getLogger(__name__)
 
 def _validar_identificador(nome: str) -> bool:
@@ -19,15 +18,8 @@ def _validar_identificador(nome: str) -> bool:
     return bool(re.match(r'^[a-zA-Z_][a-zA-Z0-9_]*$', nome))
 
 def _resolve_db_path() -> str:
-    """Escolhe um caminho de DB gravável.
-    Preferência:
-      1) env DB_PATH (quando definido)
-      2) ./instance/controle_financeiro.db (persistente no projeto)
-      3) ./controle_financeiro.db (se a pasta do projeto for gravável)
-      4) /tmp/controle_financeiro.db (fallback para evitar crash)
-    """
+    """Escolhe um caminho de DB gravável."""
     base_dir = Path(__file__).resolve().parent
-    # 1) instance/ (padrão Flask, melhor para deploys com volume persistente)
     instance_dir = base_dir / "instance"
     try:
         instance_dir.mkdir(parents=True, exist_ok=True)
@@ -41,7 +33,6 @@ def _resolve_db_path() -> str:
     except Exception:
         pass
 
-    # 2) pasta do projeto (se gravável)
     try:
         test = base_dir / ".write_test"
         test.write_text("ok", encoding="utf-8")
@@ -53,7 +44,6 @@ def _resolve_db_path() -> str:
     except Exception:
         pass
 
-    # 3) fallback
     return os.path.join(tempfile.gettempdir(), "controle_financeiro.db")
 
 
@@ -64,7 +54,6 @@ DB_PATH = os.environ.get("DB_PATH") or _resolve_db_path()
 # MIGRAÇÃO: valores monetários em centavos (INTEGER)
 # =============================================================================
 
-
 def _table_exists(conn: sqlite3.Connection, name: str) -> bool:
     row = conn.execute(
         "SELECT 1 FROM sqlite_master WHERE type='table' AND name = ?",
@@ -72,10 +61,8 @@ def _table_exists(conn: sqlite3.Connection, name: str) -> bool:
     ).fetchone()
     return bool(row)
 
-
 def _ensure_meta(conn: sqlite3.Connection) -> None:
     conn.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)")
-
 
 def _get_schema_version(conn: sqlite3.Connection) -> int:
     try:
@@ -87,11 +74,9 @@ def _get_schema_version(conn: sqlite3.Connection) -> int:
         pass
     return 0
 
-
 def _set_schema_version(conn: sqlite3.Connection, v: int) -> None:
     _ensure_meta(conn)
     conn.execute("INSERT OR REPLACE INTO meta(key,value) VALUES('schema_version', ?)", (str(int(v)),))
-
 
 def _needs_centavos_migration(conn: sqlite3.Connection) -> bool:
     if _get_schema_version(conn) >= 2:
@@ -108,7 +93,6 @@ def _needs_centavos_migration(conn: sqlite3.Connection) -> bool:
         pass
     return False
 
-
 def _backup_db_file() -> Optional[str]:
     try:
         if not os.path.exists(DB_PATH):
@@ -120,12 +104,7 @@ def _backup_db_file() -> Optional[str]:
     except Exception:
         return None
 
-
 def _migrate_money_tables_to_centavos(conn: sqlite3.Connection) -> None:
-    """Migra as tabelas com valores monetários REAL -> INTEGER (centavos).
-
-    IMPORTANTE: assume PRAGMA foreign_keys=OFF (será controlado pelo chamador).
-    """
     # Contas
     if _table_exists(conn, "contas"):
         conn.execute(
@@ -407,18 +386,11 @@ def _migrate_money_tables_to_centavos(conn: sqlite3.Connection) -> None:
 
 
 def maybe_migrar_para_centavos() -> None:
-    """Executa migração de schema (REAL -> INTEGER) se necessário.
-
-    - Cria backup automático do arquivo .db antes de migrar.
-    - Usa tabela meta.schema_version para não migrar duas vezes.
-    """
     if not os.path.exists(DB_PATH):
         return
-    # Detecta necessidade
     with get_db_connection() as conn:
         _ensure_meta(conn)
         if not _needs_centavos_migration(conn):
-            # Se já estiver em INTEGER mas sem versionamento, marca.
             try:
                 cols = conn.execute("PRAGMA table_info(contas)").fetchall() if _table_exists(conn, "contas") else []
                 for c in cols:
@@ -442,13 +414,10 @@ def maybe_migrar_para_centavos() -> None:
 
 @contextmanager
 def get_db_connection():
-    # timeout + busy_timeout ajudam a reduzir "database is locked" em cenários com
-    # múltiplos workers/processos. WAL melhora concorrência (várias leituras + 1 escrita).
     conn = sqlite3.connect(DB_PATH, timeout=30)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")
     try:
-        # Pragmas defensivos (não quebram se o runtime não permitir).
         conn.execute("PRAGMA journal_mode = WAL;")
         conn.execute("PRAGMA synchronous = NORMAL;")
         conn.execute("PRAGMA busy_timeout = 5000;")
@@ -457,9 +426,6 @@ def get_db_connection():
     try:
         yield conn
     except Exception:
-        # FIX #09: garante rollback automático se houver exceção
-        # não tratada dentro do bloco 'with', evitando dados
-        # parcialmente escritos sem commit no banco.
         try:
             conn.rollback()
         except Exception:
@@ -498,7 +464,7 @@ def _seed_catalog_if_needed(conn: sqlite3.Connection) -> None:
             cat_map[key] = (int(r["id"]), int(r["usuario_id"]) if r["usuario_id"] is not None else None)
 
     for tipo, cats in catalog.items():
-        for cat_nome_raw in (cats or {}).keys():  # FIX #10: não sobrescreve variável de loop
+        for cat_nome_raw in (cats or {}).keys():
             cat_nome = (cat_nome_raw or "").strip()
             if not cat_nome:
                 continue
@@ -511,7 +477,7 @@ def _seed_catalog_if_needed(conn: sqlite3.Connection) -> None:
                 cat_map[key] = (int(cur.lastrowid), None)
 
     for tipo, cats in catalog.items():
-        for cat_nome_raw, subs in (cats or {}).items():  # FIX #10: não sobrescreve variável de loop
+        for cat_nome_raw, subs in (cats or {}).items():
             cat_nome = (cat_nome_raw or "").strip()
             if not cat_nome:
                 continue
@@ -534,7 +500,6 @@ def _seed_catalog_if_needed(conn: sqlite3.Connection) -> None:
                     )
 
 def _ensure_user_config(conn: sqlite3.Connection, usuario_id: int) -> Dict[str, Any]:
-    # BUG-T06 FIX: _ensure_user_config não retornava tema_cor e notif_semanal
     conn.execute("INSERT OR IGNORE INTO configuracoes (usuario_id) VALUES (?)", (usuario_id,))
     row = conn.execute(
         """
@@ -575,18 +540,13 @@ def _ensure_user_config(conn: sqlite3.Connection, usuario_id: int) -> Dict[str, 
         "ai_provider": _sval("ai_provider", "off"),
         "ai_model": _sval("ai_model", ""),
         "ai_scope": _sval("ai_scope", "aggregates"),
-        # BUG-T06 FIX: campos adicionados
         "tema_cor": _sval("tema_cor", "coral"),
         "notif_semanal": _ival("notif_semanal", 1),
-        # BUG-N01/N02 FIX: dashboard_widgets e moeda_padrao adicionados ao retorno
         "dashboard_widgets": _sval("dashboard_widgets", "saldo,burnrate,orcamento,metas,patrimonio,score,assinaturas"),
         "moeda_padrao": _sval("moeda_padrao", "BRL"),
     }
 
 def _col_exists(conn: sqlite3.Connection, table: str, col: str) -> bool:
-    """Verifica se uma coluna existe em uma tabela.
-    Usa sqlite_master para evitar f-string no PRAGMA (mais seguro).
-    """
     rows = conn.execute(
         "SELECT 1 FROM pragma_table_info(?) WHERE name = ?",
         (table, col),
@@ -594,14 +554,12 @@ def _col_exists(conn: sqlite3.Connection, table: str, col: str) -> bool:
     return rows is not None
 
 def iniciar_banco_automatico() -> None:
-    # Migra DB antigo (REAL) para centavos (INTEGER) automaticamente.
-    # Em DBs novos, não faz nada.
     maybe_migrar_para_centavos()
     with get_db_connection() as conn:
         _ensure_meta(conn)
-        # Define schema version do projeto (2 = centavos)
         if _get_schema_version(conn) < 2:
             _set_schema_version(conn, 2)
+            
         conn.execute("CREATE TABLE IF NOT EXISTS usuarios (id INTEGER PRIMARY KEY AUTOINCREMENT, nome TEXT NOT NULL, email TEXT UNIQUE NOT NULL, senha TEXT NOT NULL, casa_id TEXT);")
         conn.execute("CREATE TABLE IF NOT EXISTS casas (id TEXT PRIMARY KEY, nome TEXT, codigo TEXT UNIQUE NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')));")
         conn.execute("CREATE TABLE IF NOT EXISTS contas (id INTEGER PRIMARY KEY AUTOINCREMENT, nome TEXT NOT NULL, saldo_inicial INTEGER NOT NULL DEFAULT 0, saldo_atual INTEGER NOT NULL DEFAULT 0, usuario_id INTEGER NOT NULL, compartilhada INTEGER DEFAULT 0, FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE);")
@@ -614,10 +572,9 @@ def iniciar_banco_automatico() -> None:
         conn.execute("CREATE TABLE IF NOT EXISTS transferencias (id INTEGER PRIMARY KEY AUTOINCREMENT, data_competencia TEXT NOT NULL, valor INTEGER NOT NULL, descricao TEXT NOT NULL, conta_origem INTEGER NOT NULL, conta_destino INTEGER NOT NULL, tag TEXT UNIQUE, usuario_id INTEGER NOT NULL, FOREIGN KEY (conta_origem) REFERENCES contas(id) ON DELETE RESTRICT, FOREIGN KEY (conta_destino) REFERENCES contas(id) ON DELETE RESTRICT, FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE);")
         conn.execute("CREATE TABLE IF NOT EXISTS pagamentos_fatura (id INTEGER PRIMARY KEY AUTOINCREMENT, cartao_id INTEGER NOT NULL, ano_mes TEXT NOT NULL, conta_id INTEGER NOT NULL, valor INTEGER NOT NULL, data_pagamento TEXT NOT NULL, tag TEXT UNIQUE, usuario_id INTEGER NOT NULL, UNIQUE(cartao_id, ano_mes, usuario_id), FOREIGN KEY (cartao_id) REFERENCES cartoes(id) ON DELETE RESTRICT, FOREIGN KEY (conta_id) REFERENCES contas(id) ON DELETE RESTRICT, FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE);")
         conn.execute("CREATE TABLE IF NOT EXISTS configuracoes (usuario_id INTEGER PRIMARY KEY, reserva_meses INTEGER NOT NULL DEFAULT 6, incluir_pendentes_orcamento INTEGER NOT NULL DEFAULT 1, alerta_vencimentos_dias INTEGER NOT NULL DEFAULT 7, alerta_orcamento_pct INTEGER NOT NULL DEFAULT 90, alerta_limite_cartao_pct INTEGER NOT NULL DEFAULT 85, importar_auto_criar INTEGER NOT NULL DEFAULT 1, importar_inverter_sinal INTEGER NOT NULL DEFAULT 0, importar_cartao_pendente INTEGER NOT NULL DEFAULT 1, ai_habilitada INTEGER NOT NULL DEFAULT 0, ai_provider TEXT NOT NULL DEFAULT 'off', ai_model TEXT NOT NULL DEFAULT '', ai_scope TEXT NOT NULL DEFAULT 'aggregates', FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE);")
+        
         conn.execute("CREATE TABLE IF NOT EXISTS orcamentos (id INTEGER PRIMARY KEY AUTOINCREMENT, usuario_id INTEGER NOT NULL, ano_mes TEXT NOT NULL, id_categoria INTEGER NOT NULL, id_subcategoria INTEGER, valor INTEGER NOT NULL DEFAULT 0, UNIQUE(usuario_id, ano_mes, id_categoria, id_subcategoria), FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE, FOREIGN KEY (id_categoria) REFERENCES categorias(id) ON DELETE CASCADE, FOREIGN KEY (id_subcategoria) REFERENCES subcategorias(id) ON DELETE CASCADE);")
-        # Corrige UNIQUE com NULL (SQLite): evita duplicados para metas de categoria (id_subcategoria IS NULL)
         conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS uq_orcamento_cat_mes ON orcamentos(usuario_id, ano_mes, id_categoria) WHERE id_subcategoria IS NULL;")
-        # Limpa duplicados antigos (mantém o registro com maior id)
         conn.execute("""
             DELETE FROM orcamentos
             WHERE id_subcategoria IS NULL
@@ -628,6 +585,7 @@ def iniciar_banco_automatico() -> None:
                 GROUP BY usuario_id, ano_mes, id_categoria
               );
         """)
+        
         conn.execute("CREATE TABLE IF NOT EXISTS regras_categorizacao (id INTEGER PRIMARY KEY AUTOINCREMENT, usuario_id INTEGER NOT NULL, prioridade INTEGER NOT NULL DEFAULT 100, campo TEXT NOT NULL DEFAULT 'descricao' CHECK(campo IN ('descricao','cliente_fornecedor')), operador TEXT NOT NULL DEFAULT 'contains' CHECK(operador IN ('contains','startswith','regex')), padrao TEXT NOT NULL, id_categoria INTEGER, id_subcategoria INTEGER, ativo INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL DEFAULT (datetime('now')), FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE, FOREIGN KEY (id_categoria) REFERENCES categorias(id) ON DELETE SET NULL, FOREIGN KEY (id_subcategoria) REFERENCES subcategorias(id) ON DELETE SET NULL);")
         conn.execute("CREATE TABLE IF NOT EXISTS importacoes (id INTEGER PRIMARY KEY AUTOINCREMENT, usuario_id INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')), nome_arquivo TEXT, tipo_arquivo TEXT, meio_pagamento TEXT NOT NULL, itens_total INTEGER NOT NULL DEFAULT 0, itens_novos INTEGER NOT NULL DEFAULT 0, itens_duplicados INTEGER NOT NULL DEFAULT 0, itens_importados INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'draft', FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE);")
         conn.execute("CREATE TABLE IF NOT EXISTS extrato_itens (id INTEGER PRIMARY KEY AUTOINCREMENT, usuario_id INTEGER NOT NULL, importacao_id INTEGER NOT NULL, data TEXT NOT NULL, descricao TEXT NOT NULL, cliente_fornecedor TEXT, valor INTEGER NOT NULL, fingerprint TEXT NOT NULL, duplicado INTEGER NOT NULL DEFAULT 0, aplicado INTEGER NOT NULL DEFAULT 0, ignorado INTEGER NOT NULL DEFAULT 0, lancamento_id INTEGER, id_categoria INTEGER, id_subcategoria INTEGER, created_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE(usuario_id, fingerprint), FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE, FOREIGN KEY (importacao_id) REFERENCES importacoes(id) ON DELETE CASCADE, FOREIGN KEY (lancamento_id) REFERENCES lancamentos(id) ON DELETE SET NULL, FOREIGN KEY (id_categoria) REFERENCES categorias(id) ON DELETE SET NULL, FOREIGN KEY (id_subcategoria) REFERENCES subcategorias(id) ON DELETE SET NULL);")
@@ -650,7 +608,6 @@ def iniciar_banco_automatico() -> None:
         conn.execute("CREATE INDEX IF NOT EXISTS idx_orc_user_mes ON orcamentos(usuario_id, ano_mes);")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_orc_cat ON orcamentos(id_categoria, id_subcategoria);")
 
-        # Restaurando as migrações que estavam no seu código original
         legacy_add = {
             "categorias": {"ativo": "INTEGER DEFAULT 1"},
             "subcategorias": {"ativo": "INTEGER DEFAULT 1"},
@@ -660,34 +617,25 @@ def iniciar_banco_automatico() -> None:
         for tabela, cols in legacy_add.items():
             for col, coltype in cols.items():
                 if not _col_exists(conn, tabela, col):
-                    # FIX ERRO-001: Validar identificadores antes de usar em SQL dinâmico
                     if not (_validar_identificador(tabela) and _validar_identificador(col)):
                         _logger_db.warning("[Migração] Identificador inválido ignorado: %s.%s", tabela, col)
                         continue
                     try:
                         conn.execute(f"ALTER TABLE {tabela} ADD COLUMN {col} {coltype};")
-                    # FIX ERRO-002: Logar erros que não sejam "duplicate column"
                     except sqlite3.OperationalError as _e:
                         if "duplicate column name" not in str(_e).lower():
                             _logger_db.warning("[Migração] Erro ao adicionar coluna %s.%s: %s", tabela, col, _e)
 
-        # === MIGRAÇÃO: MODO CASA (CASA_ID) ===================================
         if not _col_exists(conn, "usuarios", "casa_id"):
-            try:
-                conn.execute("ALTER TABLE usuarios ADD COLUMN casa_id TEXT;")
-            except sqlite3.OperationalError:
-                pass
+            try: conn.execute("ALTER TABLE usuarios ADD COLUMN casa_id TEXT;")
+            except sqlite3.OperationalError: pass
 
         if not _col_exists(conn, "lancamentos", "casa_id"):
-            try:
-                conn.execute("ALTER TABLE lancamentos ADD COLUMN casa_id TEXT;")
-            except sqlite3.OperationalError:
-                pass
+            try: conn.execute("ALTER TABLE lancamentos ADD COLUMN casa_id TEXT;")
+            except sqlite3.OperationalError: pass
 
-        # Garantir tabela de casas (para quem está no modo casa)
         conn.execute("CREATE TABLE IF NOT EXISTS casas (id TEXT PRIMARY KEY, nome TEXT, codigo TEXT UNIQUE NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')));")
 
-        # Se existir casa_id nos usuários, anexa casa_id aos lançamentos compartilhados antigos
         try:
             conn.execute(
                 "UPDATE lancamentos SET casa_id = (SELECT casa_id FROM usuarios u WHERE u.id = lancamentos.usuario_id) "
@@ -696,17 +644,12 @@ def iniciar_banco_automatico() -> None:
         except Exception:
             pass
 
-        # === MIGRAÇÃO v4: coluna ano_mes_ciclo (ciclo do cartão) =================
         if not _col_exists(conn, "lancamentos", "ano_mes_ciclo"):
-            try:
-                conn.execute("ALTER TABLE lancamentos ADD COLUMN ano_mes_ciclo TEXT;")
-            except sqlite3.OperationalError:
-                pass
+            try: conn.execute("ALTER TABLE lancamentos ADD COLUMN ano_mes_ciclo TEXT;")
+            except sqlite3.OperationalError: pass
 
-        # Preenche ano_mes_ciclo para lançamentos de cartão (best-effort)
         try:
-            from services import _cartao_id_from_meio, _calcular_ano_mes_ciclo  # import local para evitar circular
-
+            from services import _cartao_id_from_meio, _calcular_ano_mes_ciclo
             cartoes_cfg = {int(r["id"]): int(r["dia_fechamento"] or 1) for r in conn.execute("SELECT id, dia_fechamento FROM cartoes").fetchall()}
             rows = conn.execute("SELECT id, meio_pagamento, data_competencia FROM lancamentos WHERE meio_pagamento LIKE 'cartao_%' AND (ano_mes_ciclo IS NULL OR ano_mes_ciclo = '')").fetchall()
             for r in rows:
@@ -719,21 +662,14 @@ def iniciar_banco_automatico() -> None:
         except Exception:
             pass
 
-        # === MIGRAÇÃO v3: coluna notas em lancamentos ===========================
         if not _col_exists(conn, "lancamentos", "notas"):
-            try:
-                conn.execute("ALTER TABLE lancamentos ADD COLUMN notas TEXT;")
-            except sqlite3.OperationalError:
-                pass
+            try: conn.execute("ALTER TABLE lancamentos ADD COLUMN notas TEXT;")
+            except sqlite3.OperationalError: pass
 
-        # === MIGRAÇÃO v3: coluna tags em lancamentos ============================
         if not _col_exists(conn, "lancamentos", "tags"):
-            try:
-                conn.execute("ALTER TABLE lancamentos ADD COLUMN tags TEXT;")
-            except sqlite3.OperationalError:
-                pass
+            try: conn.execute("ALTER TABLE lancamentos ADD COLUMN tags TEXT;")
+            except sqlite3.OperationalError: pass
 
-        # Marca schema v3 se necessário
         if _get_schema_version(conn) < 3:
             _set_schema_version(conn, 3)
 
@@ -744,9 +680,6 @@ def iniciar_banco_automatico() -> None:
         except Exception:
             pass
 
-        # FIX N02: Tabela push_subscriptions criada aqui no schema principal,
-        # com FK para usuarios e índice para consultas rápidas.
-        # Anteriormente era criada on-the-fly no blueprint push_notifications.py.
         conn.execute("""
             CREATE TABLE IF NOT EXISTS push_subscriptions (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -757,9 +690,7 @@ def iniciar_banco_automatico() -> None:
                 FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
             )
         """)
-        conn.execute(
-            "CREATE INDEX IF NOT EXISTS idx_push_subs_user ON push_subscriptions(usuario_id);"
-        )
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_push_subs_user ON push_subscriptions(usuario_id);")
 
         # ── v25: Acerto de Contas (Split) ────────────────────────────────────
         conn.execute("""
@@ -769,10 +700,16 @@ def iniciar_banco_automatico() -> None:
                 nome TEXT NOT NULL,
                 email TEXT,
                 usuario_ref INTEGER,
+                is_usuario_principal INTEGER DEFAULT 0,
                 criado_em TEXT NOT NULL DEFAULT (datetime('now')),
                 FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
             )
         """)
+        try:
+            conn.execute("ALTER TABLE split_membros ADD COLUMN is_usuario_principal INTEGER DEFAULT 0;")
+        except Exception:
+            pass
+
         conn.execute("""
             CREATE TABLE IF NOT EXISTS split_despesas (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -909,7 +846,6 @@ def iniciar_banco_automatico() -> None:
             )
         """)
 
-        # ── v26: Colunas novas (defensivo: ignora se já existe) ──────────
         _v26_cols = [
             ("ALTER TABLE configuracoes ADD COLUMN tema_cor TEXT DEFAULT 'coral'"),
             ("ALTER TABLE configuracoes ADD COLUMN dashboard_widgets TEXT DEFAULT 'saldo,burnrate,orcamento,metas,patrimonio,score,assinaturas'"),
@@ -920,12 +856,10 @@ def iniciar_banco_automatico() -> None:
             ("ALTER TABLE lancamentos ADD COLUMN taxa_cambio REAL DEFAULT 1.0"),
         ]
         for _sql in _v26_cols:
-            try:
-                conn.execute(_sql)
-            except Exception:
-                pass
+            try: conn.execute(_sql)
+            except Exception: pass
 
-        # ── v26: Tabela de metas e aportes (base) ────────────────────────
+        # ── v26: Tabela de metas e aportes ────────────────────────
         conn.execute("""
             CREATE TABLE IF NOT EXISTS metas (
                 id              INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -955,7 +889,6 @@ def iniciar_banco_automatico() -> None:
             )
         """)
 
-        # ── v26: Aporte automático nas metas ─────────────────────────────
         conn.execute("""
             CREATE TABLE IF NOT EXISTS metas_aportes_auto (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -969,7 +902,6 @@ def iniciar_banco_automatico() -> None:
                 FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
             )
         """)
-
 
         # ── v27: Telegram Bot ─────────────────────────────────────────────────
         conn.execute("""
@@ -991,8 +923,6 @@ def iniciar_banco_automatico() -> None:
         conn.execute("CREATE INDEX IF NOT EXISTS idx_telegram_usuario ON telegram_usuarios(usuario_id);")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_telegram_chat ON telegram_usuarios(chat_id);")
 
-
-        # ── v27: Códigos de vinculação Telegram ───────────────────────────────
         conn.execute("""
             CREATE TABLE IF NOT EXISTS telegram_codigos (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1004,7 +934,6 @@ def iniciar_banco_automatico() -> None:
             )
         """)
 
-        # ── v27: Estados de conversa do Telegram ──────────────────────────────
         conn.execute("""
             CREATE TABLE IF NOT EXISTS telegram_estados (
                 chat_id TEXT PRIMARY KEY,
@@ -1014,9 +943,17 @@ def iniciar_banco_automatico() -> None:
             )
         """)
 
+        # NOVIDADE: A tabela de pendentes que criámos no telegram_bot.py (Stateless)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS telegram_pendentes (
+                id TEXT PRIMARY KEY,
+                dados TEXT,
+                criado_em TEXT NOT NULL DEFAULT (datetime('now'))
+            )
+        """)
+
         conn.commit()
-        # === MIGRAÇÃO v34: is_admin e ativo na tabela usuarios =================
-        # BUG-A01 FIX v34: adiciona suporte a painel de admin e contas desativadas
+
         _v34_cols = [
             "ALTER TABLE usuarios ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE usuarios ADD COLUMN ativo INTEGER NOT NULL DEFAULT 1",
@@ -1025,50 +962,34 @@ def iniciar_banco_automatico() -> None:
             try:
                 conn.execute(_sql)
             except Exception as _e:
-                # FIX ERRO-002: Logar erros que não sejam "duplicate column"
                 if "duplicate column name" not in str(_e).lower():
                     _logger_db.warning("[Migração v34] %s: %s", _sql[:60], _e)
 
-        # Promove automaticamente o usuário id=1 como admin se ainda não tiver nenhum admin
         try:
-            admin_existe = conn.execute(
-                "SELECT 1 FROM usuarios WHERE is_admin = 1 LIMIT 1"
-            ).fetchone()
+            admin_existe = conn.execute("SELECT 1 FROM usuarios WHERE is_admin = 1 LIMIT 1").fetchone()
             if not admin_existe:
-                primeiro = conn.execute(
-                    "SELECT id FROM usuarios ORDER BY id ASC LIMIT 1"
-                ).fetchone()
+                primeiro = conn.execute("SELECT id FROM usuarios ORDER BY id ASC LIMIT 1").fetchone()
                 if primeiro:
-                    conn.execute(
-                        "UPDATE usuarios SET is_admin = 1 WHERE id = ?",
-                        (primeiro["id"],),
-                    )
+                    conn.execute("UPDATE usuarios SET is_admin = 1 WHERE id = ?", (primeiro["id"],))
         except Exception:
             pass
 
         conn.commit()
 
-
-        # FIX PERF-003: Índices adicionais para queries frequentes
         conn.execute("CREATE INDEX IF NOT EXISTS idx_lanc_data ON lancamentos(data_competencia);")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_lanc_desc ON lancamentos(descricao);")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_lanc_cat ON lancamentos(id_categoria, data_competencia);")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_lanc_realizado ON lancamentos(usuario_id, realizado, data_competencia);")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_extrato_fp ON extrato_itens(usuario_id, fingerprint);")
-        # === MIGRAÇÃO v35: corrigir ai_model obsoleto (gemini-1.5-flash → gemini-2.0-flash) ====
-        # BUG-G03 FIX v35: usuários que salvaram 'gemini-1.5-flash' antes do fix v33
-        # ainda tinham o modelo antigo no banco, causando HTTP 404 no Gemini.
+
         try:
             conn.execute(
                 "UPDATE configuracoes SET ai_model = 'gemini-2.0-flash' "
                 "WHERE (ai_model IN ('gemini-1.5-flash', 'gemini-1.5-flash-latest', "
                 "'gemini-1.5-pro', 'gemini-pro')) AND ai_provider = 'gemini'"
             )
-        except Exception:
-            pass
+        except Exception: pass
 
-        # === MIGRAÇÃO v37: corrigir ai_model Claude obsoleto (claude-3-haiku-20240307 → claude-haiku-4-5) ===
-        # FIX MODEL-001 v37: atualiza automaticamente usuários com o modelo antigo do Claude
         try:
             conn.execute(
                 "UPDATE configuracoes SET ai_model = 'claude-haiku-4-5-20251001' "
@@ -1076,18 +997,14 @@ def iniciar_banco_automatico() -> None:
                 "'claude-3-sonnet-20240229', 'claude-3-opus-20240229') "
                 "AND ai_provider = 'anthropic'"
             )
-        except Exception:
-            pass
+        except Exception: pass
 
-        # === MIGRAÇÃO v42: colunas para lançamentos recorrentes (IA-003) ===
         _v42_cols = [
             "ALTER TABLE lancamentos ADD COLUMN recorrente INTEGER DEFAULT 0",
             "ALTER TABLE lancamentos ADD COLUMN periodicidade TEXT",
         ]
         for _sql in _v42_cols:
-            try:
-                conn.execute(_sql)
-            except Exception:
-                pass  # coluna já existe — ignorar
+            try: conn.execute(_sql)
+            except Exception: pass
 
         conn.commit()

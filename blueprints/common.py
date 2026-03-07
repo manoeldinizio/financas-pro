@@ -52,13 +52,11 @@ def _visao_where(conn: sqlite3.Connection, uid: int, alias: Optional[str] = None
     return f"({p}usuario_id = ? OR ({p}compartilhada = 1 AND {p}casa_id = ?))", [uid, casa_id], True, casa_id
 
 def _gerar_codigo_casa(conn: sqlite3.Connection) -> str:
-    # Código curto, fácil de digitar (ex.: CASA-482931)
     for _ in range(30):
         codigo = f"CASA-{secrets.randbelow(900000) + 100000}"
         row = conn.execute("SELECT 1 FROM casas WHERE codigo = ?", (codigo,)).fetchone()
         if not row:
             return codigo
-    # fallback (muito raro)
     return f"CASA-{uuid.uuid4().hex[:8].upper()}"
 
 
@@ -75,17 +73,6 @@ def _fetch_categorias_com_subs(conn: sqlite3.Connection, uid: int) -> List[Dict[
     return [{"id": int(c["id"]), "nome": c["nome"], "tipo": c["tipo"], "subs": subs_by_cat.get(int(c["id"]), [])} for c in cats]
 
 def _validar_categoria_subcategoria(conn: sqlite3.Connection, uid: int, id_categoria_raw: Any, id_subcategoria_raw: Any) -> Tuple[Optional[int], Optional[int]]:
-    """Garante integridade Categoria/Subcategoria no backend.
-
-    Regras:
-    - A categoria precisa existir e ser do usuário (usuario_id=uid) ou global (usuario_id IS NULL).
-    - A subcategoria, se informada, precisa existir, ser do usuário ou global, e *pertencer* à categoria.
-
-    Retorna (id_categoria, id_subcategoria) já saneados.
-    Se a categoria for inválida, retorna (None, None).
-    Se a subcategoria for inválida, retorna (id_categoria, None).
-    """
-    # Categoria
     try:
         cid = int(id_categoria_raw) if id_categoria_raw not in (None, '', 'None') else None
     except Exception:
@@ -101,7 +88,6 @@ def _validar_categoria_subcategoria(conn: sqlite3.Connection, uid: int, id_categ
     if not cat:
         return None, None
 
-    # Subcategoria
     try:
         sid = int(id_subcategoria_raw) if id_subcategoria_raw not in (None, '', 'None') else None
     except Exception:
@@ -167,16 +153,16 @@ def _orcamento_total_por_categoria(categorias: List[Dict[str, Any]], orc_map: Di
         cid = int(c["id"])
         sub_ids = [int(s["id"]) for s in c.get("subs", [])]
         subs_vals = [float(orc_map.get((cid, sid), 0.0)) for sid in sub_ids]
-        out[cid] = float(sum(subs_vals)) if any(v > 0 for v in subs_vals) else float(orc_map.get((cid, None), 0.0))
+        
+        # BUGFIX: Somar o orçamento genérico da categoria com os orçamentos específicos das subcategorias
+        out[cid] = float(orc_map.get((cid, None), 0.0)) + sum(subs_vals)
     return out
 
 def _inserir_lancamento(conn, usuario_id, valor_centavos, descricao, cliente_fornecedor, id_categoria, id_subcategoria, meio_pagamento, data_competencia, vencimento, data_pagamento, realizado, compartilhada=0, grupo_parcelas=None, parcela_atual=None, parcelas_total=None, notas=None, tags=None):
-    # FIX #09: lançamentos de cartão SEMPRE começam como pendentes (NAO).
-    # O valor 'SIM' só deve ser definido ao pagar a fatura via /faturas.
     cartao_id = _cartao_id_from_meio(meio_pagamento)
     if cartao_id and str(realizado or "SIM").upper() != "NAO":
         realizado = "NAO"
-        data_pagamento = None  # sem data de pagamento enquanto pendente
+        data_pagamento = None  
     ano_mes_fatura = None
     ano_mes_ciclo = None
     if cartao_id:
@@ -217,14 +203,6 @@ def _inserir_lancamento(conn, usuario_id, valor_centavos, descricao, cliente_for
     return lanc_id
 
 def _ajustar_saldo_por_edicao_lancamento(conn: sqlite3.Connection, usuario_id: int, lanc_antigo: sqlite3.Row, meio_novo: str, valor_novo_cent: int, realizado_novo: str) -> None:
-    """Mantém `contas.saldo_atual` consistente ao editar lançamentos.
-
-    Regras:
-    - Apenas lançamentos com meio_pagamento conta_* impactam saldo_atual.
-    - Só contam quando realizado == 'SIM'.
-    - Ao editar, removemos o efeito do lançamento antigo e aplicamos o novo.
-    """
-
     def _efeito(meio: Any, realizado: Any, valor: Any) -> Tuple[Optional[int], int]:
         conta_id = _conta_id_from_meio(str(meio or ""))
         if conta_id and str(realizado or "SIM").upper() == "SIM":
@@ -237,11 +215,9 @@ def _ajustar_saldo_por_edicao_lancamento(conn: sqlite3.Connection, usuario_id: i
     conta_old, val_old = _efeito(lanc_antigo["meio_pagamento"], lanc_antigo["realizado"], lanc_antigo["valor"])
     conta_new, val_new = _efeito(meio_novo, realizado_novo, valor_novo_cent)
 
-    # Remove efeito antigo
     if conta_old:
         _ajustar_saldo_conta(conn, int(conta_old), -int(val_old), usuario_id)
 
-    # Aplica efeito novo
     if conta_new:
         _ajustar_saldo_conta(conn, int(conta_new), +int(val_new), usuario_id)
 
@@ -285,16 +261,13 @@ def _card_cycle_info(ano_mes_fatura: str, dia_fechamento: int, dia_vencimento: i
     }
 
 def gerar_recorrentes_do_mes(conn: sqlite3.Connection, usuario_id: int, ano_mes: str) -> int:
-    """Gera lançamentos recorrentes para o mês indicado, se ainda não existirem.
-
-    FIX ERRO-006 v38: uso de INSERT OR IGNORE na tabela recorrentes_execucoes
-    previne IntegrityError em ambientes com múltiplos workers Gunicorn.
-    """
     import logging as _logging
     _log = _logging.getLogger(__name__)
 
     recs = conn.execute("SELECT * FROM recorrentes WHERE usuario_id = ? AND ativo = 1", (usuario_id,)).fetchall()
     criados = 0
+    hoje_str = date.today().strftime("%Y-%m-%d")
+    
     for r in recs:
         existe = conn.execute("SELECT 1 FROM recorrentes_execucoes WHERE recorrente_id = ? AND ano_mes = ? AND usuario_id = ?", (r["id"], ano_mes, usuario_id)).fetchone()
         if existe: continue
@@ -305,7 +278,13 @@ def gerar_recorrentes_do_mes(conn: sqlite3.Connection, usuario_id: int, ano_mes:
 
         valor = _normalizar_valor_por_categoria(conn, r["id_categoria"], int(r["valor"] or 0))
         meio = str(r["meio_pagamento"] or "")
-        realizado, data_pag = ("SIM", data_comp) if meio.startswith("conta_") else ("NAO", None)
+        
+        # BUGFIX: Lançamentos recorrentes do futuro (que ainda vão vencer) devem nascer pendentes.
+        # Assim eles não debitam artificialmente o saldo da conta antes da hora.
+        if meio.startswith("conta_") and data_comp <= hoje_str:
+            realizado, data_pag = "SIM", data_comp
+        else:
+            realizado, data_pag = "NAO", None
 
         lanc_id = _inserir_lancamento(
             conn=conn, usuario_id=usuario_id, valor_centavos=valor, descricao=f"[REC] {r['descricao']}",
@@ -314,17 +293,13 @@ def gerar_recorrentes_do_mes(conn: sqlite3.Connection, usuario_id: int, ano_mes:
             data_competencia=data_comp, vencimento=data_comp, data_pagamento=data_pag,
             realizado=realizado, compartilhada=0, parcelas_total=1
         )
-        # FIX ERRO-006: INSERT OR IGNORE previne IntegrityError em concorrência (múltiplos workers)
         try:
             conn.execute(
                 "INSERT OR IGNORE INTO recorrentes_execucoes (recorrente_id, ano_mes, lancamento_id, usuario_id) VALUES (?, ?, ?, ?)",
                 (r["id"], ano_mes, lanc_id, usuario_id)
             )
             if conn.execute("SELECT changes() AS c").fetchone()["c"] == 0:
-                # Linha ignorada = colisão de concorrência — remove lançamento duplicado e reverte saldo
                 _log.warning("[Recorrentes] Colisão de concorrência para recorrente_id=%s, ano_mes=%s, uid=%s — revertendo.", r["id"], ano_mes, usuario_id)
-                # FIX RACE-001: o _inserir_lancamento já rodou e pode ter ajustado o saldo.
-                # Precisamos desfazer: reverter o saldo e deletar o lançamento órfão.
                 if meio.startswith("conta_") and realizado == "SIM":
                     from services import _conta_id_from_meio, _ajustar_saldo_conta
                     cid = _conta_id_from_meio(meio)
@@ -349,13 +324,7 @@ def gerar_recorrentes_do_mes(conn: sqlite3.Connection, usuario_id: int, ano_mes:
 # ROTAS PÚBLICAS E AUTENTICAÇÃO
 # =============================================================================
 
-
-
 def _balance_conta_ate(conn: sqlite3.Connection, uid: int, conta_id: int, ymd: str, casa_id: Optional[str] = None) -> int:
-    """Calcula saldo de uma conta até (<=) a data `ymd`.
-
-    Se `casa_id` estiver definido, inclui lançamentos compartilhados da casa.
-    """
     ymd = _safe_ymd(ymd)
     conta = conn.execute("SELECT saldo_inicial FROM contas WHERE id = ? AND usuario_id = ?", (conta_id, uid)).fetchone()
     if not conta:
@@ -424,17 +393,14 @@ def _balance_conta_ate(conn: sqlite3.Connection, uid: int, conta_id: int, ymd: s
 _EXCEL_FORMULA_PREFIXES = ("=", "+", "-", "@")
 
 def sanitize_excel_value(value: Any) -> Any:
-    """Evita formula injection em Excel/Sheets (cells iniciando com =, +, -, @)."""
     if isinstance(value, str) and value:
         if value[0] in _EXCEL_FORMULA_PREFIXES:
             return "'" + value
     return value
 
-
 def sanitize_excel_dataframe(df: Any) -> Any:
-    """Sanitiza colunas de texto de um DataFrame antes de exportar para XLSX."""
     try:
-        import pandas as pd  # lazy import
+        import pandas as pd
         if not isinstance(df, pd.DataFrame):
             return df
         out = df.copy()
@@ -451,7 +417,6 @@ def sanitize_excel_dataframe(df: Any) -> Any:
 def registrar_auditoria(conn, usuario_id: int, acao: str,
                         tabela: str = None, registro_id: int = None,
                         detalhes: str = None, request=None) -> None:
-    """Registra uma ação de auditoria no banco de dados."""
     ip = ua = None
     if request:
         try:
@@ -471,14 +436,12 @@ def registrar_auditoria(conn, usuario_id: int, acao: str,
 
 def criar_notificacao(conn, usuario_id: int, tipo: str,
                       titulo: str, mensagem: str, url: str = None) -> None:
-    """Cria uma notificação in-app para o usuário."""
     try:
         conn.execute(
             """INSERT INTO notificacoes (usuario_id, tipo, titulo, mensagem, url)
                VALUES (?,?,?,?,?)""",
             (usuario_id, tipo, titulo, mensagem, url)
         )
-        # Mantém no máx 100 notificações por usuário
         conn.execute(
             """DELETE FROM notificacoes WHERE id NOT IN (
                 SELECT id FROM notificacoes WHERE usuario_id=?
