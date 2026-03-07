@@ -480,9 +480,12 @@ def prever_fechamento_mes(conn, uid: int, mes_ym: str, casa_id=None) -> dict:
         total_dias = calendar.monthrange(ano, mes)[1]
         dias_decorridos = min(hoje.day, total_dias) if (hoje.year == ano and hoje.month == mes) else total_dias
 
-        where_vis = f"usuario_id = {uid}"
         if casa_id:
-            where_vis = f"(usuario_id = {uid} OR (compartilhada = 1 AND casa_id = '{casa_id}'))"
+            where_vis = "(usuario_id = ? OR (compartilhada = 1 AND casa_id = ?))"
+            params_vis = [uid, str(casa_id), mes_ym]
+        else:
+            where_vis = "usuario_id = ?"
+            params_vis = [uid, mes_ym]
 
         row = conn.execute(
             f"""SELECT
@@ -491,7 +494,7 @@ def prever_fechamento_mes(conn, uid: int, mes_ym: str, casa_id=None) -> dict:
                FROM lancamentos
                WHERE {where_vis}
                  AND strftime('%Y-%m', data_competencia) = ?""",
-            (mes_ym,)
+            params_vis
         ).fetchone()
 
         rec_atual = float(row["rec"] or 0) / 100
