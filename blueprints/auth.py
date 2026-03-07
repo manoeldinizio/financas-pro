@@ -259,6 +259,7 @@ def recuperar_senha():
 
 
 @bp.route("/redefinir-senha/<token>", methods=["GET", "POST"])
+@_rate_limit("10 per minute")
 def redefinir_senha(token: str):
     with get_db_connection() as conn:
         tk = conn.execute(

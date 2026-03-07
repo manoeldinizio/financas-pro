@@ -4,9 +4,21 @@ import uuid
 
 from flask import Blueprint, flash, redirect, request, session, url_for
 from flask_login import current_user, login_required
+from urllib.parse import urlparse
 
 from database import get_db_connection
 from common import _get_user_casa_id, _gerar_codigo_casa
+
+
+def _safe_referrer() -> str:
+    """Retorna o referrer somente se for da mesma origem, evitando open redirect."""
+    ref = request.referrer or ""
+    if ref:
+        parsed = urlparse(ref)
+        host = urlparse(request.host_url).netloc
+        if parsed.netloc == host or not parsed.netloc:
+            return ref
+    return url_for("dashboard.dashboard")
 
 bp = Blueprint("casa", __name__)
 
@@ -21,10 +33,10 @@ def toggle_modo_casa():
     if not casa_id:
         session["modo_casa"] = False
         flash("Para usar a Visão CASA, primeiro crie/entre em uma Casa em Preferências.", "warning")
-        return redirect(request.referrer or url_for("dashboard.dashboard"))
+        return redirect(_safe_referrer())
 
     session["modo_casa"] = not bool(session.get("modo_casa", False))
-    return redirect(request.referrer or url_for("dashboard.dashboard"))
+    return redirect(_safe_referrer())
 
 
 

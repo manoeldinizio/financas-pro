@@ -172,8 +172,10 @@ def _csrf_protect():
         if request.path == "/telegram/webhook": 
             return
             
+        import hmac as _hmac
         token = request.form.get("csrf_token") or request.headers.get("X-CSRFToken") or request.headers.get("X-CSRF-Token")
-        if not token or token != session.get("_csrf_token"):
+        expected = session.get("_csrf_token", "")
+        if not token or not _hmac.compare_digest(str(token), str(expected)):
             abort(400, description="CSRF token inválido ou ausente.")
 
 

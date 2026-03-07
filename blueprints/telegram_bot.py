@@ -1174,6 +1174,7 @@ def api_gerar_codigo():
                 )
             """)
             conn.execute("UPDATE telegram_codigos SET usado=1 WHERE usuario_id=? AND usado=0", (uid,))
+            conn.execute("DELETE FROM telegram_codigos WHERE usado=1 AND criado_em <= datetime('now', '-1 day')")
             conn.execute("INSERT INTO telegram_codigos (usuario_id, codigo) VALUES (?,?)", (uid, codigo))
             conn.commit()
 
