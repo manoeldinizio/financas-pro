@@ -26,7 +26,11 @@ bp = Blueprint("contas", __name__)
 @login_required
 def conta_cartao():
     uid = int(current_user.id)
-    mes = request.args.get("mes") or datetime.now().strftime("%Y-%m")
+    mes_raw = (request.args.get("mes") or "").strip()
+    import re as _re
+    if not _re.fullmatch(r"\d{4}-\d{2}", mes_raw):
+        mes_raw = datetime.now().strftime("%Y-%m")
+    mes = mes_raw
     y, m = [int(x) for x in mes.split("-")]
     dt_ini_prev = (datetime.strptime(f"{mes}-01", "%Y-%m-%d") - timedelta(days=1)).strftime("%Y-%m-%d")
     dt_fim = f"{mes}-{calendar.monthrange(y, m)[1]:02d}"
@@ -121,6 +125,14 @@ def faturas():
             data_pag   = _safe_ymd(request.form.get("data_pagamento"))
             meio       = f"cartao_{cartao_id}"
 
+            # BUGFIX SEC: Verifica ownership de cartão e conta antes de prosseguir.
+            if not conn.execute("SELECT id FROM cartoes WHERE id = ? AND usuario_id = ?", (cartao_id, uid)).fetchone():
+                flash("Cartão inválido.", "warning")
+                return redirect(url_for("contas.faturas", mes=mes))
+            if not conn.execute("SELECT id FROM contas WHERE id = ? AND usuario_id = ?", (conta_id, uid)).fetchone():
+                flash("Conta inválida.", "warning")
+                return redirect(url_for("contas.faturas", mes=mes))
+
             ciclo_expr = "COALESCE(ano_mes_ciclo, ano_mes_fatura, strftime('%Y-%m', data_competencia))"
             
             # BUGFIX: Removido o abs() para lidar corretamente com faturas que possuem saldo líquido positivo (reembolsos maiores que despesas).
@@ -206,6 +218,14 @@ def transferencias():
             # BUGFIX: Impede transferência para a mesma conta (anulando o efeito e sujando o extrato).
             if origem == destino:
                 flash("A conta de origem e destino não podem ser a mesma.", "warning")
+                return redirect(url_for("contas.transferencias"))
+
+            # BUGFIX SEC: Verifica que ambas as contas pertencem ao usuário (evita histórico poluído
+            # e vazamento de nomes de contas de outros usuários via JOIN sem filtro de uid).
+            conta_orig_ok = conn.execute("SELECT id FROM contas WHERE id = ? AND usuario_id = ?", (origem, uid)).fetchone()
+            conta_dest_ok = conn.execute("SELECT id FROM contas WHERE id = ? AND usuario_id = ?", (destino, uid)).fetchone()
+            if not conta_orig_ok or not conta_dest_ok:
+                flash("Conta inválida para esta transferência.", "warning")
                 return redirect(url_for("contas.transferencias"))
 
             valor = abs(_parse_centavos(request.form.get("valor")))
