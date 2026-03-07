@@ -12,7 +12,6 @@ from services import _parse_centavos, _centavos_to_reais, _normalizar_valor_por_
 
 bp = Blueprint("patrimonio", __name__)
 
-
 @bp.route("/patrimonio", methods=["GET", "POST"])
 @login_required
 def patrimonio_ultimate():
@@ -46,7 +45,7 @@ def patrimonio_ultimate():
                     elif t == "investimento":
                         total_investimentos += val
                         if cl == "fixa": total_fixa += val
-                        elif cl == "variável" or cl == "variavel": total_variavel += val
+                        elif cl in ("variável", "variavel"): total_variavel += val
                     elif t == "divida": total_dividas += sd
                     elif t == "projeto": total_reserva += acum
                 contas = conn.execute("SELECT saldo_atual FROM contas WHERE usuario_id = ?", (uid,)).fetchall()
@@ -67,13 +66,10 @@ def patrimonio_ultimate():
         rows = conn.execute("SELECT * FROM patrimonio WHERE usuario_id = ? ORDER BY id DESC", (uid,)).fetchall()
         bens, investimentos, dividas, projetos = [], [], [], []
         
-        # Variáveis matemáticas para criar o objeto 'resumo' do HTML
         total_bens = total_investimentos = total_dividas = total_reserva = total_fixa = total_variavel = 0
         
         for r in rows:
             d = dict(r)
-            
-            # Somatórios em centavos
             val = d["valor"] or 0
             acum = d["acumulado"] or 0
             sd = d["saldo_devedor"] or 0
@@ -88,7 +84,6 @@ def patrimonio_ultimate():
             elif t == "divida": total_dividas += sd
             elif t == "projeto": total_reserva += acum
 
-            # Conversão dos itens individuais para Reais para a tabela renderizar bonitinho
             d["valor"] = _centavos_to_reais(val, 0.0)
             d["acumulado"] = _centavos_to_reais(acum, 0.0)
             d["saldo_devedor"] = _centavos_to_reais(sd, 0.0)
@@ -98,11 +93,9 @@ def patrimonio_ultimate():
             elif t == "divida": dividas.append(d)
             elif t == "projeto": projetos.append(d)
         
-        # Vai buscar o saldo das contas para somar aos ativos globais
         contas = conn.execute("SELECT saldo_atual FROM contas WHERE usuario_id = ?", (uid,)).fetchall()
         saldo_contas = sum(int(c["saldo_atual"] or 0) for c in contas)
         
-        # Monta a estrutura de dados RESUMO que o HTML exige
         ativos_cents = saldo_contas + total_bens + total_investimentos + total_reserva
         passivos_cents = total_dividas
         liquido_cents = ativos_cents - passivos_cents
@@ -110,6 +103,7 @@ def patrimonio_ultimate():
         total_inv_cents = total_fixa + total_variavel
         pct_var = (total_variavel / total_inv_cents * 100.0) if total_inv_cents > 0 else 0.0
         
+        # AQUI ESTÁ O RESUMO QUE FALTAVA
         resumo = {
             "ativos": _centavos_to_reais(ativos_cents, 0.0),
             "passivos": _centavos_to_reais(passivos_cents, 0.0),
@@ -121,9 +115,17 @@ def patrimonio_ultimate():
         
         snaps = conn.execute("SELECT * FROM patrimonio_snapshots WHERE usuario_id = ? ORDER BY ano_mes DESC LIMIT 12", (uid,)).fetchall()
         
-        # Retorna injetando a variável resumo no HTML!
-        return render_template("patrimonio.html", bens=bens, investimentos=investimentos, dividas=dividas, projetos=projetos, resumo=resumo, snapshots=[dict(s) for s in snaps], app_version=APP_VERSION)
-
+        # AQUI A ROTA FINAL, ENVIANDO O RESUMO CORRETAMENTE PARA O HTML!
+        return render_template(
+            "patrimonio.html", 
+            bens=bens, 
+            investimentos=investimentos, 
+            dividas=dividas, 
+            projetos=projetos, 
+            resumo=resumo, 
+            snapshots=[dict(s) for s in snaps], 
+            app_version=APP_VERSION
+        )
 
 @bp.route("/editar_patrimonio/<int:id>", methods=["POST"])
 @login_required
@@ -144,7 +146,6 @@ def editar_patrimonio(id: int):
     flash("Item atualizado.", "success")
     return redirect(url_for("patrimonio.patrimonio_ultimate"))
 
-
 @bp.route("/deletar_patrimonio/<int:id>", methods=["POST"])
 @login_required
 def deletar_patrimonio(id: int):
@@ -154,7 +155,6 @@ def deletar_patrimonio(id: int):
         conn.commit()
     flash("Item removido.", "success")
     return redirect(url_for("patrimonio.patrimonio_ultimate"))
-
 
 @bp.route("/recorrentes", methods=["GET", "POST"])
 @login_required
@@ -195,14 +195,11 @@ def recorrentes():
         
         return render_template("recorrentes.html", recorrentes=recs, categorias=[dict(c) for c in categorias], contas=[dict(c) for c in contas], cartoes=[dict(c) for c in cartoes], app_version=APP_VERSION)
 
-
 @bp.route("/deletar_recorrente/<int:id>", methods=["POST"])
 @login_required
 def deletar_recorrente(id: int):
     uid = int(current_user.id)
     with get_db_connection() as conn:
-        # FIX SEC-003: Impede exclusão destrutiva do histórico!
-        # Antes o sistema apagava TODOS os lançamentos passados ligados a essa assinatura.
         execucoes = conn.execute(
             "SELECT lancamento_id FROM recorrentes_execucoes WHERE recorrente_id = ? AND usuario_id = ?",
             (id, uid)
@@ -215,15 +212,13 @@ def deletar_recorrente(id: int):
                 (lanc_id, uid)
             ).fetchone()
             
-            # Só remove o lançamento se ele ainda for PENDENTE (no futuro)
             if lanc and str(lanc["realizado"] or "SIM").upper() == "NAO":
                 conn.execute("DELETE FROM lancamentos WHERE id = ? AND usuario_id = ?", (lanc_id, uid))
                 
-        # Remove a assinatura em si e limpa as execuções associadas
         conn.execute("DELETE FROM recorrentes WHERE id = ? AND usuario_id = ?", (id, uid))
         conn.execute("DELETE FROM recorrentes_execucoes WHERE recorrente_id = ? AND usuario_id = ?", (id, uid))
         conn.commit()
         
-        flash("Assinatura removida. Lançamentos pendentes foram cancelados, mas seu histórico passado foi mantido intacto.", "success")
+        flash("Assinatura removida. Lançamentos pendentes foram cancelados.", "success")
         
     return redirect(url_for("patrimonio.recorrentes"))
