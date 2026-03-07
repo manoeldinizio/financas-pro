@@ -2,7 +2,7 @@
 {% block title %}Telegram Bot — FinançasPro {% endblock %}
 {% block page_key %}telegram_config{% endblock %}
 {% block content %}
-<div class="py-3 py-lg-4" style="max-width:720px;margin:0 auto;">
+<div class="py-3 py-lg-4">
 
   <div class="d-flex flex-wrap align-items-center gap-3 mb-4">
     <div style="width:60px;height:60px;border-radius:16px;background:rgba(34,158,217,.12);color:#229ED9;display:flex;align-items:center;justify-content:center;font-size:2rem;"><i class="bi bi-telegram"></i></div>
@@ -18,96 +18,76 @@
         <h6 class="fw-bold text-dark mb-0"><i class="bi bi-robot me-2 text-primary"></i>Os Seus Superpoderes Rápidos</h6>
     </div>
     <div class="card-body p-4 bg-light">
-        <div class="row g-4">
-          {% set recursos = [
-            ('✍️', 'Lançamento Natural', 'Ex: "paguei 45 no mercado" regista tudo auto.'),
-            ('🤖', 'Consultas à IA', 'Pergunte livremente "Quanto já gastei em alimentação?"'),
-            ('📊', 'Dashboard de Bolso', 'Comandos rápidos como /resumo, /saldo e /pendentes.'),
-            ('📎', 'Leitor de Ficheiros', 'Atire um PDF ou CSV para a conversa e a IA importa tudo!'),
-          ] %}
-          {% for icon, title, desc in recursos %}
-          <div class="col-12 col-md-6">
-            <div class="d-flex gap-3 align-items-start">
-              <div style="width:40px;height:40px;border-radius:12px;background:var(--surface);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex-shrink:0;box-shadow:var(--shadow-sm);">{{ icon }}</div>
-              <div>
-                <div class="fw-bold text-dark" style="font-size:0.9rem;">{{ title }}</div>
-                <div class="text-muted" style="font-size:0.8rem;line-height:1.4;">{{ desc }}</div>
-              </div>
+      <div class="row g-3">
+        <div class="col-12 col-md-4">
+            <div class="p-3 bg-white border rounded-3 h-100 shadow-sm">
+                <div class="fw-bold text-success mb-1">🎙️ Registo por Áudio</div>
+                <div class="small text-muted">Apenas envie um áudio dizendo: <i>"Gastei 45 reais num almoço no shopping hoje"</i> e o Bot regista, categoriza e aprova.</div>
             </div>
-          </div>
-          {% endfor %}
         </div>
+        <div class="col-12 col-md-4">
+            <div class="p-3 bg-white border rounded-3 h-100 shadow-sm">
+                <div class="fw-bold text-primary mb-1">📸 Leitura de Faturas (OCR)</div>
+                <div class="small text-muted">Tire uma foto ao talão do restaurante. A IA deteta o valor, a data e sugere a categoria de imediato.</div>
+            </div>
+        </div>
+        <div class="col-12 col-md-4">
+            <div class="p-3 bg-white border rounded-3 h-100 shadow-sm">
+                <div class="fw-bold text-warning mb-1"><i class="bi bi-lightning-fill"></i> Atalho Universal</div>
+                <div class="small text-muted">A forma mais rápida de não esquecer um gasto enquanto está na rua. Nada de abrir apps complexas.</div>
+            </div>
+        </div>
+      </div>
     </div>
   </div>
 
-  <div class="card shadow-sm border-0 mb-4" id="card-vincular" style="border-radius:var(--r-xl);">
-    <div class="card-header bg-white p-4 border-bottom">
-        <h6 class="fw-bold text-dark mb-0"><i class="bi bi-link-45deg me-2 text-success"></i>Emparelhar o seu Dispositivo</h6>
-    </div>
-
-    <div class="card-body p-4">
-        <div class="d-flex flex-column gap-4">
-          <div class="d-flex gap-3 align-items-start">
-            <div class="rounded-circle bg-dark text-white d-flex align-items-center justify-content-center fw-bold flex-shrink-0" style="width:30px;height:30px;font-size:0.85rem">1</div>
-            <div>
-              <div class="fw-bold text-dark mb-1">Encontre o Operador no Telegram</div>
-              <div class="text-muted small mb-3">Pesquise pelo username oficial ou clique no botão abaixo para abrir diretamente.</div>
-              <a id="bot-link" href="https://t.me/FinancasProBot" target="_blank" rel="noopener noreferrer" class="btn btn-sm fw-bold rounded-pill shadow-sm" style="background:#229ED9;color:white;padding:6px 16px;">
-                <i class="bi bi-telegram me-2"></i>Abrir Bot
-              </a>
+  <div class="card shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);">
+    <div class="card-body p-4 text-center">
+        {% if tg_user %}
+            <div class="mb-4">
+                <div style="width:80px;height:80px;border-radius:50%;background:#e0f2fe;color:#0284c7;display:flex;align-items:center;justify-content:center;font-size:2.5rem;margin:0 auto 15px;">
+                    <i class="bi bi-check-circle-fill"></i>
+                </div>
+                <h4 class="fw-bold text-dark mb-1">Aparelho Sincronizado!</h4>
+                <p class="text-muted">A sua conta está ligada ao telemóvel de forma segura.</p>
+                <div class="d-inline-block px-4 py-2 bg-light border rounded-pill fw-bold text-muted mt-2 shadow-sm">
+                    ID do Telegram: <span class="text-primary">{{ tg_user.chat_id }}</span>
+                </div>
             </div>
-          </div>
-    
-          <div class="d-flex gap-3 align-items-start">
-            <div class="rounded-circle bg-dark text-white d-flex align-items-center justify-content-center fw-bold flex-shrink-0" style="width:30px;height:30px;font-size:0.85rem">2</div>
-            <div class="flex-grow-1">
-              <div class="fw-bold text-dark mb-1">Gere a sua Chave de Combinação</div>
-              <div class="text-muted small mb-3">Esta chave expira em 10 minutos. Envie-a no chat do Bot para ligar as contas.</div>
-              <button class="btn btn-brand fw-bold rounded-pill px-4 shadow-sm" id="btn-gerar-codigo" onclick="gerarCodigo()">
-                <i class="bi bi-key-fill me-2"></i>Gerar Chave Secreta
-              </button>
-              
-              <div id="codigo-display" class="d-none mt-4 p-4 text-center rounded-4" style="background:var(--surface-2);border:1px dashed var(--brand);">
-                  <div class="text-muted small fw-bold mb-2">COPIE E ENVIE ESTA MENSAGEM NO TELEGRAM:</div>
-                  <div class="fw-black fs-2 text-dark bg-white border rounded-3 d-inline-block px-4 py-2 shadow-sm mb-3" id="codigo-cmd" style="letter-spacing:2px;font-family:monospace;"></div>
-                  <div>
-                      <button class="btn btn-sm btn-outline-secondary fw-bold rounded-pill px-4" onclick="copiarCodigo()" id="btnCopiarT">
-                          <i class="bi bi-clipboard me-1"></i>Copiar Mensagem
-                      </button>
-                  </div>
-                  <div class="d-flex align-items-center justify-content-center gap-2 mt-4 pt-3 border-top text-muted small fw-bold">
-                    <div class="spinner-border spinner-border-sm text-brand" id="aguardando-spinner"></div>
-                    <span style="color:var(--brand);">A escutar os servidores do Telegram...</span>
-                  </div>
-              </div>
+            <hr class="my-4 border-light">
+            <form action="{{ url_for('telegram_bot.desvincular_telegram') }}" method="POST" class="d-inline-block form-loading" onsubmit="return confirm('Quer desligar o seu telemóvel do sistema? O Bot deixará de responder.')">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="btn btn-outline-danger fw-bold rounded-pill px-4 shadow-sm"><i class="bi bi-x-circle me-2"></i>Desvincular Aparelho</button>
+            </form>
+        {% else %}
+            <div class="mb-4">
+                <i class="bi bi-qr-code-scan d-block mb-3 text-muted opacity-50" style="font-size:3rem;"></i>
+                <h4 class="fw-bold text-dark">Pronto a Ligar</h4>
+                <p class="text-muted">Abra a câmara do seu telemóvel e leia o código abaixo para iniciar a sincronização.</p>
             </div>
-          </div>
-        </div>
+            
+            <div class="p-4 bg-light rounded-4 d-inline-block border mb-4 shadow-sm">
+                <img src="https://api.qrserver.com/v1/create-qr-code/?size=250x250&data={{ bot_link | urlencode }}" alt="QR Code" style="border-radius:12px;width:100%;max-width:250px;">
+            </div>
+            
+            <div class="text-muted small mb-3">Ou clique no botão abaixo se já estiver no telemóvel:</div>
+            <a href="{{ bot_link }}" target="_blank" class="btn btn-primary btn-lg fw-bold rounded-pill shadow-sm px-5"><i class="bi bi-box-arrow-up-right me-2"></i>Abrir Telegram Agora</a>
+        {% endif %}
     </div>
   </div>
 
-  <div class="card shadow-sm border-0 mb-4" id="card-chats" style="border-radius:var(--r-xl);overflow:hidden;">
-    <div class="card-header bg-white p-4 border-bottom d-flex justify-content-between align-items-center">
-      <h6 class="fw-bold text-dark mb-0"><i class="bi bi-shield-check me-2 text-success"></i>Aparelhos Autorizados</h6>
-      <button class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="carregarStatus()"><i class="bi bi-arrow-clockwise"></i></button>
+  {% if current_user.is_admin %}
+  <div class="card shadow-sm border-0 border-top border-warning border-4" style="border-radius:var(--r-xl); background:var(--surface);">
+    <div class="card-header bg-white p-4">
+        <h6 class="fw-bold text-warning mb-0"><i class="bi bi-cpu-fill me-2"></i>Centro de Comando (Admin)</h6>
     </div>
-    <div class="card-body p-0 bg-light" id="chats-lista">
-      <div class="text-center text-muted py-5 small fw-bold"><span class="spinner-border spinner-border-sm me-2"></span>A contactar a Base de Dados...</div>
-    </div>
-  </div>
-
-  {% if is_admin %}
-  <div class="card shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);border-top:5px solid #F5A623!important;">
-    <div class="card-header bg-white p-4 border-bottom">
-        <h6 class="fw-bold text-dark mb-0"><i class="bi bi-cpu-fill me-2" style="color:#F5A623;"></i>Painel do Administrador Bot</h6>
-    </div>
-    <div class="card-body p-4 bg-light">
-        <p class="text-muted small mb-4">Assim que colocar o Token na Nuvem, pressione os botões abaixo para instruir os servidores do Telegram sobre as novas funcionalidades e caminhos do seu sistema.</p>
-        <div class="d-flex flex-wrap gap-3">
-          <button class="btn fw-bold shadow-sm" style="background:#F5A623;color:#fff;" onclick="registrarWebhook()"><i class="bi bi-broadcast me-2"></i>Injetar Webhook de Resposta</button>
-          <button class="btn btn-dark fw-bold shadow-sm" onclick="registrarComandos()"><i class="bi bi-menu-button-wide-fill me-2"></i>Atualizar Menu de Atalhos</button>
+    <div class="card-body p-4 bg-light text-center">
+        <p class="small text-muted mb-4">Caso o Bot não esteja a responder no grupo, force a religação das antenas aqui.</p>
+        <div class="d-flex justify-content-center gap-3">
+            <button class="btn btn-warning fw-bold rounded-pill px-4 shadow-sm text-dark" onclick="registrarWebhook()"><i class="bi bi-plug-fill me-2"></i>Injetar Webhook</button>
+            <button class="btn btn-outline-warning fw-bold rounded-pill px-4 shadow-sm text-dark border-warning" onclick="registrarComandos()"><i class="bi bi-menu-button-wide me-2"></i>Enviar Menu</button>
         </div>
-        <div id="webhook-result" class="mt-3 p-3 rounded-3 bg-white border d-none fw-bold small"></div>
+        <div id="webhook-result" class="mt-3 small fw-bold d-none"></div>
     </div>
   </div>
   {% endif %}
@@ -115,109 +95,29 @@
 </div>
 
 <script>
-let _codigoAtual = null;
-let _pollingInterval = null;
-
-function _csrfHeaders(extra) {
-  return Object.assign({ 'X-CSRFToken': document.querySelector('meta[name="csrf-token"]')?.content || '' }, extra || {});
+function _csrfHeaders() {
+  return {
+    'Content-Type': 'application/json',
+    'X-CSRFToken': document.querySelector('meta[name="csrf-token"]')?.content || ''
+  };
 }
 
 async function carregarStatus() {
   try {
-    const r = await fetch('/telegram/status');
+    const r = await fetch('/telegram/status-webhook');
     const d = await r.json();
-
-    const badge = document.getElementById('bot-status-badge');
-    if (d.bot_ok && d.bot_info.username) {
-      badge.className = 'badge bg-success ms-auto px-3 py-2 rounded-pill shadow-sm';
-      badge.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>Bot Operacional';
-      
-      const linkBtn = document.getElementById('bot-link');
-      if(linkBtn) {
-          linkBtn.href = 'https://t.me/' + d.bot_info.username;
-          linkBtn.innerHTML = '<i class="bi bi-telegram me-2"></i>Abrir @' + d.bot_info.username;
-      }
-    } else if (d.bot_ok) {
-      badge.className = 'badge bg-info ms-auto px-3 py-2 rounded-pill shadow-sm';
-      badge.textContent = 'API OK';
+    const bdg = document.getElementById('bot-status-badge');
+    if (d.ok && d.status && d.status.url) {
+      bdg.className = 'badge bg-success ms-auto px-3 py-2 rounded-pill shadow-sm';
+      bdg.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>Sinal Ativo';
     } else {
-      badge.className = 'badge bg-danger ms-auto px-3 py-2 rounded-pill shadow-sm';
-      badge.innerHTML = '<i class="bi bi-x-octagon-fill me-1"></i>Offline / Sem Token';
+      bdg.className = 'badge bg-danger ms-auto px-3 py-2 rounded-pill shadow-sm';
+      bdg.innerHTML = '<i class="bi bi-x-circle-fill me-1"></i>Offline';
     }
-
-    const lista = document.getElementById('chats-lista');
-    if (!d.chats || d.chats.length === 0) {
-      lista.innerHTML = '<div class="text-muted small text-center py-5"><i class="bi bi-phone-vibrate fs-1 opacity-25 d-block mb-2"></i>Nenhum aparelho ligado a esta conta.</div>';
-      return;
-    }
-    
-    lista.innerHTML = d.chats.map(c => `
-      <div class="d-flex align-items-center justify-content-between p-4 border-bottom bg-white">
-        <div>
-          <div class="fw-bold text-dark fs-6 mb-1"><i class="bi bi-telegram text-primary me-2"></i>Dispositivo: <code>${c.chat_id}</code></div>
-          <div class="text-muted small mb-2"><i class="bi bi-clock-history me-1"></i>Ligado em ${c.vinculado_em?.substring(0,10)}</div>
-          <div class="d-flex gap-2 flex-wrap">
-            ${c.notif_vencimentos ? '<span class="badge bg-light text-dark border"><i class="bi bi-bell-fill text-warning me-1"></i>Vencimentos</span>' : ''}
-            ${c.notif_semanal ? '<span class="badge bg-light text-dark border"><i class="bi bi-calendar-week-fill text-info me-1"></i>Resumo</span>' : ''}
-            ${c.notif_lancamento ? '<span class="badge bg-light text-dark border"><i class="bi bi-check2-all text-success me-1"></i>Aprovações</span>' : ''}
-          </div>
-        </div>
-        <button class="btn btn-outline-danger fw-bold rounded-pill" onclick="desvincular('${c.chat_id}')">Desconectar</button>
-      </div>`).join('');
-
-    if (_pollingInterval && d.chats.length > 0) {
-      clearInterval(_pollingInterval);
-      _pollingInterval = null;
-      document.getElementById('codigo-display')?.classList.add('d-none');
-      showToast('Aparelho ligado com sucesso!', 'success');
-    }
-  } catch(e) {}
+  } catch(e) { }
 }
 
-async function gerarCodigo() {
-  const btn = document.getElementById('btn-gerar-codigo');
-  btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>A gerar chaves...';
-  try {
-    const r = await fetch('/api/telegram/gerar-codigo', { method: 'POST', headers: _csrfHeaders() });
-    const d = await r.json();
-    if (d.ok) {
-      _codigoAtual = d.codigo;
-      document.getElementById('codigo-cmd').textContent = `/vincular ${d.codigo}`;
-      document.getElementById('codigo-display').classList.remove('d-none');
-      btn.innerHTML = '<i class="bi bi-arrow-clockwise me-2"></i>Rodar Nova Chave';
-
-      if (_pollingInterval) clearInterval(_pollingInterval);
-      _pollingInterval = setInterval(carregarStatus, 3000);
-      setTimeout(() => { if (_pollingInterval) clearInterval(_pollingInterval); }, 620000);
-    } else {
-      showToast(d.erro || 'Erro ao gerar', 'danger');
-    }
-  } catch(err) {} 
-  finally { btn.disabled = false; }
-}
-
-function copiarCodigo() {
-  if (_codigoAtual) {
-    navigator.clipboard.writeText(`/vincular ${_codigoAtual}`).then(() => {
-        const btn = document.getElementById('btnCopiarT');
-        btn.innerHTML = '<i class="bi bi-check-lg me-1"></i>Copiado!';
-        btn.classList.replace('btn-outline-secondary', 'btn-success');
-        setTimeout(() => {
-            btn.innerHTML = '<i class="bi bi-clipboard me-1"></i>Copiar Mensagem';
-            btn.classList.replace('btn-success', 'btn-outline-secondary');
-        }, 2000);
-    });
-  }
-}
-
-async function desvincular(chatId) {
-  if (!confirm('Deseja expulsar este telemóvel do seu sistema? O bot irá ignorá-lo imediatamente.')) return;
-  const r = await fetch('/api/telegram/desvincular', {
-    method: 'POST', headers: _csrfHeaders({'Content-Type': 'application/json'}),
-    body: JSON.stringify({chat_id: chatId})
-  });
-  if ((await r.json()).ok) { carregarStatus(); showToast('Ligação Quebrada.', 'info'); }
-}
+document.addEventListener('DOMContentLoaded', carregarStatus);
 
 async function registrarWebhook() {
   const btn = event.target;
@@ -227,7 +127,7 @@ async function registrarWebhook() {
   const d = await r.json();
   const res = document.getElementById('webhook-result');
   res.classList.remove('d-none');
-  res.innerHTML = d.ok ? '<i class="bi bi-check-circle-fill text-success me-2"></i>Canal de comunicação aberto com o Telegram.' : `<i class="bi bi-x-circle-fill text-danger me-2"></i>Erro: ${JSON.stringify(d)}`;
+  res.innerHTML = d.ok ? '<i class="bi bi-check-circle-fill text-success me-2"></i>Canal de comunicação aberto.' : `<i class="bi bi-x-circle-fill text-danger me-2"></i>Erro.`;
   btn.disabled = false; btn.innerHTML = orig;
 }
 
@@ -239,10 +139,8 @@ async function registrarComandos() {
   const d = await r.json();
   const res = document.getElementById('webhook-result');
   res.classList.remove('d-none');
-  res.innerHTML = d.ok ? '<i class="bi bi-check-circle-fill text-success me-2"></i>O Menu azul lateral do Telegram foi reconstruído.' : `<i class="bi bi-x-circle-fill text-danger me-2"></i>Erro: ${JSON.stringify(d)}`;
+  res.innerHTML = d.ok ? '<i class="bi bi-check-circle-fill text-success me-2"></i>Menu atualizado.' : `<i class="bi bi-x-circle-fill text-danger me-2"></i>Erro.`;
   btn.disabled = false; btn.innerHTML = orig;
 }
-
-carregarStatus();
 </script>
 {% endblock %}

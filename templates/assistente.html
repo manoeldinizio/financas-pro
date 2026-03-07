@@ -51,6 +51,12 @@
 .bot-avatar { background: var(--brand-lt); color: var(--brand); margin-right: 12px; }
 .user-avatar-chat { background: var(--text-1); color: var(--surface); margin-left: 12px; }
 
+/* Suporte a Markdown Nativo no Bubble */
+.msg.bot .bubble strong, .msg.bot .bubble b { color: var(--text-1); font-weight: 800; }
+.msg.bot .bubble ul { padding-left: 20px; margin-top: 10px; margin-bottom: 0; }
+.msg.bot .bubble li { margin-bottom: 4px; }
+.msg.bot .bubble p:last-child { margin-bottom: 0; }
+
 .chat-input-area {
   padding: 1.25rem;
   border-top: 1px solid var(--border);
@@ -74,6 +80,7 @@
 .kpi-mini .lbl { color: var(--text-2); font-size: 0.85rem; font-weight: 700; }
 .kpi-mini .val { font-weight: 800; font-size: 0.95rem; }
 </style>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 {% endblock %}
 
 {% block content %}
@@ -250,14 +257,19 @@
     const bubble = document.createElement("div");
     bubble.className = "bubble";
     
-    // Tratamento de conversão Markdown Simplificado (Negritos e Quebras)
-    // BUGFIX XSS: Escapar HTML do LLM antes de aplicar markdown básico
+    // Tratamento de conversão Markdown Simplificado
     const _escHtml = s => String(s||'').replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-    let processedHtml = _escHtml(html)
-      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-      .replace(/\n/g, '<br>');
     
-    bubble.innerHTML = processedHtml;
+    if (role === "user") {
+        bubble.innerHTML = _escHtml(html);
+    } else {
+        // Usa marked.js para a IA (listas, negritos)
+        try {
+            bubble.innerHTML = marked.parse(html);
+        } catch(e) {
+            bubble.innerHTML = _escHtml(html).replace(/\n/g, '<br>');
+        }
+    }
     
     if (role === "bot") wrap.appendChild(avatar);
     wrap.appendChild(bubble);
@@ -271,8 +283,7 @@
     const pergunta = (q || "").trim();
     if(!pergunta) return;
     
-    const _esc = s => s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-    addMsg("user", _esc(pergunta));
+    addMsg("user", pergunta);
     
     input.value = "";
     btn.disabled = true;
@@ -286,7 +297,7 @@
         body: JSON.stringify({
             mensagem: pergunta, 
             mes: "{{ mes }}",
-            historico: chatHistory.slice(-6) // Envia as últimas 3 interações (Pergunta/Resposta)
+            historico: chatHistory.slice(-6)
         })
       });
       const data = await resp.json();
@@ -295,15 +306,15 @@
         const errMsg = resp.status === 429
           ? '⏳ O Provedor de IA impôs um limite de velocidade (Rate Limit). Espere uns segundos.'
           : (data?.error || "Erro de ligação ao Oráculo.");
-        addMsg("bot", `<span class="text-danger fw-bold"><i class="bi bi-exclamation-octagon-fill me-1"></i> ${errMsg}</span>`);
+        addMsg("bot", `**Erro:** ${errMsg}`);
       } else {
-        const respostaReal = data.answer || data.resposta || "—";
+        const respostaReal = data.resposta || "—";
         addMsg("bot", respostaReal);
-        // Grava no histórico para memória contínua
-        chatHistory.push({ pergunta: pergunta, resposta: respostaReal });
+        chatHistory.push({ role: "user", content: pergunta });
+        chatHistory.push({ role: "assistant", content: respostaReal });
       }
     } catch(e) {
-      addMsg("bot", '<span class="text-danger fw-bold"><i class="bi bi-wifi-off me-1"></i> Falha ao consultar a API. Tente mudar o modelo nas Configurações.</span>');
+      addMsg("bot", '**Falha:** Não foi possível contactar o servidor da IA.');
     } finally {
       btn.disabled = false;
       btn.innerHTML = btnContent;
@@ -338,8 +349,8 @@
       return;
     }
     
-    const btn = cnbForm.querySelector('button[type="submit"]');
-    btn.disabled = true;
+    const btnCnb = cnbForm.querySelector('button[type="submit"]');
+    btnCnb.disabled = true;
     out.innerHTML = '<div class="d-flex align-items-center gap-2"><span class="spinner-border spinner-border-sm text-brand"></span><span class="text-muted fw-bold">A processar limites...</span></div>';
     
     try {
@@ -356,7 +367,7 @@
       }
       
       const isOk = data.ok;
-      const htmlOut = `
+      out.innerHTML = `
         <div class="d-flex align-items-center gap-2 mb-2">
             <span class="badge rounded-pill shadow-sm fs-6 px-3 ${isOk ? 'bg-success' : 'bg-danger'}">
                 <i class="bi ${isOk ? 'bi-check-lg' : 'bi-x-lg'} me-1"></i>${isOk ? 'Aprovado' : 'Perigo'}
@@ -365,15 +376,13 @@
         </div>
         <div class="text-muted" style="font-size:0.8rem;line-height:1.4;">${data.resumo || ""}</div>
       `;
-      out.innerHTML = htmlOut;
     } catch(err) {
       out.innerHTML = '<span class="text-danger fw-bold">Falha de ligação ao Oráculo.</span>';
     } finally {
-      btn.disabled = false;
+      btnCnb.disabled = false;
     }
   });
 
-  // Auto-disparo se a página for acedida com ?q=... (Deep Linking)
   const initial = "{{ q|e }}";
   if(initial && initial.length > 0) {
     sendQuestion(initial);

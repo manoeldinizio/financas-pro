@@ -43,7 +43,7 @@ def assistente():
 def api_assistente():
     """API Síncrona JSON - Comunica com o Oráculo"""
     uid = int(current_user.id)
-    data = request.get_json() or {}
+    data = request.get_json(silent=True) or {}
     mensagem = str(data.get("mensagem", "")).strip()
     mes = str(data.get("mes", "")).strip()
     historico = data.get("historico", [])
@@ -60,14 +60,17 @@ def api_assistente():
         snapshot = build_ai_snapshot(conn, uid, mes, cfg, casa_id if modo_casa else None)
 
         try:
-            # BUGFIX: conn e uid passados como kwargs; historico no lugar correto
-            resposta = gerar_resposta_assistente(
+            # FIX: Extrai apenas a string da resposta para evitar o bug [object Object]
+            resposta_dict = gerar_resposta_assistente(
                 mensagem, snapshot, cfg,
                 conn=conn, uid=uid, historico=historico
             )
-            return jsonify({"resposta": resposta})
+            texto_final = resposta_dict.get("resposta", "A IA não conseguiu gerar uma resposta.")
+            return jsonify({"resposta": texto_final})
         except Exception as e:
-            return jsonify({"error": f"Falha no Oráculo: {str(e)}"}), 500
+            import logging
+            logging.getLogger(__name__).error(f"[IA Erro]: {e}")
+            return jsonify({"error": f"Falha no Oráculo de IA. Verifique as configurações."}), 500
 
 
 @bp.route("/api/cabe-no-bolso", methods=["POST"])
@@ -75,7 +78,7 @@ def api_assistente():
 def api_cabe_no_bolso():
     """Calculadora preditiva avançada de risco financeiro"""
     uid = int(current_user.id)
-    data = request.get_json() or {}
+    data = request.get_json(silent=True) or {}
     valor = float(data.get("valor", 0.0))
     parcelas = int(data.get("parcelas", 1))
     mes = str(data.get("mes", datetime.now().strftime("%Y-%m"))).strip()
@@ -88,16 +91,15 @@ def api_cabe_no_bolso():
         _, _, modo_casa, casa_id = _visao_where(conn, uid)
         snapshot = build_ai_snapshot(conn, uid, mes, cfg, casa_id if modo_casa else None)
 
-    # Extração de Dados
+    # Extração de Dados (FIX: Usa as chaves novas do build_ai_snapshot)
     kpis = snapshot.get("kpis", {})
     saldo_atual = kpis.get("saldo_mes", 0)
     disponivel = kpis.get("disponivel", 0)
     reserva_gap = kpis.get("reserva_gap", 0)
     reserva_atual = kpis.get("reserva_atual", 0)
     
-    orc_data = snapshot.get("orcamento", {})
-    meta_desp = orc_data.get("meta_despesas", 0)
-    real_desp = orc_data.get("realizado_despesas", 0)
+    meta_desp = kpis.get("orcamento_total_despesas", 0)
+    real_desp = kpis.get("orcamento_realizado_despesas", 0)
     restante_orc = meta_desp - real_desp if meta_desp > 0 else 0
 
     # Matemática
@@ -129,7 +131,7 @@ def api_cabe_no_bolso():
             pontos.append(f"⚠️ <b>Perigo:</b> Esta compra custa o equivalente a <b>{pct_reserva:.1f}%</b> da sua reserva de emergência!")
             
     if reserva_gap > 0:
-        pontos.append(f"Faltam-lhe <b>{_fmt_brl(reserva_gap)}</b> para atingir a sua margem de segurança familiar.")
+        pontos.append(f"Faltam-lhe <b>{_fmt_brl(reserva_gap)}</b> para atingir a sua margem de segurança.")
 
     resumo = detalhe_parc + "<br><br> • " + "<br> • ".join(pontos)
 
