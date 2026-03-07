@@ -180,7 +180,7 @@
     <div class="card p-3 h-100" style="border-left:4px solid var(--brand);">
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
         <div>
-          <div class="fw-bold">
+          <div class="fw-bold" style="color:var(--text-1);">
             <i class="bi bi-robot me-1" style="color:var(--brand);"></i>Assistente IA: "Cabe no bolso?"
           </div>
           <div class="text-muted small">Simula o impacto de uma nova compra no seu orçamento atual.</div>
@@ -225,7 +225,7 @@
             <div class="d-flex align-items-center gap-3 mb-3">
                 <div class="health-score" style="color:{{ saude.cor }};">{{ saude.score }}</div>
                 <div class="flex-fill">
-                    <div class="progress" style="height:8px;">
+                    <div class="progress" style="height:8px;background:var(--surface-2);">
                         <div class="progress-bar" style="width:{{ saude.score }}%;background:{{ saude.cor }};"></div>
                     </div>
                     <div class="text-muted" style="font-size:.7rem;margin-top:3px;">Score 0–100</div>
@@ -250,7 +250,7 @@
                 {% for rs in recorrentes_suspeitos %}
                     <div class="d-flex justify-content-between align-items-center py-2 border-bottom" style="border-color:var(--border)!important;">
                         <div>
-                            <span class="fw-bold" style="font-size:.88rem;">{{ rs.descricao }}</span>
+                            <span class="fw-bold" style="font-size:.88rem;color:var(--text-1);">{{ rs.descricao }}</span>
                             <span class="text-muted ms-2" style="font-size:.72rem;">Visto {{ rs.meses_detectados }}x recentemente</span>
                         </div>
                         <div class="d-flex align-items-center gap-2">
@@ -298,10 +298,10 @@
             <div class="col-md-4 col-6">
             <div class="p-2 rounded" style="background:var(--surface-2);border:1px solid var(--border);">
                 <div class="d-flex justify-content-between align-items-center mb-1">
-                <span class="small fw-bold text-truncate" style="max-width:110px;font-size:.75rem;" title="{{ cat.nome }}">{{ cat.nome }}</span>
+                <span class="small fw-bold text-truncate" style="max-width:110px;font-size:.75rem;color:var(--text-1);" title="{{ cat.nome }}">{{ cat.nome }}</span>
                 <span class="badge {% if cat.status == 'danger' %}bg-danger{% elif cat.status == 'warning' %}bg-warning text-dark{% else %}bg-success{% endif %}" style="font-size:.65rem;">{{ cat.pct }}%</span>
                 </div>
-                <div class="progress" style="height:5px;">
+                <div class="progress" style="height:5px;background:var(--surface);">
                 <div class="progress-bar {% if cat.status == 'danger' %}bg-danger{% elif cat.status == 'warning' %}bg-warning{% else %}bg-success{% endif %}"
                     style="width:{{ [cat.pct, 100]|min }}%;"></div>
                 </div>
@@ -334,7 +334,7 @@
             <div class="d-flex align-items-start gap-2 p-2 rounded" style="background:var(--surface-2);border:1px solid var(--border);">
                 <i class="bi bi-{% if an.tipo == 'alta' %}arrow-up-circle-fill text-danger{% else %}arrow-down-circle-fill text-success{% endif %} mt-1" style="flex-shrink:0;"></i>
                 <div>
-                <div class="fw-bold" style="font-size:.82rem;">{{ an.descricao }}</div>
+                <div class="fw-bold" style="font-size:.82rem;color:var(--text-1);">{{ an.descricao }}</div>
                 <div class="text-muted" style="font-size:.75rem;">
                     Este mês: <strong>R$ {{ '%.2f'|format(an.valor_atual_r) }}</strong><br>
                     Média Antiga: R$ {{ '%.2f'|format(an.valor_medio_r) }}
@@ -362,10 +362,10 @@
             </div>
             {% if orc_total_despesas > 0 %}
                 {% set pct_capped = [orc_pct, 150]|min %}
-                <div class="fw-bold" style="font-size:1.1rem;">{{ orc_real_despesas|brl }}
+                <div class="fw-bold" style="font-size:1.1rem;color:var(--text-1);">{{ orc_real_despesas|brl }}
                     <span class="text-muted fw-normal" style="font-size:.85rem;">/ {{ orc_total_despesas|brl }}</span>
                 </div>
-                <div class="progress mt-2" style="height:10px;">
+                <div class="progress mt-2" style="height:10px;background:var(--surface-2);">
                     <div class="progress-bar {% if orc_pct >= 100 %}bg-danger{% elif orc_pct >= 80 %}bg-warning{% else %}" style="background:var(--receita);{% endif %}width:{{ pct_capped|round(0) }}%;"></div>
                 </div>
                 <div class="d-flex justify-content-between mt-2">
@@ -391,7 +391,7 @@
             <div class="fw-bold" style="font-size:1.1rem;color:var(--purple);">{{ reserva_atual|brl }}
                 <span class="text-muted fw-normal" style="font-size:.85rem;">/ {{ reserva_alvo|brl }}</span>
             </div>
-            <div class="progress mt-2" style="height:10px;">
+            <div class="progress mt-2" style="height:10px;background:var(--surface-2);">
                 <div class="progress-bar" style="width:{{ ([reserva_pct, 100]|min)|round(0) }}%;background:var(--purple);"></div>
             </div>
             <div class="d-flex justify-content-between mt-2">
@@ -410,12 +410,12 @@
     <div class="col-12 col-lg-7">
         <div class="card p-4 h-100">
             <div class="d-flex justify-content-between align-items-center mb-3">
-                <h6 class="fw-bold mb-0"><i class="bi bi-bank me-1" style="color:var(--brand);"></i>Saldo das Contas</h6>
+                <h6 class="fw-bold mb-0" style="color:var(--text-1);"><i class="bi bi-bank me-1" style="color:var(--brand);"></i>Saldo das Contas</h6>
                 <a class="btn btn-sm btn-outline-secondary fw-bold" href="{{ url_for('config.index_contas') }}">Gerenciar</a>
             </div>
             {% for c in contas %}
                 <div class="conta-row">
-                    <div class="fw-bold" style="font-size:.95rem;">🏦 {{ c["nome"] }}</div>
+                    <div class="fw-bold" style="font-size:.95rem;color:var(--text-1);">🏦 {{ c["nome"] }}</div>
                     <div class="fw-bold {% if c['saldo_atual'] >= 0 %}valor-positivo{% else %}valor-negativo{% endif %}">
                         {{ c["saldo_atual"]|brl }}
                     </div>
@@ -437,12 +437,12 @@
     
     <div class="col-12 col-lg-5">
         <div class="card p-4 h-100">
-            <h6 class="fw-bold mb-3"><i class="bi bi-hourglass-split me-1" style="color:var(--pendente);"></i>A Pagar / Receber</h6>
+            <h6 class="fw-bold mb-3" style="color:var(--text-1);"><i class="bi bi-hourglass-split me-1" style="color:var(--pendente);"></i>A Pagar / Receber</h6>
             <div style="max-height:250px;overflow-y:auto;padding-right:5px;">
                 {% for p in pendentes %}
                     <div class="pendente-item">
                         <div>
-                            <div class="fw-bold" style="font-size:.88rem;">{{ p["descricao"] }}</div>
+                            <div class="fw-bold" style="font-size:.88rem;color:var(--text-1);">{{ p["descricao"] }}</div>
                             <div class="text-muted" style="font-size:.75rem;">
                                 <i class="bi bi-calendar-event me-1"></i>{{ p["vencimento"] or p["data_competencia"] }}
                                 {% if p["cat_nome"] %} · {{ p["cat_nome"] }}{% endif %}
@@ -473,7 +473,7 @@
 <div class="row g-3 mb-4">
     <div class="col-12 col-md-5">
         <div class="card p-4 h-100">
-            <h6 class="fw-bold mb-3"><i class="bi bi-pie-chart-fill me-1" style="color:var(--brand);"></i>Despesas por Categoria</h6>
+            <h6 class="fw-bold mb-3" style="color:var(--text-1);"><i class="bi bi-pie-chart-fill me-1" style="color:var(--brand);"></i>Despesas por Categoria</h6>
             {% if donut_values and donut_values != '[]' %}
                 <div class="chart-container" style="height:240px;"><canvas id="chartDonut"></canvas></div>
                 <div class="text-center text-muted mt-3" style="font-size:0.7rem;">Clique numa fatia para ver o detalhe</div>
@@ -484,7 +484,7 @@
     </div>
     <div class="col-12 col-md-7 chart-mobile-hide">
         <div class="card p-4 h-100">
-            <h6 class="fw-bold mb-3"><i class="bi bi-graph-up-arrow me-1" style="color:var(--receita);"></i>Evolução de 6 Meses</h6>
+            <h6 class="fw-bold mb-3" style="color:var(--text-1);"><i class="bi bi-graph-up-arrow me-1" style="color:var(--receita);"></i>Evolução de 6 Meses</h6>
             <div class="chart-container" style="height:240px;"><canvas id="chartTendencia"></canvas></div>
         </div>
     </div>
@@ -492,15 +492,15 @@
 
 <div class="modal fade" id="drilldownModal" tabindex="-1" aria-labelledby="drilldownTitle" aria-hidden="true">
   <div class="modal-dialog modal-lg modal-dialog-scrollable">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title fw-bold" id="drilldownTitle">Detalhes da Categoria</h5>
+    <div class="modal-content" style="background:var(--surface); border:1px solid var(--border);">
+      <div class="modal-header border-bottom">
+        <h5 class="modal-title fw-bold" id="drilldownTitle" style="color:var(--text-1);">Detalhes da Categoria</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
-      <div class="modal-body" id="drilldownBody">
+      <div class="modal-body" id="drilldownBody" style="background:var(--surface);">
         <div class="text-center py-4"><div class="spinner-border" style="color:var(--brand);"></div></div>
       </div>
-      <div class="modal-footer">
+      <div class="modal-footer border-top">
         <a id="drilldownLink" href="{{ url_for('lancamentos.lancamentos') }}" class="btn btn-sm btn-outline-secondary">Ver no Extrato Completo</a>
         <button type="button" class="btn btn-sm btn-brand fw-bold" data-bs-dismiss="modal">Fechar</button>
       </div>
@@ -631,13 +631,13 @@ async function _drillDownCategoria(catNome, mes) {
             
             html += `<tr>
                 <td class="text-muted" style="font-size:0.8rem;white-space:nowrap;">${escH(l.data_competencia)}</td>
-                <td style="font-size:0.85rem;line-height:1.2;">${descFull}</td>
+                <td style="font-size:0.85rem;line-height:1.2;color:var(--text-1);">${descFull}</td>
                 <td class="text-end fw-bold" style="font-size:0.85rem;color:${cor};white-space:nowrap;">${vFmt}</td>
             </tr>`;
         });
         
         const totalFmt = total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-        html += `</tbody><tfoot><tr><th colspan="2" class="text-uppercase" style="font-size:0.7rem;letter-spacing:1px;">Total de ${items.length} itens</th>
+        html += `</tbody><tfoot><tr><th colspan="2" class="text-uppercase text-muted" style="font-size:0.7rem;letter-spacing:1px;">Total de ${items.length} itens</th>
             <th class="text-end fw-bold" style="color:var(--text-1);">${totalFmt}</th></tr></tfoot></table></div>`;
             
         document.getElementById('drilldownBody').innerHTML = html;
