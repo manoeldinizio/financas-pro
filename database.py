@@ -649,6 +649,10 @@ def iniciar_banco_automatico() -> None:
             except sqlite3.OperationalError: pass
 
         try:
+            import sys as _sys, os as _os
+            _bp_dir = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "blueprints")
+            if _bp_dir not in _sys.path:
+                _sys.path.insert(0, _bp_dir)
             from services import _cartao_id_from_meio, _calcular_ano_mes_ciclo
             cartoes_cfg = {int(r["id"]): int(r["dia_fechamento"] or 1) for r in conn.execute("SELECT id, dia_fechamento FROM cartoes").fetchall()}
             rows = conn.execute("SELECT id, meio_pagamento, data_competencia FROM lancamentos WHERE meio_pagamento LIKE 'cartao_%' AND (ano_mes_ciclo IS NULL OR ano_mes_ciclo = '')").fetchall()

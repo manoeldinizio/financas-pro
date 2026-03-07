@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import os
 import sys
 import secrets
@@ -144,12 +145,16 @@ login_manager.login_view = "auth.login"
 @login_manager.user_loader
 def load_user(user_id: str):
     with get_db_connection() as conn:
-        row = conn.execute("SELECT id, nome, email, is_admin, ativo FROM usuarios WHERE id = ?", (user_id,)).fetchone()
+        row = conn.execute(
+            "SELECT id, nome, email, is_admin, ativo, casa_id FROM usuarios WHERE id = ?",
+            (user_id,)
+        ).fetchone()
     if row:
         return User(
-            row["id"], row["nome"], row["email"], 
-            is_admin=bool(int(row["is_admin"] or 0)), 
-            ativo=bool(int(row["ativo"] or 1))
+            row["id"], row["nome"], row["email"],
+            is_admin=bool(int(row["is_admin"] or 0)),
+            ativo=bool(int(row["ativo"] or 1)),
+            casa_id=row["casa_id"],
         )
     return None
 
@@ -170,9 +175,6 @@ def _csrf_protect():
         token = request.form.get("csrf_token") or request.headers.get("X-CSRFToken") or request.headers.get("X-CSRF-Token")
         if not token or token != session.get("_csrf_token"):
             abort(400, description="CSRF token inválido ou ausente.")
-            
-        if request.is_json and not (request.headers.get("X-CSRFToken") or request.headers.get("X-CSRF-Token")):
-            abort(400, description="Endpoints JSON requerem o token CSRF via header X-CSRFToken.")
 
 
 @app.context_processor
