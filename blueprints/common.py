@@ -21,6 +21,7 @@ from services import (
     _ym_add,
     _calcular_ano_mes_fatura,
     _calcular_ano_mes_ciclo,
+    _fingerprint,
 )
 
 # =============================================================================
@@ -185,14 +186,15 @@ def _inserir_lancamento(conn, usuario_id, valor_centavos, descricao, cliente_for
     except Exception:
         casa_id = None
 
+    fp = _fingerprint(usuario_id, meio_pagamento or "", _safe_ymd(data_competencia) or "", int(valor_centavos or 0), descricao or "")
     cur = conn.execute(
         """
         INSERT INTO lancamentos
             (usuario_id, casa_id, valor, descricao, cliente_fornecedor, id_categoria, id_subcategoria, meio_pagamento, ano_mes_fatura, ano_mes_ciclo,
-             data_competencia, vencimento, data_pagamento, realizado, compartilhada, parcelas, grupo_parcelas, parcela_atual, parcelas_total, notas, tags)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             data_competencia, vencimento, data_pagamento, realizado, compartilhada, parcelas, grupo_parcelas, parcela_atual, parcelas_total, notas, tags, fingerprint)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
-        (usuario_id, casa_id, int(valor_centavos or 0), descricao, cliente_fornecedor, id_categoria, id_subcategoria, meio_pagamento, ano_mes_fatura, ano_mes_ciclo, data_competencia, vencimento, data_pagamento, realizado, compartilhada, parcelas_total or 1, grupo_parcelas, parcela_atual, parcelas_total, notas, tags)
+        (usuario_id, casa_id, int(valor_centavos or 0), descricao, cliente_fornecedor, id_categoria, id_subcategoria, meio_pagamento, ano_mes_fatura, ano_mes_ciclo, data_competencia, vencimento, data_pagamento, realizado, compartilhada, parcelas_total or 1, grupo_parcelas, parcela_atual, parcelas_total, notas, tags, fp)
     )
     lanc_id = int(cur.lastrowid)
 

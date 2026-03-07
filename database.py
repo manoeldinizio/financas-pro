@@ -18,31 +18,34 @@ def _validar_identificador(nome: str) -> bool:
     return bool(re.match(r'^[a-zA-Z_][a-zA-Z0-9_]*$', nome))
 
 def _resolve_db_path() -> str:
-    """Escolhe um caminho de DB gravável."""
-    base_dir = Path(__file__).resolve().parent
-    instance_dir = base_dir / "instance"
-    try:
-        instance_dir.mkdir(parents=True, exist_ok=True)
-        test = instance_dir / ".write_test"
-        test.write_text("ok", encoding="utf-8")
-        try:
-            test.unlink()
-        except Exception:
-            pass
-        return str(instance_dir / "controle_financeiro.db")
-    except Exception:
-        pass
+    """Escolhe um caminho de DB gravável.
 
-    try:
-        test = base_dir / ".write_test"
-        test.write_text("ok", encoding="utf-8")
+    Ordem de preferência:
+    1. /data  — volume persistente do Railway (railway.json: mountPath=/data)
+    2. /var/data — volume do Render (render.yaml)
+    3. <app>/instance — fallback local de desenvolvimento
+    4. <app>/ — fallback local (raiz do projeto)
+    5. /tmp — último recurso (dados não persistem entre deploys)
+    """
+    candidates = [
+        Path("/data"),
+        Path("/var/data"),
+        Path(__file__).resolve().parent / "instance",
+        Path(__file__).resolve().parent,
+    ]
+
+    for directory in candidates:
         try:
-            test.unlink()
+            directory.mkdir(parents=True, exist_ok=True)
+            test = directory / ".write_test"
+            test.write_text("ok", encoding="utf-8")
+            try:
+                test.unlink()
+            except Exception:
+                pass
+            return str(directory / "controle_financeiro.db")
         except Exception:
-            pass
-        return str(base_dir / "controle_financeiro.db")
-    except Exception:
-        pass
+            continue
 
     return os.path.join(tempfile.gettempdir(), "controle_financeiro.db")
 
@@ -390,6 +393,7 @@ def maybe_migrar_para_centavos() -> None:
         return
     with get_db_connection() as conn:
         _ensure_meta(conn)
+        conn.commit()  # garante que a tabela meta é persistida antes de qualquer leitura
         if not _needs_centavos_migration(conn):
             try:
                 cols = conn.execute("PRAGMA table_info(contas)").fetchall() if _table_exists(conn, "contas") else []

@@ -18,8 +18,16 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 
 # Boas práticas de segurança: criar e usar um usuário não-root
-RUN useradd -m appuser && chown -R appuser /app
+# Cria /data (ponto de montagem do volume Railway) com permissões corretas
+RUN useradd -m appuser \
+    && chown -R appuser /app \
+    && mkdir -p /data \
+    && chown appuser /data
 USER appuser
+
+# Caminho padrão do banco de dados — aponta para o volume persistente do Railway.
+# Pode ser sobrescrito via variável de ambiente DB_PATH.
+ENV DB_PATH=/data/controle_financeiro.db
 
 EXPOSE 8000
 

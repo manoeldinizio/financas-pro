@@ -24,9 +24,33 @@ from typing import Optional
 
 log = logging.getLogger(__name__)
 
-BACKUP_DIR = os.environ.get("BACKUP_DIR") or os.path.join(
-    os.path.dirname(__file__), "backups"
-)
+def _resolve_backup_dir() -> str:
+    """Escolhe um diretório de backup gravável, co-localizado com o banco de dados."""
+    import tempfile as _tmp
+    from pathlib import Path as _Path
+    try:
+        from database import DB_PATH as _DB_PATH
+        _data_dir = str(_Path(_DB_PATH).parent)
+    except Exception:
+        _data_dir = None
+    candidates = [_data_dir, "/data/backups", "/var/data/backups"]
+    for d in candidates:
+        if not d:
+            continue
+        _bdir = d if d.endswith("backups") else os.path.join(d, "backups")
+        try:
+            _Path(_bdir).mkdir(parents=True, exist_ok=True)
+            _test = _Path(_bdir) / ".write_test"
+            _test.write_text("ok", encoding="utf-8")
+            try: _test.unlink()
+            except Exception: pass
+            return _bdir
+        except Exception:
+            continue
+    return os.path.join(_tmp.gettempdir(), "financas_backups")
+
+
+BACKUP_DIR = os.environ.get("BACKUP_DIR") or _resolve_backup_dir()
 BACKUP_KEEP_DAYS = int(os.environ.get("BACKUP_KEEP_DAYS", "30"))
 
 
