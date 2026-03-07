@@ -215,6 +215,37 @@ def registrar():
 
 
 # ── Logout ────────────────────────────────────────────────────────────────
+@bp.route("/alterar-senha", methods=["GET", "POST"])
+@login_required
+def alterar_senha():
+    """SENHA-002 v44: permite ao usuário logado trocar sua própria senha."""
+    if request.method == "POST":
+        senha_atual = request.form.get("senha_atual") or ""
+        nova_senha  = request.form.get("nova_senha")  or ""
+        confirmar   = request.form.get("confirmar")   or ""
+        uid = int(current_user.id)
+        with get_db_connection() as conn:
+            u = conn.execute("SELECT senha FROM usuarios WHERE id=?", (uid,)).fetchone()
+            if not u or not check_password_hash(u["senha"], senha_atual):
+                flash("Senha atual incorreta.", "danger")
+                return redirect(url_for("auth.alterar_senha"))
+            if nova_senha != confirmar:
+                flash("A nova senha e a confirmação não coincidem.", "warning")
+                return redirect(url_for("auth.alterar_senha"))
+            err = _validar_senha(nova_senha)
+            if err:
+                flash(err, "warning")
+                return redirect(url_for("auth.alterar_senha"))
+            conn.execute("UPDATE usuarios SET senha=? WHERE id=?",
+                         (generate_password_hash(nova_senha), uid))
+            from common import registrar_auditoria
+            registrar_auditoria(conn, uid, "alterar_senha", request=request)
+            conn.commit()
+        flash("Senha alterada com sucesso!", "success")
+        return redirect(url_for("config.config"))
+    return render_template("alterar_senha.html")
+
+
 @bp.route("/logout", methods=["POST"])
 @login_required
 def logout():

@@ -128,9 +128,9 @@
       ]
     },
     {
-      "name": "Telegram Bot",
-      "short_name": "Telegram",
-      "url": "/telegram",
+      "name": "Assistente IA",
+      "short_name": "Assistente",
+      "url": "/assistente",
       "icons": [
         {
           "src": "/static/icons/icon-96.png",
@@ -140,9 +140,9 @@
       ]
     },
     {
-      "name": "Assistente IA",
-      "short_name": "Assistente",
-      "url": "/assistente",
+      "name": "Telegram Bot",
+      "short_name": "Telegram",
+      "url": "/telegram/configurar",
       "icons": [
         {
           "src": "/static/icons/icon-96.png",

@@ -62,8 +62,17 @@ def api_assistente():
         resultado = gerar_resposta_assistente(pergunta, snapshot, cfg, conn=conn, uid=uid,
                                               historico=historico)
 
+    resposta = resultado["resposta"]
+    # IA-429-002 v44: detecta resposta de rate-limit e retorna HTTP 429 para o frontend
+    _is_rate_limit = any(x in (resposta or "") for x in ["Limite", "limite", "429", "Too Many", "quota"])
+    if _is_rate_limit and resultado.get("acao_executada") is False:
+        return jsonify({
+            "error": resposta,
+            "rate_limited": True,
+        }), 429
+
     return jsonify({
-        "answer": resultado["resposta"],
+        "answer": resposta,
         "acao_executada": resultado.get("acao_executada", False),
     })
 

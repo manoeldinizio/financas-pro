@@ -333,3 +333,72 @@ orcamento, regras, conta_cartao, importar_mapear, recorrentes, metas, lancamento
 - ARQ-001: Circular imports → blueprints/utils.py
 - LOG-002: Slow query log em database.py (threshold 100ms)
 - SEC-007: Rate limit por email (além de IP)
+## v44 — Senha, Segurança, Telegram Atalhos, Mobile, IA (06/03/2026)
+
+### SENHA-002 — Usuário pode alterar a própria senha
+**Arquivos:** `blueprints/auth.py`, `templates/alterar_senha.html`, `templates/config.html`, `templates/base.html`
+- Nova rota `GET/POST /alterar-senha` com decorator `@login_required`
+- Valida senha atual antes de aceitar a nova (previne troca sem autenticação)
+- Usa `_validar_senha()` existente — mesmos critérios (8 chars, maiúscula, minúscula, número, especial)
+- Template `alterar_senha.html` com checklist visual em tempo real (igual ao registro)
+- Botão "Alterar Senha" adicionado na seção Segurança da Conta em `config.html`
+- Link "Alterar Senha" adicionado no menu offcanvas mobile
+- Auditoria registrada em `registrar_auditoria()` com ação `"alterar_senha"`
+
+---
+
+### CONFIG-001 — Bloco 2FA estava fora do {% block content %}
+**Arquivo:** `templates/config.html`
+- **Bug crítico:** O card de segurança (2FA) estava posicionado ANTES de `{% block content %}` no template, causando renderização fora do container principal no Jinja2.
+- **Correção:** Card refatorado e movido para dentro do `{% block content %}`, agora como seção "Segurança da Conta" unificada com o botão de alterar senha.
+
+---
+
+### ACESSO-002 — Cadastro aberto para qualquer pessoa com o link
+**Arquivo:** `settings.py`, `templates/admin.html`
+- **Bug de segurança:** `REGISTRO_ABERTO` tinha default `"true"`, qualquer pessoa com a URL podia criar conta.
+- **Correção:** Default alterado para `"false"` — agora é necessário definir `REGISTRO_ABERTO=true` explicitamente no ambiente para liberar cadastro sem código.
+- Admin panel mostra alerta visual (amarelo) quando o cadastro está aberto sem `INVITE_CODE` definido.
+- Painel admin exibe status colorido: verde (false = bloqueado) / vermelho (true = aberto).
+
+---
+
+### TG-CMDS-001 — Atalhos do bot Telegram não apareciam no teclado
+**Arquivos:** `blueprints/telegram_bot.py`, `templates/telegram_config.html`
+- **Bug:** Nunca havia chamada `setMyCommands` — o Telegram não sabia quais comandos o bot suportava, então não exibia autocomplete.
+- **Correção:** Nova função `_registrar_comandos_bot()` chama `setMyCommands` com 12 comandos documentados:
+  `/resumo`, `/saldo`, `/extrato`, `/categorias`, `/orcamento`, `/metas`, `/pendentes`, `/lancar`, `/ia`, `/alertas`, `/vincular`, `/ajuda`
+- `registrar_webhook()` agora chama `_registrar_comandos_bot()` automaticamente após registrar o webhook.
+- Nova rota `POST /telegram/registrar-comandos` permite atualizar os comandos sem reregistrar webhook.
+- Botão "📋 Atualizar Atalhos do Bot" adicionado na página de configuração do Telegram.
+
+---
+
+### PWA-002 — Manifest com URL errada para Telegram
+**Arquivo:** `static/manifest.json`
+- **Bug:** Shortcut do Telegram apontava para `/telegram` (rota inexistente → 404).
+- **Correção:** Corrigido para `/telegram/configurar`.
+- Shortcut "Assistente IA" reposicionado antes do Telegram na ordem de prioridade.
+
+---
+
+### PWA-003 — Banner de instalação com erro de JavaScript
+**Arquivo:** `templates/base.html`
+- **Bug:** O botão fechar do banner de instalação usava `this.closest('#pwa-install-banner')` — `closest()` não aceita seletores de ID com `#` em alguns browsers; e a construção com string HTML inline causava problemas de escaping de aspas.
+- **Correção:** Banner reconstruído com `document.createElement()` para todos os elementos filhos — zero problemas de escaping, funciona em todos os browsers.
+
+---
+
+### IA-429-002 — Erro 429 propagado como HTTP 429 ao frontend
+**Arquivo:** `blueprints/assistente.py`
+- **Bug:** A função `gerar_resposta_assistente()` capturava internamente o 429 e retornava texto de fallback. O endpoint `/api/assistente` sempre retornava HTTP 200, então o frontend não conseguia detectar a condição de rate-limit.
+- **Correção:** Após receber a resposta, o endpoint verifica se a string contém indicadores de rate-limit ("Limite", "429", "Too Many", "quota") e retorna HTTP 429 com `{"error": ..., "rate_limited": true}`.
+- Frontend (v43) já tratava `resp.status === 429` com mensagem amigável — agora funciona de verdade.
+
+---
+
+### Notas de deploy v44
+| Variável de ambiente | Ação necessária |
+|---|---|
+| `REGISTRO_ABERTO` | **Revisar!** Se era omitida (padrão true), agora o padrão é false. Defina `REGISTRO_ABERTO=true` se quiser manter aberto, ou defina `INVITE_CODE=seu-codigo` para exigir convite. |
+

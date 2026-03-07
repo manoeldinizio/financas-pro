@@ -31,7 +31,7 @@ else:
         except Exception:
             pass  # se não conseguir salvar, usa o gerado (comportamento anterior)
 
-APP_VERSION = "v43"
+APP_VERSION = "v44"
 
 # ── Cache ──────────────────────────────────────────────────────────────────
 CACHE_TYPE = os.environ.get("CACHE_TYPE", "SimpleCache")
@@ -93,4 +93,5 @@ LOG_MAX_DAYS  = int(os.environ.get("LOG_MAX_DAYS", "30"))
 INVITE_CODE     = os.environ.get("INVITE_CODE", "").strip()
 # REGISTRO_ABERTO: se "false" E INVITE_CODE vazio, o cadastro fica completamente bloqueado.
 # Se INVITE_CODE estiver definido, esta variável é ignorada (o código funciona como porta).
-REGISTRO_ABERTO = os.environ.get("REGISTRO_ABERTO", "true").strip().lower() in ("1", "true", "yes")
+# SEGURANÇA: padrão agora é "false" — defina REGISTRO_ABERTO=true no env para liberar.
+REGISTRO_ABERTO = os.environ.get("REGISTRO_ABERTO", "false").strip().lower() in ("1", "true", "yes")

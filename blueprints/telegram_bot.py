@@ -107,11 +107,42 @@ def enviar_para_usuario(usuario_id: int, texto: str) -> bool:
 
 
 def registrar_webhook() -> dict:
-    """Registra o webhook do bot no Telegram."""
+    """Registra o webhook do bot no Telegram e atualiza a lista de comandos (TG-CMDS-001 v44)."""
     if not TELEGRAM_BOT_TOKEN or not APP_BASE_URL:
         return {"ok": False, "erro": "BOT_TOKEN ou APP_BASE_URL não configurados"}
     url = f"{APP_BASE_URL.rstrip('/')}/telegram/webhook"
-    return _api("setWebhook", url=url, secret_token=TELEGRAM_WEBHOOK_SECRET or "")
+    resultado = _api("setWebhook", url=url, secret_token=TELEGRAM_WEBHOOK_SECRET or "")
+
+    # TG-CMDS-001 v44: registra lista de comandos no Telegram para aparecer no autocomplete
+    _registrar_comandos_bot()
+
+    return resultado
+
+
+def _registrar_comandos_bot() -> None:
+    """TG-CMDS-001 v44: chama setMyCommands para exibir atalhos no Telegram."""
+    comandos = [
+        {"command": "resumo",     "description": "Resumo financeiro do mês"},
+        {"command": "saldo",      "description": "Saldo de todas as contas"},
+        {"command": "extrato",    "description": "Últimas transações (ex: /extrato 10)"},
+        {"command": "categorias", "description": "Gastos por categoria com orçamento"},
+        {"command": "orcamento",  "description": "Status do orçamento mensal"},
+        {"command": "metas",      "description": "Progresso das metas financeiras"},
+        {"command": "pendentes",  "description": "Pagamentos pendentes"},
+        {"command": "lancar",     "description": "Registrar gasto (ex: /lancar café 8 reais)"},
+        {"command": "ia",         "description": "Pergunte ao assistente IA"},
+        {"command": "alertas",    "description": "Ver configurações de alertas"},
+        {"command": "vincular",   "description": "Vincular sua conta FinançasPro"},
+        {"command": "ajuda",      "description": "Ver todos os comandos disponíveis"},
+    ]
+    try:
+        _api("setMyCommands", commands=comandos)
+    except Exception as e:
+        import logging as _log
+        _log.getLogger(__name__).warning("[Telegram] Falha ao registrar comandos: %s", e)
+
+
+
 
 
 # ── Formatação ───────────────────────────────────────────────────────────────
@@ -1164,6 +1195,20 @@ def api_registrar_webhook():
     """Registra o webhook do bot no Telegram (chamado pelo painel)."""
     result = registrar_webhook()
     return jsonify(result)
+
+
+@bp.route("/telegram/registrar-comandos", methods=["POST"])
+@login_required
+def api_registrar_comandos():
+    """TG-CMDS-001 v44: Registra/atualiza atalhos de comandos no Telegram."""
+    try:
+        _registrar_comandos_bot()
+        return jsonify({"ok": True, "message": "Comandos registrados com sucesso"})
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+
 
 
 @bp.route("/telegram/status")

@@ -225,9 +225,15 @@
               <div class="p-3 rounded border">
                 <div class="fw-semibold mb-2">🔐 Controle de registro</div>
                 <div class="row g-2 text-muted small">
-                  <div class="col-6">REGISTRO_ABERTO: <b>{{ vars_sis.REGISTRO_ABERTO }}</b></div>
+                  <div class="col-6">REGISTRO_ABERTO: <b class="{{ 'text-success' if vars_sis.REGISTRO_ABERTO == 'true' else 'text-danger' }}">{{ vars_sis.REGISTRO_ABERTO }}</b></div>
                   <div class="col-6">INVITE_CODE: <b>{{ vars_sis.INVITE_CODE }}</b></div>
                 </div>
+                {% if vars_sis.REGISTRO_ABERTO == 'true' and vars_sis.INVITE_CODE == '(não definido)' %}
+                <div class="alert alert-warning mt-2 mb-1 py-2 small">
+                  <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                  <b>Atenção:</b> O cadastro está <b>aberto para qualquer pessoa</b> com o link. Configure <code>INVITE_CODE</code> ou <code>REGISTRO_ABERTO=false</code> nas variáveis de ambiente do deploy para restringir o acesso.
+                </div>
+                {% endif %}
                 <div class="text-muted small mt-1">Para alterar, edite as variáveis de ambiente no painel de deploy (Railway/Render).</div>
               </div>
 
