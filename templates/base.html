@@ -387,38 +387,38 @@ html[data-theme="dark"] .log-container-theme{background:#0d1117!important;color:
       <button type="button" id="darkToggleMobile" class="dark-toggle mt-2" style="border:1px solid var(--border);border-radius:12px;justify-content:center;font-size:.85rem;"><i class="bi bi-moon-stars-fill me-1"></i><span class="dark-toggle-label">Modo Escuro</span></button>
     </div>
     <div style="font-size:.65rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);padding:12px 16px 4px;">Principal</div>
-    <a href="{{ url_for('dashboard.dashboard') }}" class="menu-item {% if request.endpoint == 'dashboard.dashboard' %}active{% endif %}" data-bs-dismiss="offcanvas"><span class="menu-icon" style="background:var(--brand-lt);color:var(--brand);"><i class="bi bi-grid-1x2-fill"></i></span>Painel</a>
-    <a href="{{ url_for('lancamentos.lancamentos') }}" class="menu-item" data-bs-dismiss="offcanvas"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-journal-text"></i></span>Lançamentos</a>
-    <a href="{{ url_for('contas.faturas') }}" class="menu-item" data-bs-dismiss="offcanvas"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-credit-card"></i></span>Faturas</a>
-    <a href="{{ url_for('orcamento.orcamento') }}" class="menu-item" data-bs-dismiss="offcanvas"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-bullseye"></i></span>Orçamento</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('dashboard.dashboard') }}" class="menu-item {% if request.endpoint == 'dashboard.dashboard' %}active{% endif %}"><span class="menu-icon" style="background:var(--brand-lt);color:var(--brand);"><i class="bi bi-grid-1x2-fill"></i></span>Painel</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('lancamentos.lancamentos') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-journal-text"></i></span>Lançamentos</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('contas.faturas') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-credit-card"></i></span>Faturas</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('orcamento.orcamento') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-bullseye"></i></span>Orçamento</a>
     <div style="height:1px;background:var(--border);margin:4px 0;"></div>
     <div style="font-size:.65rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);padding:12px 16px 4px;">Planejamento</div>
-    <a href="{{ url_for('metas.metas') }}" class="menu-item" data-bs-dismiss="offcanvas"><span class="menu-icon" style="background:var(--pendente-bg);color:var(--pendente);"><i class="bi bi-star-fill"></i></span>Metas Financeiras</a>
-    <a href="{{ url_for('envelopes.envelopes') }}" class="menu-item" data-bs-dismiss="offcanvas"><span class="menu-icon" style="background:var(--brand-lt);color:var(--brand);"><i class="bi bi-envelope-fill"></i></span>Carteiras Virtuais</a>
-    <a href="{{ url_for('split.acertos') }}" class="menu-item" data-bs-dismiss="offcanvas"><span class="menu-icon" style="background:var(--purple-bg);color:var(--purple);"><i class="bi bi-people-fill"></i></span>Acerto de Contas</a>
-    <a href="{{ url_for('patrimonio.patrimonio_ultimate') }}" class="menu-item" data-bs-dismiss="offcanvas"><span class="menu-icon" style="background:var(--receita-bg);color:var(--receita);"><i class="bi bi-box-seam-fill"></i></span>Patrimônio</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('metas.metas') }}" class="menu-item"><span class="menu-icon" style="background:var(--pendente-bg);color:var(--pendente);"><i class="bi bi-star-fill"></i></span>Metas Financeiras</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('envelopes.envelopes') }}" class="menu-item"><span class="menu-icon" style="background:var(--brand-lt);color:var(--brand);"><i class="bi bi-envelope-fill"></i></span>Carteiras Virtuais</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('split.acertos') }}" class="menu-item"><span class="menu-icon" style="background:var(--purple-bg);color:var(--purple);"><i class="bi bi-people-fill"></i></span>Acerto de Contas</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('patrimonio.patrimonio_ultimate') }}" class="menu-item"><span class="menu-icon" style="background:var(--receita-bg);color:var(--receita);"><i class="bi bi-box-seam-fill"></i></span>Patrimônio</a>
     <div style="height:1px;background:var(--border);margin:4px 0;"></div>
     <div style="font-size:.65rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);padding:12px 16px 4px;">Movimentações</div>
-    <a href="{{ url_for('contas.conta_cartao') }}" class="menu-item" data-bs-dismiss="offcanvas"><span class="menu-icon" style="background:var(--investido-bg);color:var(--investido);"><i class="bi bi-bank2"></i></span>Contas &amp; Cartões</a>
-    <a href="{{ url_for('config.index_contas') }}" class="menu-item" data-bs-dismiss="offcanvas"><span class="menu-icon" style="background:var(--investido-bg);color:var(--investido);"><i class="bi bi-pencil-square"></i></span>Cadastrar Contas/Cartões</a>
-    <a href="{{ url_for('contas.transferencias') }}" class="menu-item" data-bs-dismiss="offcanvas"><span class="menu-icon" style="background:var(--receita-bg);color:var(--receita);"><i class="bi bi-arrow-left-right"></i></span>Transferências</a>
-    <a href="{{ url_for('patrimonio.recorrentes') }}" class="menu-item" data-bs-dismiss="offcanvas"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-arrow-repeat"></i></span>Assinaturas</a>
-    <a href="{{ url_for('importacao.importar') }}" class="menu-item" data-bs-dismiss="offcanvas"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-cloud-download"></i></span>Importar Extrato</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('contas.conta_cartao') }}" class="menu-item"><span class="menu-icon" style="background:var(--investido-bg);color:var(--investido);"><i class="bi bi-bank2"></i></span>Contas &amp; Cartões</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('config.index_contas') }}" class="menu-item"><span class="menu-icon" style="background:var(--investido-bg);color:var(--investido);"><i class="bi bi-pencil-square"></i></span>Cadastrar Contas/Cartões</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('contas.transferencias') }}" class="menu-item"><span class="menu-icon" style="background:var(--receita-bg);color:var(--receita);"><i class="bi bi-arrow-left-right"></i></span>Transferências</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('patrimonio.recorrentes') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-arrow-repeat"></i></span>Assinaturas</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('importacao.importar') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-cloud-download"></i></span>Importar Extrato</a>
     <div style="height:1px;background:var(--border);margin:4px 0;"></div>
     <div style="font-size:.65rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);padding:12px 16px 4px;">Ferramentas</div>
-    <a href="{{ url_for('assistente.assistente') }}" class="menu-item" data-bs-dismiss="offcanvas"><span class="menu-icon" style="background:var(--brand-lt);color:var(--brand);"><i class="bi bi-robot"></i></span>Assistente IA</a>
-    <a href="{{ url_for('lancar_texto.lancar_texto') }}" class="menu-item" data-bs-dismiss="offcanvas"><span class="menu-icon" style="background:var(--receita-bg);color:var(--receita);"><i class="bi bi-chat-dots-fill"></i></span>Lançar por Texto</a>
-    <a href="{{ url_for('relatorio.relatorio_mes') }}" class="menu-item" data-bs-dismiss="offcanvas"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-file-earmark-bar-graph"></i></span>Relatório Mensal</a>
-    <a href="{{ url_for('relatorio_anual.relatorio_anual') }}" class="menu-item" data-bs-dismiss="offcanvas"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-calendar3"></i></span>Relatório Anual</a>
-    <a href="{{ url_for('notificacoes.notificacoes') }}" class="menu-item" data-bs-dismiss="offcanvas"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-bell-fill"></i></span>Notificações</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('assistente.assistente') }}" class="menu-item"><span class="menu-icon" style="background:var(--brand-lt);color:var(--brand);"><i class="bi bi-robot"></i></span>Assistente IA</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('lancar_texto.lancar_texto') }}" class="menu-item"><span class="menu-icon" style="background:var(--receita-bg);color:var(--receita);"><i class="bi bi-chat-dots-fill"></i></span>Lançar por Texto</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('relatorio.relatorio_mes') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-file-earmark-bar-graph"></i></span>Relatório Mensal</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('relatorio_anual.relatorio_anual') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-calendar3"></i></span>Relatório Anual</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('notificacoes.notificacoes') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-bell-fill"></i></span>Notificações</a>
     <div style="height:1px;background:var(--border);margin:4px 0;"></div>
     <div style="font-size:.65rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);padding:12px 16px 4px;">Configurações</div>
-    <a href="{{ url_for('config.config') }}" class="menu-item" data-bs-dismiss="offcanvas"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-gear-fill"></i></span>Configurações</a>
-    <a href="{{ url_for('auth.alterar_senha') }}" class="menu-item" data-bs-dismiss="offcanvas"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-key-fill"></i></span>Alterar Senha</a>
-    <a href="{{ url_for('config.categorias') }}" class="menu-item" data-bs-dismiss="offcanvas"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-tags-fill"></i></span>Categorias</a>
-    <a href="{{ url_for('config.regras') }}" class="menu-item" data-bs-dismiss="offcanvas"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-cpu"></i></span>Regras de Importação</a>
-    <a href="{{ url_for('dashboard.auditoria') }}" class="menu-item" data-bs-dismiss="offcanvas"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-clipboard-check"></i></span>Auditoria</a>
-    <a href="{{ url_for('telegram_bot.pagina_configurar') }}" class="menu-item" data-bs-dismiss="offcanvas"><span class="menu-icon" style="background:rgba(34,158,217,.12);color:#229ED9;"><i class="bi bi-telegram"></i></span>Telegram Bot</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('config.config') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-gear-fill"></i></span>Configurações</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('auth.alterar_senha') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-key-fill"></i></span>Alterar Senha</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('config.categorias') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-tags-fill"></i></span>Categorias</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('config.regras') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-cpu"></i></span>Regras de Importação</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('dashboard.auditoria') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-clipboard-check"></i></span>Auditoria</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('telegram_bot.pagina_configurar') }}" class="menu-item"><span class="menu-icon" style="background:rgba(34,158,217,.12);color:#229ED9;"><i class="bi bi-telegram"></i></span>Telegram Bot</a>
     <div style="height:1px;background:var(--border);margin:4px 0;"></div>
     <button type="button" class="menu-item w-100 text-start border-0" 
             style="background:transparent;cursor:pointer;"
@@ -432,6 +432,22 @@ html[data-theme="dark"] .log-container-theme{background:#0d1117!important;color:
 {% endif %}
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
+/* Menu lateral: fecha offcanvas DEPOIS de navegar (fix data-bs-dismiss em <a>) */
+function _menuIr(e, el) {
+  e.preventDefault();
+  var href = el.getAttribute('href');
+  var oc = document.getElementById('offcanvasMenu');
+  var inst = oc && bootstrap.Offcanvas.getInstance(oc);
+  if (inst) {
+    oc.addEventListener('hidden.bs.offcanvas', function go() {
+      oc.removeEventListener('hidden.bs.offcanvas', go);
+      window.location.href = href;
+    });
+    inst.hide();
+  } else {
+    window.location.href = href;
+  }
+}
 /* Dark mode */
 (function(){
   var saved=localStorage.getItem('fp-theme'),prefers=window.matchMedia('(prefers-color-scheme: dark)').matches,theme=saved||(prefers?'dark':'light');
