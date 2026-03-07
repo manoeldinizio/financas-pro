@@ -28,8 +28,8 @@ def _resolve_db_path() -> str:
     5. /tmp — último recurso (dados não persistem entre deploys)
     """
     candidates = [
-        Path("/data"),
         Path("/var/data"),
+        Path("/data"),
         Path(__file__).resolve().parent / "instance",
         Path(__file__).resolve().parent,
     ]

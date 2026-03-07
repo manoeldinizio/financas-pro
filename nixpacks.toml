@@ -6,12 +6,12 @@ cmds = ["python3.11 -m pip install --upgrade pip", "python3.11 -m pip install -r
 
 [phases.build]
 # Garante que o diretório /data (volume Railway) existe antes de iniciar
-cmds = ["mkdir -p /data"]
+cmds = ["mkdir -p /var/data"]
 
 [variables]
 # Aponta o banco para o volume persistente do Railway (mountPath=/data no railway.json)
 # Pode ser sobrescrito via variável de ambiente DB_PATH no painel do Railway
-DB_PATH = "/data/controle_financeiro.db"
+DB_PATH = "/var/data/controle_financeiro.db"
 
 [start]
 cmd = "gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --timeout 120 --log-level info"

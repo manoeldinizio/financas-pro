@@ -21,13 +21,13 @@ COPY . .
 # Cria /data (ponto de montagem do volume Railway) com permissões corretas
 RUN useradd -m appuser \
     && chown -R appuser /app \
-    && mkdir -p /data \
-    && chown appuser /data
+    && mkdir -p /var/data \
+    && chown appuser /var/data
 USER appuser
 
 # Caminho padrão do banco de dados — aponta para o volume persistente do Railway.
 # Pode ser sobrescrito via variável de ambiente DB_PATH.
-ENV DB_PATH=/data/controle_financeiro.db
+ENV DB_PATH=/var/data/controle_financeiro.db
 
 EXPOSE 8000
 

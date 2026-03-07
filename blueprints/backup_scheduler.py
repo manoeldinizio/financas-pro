@@ -33,7 +33,7 @@ def _resolve_backup_dir() -> str:
         _data_dir = str(_Path(_DB_PATH).parent)
     except Exception:
         _data_dir = None
-    candidates = [_data_dir, "/data/backups", "/var/data/backups"]
+    candidates = [_data_dir, "/var/data/backups", "/data/backups"]
     for d in candidates:
         if not d:
             continue
