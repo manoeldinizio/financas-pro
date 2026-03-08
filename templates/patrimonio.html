@@ -197,7 +197,8 @@
                       </button>
                     {% endif %}
                     <button class="btn btn-sm btn-outline-secondary me-1" type="button" data-bs-toggle="collapse" data-bs-target="#edit{{ p['id'] }}" style="border-radius:var(--r-sm);"><i class="bi bi-pencil-fill"></i></button>
-                    <form action="{{ url_for('patrimonio.del_patrimonio', tipo=p['tipo'], id=p['id']) }}" method="POST" class="d-inline form-loading" onsubmit="return confirm('Confirma a exclusão deste item do balanço patrimonial?')">
+                    
+                    <form action="{{ url_for('patrimonio.deletar_patrimonio', id=p['id']) }}" method="POST" class="d-inline form-loading" onsubmit="return confirm('Confirma a exclusão deste item do balanço patrimonial?')">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                       <button class="btn btn-sm btn-outline-danger" style="border-radius:var(--r-sm);"><i class="bi bi-trash3-fill"></i></button>
                     </form>
@@ -299,7 +300,7 @@
 
 {% block scripts %}
 <script>
-// FIX I01: Atualização de cotação via API com Loader Elegante
+// Atualização de cotação via API com Loader Elegante
 (function () {
   const CSRF = document.querySelector('meta[name="csrf-token"]')?.content || document.querySelector('input[name="csrf_token"]')?.value || '';
 
