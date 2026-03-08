@@ -4,20 +4,20 @@ FinançasPro v28+ — Integração com Telegram Bot
 Comandos disponíveis:
   /start         — Apresentação e instruções de vinculação
   /vincular XXXX — Vincula o Telegram à conta do sistema via código
-  /saldo         — Saldo atual de todas as contas
-  /resumo        — Resumo financeiro do mês atual
-  /lancar <texto>— Registra lançamento via linguagem natural
-  /pendentes     — Lista pagamentos pendentes
-  /metas         — Progresso das metas
-  /orcamento     — Status do orçamento do mês
-  /alertas       — Configura notificações
-  /ajuda         — Lista de comandos
+  /saldo         — Posição consolidada de tesouraria
+  /resumo        — Fechamento executivo do mês atual
+  /lancar <texto>— Registro de transação via Inteligência Artificial
+  /pendentes     — Listagem de obrigações a pagar
+  /metas         — Acompanhamento de objetivos estratégicos
+  /orcamento     — Auditoria do teto orçamentário mensal
+  /alertas       — Configuração de notificações do sistema
+  /ajuda         — Painel de comandos
 
 Notificações automáticas (via scheduler):
-  - Vencimentos do dia / próximos 3 dias
-  - Orçamento acima do limite configurado
-  - Resumo semanal (segunda-feira)
-  - Confirmação de lançamento (opcional)
+  - Alertas de vencimento (dia atual / próximos 3 dias)
+  - Aviso de pressão orçamentária
+  - Balanço financeiro semanal (segunda-feira)
+  - Confirmação de registro (opcional)
 """
 from __future__ import annotations
 
@@ -130,18 +130,18 @@ def registrar_webhook() -> dict:
 def _registrar_comandos_bot() -> None:
     """Registra lista de comandos no Telegram para aparecer no autocomplete."""
     comandos = [
-        {"command": "resumo",     "description": "Resumo financeiro do mês"},
-        {"command": "saldo",      "description": "Saldo de todas as contas"},
-        {"command": "extrato",    "description": "Últimas transações (ex: /extrato 10)"},
-        {"command": "categorias", "description": "Gastos por categoria com orçamento"},
-        {"command": "orcamento",  "description": "Status do orçamento mensal"},
-        {"command": "metas",      "description": "Progresso das metas financeiras"},
-        {"command": "pendentes",  "description": "Pagamentos pendentes"},
-        {"command": "lancar",     "description": "Registrar gasto (ex: /lancar café 8 reais)"},
-        {"command": "ia",         "description": "Pergunte ao assistente IA"},
-        {"command": "alertas",    "description": "Ver configurações de alertas"},
-        {"command": "vincular",   "description": "Vincular sua conta FinançasPro"},
-        {"command": "ajuda",      "description": "Ver todos os comandos disponíveis"},
+        {"command": "resumo",     "description": "Fechamento executivo do mês atual"},
+        {"command": "saldo",      "description": "Posição consolidada de tesouraria"},
+        {"command": "extrato",    "description": "Últimas transações no livro caixa"},
+        {"command": "categorias", "description": "Auditoria de centros de custo"},
+        {"command": "orcamento",  "description": "Monitoramento do teto orçamentário"},
+        {"command": "metas",      "description": "Acompanhamento de objetivos estratégicos"},
+        {"command": "pendentes",  "description": "Listagem de obrigações a pagar"},
+        {"command": "lancar",     "description": "Registro inteligente via IA (Ex: /lancar uber 20)"},
+        {"command": "ia",         "description": "Consulta neural avançada (Pergunte qualquer coisa)"},
+        {"command": "alertas",    "description": "Gerenciar central de notificações"},
+        {"command": "vincular",   "description": "Autorizar dispositivo no sistema"},
+        {"command": "ajuda",      "description": "Exibir painel de comandos operacionais"},
     ]
     try:
         _api("setMyCommands", commands=comandos)
@@ -223,26 +223,26 @@ def cmd_start(chat_id: str, uid: Optional[int], args: str) -> None:
         
     if uid:
         enviar_mensagem(chat_id, (
-            "👋 Olá! Você já está vinculado ao <b>FinançasPro</b>.\n\n"
-            "Digite /ajuda para ver todos os comandos disponíveis."
+            "👋 Olá! Este dispositivo já possui acesso autorizado ao seu perfil no <b>FinançasPro</b>.\n\n"
+            "Digite /ajuda para consultar o painel de comandos operacionais."
         ))
         return
         
     enviar_mensagem(chat_id, (
-        "💰 <b>Bem-vindo ao FinançasPro Bot!</b>\n\n"
-        "Para começar, você precisa vincular este chat à sua conta:\n\n"
-        "1️⃣ Acesse o site do FinançasPro\n"
-        "2️⃣ Vá em <b>Configurações → Telegram</b>\n"
-        "3️⃣ Gere um código de vinculação\n"
-        "4️⃣ Envie aqui: <code>/vincular SEU_CODIGO</code>\n\n"
-        "Após vincular, você terá acesso a todos os recursos do bot! 🚀"
+        "🛡️ <b>Bem-vindo ao Assistente Virtual FinançasPro.</b>\n\n"
+        "Para iniciar as operações, é necessário validar este dispositivo:\n\n"
+        "1️⃣ Acesse a plataforma FinançasPro via navegador\n"
+        "2️⃣ Navegue até <b>Configurações → Integração Telegram</b>\n"
+        "3️⃣ Gere um Token de Autenticação seguro\n"
+        "4️⃣ Retorne aqui e envie: <code>/vincular SEU_TOKEN</code>\n\n"
+        "Após a validação, sua conta estará integralmente conectada e protegida. 🚀"
     ))
 
 
 def cmd_vincular(chat_id: str, uid: Optional[int], args: str) -> None:
     codigo = args.strip()
     if not codigo:
-        enviar_mensagem(chat_id, "⚠️ Uso: <code>/vincular SEU_CODIGO</code>")
+        enviar_mensagem(chat_id, "⚠️ Erro de sintaxe. Utilize: <code>/vincular SEU_TOKEN</code>")
         return
         
     try:
@@ -255,7 +255,7 @@ def cmd_vincular(chat_id: str, uid: Optional[int], args: str) -> None:
             ).fetchone()
             
             if not row:
-                enviar_mensagem(chat_id, "❌ Código inválido ou expirado. Gere um novo em Configurações → Telegram.")
+                enviar_mensagem(chat_id, "❌ Token inválido ou expirado. Por razões de segurança, gere um novo token no seu painel web.")
                 return
                 
             novo_uid = row["usuario_id"]
@@ -270,19 +270,19 @@ def cmd_vincular(chat_id: str, uid: Optional[int], args: str) -> None:
             conn.commit()
             
             u = conn.execute("SELECT nome FROM usuarios WHERE id=?", (novo_uid,)).fetchone()
-            nome = u["nome"] if u else "Usuário"
+            nome = u["nome"] if u else "Titular"
             
         enviar_mensagem(chat_id, (
-            f"✅ <b>Vinculado com sucesso, {nome}!</b>\n\n"
-            "Agora você pode usar todos os comandos:\n"
-            "/saldo — Ver saldos\n"
-            "/resumo — Resumo do mês\n"
-            "/lancar <texto> — Registrar gasto\n"
-            "/ajuda — Ver todos os comandos"
+            f"✅ <b>Dispositivo autorizado com sucesso, {nome}!</b>\n\n"
+            "O canal criptografado foi estabelecido. Comandos rápidos:\n"
+            "🏦 /saldo — Posição de Tesouraria\n"
+            "📊 /resumo — Fechamento do Mês\n"
+            "✍️ /lancar <texto> — Registro com IA\n"
+            "⚙️ /ajuda — Painel de Controle"
         ))
     except Exception as e:
         log.error("[Telegram] cmd_vincular erro: %s", e)
-        enviar_mensagem(chat_id, "❌ Erro ao vincular. Tente novamente.")
+        enviar_mensagem(chat_id, "❌ Falha na autenticação do dispositivo. Tente novamente.")
 
 
 def cmd_saldo(chat_id: str, uid: int) -> None:
@@ -312,28 +312,28 @@ def cmd_saldo(chat_id: str, uid: int) -> None:
                 (mes_ym_atual, uid,)
             ).fetchall()
 
-        linhas = ["💳 <b>Saldos das suas contas</b>\n"]
+        linhas = ["🏦 <b>Posição Consolidada (Tesouraria)</b>\n"]
         total = 0.0
         for c in contas:
             s = float(c["saldo_atual"] or 0) / 100
             total += s
-            emoji = "📈" if s >= 0 else "📉"
+            emoji = "🟢" if s >= 0 else "🔴"
             linhas.append(f"{emoji} <b>{c['nome']}</b>: {_brl_r(s)}")
 
         if cartoes:
-            linhas.append("\n💳 <b>Cartões de crédito</b>")
+            linhas.append("\n💳 <b>Exposição de Crédito (Faturas)</b>")
             for c in cartoes:
                 lim = float(c["limite"] or 0) / 100
                 gasto = float(c["gasto_atual"] or 0) / 100
                 disp = lim - gasto
                 pct = (gasto / lim * 100) if lim > 0 else 0
-                linhas.append(f"🔲 <b>{c['nome']}</b>: {_brl_r(gasto)} usado de {_brl_r(lim)} ({pct:.0f}%)\n   Disponível: {_brl_r(disp)}")
+                linhas.append(f"🔲 <b>{c['nome']}</b>: {_brl_r(gasto)} comprometido de {_brl_r(lim)} ({pct:.0f}%)\n   Margem Livre: {_brl_r(disp)}")
 
-        linhas.append(f"\n💰 <b>Total disponível: {_brl_r(total)}</b>")
+        linhas.append(f"\n💰 <b>Liquidez Imediata: {_brl_r(total)}</b>")
         enviar_mensagem(chat_id, "\n".join(linhas))
     except Exception as e:
         log.error("[Telegram] cmd_saldo erro: %s", e)
-        enviar_mensagem(chat_id, f"❌ Erro ao buscar saldos.")
+        enviar_mensagem(chat_id, f"❌ Falha ao extrair saldos das instituições bancárias.")
 
 
 def cmd_resumo(chat_id: str, uid: int, args: str = "") -> None:
@@ -366,34 +366,35 @@ def cmd_resumo(chat_id: str, uid: int, args: str = "") -> None:
         taxa = (kpis["saldo"] / kpis["receitas"] * 100) if kpis["receitas"] > 0 else 0
 
         linhas = [
-            f"📊 <b>Resumo de {mes_nome}/{mes_ym[:4]}</b>\n",
-            f"📥 Receitas:  <b>{_brl_r(kpis['receitas'])}</b>",
-            f"📤 Despesas:  <b>{_brl_r(kpis['despesas'])}</b>",
-            f"{'📈' if kpis['saldo']>=0 else '📉'} Saldo:     <b>{_brl_r(kpis['saldo'])}</b>",
-            f"💾 Poupança:  <b>{taxa:.1f}%</b>",
+            f"📊 <b>Fechamento Executivo — {mes_nome}/{mes_ym[:4]}</b>\n",
+            f"📥 Volume de Entradas:  <b>{_brl_r(kpis['receitas'])}</b>",
+            f"📤 Volume de Saídas:  <b>{_brl_r(kpis['despesas'])}</b>",
+            f"{'📈' if kpis['saldo']>=0 else '📉'} Resultado Líquido:      <b>{_brl_r(kpis['saldo'])}</b>",
+            f"💾 Margem de Retenção:  <b>{taxa:.1f}%</b>",
         ]
         
         if top_cats:
-            linhas.append("\n🏆 <b>Top gastos por categoria</b>")
+            linhas.append("\n📉 <b>Concentração de Saídas (Top 3)</b>")
             for i, c in enumerate(top_cats, 1):
-                linhas.append(f"  {i}. {c['cat'] or 'Sem categoria'}: {_brl(c['total'])}")
+                linhas.append(f"  {i}. {c['cat'] or 'Não Classificado'}: {_brl(c['total'])}")
                 
         if score_row:
-            linhas.append(f"\n⭐ Score financeiro: <b>{score_row['score']}/100</b> ({score_row['nivel']})")
+            linhas.append(f"\n⭐ Health Score: <b>{score_row['score']}/100</b> ({score_row['nivel']})")
 
         enviar_mensagem(chat_id, "\n".join(linhas))
     except Exception as e:
         log.error("[Telegram] cmd_resumo erro: %s", e)
-        enviar_mensagem(chat_id, "❌ Erro ao gerar resumo.")
+        enviar_mensagem(chat_id, "❌ Falha ao compilar o relatório executivo.")
 
 
 def cmd_lancar(chat_id: str, uid: int, texto: str) -> None:
     if not texto.strip():
         enviar_mensagem(chat_id, (
-            "✍️ <b>Como usar:</b>\n"
-            "<code>/lancar paguei 45 reais no mercado ontem</code>\n"
-            "<code>/lancar recebi 3000 de salário hoje no nubank</code>\n"
-            "<code>/lancar 120 conta de luz vencimento 15</code>"
+            "🤖 <b>Assistente de Registro IA</b>\n\n"
+            "Descreva a operação naturalmente:\n"
+            "<code>/lancar paguei 45 no posto ipiranga no crédito</code>\n"
+            "<code>/lancar recebi 3000 de rendimentos hoje no banco X</code>\n"
+            "<code>/lancar 120 energia eletrica vencimento 15</code>"
         ))
         return
         
@@ -403,7 +404,7 @@ def cmd_lancar(chat_id: str, uid: int, texto: str) -> None:
         with get_db_connection() as conn:
             parsed = _parse_linguagem_natural(texto, conn, uid)
             if not parsed.get("valor"):
-                enviar_mensagem(chat_id, "⚠️ Não consegui identificar o valor. Exemplo: <code>/lancar paguei 50 reais no mercado</code>")
+                enviar_mensagem(chat_id, "⚠️ Falha algorítmica: Não foi possível extrair o montante exato da sua frase. Tente ser mais numérico.")
                 return
 
             valor = parsed["valor"]
@@ -411,10 +412,9 @@ def cmd_lancar(chat_id: str, uid: int, texto: str) -> None:
             data_comp = parsed.get("data") or date.today().isoformat()
             cat_id = parsed.get("id_categoria")
             meio = parsed.get("meio_pagamento") or "dinheiro"
-            cat_nome = parsed.get("cat_nome") or "Sem categoria"
-            tipo = "📥 Receita" if valor > 0 else "📤 Despesa"
+            cat_nome = parsed.get("cat_nome") or "Livre de Classificação"
+            tipo = "📥 CRÉDITO" if valor > 0 else "📤 DÉBITO"
 
-            # BUGFIX BOLA/STATELESS: Gravar na BD em vez da RAM para sobreviver ao gunicorn/multi-worker
             import secrets as _sec
             temp_id = _sec.token_hex(6)
             dados_json = json.dumps({
@@ -435,22 +435,22 @@ def cmd_lancar(chat_id: str, uid: int, texto: str) -> None:
             teclado = {
                 "inline_keyboard": [[
                     {"text": "✅ Confirmar", "callback_data": f"confirm_lancar:{temp_id}"},
-                    {"text": "❌ Cancelar",  "callback_data": f"cancel_lancar:{temp_id}"},
+                    {"text": "❌ Abortar",  "callback_data": f"cancel_lancar:{temp_id}"},
                 ]]
             }
             
             enviar_mensagem(chat_id, (
-                f"📋 <b>Confirma o lançamento?</b>\n\n"
+                f"📋 <b>Auditoria de Transação. Confirmar?</b>\n\n"
                 f"{tipo}: <b>{_brl(abs(valor))}</b>\n"
-                f"📝 {descricao}\n"
-                f"📁 {cat_nome}\n"
-                f"📅 {data_comp}\n"
-                f"💳 {meio}"
+                f"📝 Especificação: {descricao}\n"
+                f"📁 Centro de Custo: {cat_nome}\n"
+                f"📅 Data Contábil: {data_comp}\n"
+                f"💳 Conta/Origem: {meio.replace('conta_', 'Conta ').replace('cartao_', 'Cartão ')}"
             ), reply_markup=teclado)
             
     except Exception as e:
         log.error("[Telegram] cmd_lancar: %s", e)
-        enviar_mensagem(chat_id, "❌ Erro ao processar lançamento.")
+        enviar_mensagem(chat_id, "❌ Falha ao processar o motor de linguagem natural.")
 
 
 def cmd_pendentes(chat_id: str, uid: int) -> None:
@@ -464,19 +464,19 @@ def cmd_pendentes(chat_id: str, uid: int) -> None:
             ).fetchall()
 
         if not rows:
-            enviar_mensagem(chat_id, "✅ Você não tem lançamentos pendentes! 🎉")
+            enviar_mensagem(chat_id, "✅ Nenhuma pendência financeira identificada no seu painel.")
             return
 
-        linhas = [f"⏳ <b>Pendentes ({len(rows)})</b>\n"]
+        linhas = [f"⏳ <b>Obrigações Pendentes ({len(rows)})</b>\n"]
         for r in rows:
             v = float(r["valor"] or 0) / 100
-            venc = r["vencimento"] or "—"
+            venc = r["vencimento"] or "Sem prazo"
             emoji = "🔴" if venc and venc < date.today().isoformat() else "🟡"
-            linhas.append(f"{emoji} <b>{r['descricao'][:30]}</b>\n   {_brl_r(abs(v))} · venc {venc}")
+            linhas.append(f"{emoji} <b>{r['descricao'][:30]}</b>\n   {_brl_r(abs(v))} · Vencimento: {venc}")
             
         enviar_mensagem(chat_id, "\n".join(linhas))
     except Exception:
-        enviar_mensagem(chat_id, "❌ Erro ao buscar pendentes.")
+        enviar_mensagem(chat_id, "❌ Falha ao processar obrigações a pagar.")
 
 
 def cmd_metas(chat_id: str, uid: int) -> None:
@@ -487,21 +487,21 @@ def cmd_metas(chat_id: str, uid: int) -> None:
             ).fetchall()
 
         if not metas:
-            enviar_mensagem(chat_id, "🎯 Você não tem metas ativas. Crie uma no app!")
+            enviar_mensagem(chat_id, "🎯 Nenhum objetivo estratégico configurado em sua base de dados.")
             return
 
-        linhas = ["🎯 <b>Suas metas ativas</b>\n"]
+        linhas = ["🎯 <b>Monitoramento de Objetivos</b>\n"]
         for m in metas:
             alvo = float(m["valor_alvo"] or 0) / 100
             atual = float(m["valor_atual"] or 0) / 100
             pct = (atual / alvo * 100) if alvo > 0 else 0
             icone = m["icone"] or "🎯"
-            prazo = f" · prazo {m['data_prazo']}" if m["data_prazo"] else ""
-            linhas.append(f"{icone} <b>{m['nome']}</b>{prazo}\n   {_barra(pct, 8)}\n   {_brl_r(atual)} de {_brl_r(alvo)}")
+            prazo = f" · Prazo: {m['data_prazo']}" if m["data_prazo"] else ""
+            linhas.append(f"{icone} <b>{m['nome']}</b>{prazo}\n   {_barra(pct, 8)}\n   Alocado: {_brl_r(atual)} de {_brl_r(alvo)}")
             
         enviar_mensagem(chat_id, "\n".join(linhas))
     except Exception:
-        enviar_mensagem(chat_id, "❌ Erro ao buscar metas.")
+        enviar_mensagem(chat_id, "❌ Falha ao sincronizar painel de objetivos.")
 
 
 def cmd_orcamento(chat_id: str, uid: int) -> None:
@@ -521,20 +521,20 @@ def cmd_orcamento(chat_id: str, uid: int) -> None:
             kpis = _kpis_mes(conn, uid, mes_ym)
 
         if not orcamentos:
-            enviar_mensagem(chat_id, "📊 Nenhum orçamento configurado para este mês.")
+            enviar_mensagem(chat_id, "📊 Nenhum teto orçamentário configurado para este exercício.")
             return
 
-        linhas = [f"📊 <b>Orçamento — {mes_ym}</b>\n", f"Despesas totais: {_brl_r(kpis['despesas'])}\n"]
+        linhas = [f"🎯 <b>Teto Orçamentário — {mes_ym}</b>\n", f"Burn Rate Global: {_brl_r(kpis['despesas'])}\n"]
         for o in orcamentos:
             lim = float(o["valor_limite"] or 0) / 100
             gasto = float(o["valor_atual"] or 0) / 100
             pct = (gasto / lim * 100) if lim > 0 else 0
             status = "🔴" if pct >= 100 else "🟠" if pct >= 80 else "🟢"
-            linhas.append(f"{status} <b>{o['cat'] or 'Geral'}</b>\n   {_barra(pct, 8)}\n   {_brl_r(gasto)} / {_brl_r(lim)}")
+            linhas.append(f"{status} <b>{o['cat'] or 'Global'}</b>\n   {_barra(pct, 8)}\n   Consumo: {_brl_r(gasto)} de {_brl_r(lim)}")
             
         enviar_mensagem(chat_id, "\n".join(linhas))
     except Exception:
-        enviar_mensagem(chat_id, f"❌ Erro ao buscar orçamentos.")
+        enviar_mensagem(chat_id, f"❌ Falha ao consolidar parâmetros orçamentários.")
 
 
 def cmd_alertas(chat_id: str, uid: int) -> None:
@@ -543,20 +543,20 @@ def cmd_alertas(chat_id: str, uid: int) -> None:
             cfg = conn.execute("SELECT * FROM telegram_usuarios WHERE chat_id=? AND ativo=1", (str(chat_id),)).fetchone()
             
         if not cfg:
-            enviar_mensagem(chat_id, "❌ Chat não vinculado.")
+            enviar_mensagem(chat_id, "❌ Canal não sincronizado.")
             return
             
         s = lambda v: "✅" if v else "❌"
         enviar_mensagem(chat_id, (
-            "🔔 <b>Configurações de alertas</b>\n\n"
-            f"{s(cfg['notif_vencimentos'])} Lembretes de vencimento\n"
-            f"{s(cfg['notif_orcamento'])} Alerta de orçamento\n"
-            f"{s(cfg['notif_semanal'])} Resumo semanal (segunda)\n"
-            f"{s(cfg['notif_lancamento'])} Confirmação de lançamento\n\n"
-            "Para alterar, acesse <b>Configurações → Telegram</b> no app."
+            "🔔 <b>Central de Notificações Ativas</b>\n\n"
+            f"{s(cfg['notif_vencimentos'])} Monitoramento de Vencimentos\n"
+            f"{s(cfg['notif_orcamento'])} Auditoria de Limites Orçamentários\n"
+            f"{s(cfg['notif_semanal'])} Dossiê Financeiro Semanal\n"
+            f"{s(cfg['notif_lancamento'])} Validação de Lançamentos via Web\n\n"
+            "Para modificar suas preferências, acesse <b>Configurações → Integração Telegram</b> na plataforma web."
         ))
     except Exception:
-        enviar_mensagem(chat_id, "❌ Erro ao buscar configurações.")
+        enviar_mensagem(chat_id, "❌ Falha ao buscar parâmetros do sistema.")
 
 
 def cmd_extrato(chat_id: str, uid: int, args: str = "") -> None:
@@ -570,17 +570,17 @@ def cmd_extrato(chat_id: str, uid: int, args: str = "") -> None:
             ).fetchall()
             
         if not rows:
-            enviar_mensagem(chat_id, "📋 Nenhum lançamento encontrado.")
+            enviar_mensagem(chat_id, "🧾 Nenhum registro encontrado no seu Livro Caixa.")
             return
             
-        linhas = [f"📋 <b>Últimos {n} lançamentos</b>\n"]
+        linhas = [f"🧾 <b>Extrato Recente ({n} registros)</b>\n"]
         for r in rows:
             emoji = "📤" if r["valor"] < 0 else "📥"
             linhas.append(f"{emoji} {(r['data_competencia'] or '')[:10]} · {(r['descricao'] or '')[:25]} · <b>{_brl(abs(r['valor']))}</b>")
             
         enviar_mensagem(chat_id, "\n".join(linhas))
     except Exception:
-        enviar_mensagem(chat_id, "❌ Erro ao buscar extrato.")
+        enviar_mensagem(chat_id, "❌ Falha de comunicação com a base de dados.")
 
 
 def cmd_categorias(chat_id: str, uid: int) -> None:
@@ -596,10 +596,10 @@ def cmd_categorias(chat_id: str, uid: int) -> None:
             ).fetchall()
             
         if not rows:
-            enviar_mensagem(chat_id, "📂 Nenhuma categoria encontrada.")
+            enviar_mensagem(chat_id, "📂 Tabela de centros de custo vazia para o período.")
             return
             
-        linhas = [f"📂 <b>Categorias — {mes_ym}</b>\n"]
+        linhas = [f"📂 <b>Análise de Centros de Custo — {mes_ym}</b>\n"]
         for r in rows:
             gasto = float(r["gasto_cent"]) / 100
             orc = float(r["orc_cent"]) / 100
@@ -612,7 +612,7 @@ def cmd_categorias(chat_id: str, uid: int) -> None:
                 
         enviar_mensagem(chat_id, "\n".join(linhas))
     except Exception:
-        enviar_mensagem(chat_id, "❌ Erro ao buscar categorias.")
+        enviar_mensagem(chat_id, "❌ Falha ao compilar análise de categorias.")
 
 
 def _html_para_texto(html: str) -> str:
@@ -636,18 +636,18 @@ def _get_cfg_usuario(conn, uid: int) -> dict:
 def cmd_ia(chat_id: str, uid: int, pergunta: str) -> None:
     if not pergunta.strip():
         enviar_mensagem(chat_id, (
-            "💬 <b>Assistente IA</b>\n\n"
-            "Use: <code>/ia &lt;pergunta&gt;</code>\n\n"
-            "Exemplos:\n"
-            "• <code>/ia quanto gastei em alimentação?</code>\n"
-            "• <code>/ia como está minha reserva de emergência?</code>\n"
-            "• <code>/ia estourei o orçamento esse mês?</code>\n\n"
-            "Ou <b>escreva livremente</b> para lançar gastos:\n"
-            "<code>gastei 45 reais no mercado</code>"
+            "💬 <b>Módulo de Inteligência Artificial</b>\n\n"
+            "Modo de uso: <code>/ia &lt;sua consulta&gt;</code>\n\n"
+            "Exemplos práticos:\n"
+            "• <code>/ia qual foi a evolução do meu patrimônio este mês?</code>\n"
+            "• <code>/ia a minha reserva de emergência está adequada?</code>\n"
+            "• <code>/ia detalhe as faturas de cartão em aberto</code>\n\n"
+            "Ou <b>escreva normalmente</b> para registrar despesas:\n"
+            "<code>gastei 80 reais no restaurante com cartão</code>"
         ))
         return
         
-    enviar_mensagem(chat_id, "🤔 Consultando o assistente...")
+    enviar_mensagem(chat_id, "🧠 Processando análise neural do seu banco de dados...")
     try:
         from blueprints.ai_services import build_ai_snapshot, gerar_resposta_assistente
         from common import _visao_where
@@ -663,14 +663,14 @@ def cmd_ia(chat_id: str, uid: int, pergunta: str) -> None:
         enviar_mensagem(chat_id, resposta)
     except Exception as e:
         log.error("[Telegram] cmd_ia: %s", e)
-        enviar_mensagem(chat_id, "❌ Erro ao consultar o assistente. Verifique se a IA está configurada.")
+        enviar_mensagem(chat_id, "❌ Falha no motor preditivo. Confirme se as chaves da API de Inteligência Artificial estão configuradas no servidor.")
 
 
 def _e_pergunta(texto: str) -> bool:
     """Verifica se um texto livre é uma consulta ao assistente ou um lançamento de despesa."""
     t = texto.lower().strip()
-    interrogativas = ("qual", "quanto", "quando", "como", "onde", "por que", "o que", "me mostra", "me diz")
-    verbos_consulta = ("mostra", "lista", "ver", "saldo", "resumo", "extrato", "quanto tenho", "como estou", "estourei")
+    interrogativas = ("qual", "quanto", "quando", "como", "onde", "por que", "o que", "me mostra", "me diz", "analisa", "simula")
+    verbos_consulta = ("mostra", "lista", "ver", "saldo", "resumo", "extrato", "quanto tenho", "como estou", "estourei", "relatorio")
     tem_numero = bool(re.search(r"\d", t))
     
     if t.endswith("?"): return True
@@ -694,7 +694,7 @@ def _processar_callback(cb: dict) -> None:
             with get_db_connection() as conn:
                 row = conn.execute("SELECT dados FROM telegram_pendentes WHERE id=?", (temp_id,)).fetchone()
                 if not row:
-                    enviar_mensagem(chat_id, "⚠️ Confirmação expirada ou já processada. Use /lancar novamente.")
+                    enviar_mensagem(chat_id, "⚠️ O token de confirmação expirou. Refaça a operação via /lancar.")
                     return
                     
                 pendente = json.loads(row["dados"])
@@ -708,16 +708,16 @@ def _processar_callback(cb: dict) -> None:
                 )
                 conn.commit()
                 
-            tipo = "📥 Receita" if pendente["valor"] > 0 else "📤 Despesa"
+            tipo = "📥 CRÉDITO" if pendente["valor"] > 0 else "📤 DÉBITO"
             enviar_mensagem(chat_id, (
-                f"✅ <b>Lançamento registrado!</b>\n\n"
+                f"✅ <b>Transação contabilizada com sucesso!</b>\n\n"
                 f"{tipo}: <b>{_brl_r(abs(pendente['valor'])/100)}</b>\n"
                 f"📝 {pendente['descricao']}\n"
-                f"📅 {pendente['data']}"
+                f"📅 Ref: {pendente['data']}"
             ))
         except Exception as e:
             log.error("[Telegram] confirm_lancar: %s", e)
-            enviar_mensagem(chat_id, "❌ Erro ao salvar lançamento.")
+            enviar_mensagem(chat_id, "❌ Falha ao consolidar transação na base oficial.")
 
     elif data.startswith("cancel_lancar:"):
         temp_id = data.split(":", 1)[1]
@@ -727,34 +727,32 @@ def _processar_callback(cb: dict) -> None:
                 conn.commit()
         except Exception:
             pass
-        enviar_mensagem(chat_id, "❌ Lançamento cancelado.")
+        enviar_mensagem(chat_id, "🛑 Operação abortada com sucesso.")
 
 
 def cmd_ajuda(chat_id: str, uid: Optional[int]) -> None:
-    vinculado = "✅ Conta vinculada" if uid else "⚠️ <i>Conta não vinculada — use /vincular</i>"
+    vinculado = "✅ Canal Seguro Estabelecido" if uid else "⚠️ <i>Canal Não Sincronizado — exija o comando /vincular</i>"
     enviar_mensagem(chat_id, (
-        f"💰 <b>FinançasPro Bot {APP_VERSION}</b>\n{vinculado}\n\n"
-        "<b>🤖 Inteligência Artificial</b>\n"
-        "/ia &lt;pergunta&gt; — Pergunte ao assistente\n"
-        "  Ex: <code>/ia quanto gastei em alimentação?</code>\n\n"
-        "<b>💳 Consultas</b>\n"
-        "/saldo — Saldo de todas as contas\n"
-        "/resumo [mes] — Resumo financeiro (ex: /resumo 2026-01)\n"
-        "/extrato [n] — Últimas n transações (ex: /extrato 10)\n"
-        "/categorias — Gastos por categoria\n"
-        "/pendentes — Pagamentos pendentes\n"
-        "/metas — Progresso das metas\n"
-        "/orcamento — Status do orçamento\n\n"
-        "<b>✍️ Lançamentos</b>\n"
-        "/lancar &lt;texto&gt; — Registrar lançamento\n"
-        "  Ex: <code>/lancar paguei 45 no mercado</code>\n\n"
-        "<b>📂 Importação</b>\n"
-        "Envie um arquivo CSV, OFX ou OFC diretamente no chat.\n\n"
-        "<b>⚙️ Configurações</b>\n"
-        "/alertas — Ver configurações de notificação\n"
-        "/vincular &lt;código&gt; — Vincular conta\n\n"
-        "<b>💡 Dica:</b> Escreva livremente para lançar gastos ou fazer perguntas!\n"
-        "  Ex: <code>gastei 30 reais no almoço</code> ou <code>qual meu saldo?</code>"
+        f"🏛️ <b>Painel Operacional Bot {APP_VERSION}</b>\n{vinculado}\n\n"
+        "<b>🤖 Auditoria Neural (IA)</b>\n"
+        "/ia &lt;consulta&gt; — Aciona o motor analítico\n"
+        "  Ex: <code>/ia detalhe as saídas desta semana</code>\n\n"
+        "<b>💳 Posição e Relatórios</b>\n"
+        "/saldo — Status de liquidez em contas\n"
+        "/resumo [mes] — DRE e Fechamento Executivo\n"
+        "/extrato [n] — Histórico do Livro Caixa\n"
+        "/categorias — Análise de Centros de Custo\n"
+        "/pendentes — Listagem de Obrigações\n"
+        "/metas — Monitoramento de Metas Globais\n"
+        "/orcamento — Auditoria de Limites de Gastos\n\n"
+        "<b>✍️ Aportes e Entradas</b>\n"
+        "/lancar &lt;texto&gt; — Disparar processamento semântico\n"
+        "  Ex: <code>/lancar uber 40 reais crédito</code>\n\n"
+        "<b>📂 OCR e Extração</b>\n"
+        "Envie a foto de um comprovante (JPG/PNG) ou documento PDF/CSV/OFX para extração robótica de dados.\n\n"
+        "<b>⚙️ Configurações do App</b>\n"
+        "/alertas — Gerenciar permissões de PUSH\n"
+        "/vincular &lt;token&gt; — Autorizar este dispositivo"
     ))
 
 
@@ -781,14 +779,14 @@ def _processar_documento(chat_id: str, uid: int, doc: dict) -> None:
         elif "pdf" in mime_type: ext = ".pdf"
         else:
             enviar_mensagem(chat_id, (
-                "⚠️ Formato de arquivo não suportado.\n\n"
-                "Formatos aceitos: <b>CSV, OFX, OFC, PDF, XLSX</b>\n\n"
-                "💡 Envie o arquivo diretamente neste chat."
+                "⚠️ Arquitetura de ficheiro incompatível com a engine.\n\n"
+                "Formatos rigorosamente aceitos: <b>CSV, OFX, OFC, PDF, XLSX</b>\n\n"
+                "💡 Para recibos em imagem, envie a foto como documento padrão ou utilize o scanner na versão Web."
             ))
             return
 
     if not TELEGRAM_BOT_TOKEN:
-        enviar_mensagem(chat_id, "❌ Bot não configurado no servidor.")
+        enviar_mensagem(chat_id, "❌ Gateway do bot ausente na infraestrutura.")
         return
 
     try:
@@ -797,19 +795,19 @@ def _processar_documento(chat_id: str, uid: int, doc: dict) -> None:
         file_path_tg = result.get("file_path", "")
         
         if not file_path_tg:
-            enviar_mensagem(chat_id, "❌ Não foi possível obter o arquivo do Telegram.")
+            enviar_mensagem(chat_id, "❌ Erro nos pacotes da rede Telegram.")
             return
 
         file_url = f"https://api.telegram.org/file/bot{TELEGRAM_BOT_TOKEN}/{file_path_tg}"
         resp = _req.get(file_url, timeout=30)
         
         if resp.status_code != 200:
-            enviar_mensagem(chat_id, f"❌ Erro ao baixar arquivo (HTTP {resp.status_code}).")
+            enviar_mensagem(chat_id, f"❌ Conexão abortada pela Cloud (HTTP {resp.status_code}).")
             return
 
         conteudo = resp.content
         if len(conteudo) / 1024 > 8 * 1024:
-            enviar_mensagem(chat_id, "⚠️ Arquivo muito grande (máx 8 MB).")
+            enviar_mensagem(chat_id, "⚠️ Payload rejeitado: Dimensão do arquivo excede o teto de 8 MB.")
             return
 
         with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as tmp:
@@ -827,23 +825,23 @@ def _processar_documento(chat_id: str, uid: int, doc: dict) -> None:
         if resultado.get("ok"):
             qtd = resultado.get("novos", 0)
             msg = (
-                f"✅ <b>Arquivo recebido: {file_name}</b>\n\n"
-                f"📊 Transações encontradas: <b>{resultado.get('total', 0)}</b>\n"
-                f"✨ Novas importadas: <b>{qtd}</b>\n"
-                f"🔄 Duplicadas ignoradas: <b>{resultado.get('duplicadas', 0)}</b>\n\n"
+                f"✅ <b>Documento recepcionado: {file_name}</b>\n\n"
+                f"📊 Registros mapeados: <b>{resultado.get('total', 0)}</b>\n"
+                f"✨ Entradas disponibilizadas: <b>{qtd}</b>\n"
+                f"🛡️ Duplicidades bloqueadas: <b>{resultado.get('duplicadas', 0)}</b>\n\n"
             )
             if qtd > 0:
-                msg += "Para revisar e aprovar, acesse <b>Menu → Importar → Revisar</b> no app."
+                msg += "Para auditar os registros, acesse <b>Painel Principal → Importar → Inspeção Manual</b>."
             else:
-                msg += "ℹ️ Todas as transações já estavam importadas."
+                msg += "ℹ️ Base de dados já atualizada. Nenhum gap matemático."
                 
             enviar_mensagem(chat_id, msg)
         else:
-            enviar_mensagem(chat_id, f"❌ <b>Erro ao processar o arquivo</b>\n\n{resultado.get('erro', 'Erro desconhecido')}")
+            enviar_mensagem(chat_id, f"❌ <b>Bloqueio no Motor de Processamento</b>\n\n{resultado.get('erro', 'Código de falha indeterminado')}")
 
     except Exception as e:
         log.error("[Telegram] Erro a baixar documento: %s", e)
-        enviar_mensagem(chat_id, f"❌ Erro interno ao processar arquivo.")
+        enviar_mensagem(chat_id, f"❌ Ocorreu um curto-circuito na extração do lote de arquivos.")
 
 
 def _importar_arquivo_via_telegram(tmp_path: str, ext: str, uid: int, nome_original: str) -> dict:
@@ -864,12 +862,12 @@ def _importar_arquivo_via_telegram(tmp_path: str, ext: str, uid: int, nome_origi
                 content = f.read()
             rows_parsed = _parse_ofx_simples(content)
         elif ext == ".pdf":
-            return {"ok": False, "erro": "A extração automática de PDF via Telegram ainda não é suportada. Exporte em CSV."}
+            return {"ok": False, "erro": "O leitor de matrizes PDF via chat será ativado em um patch futuro. Priorize os protocolos CSV/OFX."}
     except Exception as e:
-        return {"ok": False, "erro": f"Erro ao ler arquivo: {e}"}
+        return {"ok": False, "erro": f"Decodificação abortada: {e}"}
 
     if not rows_parsed:
-        return {"ok": False, "erro": "Arquivo vazio ou formato não reconhecido."}
+        return {"ok": False, "erro": "Documento vazio ou matriz não reconhecida pelas chaves do sistema."}
 
     total, novos, duplicadas, erros_parse = 0, 0, 0, 0
     import hashlib
@@ -1023,7 +1021,7 @@ def processar_update(update: dict) -> None:
     if doc:
         uid = _get_usuario_id(chat_id)
         if not uid:
-            enviar_mensagem(chat_id, "🔒 Você precisa vincular sua conta antes de enviar arquivos.\nUse /start para ver as instruções.")
+            enviar_mensagem(chat_id, "🔒 <b>Acesso Negado:</b> Autentique o seu dispositivo primeiro.\nExecute /start para instruções de liberação.")
             return
         _processar_documento(chat_id, uid, doc)
         return
@@ -1056,7 +1054,7 @@ def processar_update(update: dict) -> None:
 
     cmds_publicos = {"start", "vincular", "ajuda", "help"}
     if cmd not in cmds_publicos and not uid:
-        enviar_mensagem(chat_id, "🔒 Você precisa vincular sua conta primeiro.\nUse /start para ver as instruções.")
+        enviar_mensagem(chat_id, "🔒 <b>Acesso Negado:</b> Canal não autorizado.\nExecute /start e vincule seu aparelho primário.")
         return
 
     dispatch = {
@@ -1083,10 +1081,10 @@ def processar_update(update: dict) -> None:
             handler()
         except Exception as e:
             log.error("[Telegram] Erro no handler %s: %s", cmd, e)
-            enviar_mensagem(chat_id, "❌ Erro interno. Tente novamente em instantes.")
+            enviar_mensagem(chat_id, "❌ Sobrecarga do motor interno. Repita o comando.")
     else:
         if uid:
-            enviar_mensagem(chat_id, f"❓ Comando /{cmd} não reconhecido. Use /ajuda.")
+            enviar_mensagem(chat_id, f"❓ Ordem /{cmd} inexistente nos protocolos atuais. Confirme via /ajuda.")
 
 
 # ── Rotas Flask ───────────────────────────────────────────────────────────────
@@ -1115,7 +1113,7 @@ def webhook():
 @login_required
 def api_registrar_webhook():
     if not current_user.is_admin:
-        return jsonify({"ok": False, "error": "Acesso restrito ao administrador."}), 403
+        return jsonify({"ok": False, "error": "Acesso restrito à classe Administrador."}), 403
     result = registrar_webhook()
     return jsonify(result)
 
@@ -1124,10 +1122,10 @@ def api_registrar_webhook():
 @login_required
 def api_registrar_comandos():
     if not current_user.is_admin:
-        return jsonify({"ok": False, "error": "Acesso restrito ao administrador."}), 403
+        return jsonify({"ok": False, "error": "Acesso restrito à classe Administrador."}), 403
     try:
         _registrar_comandos_bot()
-        return jsonify({"ok": True, "message": "Comandos registrados com sucesso"})
+        return jsonify({"ok": True, "message": "Comandos indexados nos servidores Cloud."})
     except Exception as e:
         return jsonify({"ok": False, "error": str(e)}), 500
 
@@ -1211,7 +1209,7 @@ def api_config_notificacoes():
     chat_id = data.get("chat_id")
     
     if not chat_id:
-        return jsonify({"ok": False, "erro": "chat_id obrigatório"}), 400
+        return jsonify({"ok": False, "erro": "Variável chat_id corrompida"}), 400
         
     cols = ["notif_vencimentos", "notif_orcamento", "notif_semanal", "notif_lancamento"]
     sets = ", ".join(f"{c}=?" for c in cols)
@@ -1248,11 +1246,11 @@ def notificar_vencimentos_telegram() -> None:
                 if not pend:
                     continue
                     
-                linhas = ["⏰ <b>Vencimentos próximos</b>\n"]
+                linhas = ["⏰ <b>Aviso de Vencimento Iminente</b>\n"]
                 for p in pend:
                     v = abs(float(p["valor"] or 0) / 100)
                     emoji = "🔴" if p["vencimento"] <= hoje else "🟡"
-                    linhas.append(f"{emoji} {p['descricao'][:30]} — {_brl_r(v)} · {p['vencimento']}")
+                    linhas.append(f"{emoji} {p['descricao'][:30]} — {_brl_r(v)} · Venc: {p['vencimento']}")
                     
                 enviar_mensagem(chat_id, "\n".join(linhas))
     except Exception as e:
@@ -1288,11 +1286,11 @@ def notificar_resumo_semanal_telegram() -> None:
                     
                 saldo = row["rec"] - row["desp"]
                 enviar_mensagem(chat_id, (
-                    f"📅 <b>Resumo da semana</b> ({inicio} → {fim})\n\n"
-                    f"📥 Receitas:  {_brl_r(row['rec'])}\n"
-                    f"📤 Despesas:  {_brl_r(row['desp'])}\n"
-                    f"{'📈' if saldo>=0 else '📉'} Saldo:     {_brl_r(saldo)}\n\n"
-                    "Use /resumo para ver o mês completo."
+                    f"📅 <b>Balanço Semanal</b> ({inicio} → {fim})\n\n"
+                    f"📥 Volume de Entradas:  {_brl_r(row['rec'])}\n"
+                    f"📤 Volume de Saídas:  {_brl_r(row['desp'])}\n"
+                    f"{'📈' if saldo>=0 else '📉'} Resultado Líquido:     {_brl_r(saldo)}\n\n"
+                    "Envie /resumo para o Dossiê Mensal."
                 ))
     except Exception as e:
         log.error("[Telegram] notificar_resumo_semanal: %s", e)
@@ -1308,9 +1306,9 @@ def notificar_orcamento_telegram(usuario_id: int, categoria: str, pct: float) ->
             
         for c in chats:
             enviar_mensagem(c["chat_id"], (
-                f"⚠️ <b>Alerta de orçamento!</b>\n\n"
-                f"Categoria <b>{categoria}</b> atingiu <b>{pct:.0f}%</b> do limite.\n"
-                "Use /orcamento para ver o status completo."
+                f"⚠️ <b>Aviso de Pressão Orçamentária</b>\n\n"
+                f"O Centro de Custo <b>{categoria}</b> acaba de comprometer <b>{pct:.0f}%</b> do limite teto parametrizado para o mês.\n"
+                "Para visualizar o status analítico, execute /orcamento."
             ))
     except Exception as e:
         log.error("[Telegram] notificar_orcamento: %s", e)

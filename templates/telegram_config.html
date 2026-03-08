@@ -2,7 +2,7 @@
 {% block title %}Integração Telegram — FinançasPro {% endblock %}
 {% block page_key %}telegram_config{% endblock %}
 {% block content %}
-<div class="py-3 py-lg-4">
+<div class="container-xl py-3 py-lg-4">
 
   <div class="d-flex flex-wrap align-items-center gap-3 mb-4">
     <div style="width:60px;height:60px;border-radius:16px;background:rgba(34,158,217,.12);color:#229ED9;display:flex;align-items:center;justify-content:center;font-size:2rem;"><i class="bi bi-telegram"></i></div>
@@ -10,7 +10,7 @@
       <h3 class="fw-bold mb-0 text-dark">Integração Telegram</h3>
       <p class="text-muted small mb-0">Gerencie a sua vida financeira conversando diretamente com o nosso Bot Oficial.</p>
     </div>
-    <span id="bot-status-badge" class="badge bg-secondary ms-auto px-3 py-2 rounded-pill shadow-sm">Conectando ao Servidor...</span>
+    <span id="bot-status-badge" class="badge bg-secondary ms-auto px-3 py-2 rounded-pill shadow-sm"><span class="spinner-border spinner-border-sm me-2"></span>Conectando...</span>
   </div>
 
   <div class="card shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);overflow:hidden;">
@@ -39,7 +39,7 @@
   </div>
 
   <div class="row g-4">
-    <div class="col-lg-7">
+    <div class="col-12 {% if current_user.is_admin %}col-lg-7{% else %}col-lg-8 mx-auto{% endif %}">
       <div class="card shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;border-top:5px solid #229ED9!important;">
         <div class="card-header bg-white p-4 border-bottom">
             <h6 class="fw-bold text-dark mb-0"><i class="bi bi-link-45deg me-2" style="color:#229ED9;"></i>Credenciais de Vinculação</h6>
@@ -71,7 +71,7 @@
     </div>
 
     {% if current_user.is_admin %}
-    <div class="col-lg-5">
+    <div class="col-12 col-lg-5">
       <div class="card shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;background:#111827;">
         <div class="card-header p-4 border-bottom" style="background:#1F2937;border-color:#374151!important;">
             <h6 class="fw-bold text-white mb-0"><i class="bi bi-cpu-fill me-2 text-success"></i>Status de Sincronização (Admin)</h6>
@@ -99,15 +99,17 @@
     {% endif %}
   </div>
 
+  <input type="hidden" id="csrf_token_hidden" value="{{ csrf_token }}">
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
 function _csrfHeaders() {
+  const token = document.getElementById('csrf_token_hidden')?.value || '';
   return {
     'Content-Type': 'application/json',
-    'X-CSRFToken': document.querySelector('meta[name="csrf-token"]')?.content || ''
+    'X-CSRFToken': token
   };
 }
 
@@ -121,15 +123,18 @@ async function carregarStatus() {
       bdg.className = 'badge bg-success px-3 py-2 rounded-pill shadow-sm';
       bdg.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>Serviço Operante';
     } else {
-      bdg.className = 'badge bg-danger px-3 py-2 rounded-pill shadow-sm';
-      bdg.innerHTML = '<i class="bi bi-x-circle-fill me-1"></i>Bot Desconectado';
+      bdg.className = 'badge bg-warning text-dark px-3 py-2 rounded-pill shadow-sm';
+      bdg.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i>Bot Desconectado';
     }
-  } catch(e) { }
+  } catch(e) { 
+      bdg.className = 'badge bg-danger px-3 py-2 rounded-pill shadow-sm';
+      bdg.innerHTML = '<i class="bi bi-wifi-off me-1"></i>Sem Comunicação';
+  }
 }
 
 document.addEventListener('DOMContentLoaded', carregarStatus);
 
-async function registrarWebhook() {
+async function registrarWebhook(event) {
   const btn = event.target.closest('.btn');
   const orig = btn.innerHTML;
   btn.disabled = true; 
@@ -152,7 +157,7 @@ async function registrarWebhook() {
   }
 }
 
-async function registrarComandos() {
+async function registrarComandos(event) {
   const btn = event.target.closest('.btn');
   const orig = btn.innerHTML;
   btn.disabled = true; 
