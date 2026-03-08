@@ -26,7 +26,6 @@
         try {
             var _t = localStorage.getItem('fp-theme') || (window.matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
             document.documentElement.setAttribute('data-theme', _t);
-            // O Segredo: Liga o Bootstrap 5.3 nativo ao nosso Modo Escuro!
             document.documentElement.setAttribute('data-bs-theme', _t);
             document.documentElement.style.colorScheme = _t;
         } catch(e) {}
@@ -62,14 +61,13 @@
     </style>
     
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-    
     {% block head %}{% endblock %}
 </head>
 <body data-user-id="{% if current_user.is_authenticated %}{{ current_user.id }}{% else %}0{% endif %}" data-page-key="{% block page_key %}{% endblock %}">
 
 <div id="global-spinner" class="d-none" style="position:fixed;inset:0;background:rgba(255,255,255,.9);z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;backdrop-filter:blur(4px);">
     <div style="width:44px;height:44px;border:3px solid var(--border);border-top-color:var(--brand);border-radius:50%;animation:spinAnim .75s linear infinite;"></div>
-    <div class="mt-3 fw-bold" style="color:var(--brand);">Processando...</div>
+    <div class="mt-3 fw-bold" style="color:var(--brand);">A processar pedido...</div>
 </div>
 
 <div id="toast-container" style="position:fixed;bottom:100px;right:20px;z-index:1060;display:flex;flex-direction:column;gap:10px;"></div>
@@ -90,48 +88,47 @@
       <form method="GET" action="{{ url_for('lancamentos.lancamentos') }}" class="d-flex gap-2">
         <input type="hidden" name="mes" value="ANO">
         <input type="hidden" name="scope" value="ALL">
-        <input class="form-control form-control-sm flex-fill" type="search" name="busca" placeholder="Buscar lançamentos..." id="inputSearchMobile" autocomplete="off" value="{{ request.args.get('busca','') if request.path == '/lancamentos' else '' }}">
+        <input class="form-control form-control-sm flex-fill" type="search" name="busca" placeholder="Pesquisar registos..." id="inputSearchMobile" autocomplete="off" value="{{ request.args.get('busca','') if request.path == '/lancamentos' else '' }}">
         <button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-search"></i></button>
       </form>
     </div>
     
     <div class="d-none d-lg-flex align-items-center gap-1 ms-2">
-      <a href="{{ url_for('dashboard.dashboard') }}" class="nav-link {% if request.endpoint == 'dashboard.dashboard' %}active{% endif %}"><i class="bi bi-grid-1x2-fill"></i> Painel</a>
-      <a href="{{ url_for('lancamentos.lancamentos') }}" class="nav-link {% if request.endpoint and 'lancamentos' in request.endpoint %}active{% endif %}"><i class="bi bi-journal-text"></i> Lançamentos</a>
+      <a href="{{ url_for('dashboard.dashboard') }}" class="nav-link {% if request.endpoint == 'dashboard.dashboard' %}active{% endif %}"><i class="bi bi-grid-1x2-fill"></i> Visão Geral</a>
+      <a href="{{ url_for('lancamentos.lancamentos') }}" class="nav-link {% if request.endpoint and 'lancamentos' in request.endpoint %}active{% endif %}"><i class="bi bi-journal-text"></i> Transações</a>
       <a href="{{ url_for('contas.faturas') }}" class="nav-link {% if request.endpoint == 'contas.faturas' %}active{% endif %}"><i class="bi bi-credit-card"></i> Faturas</a>
-      <a href="{{ url_for('orcamento.orcamento') }}" class="nav-link {% if request.endpoint == 'orcamento.orcamento' %}active{% endif %}"><i class="bi bi-bullseye"></i> Orçamento</a>
+      <a href="{{ url_for('orcamento.orcamento') }}" class="nav-link {% if request.endpoint == 'orcamento.orcamento' %}active{% endif %}"><i class="bi bi-bullseye"></i> Orçamentos</a>
       
       <div class="dropdown">
         {% set menu_mais_endpoints = ['metas.metas', 'envelopes.envelopes', 'split.acertos', 'patrimonio.patrimonio_ultimate', 'contas.conta_cartao', 'config.index_contas', 'contas.transferencias', 'patrimonio.recorrentes', 'assistente.assistente', 'lancar_texto.lancar_texto', 'ocr_recibo.analisar', 'importacao.importar', 'relatorio.relatorio_mes', 'relatorio_anual.relatorio_anual', 'notificacoes.notificacoes', 'config.config', 'telegram_bot.pagina_configurar', 'config.categorias', 'config.regras', 'dashboard.auditoria'] %}
         <a class="nav-link dropdown-toggle {% if request.endpoint in menu_mais_endpoints %}active{% endif %}" href="#" role="button" data-bs-toggle="dropdown"><i class="bi bi-grid-3x3-gap"></i> Mais</a>
         <ul class="dropdown-menu shadow dropdown-menu-scroll">
-          <li><h6 class="dropdown-header">Planejamento</h6></li>
-          <li><a class="dropdown-item" href="{{ url_for('metas.metas') }}"><i class="bi bi-star-fill me-2" style="color:var(--pendente);"></i>Metas Financeiras</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('envelopes.envelopes') }}"><i class="bi bi-envelope-fill me-2" style="color:var(--brand);"></i>Carteiras Virtuais</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('split.acertos') }}"><i class="bi bi-people-fill me-2" style="color:var(--purple);"></i>Acerto de Contas</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('patrimonio.patrimonio_ultimate') }}"><i class="bi bi-box-seam-fill me-2" style="color:var(--receita);"></i>Patrimônio</a></li>
+          <li><h6 class="dropdown-header">Planeamento & Estratégia</h6></li>
+          <li><a class="dropdown-item" href="{{ url_for('metas.metas') }}"><i class="bi bi-star-fill me-2" style="color:var(--pendente);"></i>Objetivos & Metas</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('envelopes.envelopes') }}"><i class="bi bi-envelope-fill me-2" style="color:var(--brand);"></i>Envelopes Virtuais</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('split.acertos') }}"><i class="bi bi-people-fill me-2" style="color:var(--purple);"></i>Divisão de Despesas</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('patrimonio.patrimonio_ultimate') }}"><i class="bi bi-box-seam-fill me-2" style="color:var(--receita);"></i>Posição Patrimonial</a></li>
           <li><hr class="dropdown-divider"></li>
-          <li><h6 class="dropdown-header">Movimentações</h6></li>
-          <li><a class="dropdown-item" href="{{ url_for('contas.conta_cartao') }}"><i class="bi bi-bank2 me-2" style="color:var(--investido);"></i>Contas &amp; Cartões</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('config.index_contas') }}"><i class="bi bi-pencil-square me-2" style="color:var(--investido);"></i>Cadastrar Contas/Cartões</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('contas.transferencias') }}"><i class="bi bi-arrow-left-right me-2" style="color:var(--receita);"></i>Transferências</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('patrimonio.recorrentes') }}"><i class="bi bi-arrow-repeat me-2"></i>Assinaturas</a></li>
+          <li><h6 class="dropdown-header">Gestão de Caixa</h6></li>
+          <li><a class="dropdown-item" href="{{ url_for('contas.conta_cartao') }}"><i class="bi bi-bank2 me-2" style="color:var(--investido);"></i>Contas e Cartões</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('config.index_contas') }}"><i class="bi bi-pencil-square me-2" style="color:var(--investido);"></i>Configurar Contas</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('contas.transferencias') }}"><i class="bi bi-arrow-left-right me-2" style="color:var(--receita);"></i>Transferências Internas</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('patrimonio.recorrentes') }}"><i class="bi bi-arrow-repeat me-2"></i>Gestão de Assinaturas</a></li>
           <li><hr class="dropdown-divider"></li>
-          <li><h6 class="dropdown-header">Ferramentas</h6></li>
-          <li><a class="dropdown-item" href="{{ url_for('assistente.assistente') }}"><i class="bi bi-robot me-2" style="color:var(--brand);"></i>Assistente IA</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('lancar_texto.lancar_texto') }}"><i class="bi bi-chat-dots-fill me-2" style="color:var(--receita);"></i>Lançar por Texto</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('ocr_recibo.analisar') }}"><i class="bi bi-receipt me-2" style="color:var(--purple);"></i>Ler Fatura/Recibo</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('importacao.importar') }}"><i class="bi bi-cloud-download me-2"></i>Importar Extrato</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('relatorio.relatorio_mes') }}"><i class="bi bi-file-earmark-bar-graph me-2"></i>Relatório Mensal</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('relatorio_anual.relatorio_anual') }}"><i class="bi bi-calendar3 me-2"></i>Relatório Anual</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('notificacoes.notificacoes') }}"><i class="bi bi-bell-fill me-2" style="color:var(--pendente);"></i>Notificações</a></li>
+          <li><h6 class="dropdown-header">Inteligência & Ferramentas</h6></li>
+          <li><a class="dropdown-item" href="{{ url_for('assistente.assistente') }}"><i class="bi bi-robot me-2" style="color:var(--brand);"></i>Assistente Virtual (IA)</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('lancar_texto.lancar_texto') }}"><i class="bi bi-chat-dots-fill me-2" style="color:var(--receita);"></i>Registo Inteligente</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('ocr_recibo.analisar') }}"><i class="bi bi-receipt me-2" style="color:var(--purple);"></i>Análise de Faturas (OCR)</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('importacao.importar') }}"><i class="bi bi-cloud-download me-2"></i>Importação de Dados</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('relatorio.relatorio_mes') }}"><i class="bi bi-file-earmark-bar-graph me-2"></i>Relatórios Consolidados</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('notificacoes.notificacoes') }}"><i class="bi bi-bell-fill me-2" style="color:var(--pendente);"></i>Central de Alertas</a></li>
           <li><hr class="dropdown-divider"></li>
-          <li><h6 class="dropdown-header">Sistema</h6></li>
-          <li><a class="dropdown-item" href="{{ url_for('config.config') }}"><i class="bi bi-gear-fill me-2"></i>Configurações</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('telegram_bot.pagina_configurar') }}"><i class="bi bi-telegram me-2" style="color:#229ED9;"></i>Telegram Bot</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('config.categorias') }}"><i class="bi bi-tags-fill me-2"></i>Categorias</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('config.regras') }}"><i class="bi bi-cpu me-2"></i>Regras de Importação</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('dashboard.auditoria') }}"><i class="bi bi-clipboard-check me-2"></i>Auditoria</a></li>
+          <li><h6 class="dropdown-header">Administração</h6></li>
+          <li><a class="dropdown-item" href="{{ url_for('config.config') }}"><i class="bi bi-gear-fill me-2"></i>Preferências do Sistema</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('telegram_bot.pagina_configurar') }}"><i class="bi bi-telegram me-2" style="color:#229ED9;"></i>Integração Telegram</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('config.categorias') }}"><i class="bi bi-tags-fill me-2"></i>Plano de Categorias</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('config.regras') }}"><i class="bi bi-cpu me-2"></i>Regras de Automação</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('dashboard.auditoria') }}"><i class="bi bi-clipboard-check me-2"></i>Auditoria de Sistema</a></li>
         </ul>
       </div>
     </div>
@@ -142,65 +139,65 @@
         <input type="hidden" name="mes" value="ANO"><input type="hidden" name="scope" value="ALL">
         <div class="input-group input-group-sm" style="width:200px;">
           <span class="input-group-text" style="background:var(--surface-2);border-color:var(--border);border-radius:99px 0 0 99px;border-right:none;"><i class="bi bi-search" style="color:var(--text-3);"></i></span>
-          <input class="form-control border-start-0 ps-0" type="search" name="busca" placeholder="Buscar..." style="border-radius:0 99px 99px 0;background:var(--surface-2);border-color:var(--border);" value="{{ request.args.get('busca','') if request.path == '/lancamentos' else '' }}">
+          <input class="form-control border-start-0 ps-0" type="search" name="busca" placeholder="Pesquisar..." style="border-radius:0 99px 99px 0;background:var(--surface-2);border-color:var(--border);" value="{{ request.args.get('busca','') if request.path == '/lancamentos' else '' }}">
         </div>
       </form>
       
       <div class="dropdown">
-        <button class="btn-brand dropdown-toggle" type="button" data-bs-toggle="dropdown"><i class="bi bi-plus-lg"></i> Novo</button>
+        <button class="btn-brand dropdown-toggle" type="button" data-bs-toggle="dropdown"><i class="bi bi-plus-lg"></i> Novo Registo</button>
         <ul class="dropdown-menu dropdown-menu-end shadow">
-          <li><a class="dropdown-item" href="{{ url_for('lancamentos.lancar') }}"><i class="bi bi-cash-stack me-2" style="color:var(--receita);"></i>Lançamento Normal</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('lancar_texto.lancar_texto') }}"><i class="bi bi-chat-dots-fill me-2" style="color:var(--brand);"></i>Lançar por Texto</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('ocr_recibo.analisar') }}"><i class="bi bi-receipt me-2" style="color:var(--purple);"></i>Ler Fatura/Recibo</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('lancamentos.lancar') }}"><i class="bi bi-cash-stack me-2" style="color:var(--receita);"></i>Registo Manual</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('lancar_texto.lancar_texto') }}"><i class="bi bi-chat-dots-fill me-2" style="color:var(--brand);"></i>Registo Inteligente (Texto)</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('ocr_recibo.analisar') }}"><i class="bi bi-receipt me-2" style="color:var(--purple);"></i>Análise de Fatura (Foto)</a></li>
           <li><hr class="dropdown-divider"></li>
-          <li><a class="dropdown-item" href="{{ url_for('contas.transferencias') }}"><i class="bi bi-arrow-left-right me-2"></i>Transferência</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('patrimonio.recorrentes') }}"><i class="bi bi-arrow-repeat me-2"></i>Assinatura</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('importacao.importar') }}"><i class="bi bi-cloud-upload me-2"></i>Importar extrato</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('contas.transferencias') }}"><i class="bi bi-arrow-left-right me-2"></i>Transferência Interna</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('patrimonio.recorrentes') }}"><i class="bi bi-arrow-repeat me-2"></i>Nova Assinatura</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('importacao.importar') }}"><i class="bi bi-cloud-upload me-2"></i>Importar Ficheiro Bancário</a></li>
         </ul>
       </div>
       
       <div id="notif-wrapper" style="position:relative;">
-        <button id="notif-btn" onclick="toggleNotifDropdown()" title="Notificações" style="width:36px;height:36px;border-radius:50%;border:1px solid var(--border);background:var(--surface);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:15px;position:relative;transition:background .15s;">
+        <button id="notif-btn" onclick="toggleNotifDropdown()" title="Central de Alertas" style="width:36px;height:36px;border-radius:50%;border:1px solid var(--border);background:var(--surface);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:15px;position:relative;transition:background .15s;">
           🔔<span id="notif-badge" class="d-none" style="position:absolute;top:-3px;right:-3px;min-width:16px;height:16px;background:var(--brand);color:#fff;border-radius:99px;font-size:.6rem;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 3px;border:2px solid var(--surface);">0</span>
         </button>
         <div id="notif-dropdown" class="d-none" style="position:absolute;top:calc(100% + 8px);right:0;min-width:340px;background:var(--surface);border:1px solid var(--border);border-radius:20px;box-shadow:0 20px 25px rgba(0,0,0,.1);z-index:9999;overflow:hidden;">
-          <div style="padding:12px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;"><span style="font-weight:700;">Notificações</span><a href="{{ url_for('notificacoes.notificacoes') }}" style="font-size:.8rem;color:var(--text-2);">Ver todas</a></div>
-          <div id="notif-list" style="max-height:300px;overflow-y:auto;"><div style="text-align:center;color:var(--text-3);padding:24px;font-size:.875rem;">Carregando...</div></div>
-          <div style="padding:8px 12px;border-top:1px solid var(--border);text-align:center;"><button class="btn btn-sm" style="color:var(--text-2);background:transparent;border:none;font-size:.8rem;" onclick="marcarTodasLidas()">Marcar todas como lidas</button></div>
+          <div style="padding:12px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;"><span style="font-weight:700;">Alertas do Sistema</span><a href="{{ url_for('notificacoes.notificacoes') }}" style="font-size:.8rem;color:var(--text-2);">Histórico</a></div>
+          <div id="notif-list" style="max-height:300px;overflow-y:auto;"><div style="text-align:center;color:var(--text-3);padding:24px;font-size:.875rem;">A carregar dados...</div></div>
+          <div style="padding:8px 12px;border-top:1px solid var(--border);text-align:center;"><button class="btn btn-sm" style="color:var(--text-2);background:transparent;border:none;font-size:.8rem;" onclick="marcarTodasLidas()">Marcar tudo como lido</button></div>
         </div>
       </div>
       
       <div class="dropdown">
         <button class="btn-user dropdown-toggle" type="button" data-bs-toggle="dropdown">
           <span class="user-avatar">{{ (current_user.nome or 'U')[0].upper() }}</span>
-          <span class="d-none d-xl-inline">{{ (current_user.nome or 'Usuário').split(' ')[0] }}</span>
-          <span class="visao-pill">{% if session.get('modo_casa') %}CASA{% else %}SOLO{% endif %}</span>
+          <span class="d-none d-xl-inline">{{ (current_user.nome or 'Utilizador').split(' ')[0] }}</span>
+          <span class="visao-pill">{% if session.get('modo_casa') %}CASA{% else %}PRIVADO{% endif %}</span>
         </button>
         <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:260px;">
           <li class="px-3 py-2">
-              <div style="font-size:.8rem;color:var(--text-2);">Sessão ativa</div>
-              <div style="font-weight:700;">{{ current_user.nome or 'Usuário' }}</div>
-              <div style="font-size:.8rem;color:var(--text-2);">Visão: <b>{% if session.get('modo_casa') %}CASA{% else %}SOLO{% endif %}</b></div>
+              <div style="font-size:.8rem;color:var(--text-2);">Sessão Atual</div>
+              <div style="font-weight:700;">{{ current_user.nome or 'Utilizador' }}</div>
+              <div style="font-size:.8rem;color:var(--text-2);">Ambiente: <b>{% if session.get('modo_casa') %}PARTILHADO{% else %}PRIVADO{% endif %}</b></div>
           </li>
           <li><hr class="dropdown-divider"></li>
           <li>
               <form action="{{ url_for('casa.toggle_modo_casa') }}" method="POST" class="m-0 px-2 form-loading">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                   <button type="submit" class="btn btn-sm w-100 btn-outline-secondary" {% if not current_user.casa_id %}onclick="return verificarCasa(event)"{% endif %}>
-                      <i class="bi bi-house-door me-1"></i>{% if session.get('modo_casa') %}Alternar para Solo{% else %}Alternar para Casa{% endif %}
+                      <i class="bi bi-house-door me-1"></i>{% if session.get('modo_casa') %}Mudar para Ambiente Privado{% else %}Mudar para Ambiente Partilhado{% endif %}
                   </button>
               </form>
           </li>
           <li><hr class="dropdown-divider"></li>
           <li class="px-2 mt-1 pb-1">
               <button type="button" class="dark-toggle" id="darkToggleDesktop">
-                  <i class="bi bi-moon-stars-fill me-1"></i><span class="dark-toggle-label">Modo Escuro</span>
+                  <i class="bi bi-moon-stars-fill me-1"></i><span class="dark-toggle-label">Alternar Tema</span>
               </button>
           </li>
           <li><hr class="dropdown-divider"></li>
           
           {% if current_user.is_admin %}
-          <li><a class="dropdown-item d-flex align-items-center gap-2" href="{{ url_for('admin.index') }}"><span>🛡️</span> Painel Admin</a></li>
+          <li><a class="dropdown-item d-flex align-items-center gap-2" href="{{ url_for('admin.index') }}"><span>🛡️</span> Consola de Administração</a></li>
           <li><hr class="dropdown-divider"></li>
           {% endif %}
           
@@ -208,7 +205,7 @@
               <form action="{{ url_for('auth.logout') }}" method="POST" class="m-0 form-loading">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                   <button type="submit" class="btn btn-sm w-100" style="background:var(--brand-lt);color:var(--brand);border:1px solid var(--brand-border);">
-                      <i class="bi bi-box-arrow-right me-1"></i>Sair da conta
+                      <i class="bi bi-box-arrow-right me-1"></i>Terminar Sessão
                   </button>
               </form>
           </li>
@@ -248,7 +245,7 @@
     </a>
     <div class="nav-tab-fab">
       <a href="{{ url_for('lancamentos.lancar') }}" class="fab-btn" aria-label="Novo lançamento"><i class="bi bi-plus-lg"></i></a>
-      <span class="fab-label">Novo</span>
+      <span class="fab-label">Registar</span>
     </div>
     <a href="{{ url_for('orcamento.orcamento') }}" class="nav-tab {% if request.endpoint == 'orcamento.orcamento' %}active{% endif %}">
       <span class="tab-ico"><i class="bi bi-bullseye"></i></span>Orçamento
@@ -275,15 +272,15 @@
             {{ (current_user.nome or 'U')[0].upper() }}
         </div>
         <div>
-            <div style="font-weight:700;font-size:.9rem;">{{ current_user.nome or 'Usuário' }}</div>
-            <div style="font-size:.75rem;color:var(--text-2);">Visão: <b>{% if session.get('modo_casa') %}CASA{% else %}SOLO{% endif %}</b></div>
+            <div style="font-weight:700;font-size:.9rem;">{{ current_user.nome or 'Utilizador' }}</div>
+            <div style="font-size:.75rem;color:var(--text-2);">Ambiente: <b>{% if session.get('modo_casa') %}PARTILHADO{% else %}PRIVADO{% endif %}</b></div>
         </div>
       </div>
       <div class="d-flex gap-2">
         <form action="{{ url_for('casa.toggle_modo_casa') }}" method="POST" class="flex-fill form-loading">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <button type="submit" class="btn btn-sm w-100 btn-outline-secondary" style="font-size:.78rem;" {% if not current_user.casa_id %}onclick="return verificarCasa(event)"{% endif %}>
-                <i class="bi bi-house-door me-1"></i>{% if session.get('modo_casa') %}Privado{% else %}Casa{% endif %}
+                <i class="bi bi-house-door me-1"></i>{% if session.get('modo_casa') %}Ir p/ Privado{% else %}Ir p/ Casa{% endif %}
             </button>
         </form>
         <form action="{{ url_for('auth.logout') }}" method="POST" class="flex-fill form-loading">
@@ -294,56 +291,53 @@
         </form>
       </div>
       <button type="button" id="darkToggleMobile" class="dark-toggle mt-2 w-100" style="border:1px solid var(--border);border-radius:12px;justify-content:center;font-size:.85rem;">
-          <i class="bi bi-moon-stars-fill me-1"></i><span class="dark-toggle-label">Modo Escuro</span>
+          <i class="bi bi-moon-stars-fill me-1"></i><span class="dark-toggle-label">Alternar Tema</span>
       </button>
     </div>
     
-    <div style="font-size:.65rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);padding:12px 16px 4px;">Principal</div>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('dashboard.dashboard') }}" class="menu-item {% if request.endpoint == 'dashboard.dashboard' %}active{% endif %}"><span class="menu-icon" style="background:var(--brand-lt);color:var(--brand);"><i class="bi bi-grid-1x2-fill"></i></span>Painel</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('lancamentos.lancamentos') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-journal-text"></i></span>Lançamentos</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('contas.faturas') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-credit-card"></i></span>Faturas</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('orcamento.orcamento') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-bullseye"></i></span>Orçamento</a>
+    <div style="font-size:.65rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);padding:12px 16px 4px;">Acesso Rápido</div>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('dashboard.dashboard') }}" class="menu-item {% if request.endpoint == 'dashboard.dashboard' %}active{% endif %}"><span class="menu-icon" style="background:var(--brand-lt);color:var(--brand);"><i class="bi bi-grid-1x2-fill"></i></span>Visão Geral</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('lancamentos.lancamentos') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-journal-text"></i></span>Transações do Mês</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('contas.faturas') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-credit-card"></i></span>Faturas de Cartões</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('orcamento.orcamento') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-bullseye"></i></span>Controlo de Orçamentos</a>
     
     <div style="height:1px;background:var(--border);margin:4px 0;"></div>
     
-    <div style="font-size:.65rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);padding:12px 16px 4px;">Planejamento</div>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('metas.metas') }}" class="menu-item"><span class="menu-icon" style="background:var(--pendente-bg);color:var(--pendente);"><i class="bi bi-star-fill"></i></span>Metas Financeiras</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('envelopes.envelopes') }}" class="menu-item"><span class="menu-icon" style="background:var(--brand-lt);color:var(--brand);"><i class="bi bi-envelope-fill"></i></span>Carteiras Virtuais</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('split.acertos') }}" class="menu-item"><span class="menu-icon" style="background:var(--purple-bg);color:var(--purple);"><i class="bi bi-people-fill"></i></span>Acerto de Contas</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('patrimonio.patrimonio_ultimate') }}" class="menu-item"><span class="menu-icon" style="background:var(--receita-bg);color:var(--receita);"><i class="bi bi-box-seam-fill"></i></span>Patrimônio</a>
+    <div style="font-size:.65rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);padding:12px 16px 4px;">Planeamento & Estratégia</div>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('metas.metas') }}" class="menu-item"><span class="menu-icon" style="background:var(--pendente-bg);color:var(--pendente);"><i class="bi bi-star-fill"></i></span>Objetivos & Metas</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('envelopes.envelopes') }}" class="menu-item"><span class="menu-icon" style="background:var(--brand-lt);color:var(--brand);"><i class="bi bi-envelope-fill"></i></span>Envelopes Virtuais</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('split.acertos') }}" class="menu-item"><span class="menu-icon" style="background:var(--purple-bg);color:var(--purple);"><i class="bi bi-people-fill"></i></span>Divisão de Despesas</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('patrimonio.patrimonio_ultimate') }}" class="menu-item"><span class="menu-icon" style="background:var(--receita-bg);color:var(--receita);"><i class="bi bi-box-seam-fill"></i></span>Posição Patrimonial</a>
     
     <div style="height:1px;background:var(--border);margin:4px 0;"></div>
     
-    <div style="font-size:.65rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);padding:12px 16px 4px;">Movimentações</div>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('contas.conta_cartao') }}" class="menu-item"><span class="menu-icon" style="background:var(--investido-bg);color:var(--investido);"><i class="bi bi-bank2"></i></span>Contas &amp; Cartões</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('config.index_contas') }}" class="menu-item"><span class="menu-icon" style="background:var(--investido-bg);color:var(--investido);"><i class="bi bi-pencil-square"></i></span>Cadastrar Contas/Cartões</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('contas.transferencias') }}" class="menu-item"><span class="menu-icon" style="background:var(--receita-bg);color:var(--receita);"><i class="bi bi-arrow-left-right"></i></span>Transferências</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('patrimonio.recorrentes') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-arrow-repeat"></i></span>Assinaturas</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('importacao.importar') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-cloud-download"></i></span>Importar Extrato</a>
+    <div style="font-size:.65rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);padding:12px 16px 4px;">Gestão de Caixa</div>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('contas.conta_cartao') }}" class="menu-item"><span class="menu-icon" style="background:var(--investido-bg);color:var(--investido);"><i class="bi bi-bank2"></i></span>Contas e Cartões</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('config.index_contas') }}" class="menu-item"><span class="menu-icon" style="background:var(--investido-bg);color:var(--investido);"><i class="bi bi-pencil-square"></i></span>Configurar Contas</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('contas.transferencias') }}" class="menu-item"><span class="menu-icon" style="background:var(--receita-bg);color:var(--receita);"><i class="bi bi-arrow-left-right"></i></span>Transferências Internas</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('patrimonio.recorrentes') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-arrow-repeat"></i></span>Gestão de Assinaturas</a>
     
     <div style="height:1px;background:var(--border);margin:4px 0;"></div>
     
-    <div style="font-size:.65rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);padding:12px 16px 4px;">Ferramentas</div>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('assistente.assistente') }}" class="menu-item"><span class="menu-icon" style="background:var(--brand-lt);color:var(--brand);"><i class="bi bi-robot"></i></span>Assistente IA</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('lancar_texto.lancar_texto') }}" class="menu-item"><span class="menu-icon" style="background:var(--receita-bg);color:var(--receita);"><i class="bi bi-chat-dots-fill"></i></span>Lançar por Texto</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('ocr_recibo.analisar') }}" class="menu-item"><span class="menu-icon" style="background:var(--purple-bg);color:var(--purple);"><i class="bi bi-receipt"></i></span>Ler Fatura/Recibo</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('relatorio.relatorio_mes') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-file-earmark-bar-graph"></i></span>Relatório Mensal</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('relatorio_anual.relatorio_anual') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-calendar3"></i></span>Relatório Anual</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('notificacoes.notificacoes') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-bell-fill"></i></span>Notificações</a>
+    <div style="font-size:.65rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);padding:12px 16px 4px;">Inteligência & Ferramentas</div>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('assistente.assistente') }}" class="menu-item"><span class="menu-icon" style="background:var(--brand-lt);color:var(--brand);"><i class="bi bi-robot"></i></span>Assistente Virtual (IA)</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('lancar_texto.lancar_texto') }}" class="menu-item"><span class="menu-icon" style="background:var(--receita-bg);color:var(--receita);"><i class="bi bi-chat-dots-fill"></i></span>Registo Inteligente</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('ocr_recibo.analisar') }}" class="menu-item"><span class="menu-icon" style="background:var(--purple-bg);color:var(--purple);"><i class="bi bi-receipt"></i></span>Análise de Faturas (OCR)</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('importacao.importar') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-cloud-download"></i></span>Importação de Dados</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('relatorio.relatorio_mes') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-file-earmark-bar-graph"></i></span>Relatórios Consolidados</a>
     
     <div style="height:1px;background:var(--border);margin:4px 0;"></div>
     
-    <div style="font-size:.65rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);padding:12px 16px 4px;">Configurações</div>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('config.config') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-gear-fill"></i></span>Configurações</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('auth.alterar_senha') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-key-fill"></i></span>Alterar Senha</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('config.categorias') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-tags-fill"></i></span>Categorias</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('config.regras') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-cpu"></i></span>Regras de Importação</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('dashboard.auditoria') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-clipboard-check"></i></span>Auditoria</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('telegram_bot.pagina_configurar') }}" class="menu-item"><span class="menu-icon" style="background:rgba(34,158,217,.12);color:#229ED9;"><i class="bi bi-telegram"></i></span>Telegram Bot</a>
+    <div style="font-size:.65rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);padding:12px 16px 4px;">Administração</div>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('config.config') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-gear-fill"></i></span>Preferências do Sistema</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('auth.alterar_senha') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-key-fill"></i></span>Segurança & Senha</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('config.categorias') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-tags-fill"></i></span>Plano de Categorias</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('config.regras') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-cpu"></i></span>Regras de Automação</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('telegram_bot.pagina_configurar') }}" class="menu-item"><span class="menu-icon" style="background:rgba(34,158,217,.12);color:#229ED9;"><i class="bi bi-telegram"></i></span>Integração Telegram</a>
     
     {% if current_user.is_admin %}
     <div style="height:1px;background:var(--border);margin:4px 0;"></div>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('admin.index') }}" class="menu-item"><span class="menu-icon" style="background:#fef3c7;color:#d97706;"><i class="bi bi-shield-lock-fill"></i></span>Painel Admin</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('admin.index') }}" class="menu-item"><span class="menu-icon" style="background:#fef3c7;color:#d97706;"><i class="bi bi-shield-lock-fill"></i></span>Consola de Administração</a>
     {% endif %}
 
     <div style="height:40px;"></div>
@@ -355,31 +349,31 @@
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content" style="border-radius:20px;border:none;">
       <div class="modal-header border-0 pb-0">
-        <h5 class="modal-title fw-bold"><i class="bi bi-house-heart-fill me-2 text-warning"></i>Modo Família / Casa</h5>
+        <h5 class="modal-title fw-bold"><i class="bi bi-house-heart-fill me-2 text-warning"></i>Ambiente Partilhado (Modo Casa)</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body pt-2">
-        <p class="text-muted small mb-3">Compartilhe lançamentos marcados como <b>"Compartilhada"</b> com a sua família ou parceiro(a).</p>
+        <p class="text-muted small mb-3">Sincronize registos financeiros com o seu parceiro(a) ou familiares num ambiente de gestão unificado. Os registos privados continuam invisíveis.</p>
         <div class="d-flex gap-2 mb-3">
           <div class="flex-fill p-3 rounded-3 border text-center tab-casa-btn active-tab" id="btn-tab-criar" onclick="switchTabCasa('criar')" style="cursor:pointer;border-color:var(--brand)!important;background:var(--brand-lt);">
             <i class="bi bi-plus-circle-fill" style="font-size:1.4rem;color:var(--brand);"></i>
-            <div class="fw-bold mt-1" style="font-size:.85rem;">Criar Casa</div>
-            <div class="text-muted" style="font-size:.75rem;">Você administra</div>
+            <div class="fw-bold mt-1" style="font-size:.85rem;">Criar Novo Ambiente</div>
+            <div class="text-muted" style="font-size:.75rem;">Você é o Administrador</div>
           </div>
           <div class="flex-fill p-3 rounded-3 border text-center tab-casa-btn" id="btn-tab-entrar" onclick="switchTabCasa('entrar')" style="cursor:pointer;">
             <i class="bi bi-door-open-fill" style="font-size:1.4rem;color:var(--receita);"></i>
-            <div class="fw-bold mt-1" style="font-size:.85rem;">Entrar com código</div>
-            <div class="text-muted" style="font-size:.75rem;">Já tem um convite</div>
+            <div class="fw-bold mt-1" style="font-size:.85rem;">Ingressar via Convite</div>
+            <div class="text-muted" style="font-size:.75rem;">Já possuo um código</div>
           </div>
         </div>
         
         <div id="tab-criar">
           <form method="POST" action="{{ url_for('casa.casa_criar') }}" class="form-loading">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <label class="form-label fw-semibold small">Nome da Casa <span class="text-muted fw-normal">(opcional)</span></label>
-            <input type="text" class="form-control mb-3" name="nome" placeholder="Ex.: Casa João & Maria">
+            <label class="form-label fw-semibold small">Denominação do Ambiente <span class="text-muted fw-normal">(opcional)</span></label>
+            <input type="text" class="form-control mb-3" name="nome" placeholder="Ex.: Residência Principal">
             <button class="btn w-100 fw-bold d-flex justify-content-center" type="submit" style="background:var(--brand);color:#fff;border-radius:12px;padding:.7rem;">
-                <i class="bi bi-house-add me-2"></i> Criar Casa
+                <i class="bi bi-house-add me-2"></i> Inicializar Ambiente Partilhado
             </button>
           </form>
         </div>
@@ -387,10 +381,10 @@
         <div id="tab-entrar" class="d-none">
           <form method="POST" action="{{ url_for('casa.casa_entrar') }}" class="form-loading">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <label class="form-label fw-semibold small">Código de convite</label>
+            <label class="form-label fw-semibold small">Código de Acesso (Token)</label>
             <input type="text" class="form-control mb-3" name="codigo" placeholder="Ex.: CASA-482931" style="text-transform:uppercase;letter-spacing:2px;font-family:monospace;font-size:1.1rem;text-align:center;">
             <button class="btn w-100 fw-bold d-flex justify-content-center" type="submit" style="background:var(--receita);color:#fff;border-radius:12px;padding:.7rem;">
-                <i class="bi bi-door-open me-2"></i> Entrar na Casa
+                <i class="bi bi-door-open me-2"></i> Validar Acesso
             </button>
           </form>
         </div>
@@ -401,7 +395,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
-/* Evitar cliques múltiplos em formulários com loading */
 document.querySelectorAll('form.form-loading').forEach(function(form) {
     form.addEventListener('submit', function() {
         showSpinner();
@@ -410,7 +403,6 @@ document.querySelectorAll('form.form-loading').forEach(function(form) {
     });
 });
 
-/* Menu lateral offcanvas navigation fix */
 function _menuIr(e, el) {
   e.preventDefault();
   var href = el.getAttribute('href');
@@ -429,11 +421,10 @@ function _menuIr(e, el) {
   }
 }
 
-/* Gestão Dark Mode e Integração Otimizada com Bootstrap 5.3 */
 (function(){
   function updateLabel(){
       var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-      document.querySelectorAll('.dark-toggle-label').forEach(function(el){ el.textContent = isDark ? 'Modo Claro' : 'Modo Escuro'; });
+      document.querySelectorAll('.dark-toggle-label').forEach(function(el){ el.textContent = isDark ? 'Ativar Tema Claro' : 'Ativar Tema Escuro'; });
       document.querySelectorAll('.dark-toggle .bi').forEach(function(el){ el.className = isDark ? 'bi bi-sun-fill me-1' : 'bi bi-moon-stars-fill me-1'; });
   }
   updateLabel();
@@ -445,7 +436,7 @@ function _menuIr(e, el) {
           var next = isDark ? 'light' : 'dark';
           
           document.documentElement.setAttribute('data-theme', next);
-          document.documentElement.setAttribute('data-bs-theme', next); // O SEGREDO DO BOOTSTRAP AQUI
+          document.documentElement.setAttribute('data-bs-theme', next);
           document.body.setAttribute('data-theme', next);
           localStorage.setItem('fp-theme', next);
           document.documentElement.style.colorScheme = next;
@@ -459,27 +450,10 @@ function _menuIr(e, el) {
   });
 })();
 
-/* Utilitários Globais */
-function showSpinner(){ 
-    var s = document.getElementById('global-spinner'); 
-    if(s) s.classList.remove('d-none'); 
-}
-function hideSpinner(){ 
-    var s = document.getElementById('global-spinner'); 
-    if(s) s.classList.add('d-none'); 
-}
-function getCsrfToken(){
-    return (document.querySelector('meta[name="csrf-token"]') || {}).content || (document.querySelector('input[name="csrf_token"]') || {}).value || '';
-}
-function localDateStr(d){
-    d = d || new Date();
-    var y = d.getFullYear();
-    var m = String(d.getMonth()+1).padStart(2,'0');
-    var dd = String(d.getDate()).padStart(2,'0');
-    return y + '-' + m + '-' + dd;
-}
+function showSpinner(){ var s = document.getElementById('global-spinner'); if(s) s.classList.remove('d-none'); }
+function hideSpinner(){ var s = document.getElementById('global-spinner'); if(s) s.classList.add('d-none'); }
+function getCsrfToken(){ return (document.querySelector('meta[name="csrf-token"]') || {}).content || (document.querySelector('input[name="csrf_token"]') || {}).value || ''; }
 
-/* Máscara de Dinheiro BRL */
 function moneyMask(input){
     var v = input.value.replace(/\D/g,'');
     if(!v){ input.value = ''; return; }
@@ -496,20 +470,15 @@ document.querySelectorAll('.money-input').forEach(function(inp){
     }
 });
 
-/* Pesquisa Mobile Toggle */
 var btnS = document.getElementById('btnSearchMobile');
 var sBar = document.getElementById('searchBarMobile');
 if(btnS && sBar){
     btnS.addEventListener('click', function() {
         sBar.style.display = sBar.style.display === 'block' ? 'none' : 'block';
-        if(sBar.style.display === 'block'){
-            var inp = document.getElementById('inputSearchMobile');
-            if(inp) inp.focus();
-        }
+        if(sBar.style.display === 'block'){ var inp = document.getElementById('inputSearchMobile'); if(inp) inp.focus(); }
     });
 }
 
-/* Toasts Customizados */
 function showToast(msg, type){
     type = type || 'info';
     var c = document.getElementById('toast-container');
@@ -531,14 +500,26 @@ function showToast(msg, type){
     }, 4000);
 }
 
-/* Modal Visão Casa */
 function verificarCasa(e){
     var modal = document.getElementById('modalCriarCasa');
     if(modal){ e.preventDefault(); new bootstrap.Modal(modal).show(); return false; }
     return true;
 }
 
-/* Notificações AJAX (Menu Sino) */
+function switchTabCasa(tab){
+  var criar = document.getElementById('tab-criar'), entrar = document.getElementById('tab-entrar');
+  var btnCriar = document.getElementById('btn-tab-criar'), btnEntrar = document.getElementById('btn-tab-entrar');
+  if(tab === 'criar'){
+      criar.classList.remove('d-none'); entrar.classList.add('d-none');
+      btnCriar.style.borderColor = 'var(--brand)'; btnCriar.style.background = 'var(--brand-lt)';
+      btnEntrar.style.borderColor = ''; btnEntrar.style.background = '';
+  } else {
+      entrar.classList.remove('d-none'); criar.classList.add('d-none');
+      btnEntrar.style.borderColor = 'var(--receita)'; btnEntrar.style.background = 'var(--receita-bg)';
+      btnCriar.style.borderColor = ''; btnCriar.style.background = '';
+  }
+}
+
 function toggleNotifDropdown(){
     var d = document.getElementById('notif-dropdown');
     if(!d) return;
@@ -568,7 +549,7 @@ async function carregarNotificacoes(){
         }
         
         if(!d.notificacoes || !d.notificacoes.length){
-            list.innerHTML = '<div style="text-align:center;color:var(--text-3);padding:24px;font-size:.875rem;">Nenhuma notificação</div>';
+            list.innerHTML = '<div style="text-align:center;color:var(--text-3);padding:24px;font-size:.875rem;">Sem notificações recentes.</div>';
             return;
         }
         
@@ -602,7 +583,6 @@ document.addEventListener('DOMContentLoaded', async function(){
     } catch(e) {}
 });
 
-/* PWA Service Worker Setup */
 if('serviceWorker' in navigator) { navigator.serviceWorker.register('/sw.js', {scope: '/'}).catch(function(){}); }
 </script>
 

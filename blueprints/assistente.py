@@ -60,7 +60,6 @@ def api_assistente():
         snapshot = build_ai_snapshot(conn, uid, mes, cfg, casa_id if modo_casa else None)
 
         try:
-            # FIX: Extrai apenas a string da resposta para evitar o bug [object Object]
             resposta_dict = gerar_resposta_assistente(
                 mensagem, snapshot, cfg,
                 conn=conn, uid=uid, historico=historico
@@ -91,7 +90,6 @@ def api_cabe_no_bolso():
         _, _, modo_casa, casa_id = _visao_where(conn, uid)
         snapshot = build_ai_snapshot(conn, uid, mes, cfg, casa_id if modo_casa else None)
 
-    # Extração de Dados (FIX: Usa as chaves novas do build_ai_snapshot)
     kpis = snapshot.get("kpis", {})
     saldo_atual = kpis.get("saldo_mes", 0)
     disponivel = kpis.get("disponivel", 0)
@@ -102,7 +100,6 @@ def api_cabe_no_bolso():
     real_desp = kpis.get("orcamento_realizado_despesas", 0)
     restante_orc = meta_desp - real_desp if meta_desp > 0 else 0
 
-    # Matemática
     valor_cents = int(valor * 100)
     impacto_mes = valor_cents // parcelas if parcelas > 1 else valor_cents
 
