@@ -551,6 +551,7 @@ def deletar_lancamento(id: int):
 
         conn.execute("DELETE FROM lancamentos WHERE id = ? AND usuario_id = ?", (id, uid))
         conn.commit()
+        flash("Lançamento excluído com sucesso.", "success")
 
     return redirect(url_for(
         "lancamentos.lancamentos",

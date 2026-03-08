@@ -32,11 +32,11 @@ else:
         except Exception as e:
             import logging
             logging.getLogger(__name__).warning(
-                f"Aviso: Não foi possível guardar a SECRET_KEY no disco ({e}). "
-                f"A aplicação irá gerar uma nova em cada reinício. Utilize a variável de ambiente SECRET_KEY."
+                f"Aviso: Não foi possível salvar a SECRET_KEY no disco ({e}). "
+                f"A aplicação irá gerar uma nova a cada reinicialização. Defina a variável de ambiente SECRET_KEY."
             )
 
-APP_VERSION = "v46"
+APP_VERSION = "v37-patch"
 
 # ── Cache ──────────────────────────────────────────────────────────────────
 CACHE_TYPE = os.environ.get("CACHE_TYPE", "SimpleCache")

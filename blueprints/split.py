@@ -319,7 +319,7 @@ def adicionar_despesa():
                 )
                 if mid == meu_membro_id: minha_parte = abs(int(v))
                 
-            # MELHORIA: Proteção contra matemática falha do utilizador
+            # MELHORIA: Proteção contra matemática inválida do usuário
             if abs(soma_verificacao - valor_abs) > 5: 
                 conn.execute("DELETE FROM split_despesas WHERE id=?", (despesa_id,))
                 conn.commit()
@@ -340,7 +340,7 @@ def adicionar_despesa():
 
         conn.commit()
         
-    flash(f"Despesa '{descricao}' registada e dividida.", "success")
+    flash(f"Despesa '{descricao}' registrada e dividida.", "success")
     return redirect(url_for("split.acertos", mes=mes))
 
 
@@ -378,7 +378,7 @@ def marcar_pago(div_id: int):
                 (date.today().isoformat(), div_id)
             )
             conn.commit()
-            flash("Pagamento registado. O seu saldo pendente com esta pessoa foi atualizado.", "success")
+            flash("Pagamento registrado. Seu saldo pendente com esta pessoa foi atualizado.", "success")
     return redirect(url_for("split.acertos", mes=mes))
 
 

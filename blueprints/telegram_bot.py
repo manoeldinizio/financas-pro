@@ -264,7 +264,12 @@ def cmd_vincular(chat_id: str, uid: Optional[int], args: str) -> None:
             if existente:
                 conn.execute("UPDATE telegram_usuarios SET usuario_id=?, ativo=1 WHERE chat_id=?", (novo_uid, str(chat_id)))
             else:
-                conn.execute("INSERT INTO telegram_usuarios (chat_id, usuario_id) VALUES (?,?)", (str(chat_id), novo_uid))
+                conn.execute(
+                    "INSERT INTO telegram_usuarios "
+                    "(chat_id, usuario_id, ativo, notif_vencimentos, notif_orcamento, notif_semanal, notif_lancamento) "
+                    "VALUES (?,?,1,1,1,1,0)",
+                    (str(chat_id), novo_uid)
+                )
                 
             conn.execute("UPDATE telegram_codigos SET usado=1 WHERE codigo=?", (codigo,))
             conn.commit()
@@ -412,7 +417,7 @@ def cmd_lancar(chat_id: str, uid: int, texto: str) -> None:
             data_comp = parsed.get("data") or date.today().isoformat()
             cat_id = parsed.get("id_categoria")
             meio = parsed.get("meio_pagamento") or "dinheiro"
-            cat_nome = parsed.get("cat_nome") or "Livre de Classificação"
+            cat_nome = parsed.get("cat_nome") or "Sem categoria"
             tipo = "📥 CRÉDITO" if valor > 0 else "📤 DÉBITO"
 
             import secrets as _sec
@@ -779,7 +784,7 @@ def _processar_documento(chat_id: str, uid: int, doc: dict) -> None:
         elif "pdf" in mime_type: ext = ".pdf"
         else:
             enviar_mensagem(chat_id, (
-                "⚠️ Arquitetura de ficheiro incompatível com a engine.\n\n"
+                "⚠️ Formato de arquivo incompatível com o sistema.\n\n"
                 "Formatos rigorosamente aceitos: <b>CSV, OFX, OFC, PDF, XLSX</b>\n\n"
                 "💡 Para recibos em imagem, envie a foto como documento padrão ou utilize o scanner na versão Web."
             ))
@@ -914,7 +919,7 @@ def _importar_arquivo_via_telegram(tmp_path: str, ext: str, uid: int, nome_origi
                     duplicadas += 1
                     continue
 
-                # Adivinhação de categoria via IA no momento da leitura do ficheiro
+                # Adivinhação de categoria via IA no momento da leitura do arquivo
                 cat_id = None
                 try:
                     sug = sugerir_categoria_alta_confianca(conn, uid, descricao, valor_cent)

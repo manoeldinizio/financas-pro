@@ -307,7 +307,7 @@ def executar_acao_ia(intencao: Dict[str, Any], conn, uid: int) -> Dict[str, Any]
             valor_reais = float(params.get("valor_reais") or 0)
             conn.execute("INSERT INTO lancamentos (valor, descricao, data_competencia, meio_pagamento, usuario_id, realizado) VALUES (?,?,?,?,?,?)", (int(round(valor_reais * 100)), params.get("descricao", "Lançamento"), params.get("data", date.today().isoformat()), "dinheiro", uid, "SIM"))
             conn.commit()
-            return {"ok": True, "mensagem": f"✅ Registado: **{_fmt_brl(abs(valor_reais))}** — {params.get('descricao')}", "dados": {}}
+            return {"ok": True, "mensagem": f"✅ Registrado: **{_fmt_brl(abs(valor_reais))}** — {params.get('descricao')}", "dados": {}}
 
         elif acao == "criar_meta":
             conn.execute("INSERT INTO metas (usuario_id, nome, valor_alvo, valor_atual, data_prazo, ativa) VALUES (?,?,?,0,?,1)", (uid, params.get("nome", "Meta"), int(round(float(params.get("valor_alvo") or 0) * 100)), params.get("data_prazo")))

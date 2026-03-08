@@ -277,8 +277,15 @@ def desfazer_transferencia():
 @login_required
 def deletar_conta(id: int):
     with get_db_connection() as conn:
-        try: conn.execute("DELETE FROM contas WHERE id = ? AND usuario_id = ?", (id, int(current_user.id))); conn.commit(); flash("Conta removida.", "success")
-        except sqlite3.IntegrityError: flash("Erro: Conta em uso.", "warning")
+        try:
+            conn.execute("DELETE FROM contas WHERE id = ? AND usuario_id = ?", (id, int(current_user.id)))
+            conn.commit()
+            flash("Conta removida com sucesso.", "success")
+        except sqlite3.IntegrityError:
+            flash("Não é possível remover: esta conta está em uso por lançamentos ou faturas.", "warning")
+        except Exception as _e:
+            log.error("[contas] Erro ao deletar conta id=%s: %s", id, _e)
+            flash("Erro inesperado ao remover conta. Tente novamente.", "danger")
     return redirect(url_for("config.index_contas"))
 
 
@@ -322,8 +329,15 @@ def editar_conta(id: int):
 @login_required
 def deletar_cartao(id: int):
     with get_db_connection() as conn:
-        try: conn.execute("DELETE FROM cartoes WHERE id = ? AND usuario_id = ?", (id, int(current_user.id))); conn.commit(); flash("Cartão removido.", "success")
-        except sqlite3.IntegrityError: flash("Erro: Cartão em uso.", "warning")
+        try:
+            conn.execute("DELETE FROM cartoes WHERE id = ? AND usuario_id = ?", (id, int(current_user.id)))
+            conn.commit()
+            flash("Cartão removido com sucesso.", "success")
+        except sqlite3.IntegrityError:
+            flash("Não é possível remover: este cartão possui lançamentos ou faturas vinculadas.", "warning")
+        except Exception as _e:
+            log.error("[contas] Erro ao deletar cartão id=%s: %s", id, _e)
+            flash("Erro inesperado ao remover cartão. Tente novamente.", "danger")
     return redirect(url_for("config.index_contas"))
 
 

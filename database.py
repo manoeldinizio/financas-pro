@@ -1028,3 +1028,31 @@ def iniciar_banco_automatico() -> None:
             except Exception: pass
 
         conn.commit()
+
+# ── v37-patch: Garantir colunas críticas de telegram_usuarios ─────────────────
+# Usuários que instalaram antes da v27 podem não ter as colunas de notificações.
+def _ensure_telegram_schema():
+    """Garante que a tabela telegram_usuarios tenha todas as colunas necessárias."""
+    _telegram_cols = [
+        ("telegram_usuarios", "notif_vencimentos",   "INTEGER DEFAULT 1"),
+        ("telegram_usuarios", "notif_orcamento",     "INTEGER DEFAULT 1"),
+        ("telegram_usuarios", "notif_semanal",       "INTEGER DEFAULT 1"),
+        ("telegram_usuarios", "notif_lancamento",    "INTEGER DEFAULT 0"),
+        ("telegram_usuarios", "ultimo_comando",      "TEXT"),
+        ("telegram_usuarios", "ultimo_comando_em",   "TEXT"),
+    ]
+    try:
+        with get_db_connection() as conn:
+            if not _table_exists(conn, "telegram_usuarios"):
+                return
+            for _tbl, _col, _ctype in _telegram_cols:
+                if not _col_exists(conn, _tbl, _col):
+                    try:
+                        conn.execute(f"ALTER TABLE {_tbl} ADD COLUMN {_col} {_ctype};")
+                        _logger_db.info("[v37-patch] Coluna adicionada: %s.%s", _tbl, _col)
+                    except Exception as _e:
+                        if "duplicate column name" not in str(_e).lower():
+                            _logger_db.warning("[v37-patch] Erro em %s.%s: %s", _tbl, _col, _e)
+            conn.commit()
+    except Exception as _e:
+        _logger_db.error("[v37-patch] Erro ao garantir schema telegram: %s", _e)

@@ -13,7 +13,7 @@ if _blueprints_dir not in sys.path:
 from flask import Flask, abort, request, session, send_from_directory
 from flask_login import LoginManager
 
-from database import get_db_connection, iniciar_banco_automatico
+from database import get_db_connection, iniciar_banco_automatico, _ensure_telegram_schema
 from models import User
 from settings import APP_SECRET
 
@@ -290,6 +290,7 @@ app.register_blueprint(ocr_recibo_bp)
 
 with app.app_context():
     iniciar_banco_automatico()
+    _ensure_telegram_schema()  # v37-patch: garante schema telegram
 
 if os.environ.get("RUN_SCHEDULER", "0") == "1" and os.environ.get("DISABLE_SCHEDULER", "0") != "1":
     try:

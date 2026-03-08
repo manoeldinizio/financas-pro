@@ -42,8 +42,15 @@ def _visao_where(conn: sqlite3.Connection, uid: int, alias: Optional[str] = None
 
     Observação: usamos a conexão já aberta (conn) para evitar abrir uma nova
     conexão SQLite a cada chamada (performance e simplicidade).
+
+    BUG-009 FIX: session.get() pode falhar fora de contexto de request (ex: scheduler).
+    Usamos try/except para degradar graciosamente sem modo_casa nesse caso.
     """
-    modo_casa = bool(session.get("modo_casa", False))
+    try:
+        from flask import has_request_context
+        modo_casa = bool(session.get("modo_casa", False)) if has_request_context() else False
+    except Exception:
+        modo_casa = False
     casa_id = _get_user_casa_id(conn, uid)
     p = f"{alias}." if alias else ""
 

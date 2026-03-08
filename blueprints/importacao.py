@@ -229,7 +229,7 @@ def importar():
 
                 itens = _parse_ofx_upload(txt)
                 if not itens:
-                    flash('Não consegui ler transações.', 'danger')
+                    flash('Não foi possível ler as transações do arquivo. Verifique o formato e tente novamente.', 'danger')
                     return redirect(url_for('importacao.importar'))
                 if request.form.get("importar_inverter_sinal"):
                     for it in itens: it['valor'] = -int(it.get('valor') or 0)

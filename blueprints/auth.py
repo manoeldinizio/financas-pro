@@ -300,12 +300,18 @@ def _enviar_email_recuperacao(email: str, token: str) -> None:
         # Usa APP_BASE_URL se existir. Se não, usa a URL inteligente do Flask (request.host_url)
         base = (APP_BASE_URL or request.host_url).rstrip("/")
         link = f"{base}/redefinir-senha/{token}"
-        msg = MIMEText(
-            f"Clique no link para redefinir sua senha:\n\n{link}\n\n"
-            f"O link expira em 1 hora. Se não solicitou, ignore este e-mail.",
-            "plain", "utf-8"
+        corpo = (
+            f"Olá!\n\n"
+            f"Você (ou alguém) solicitou a redefinição de senha da sua conta no FinançasPro.\n\n"
+            f"Clique no link abaixo para criar uma nova senha:\n\n"
+            f"{link}\n\n"
+            f"⚠️ Este link expira em 1 hora.\n\n"
+            f"Se você não solicitou a redefinição, ignore este e-mail com segurança.\n"
+            f"Sua senha não será alterada a menos que você clique no link acima.\n\n"
+            f"— Equipe FinançasPro"
         )
-        msg["Subject"] = "FinançasPro — Recuperação de senha"
+        msg = MIMEText(corpo, "plain", "utf-8")
+        msg["Subject"] = "FinançasPro — Redefinição de Senha"
         msg["From"]    = SMTP_FROM
         msg["To"]      = email
 

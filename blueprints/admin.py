@@ -112,7 +112,7 @@ def index():
         except Exception as e:
             stats["audit_recente"] = []
             stats["db_size_mb"] = 0.0
-            logger.error("[Admin] Erro a compilar estatísticas: %s", e)
+            logger.error("[Admin] Erro ao compilar estatísticas: %s", e)
 
     chaves = _status_chaves()
     vars_sis = _vars_sistema()
@@ -197,7 +197,7 @@ def revogar_sessao(uid: int):
             (uid, f"Revogação exigida pelo admin id={current_user.id}", request.remote_addr),
         )
         conn.commit()
-        flash(f"Aviso registado para '{row['nome']}'. (Dica: Para expulsar ativamente da plataforma, utilize o botão 'Desativar Conta').", "info")
+        flash(f"Aviso registrado para '{row['nome']}'. Para expulsar imediatamente, use o botão 'Desativar Conta'.", "info")
 
     return redirect(url_for("admin.index"))
 
@@ -210,7 +210,7 @@ def download_db():
     from database import DB_PATH
     
     if not os.path.exists(DB_PATH):
-        flash("Ficheiro da base de dados não encontrado.", "danger")
+        flash("Arquivo de banco de dados não encontrado.", "danger")
         return redirect(url_for("admin.index"))
         
     logger.warning("[ADMIN] Download completo do banco de dados iniciado pelo admin id=%s", current_user.id)
@@ -230,9 +230,9 @@ def admin_registrar_webhook():
     result = registrar_webhook()
     
     if result.get("ok"):
-        flash("✅ Webhook do Telegram registado com sucesso!", "success")
+        flash("✅ Webhook do Telegram registrado com sucesso!", "success")
     else:
-        flash(f"❌ Falha ao registar webhook: {result.get('description', result)}", "danger")
+        flash(f"❌ Falha ao registrar webhook: {result.get('description', result)}", "danger")
         
     return redirect(url_for("admin.index"))
 
