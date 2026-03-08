@@ -1,72 +1,74 @@
 {% extends "base.html" %}
-{% block title %}Ler Recibo — FinançasPro{% endblock %}
+{% block title %}Análise de Documentos — FinançasPro{% endblock %}
 {% block content %}
 <div class="row justify-content-center mt-4">
     <div class="col-12 col-md-8 col-lg-6">
         <div class="d-flex justify-content-between align-items-center mb-4">
-            <h4 class="fw-bold mb-0" style="letter-spacing:-.5px;"><i class="bi bi-receipt me-2" style="color:var(--purple);"></i>Ler Fatura ou Recibo</h4>
-            <a href="{{ url_for('dashboard.dashboard') }}" class="btn btn-sm btn-outline-secondary">Voltar</a>
+            <h4 class="fw-bold mb-0" style="letter-spacing:-.5px;"><i class="bi bi-receipt me-2" style="color:var(--purple);"></i>Análise de Faturas (OCR)</h4>
+            <a href="{{ url_for('dashboard.dashboard') }}" class="btn btn-sm btn-outline-secondary rounded-pill">Voltar</a>
         </div>
 
-        <div class="card shadow-sm mb-4" id="upload-card">
-            <div class="card-body text-center p-5" id="drop-zone" style="border: 2px dashed var(--border); border-radius: 12px; cursor: pointer; transition: all 0.2s;">
-                <i class="bi bi-cloud-arrow-up-fill" style="font-size: 3rem; color: var(--purple);"></i>
-                <h5 class="fw-bold mt-3">Clique ou arraste o recibo aqui</h5>
-                <p class="text-muted small">Suporta imagens JPG, PNG ou tira uma foto na hora.</p>
+        <div class="card shadow-sm mb-4 border-0" id="upload-card" style="border-radius:var(--r-xl);">
+            <div class="card-body text-center p-5" id="drop-zone" style="border: 2px dashed var(--border); border-radius: 16px; cursor: pointer; transition: all 0.2s; background:var(--surface-2);">
+                <i class="bi bi-cloud-arrow-up-fill" style="font-size: 3.5rem; color: var(--purple);"></i>
+                <h5 class="fw-bold mt-3 text-dark">Clique ou arraste o comprovante aqui</h5>
+                <p class="text-muted small">Suporte para arquivos JPG, PNG ou captura direta pela câmera.</p>
                 <input type="file" id="file-input" accept="image/*" capture="environment" class="d-none">
-                <button class="btn btn-brand mt-2" onclick="document.getElementById('file-input').click()" style="background:var(--purple);box-shadow: 0 4px 12px rgba(124,58,237,.35);">
-                    <i class="bi bi-camera-fill me-2"></i>Escolher Foto
+                <button class="btn btn-brand mt-3 fw-bold rounded-pill px-4" onclick="document.getElementById('file-input').click()" style="background:var(--purple);box-shadow: 0 4px 12px rgba(124,58,237,.35);">
+                    <i class="bi bi-camera-fill me-2"></i>Acionar Câmera / Galeria
                 </button>
             </div>
         </div>
 
-        <div id="loading-zone" class="d-none text-center p-5 card shadow-sm mb-4">
-            <div class="spinner-border" style="color: var(--purple); width: 3rem; height: 3rem;" role="status"></div>
-            <h5 class="fw-bold mt-3">A Inteligência Artificial está a ler...</h5>
-            <p class="text-muted small">Isto pode demorar alguns segundos.</p>
+        <div id="loading-zone" class="d-none text-center p-5 card shadow-sm mb-4 border-0" style="border-radius:var(--r-xl);">
+            <div class="spinner-border mb-3" style="color: var(--purple); width: 3rem; height: 3rem;" role="status"></div>
+            <h5 class="fw-bold text-dark">A Inteligência Artificial está analisando o documento...</h5>
+            <p class="text-muted small">Esta operação de OCR pode levar alguns segundos.</p>
         </div>
 
-        <div id="result-zone" class="d-none card shadow-sm mb-4" style="border-top: 4px solid var(--purple);">
-            <div class="card-body">
-                <h5 class="fw-bold mb-4">Verifique os dados extraídos</h5>
+        <div id="result-zone" class="d-none card shadow-sm mb-4 border-0" style="border-radius:var(--r-xl); border-top: 5px solid var(--purple)!important;">
+            <div class="card-body p-4">
+                <h5 class="fw-bold mb-4 text-dark"><i class="bi bi-check2-circle text-success me-2"></i>Verifique os dados extraídos</h5>
                 <form id="form-salvar">
                     <div class="mb-3">
-                        <label class="form-label">Descrição (Estabelecimento)</label>
-                        <input type="text" id="res-descricao" class="form-control" required>
+                        <label class="form-label fw-bold small text-muted">Descrição (Estabelecimento)</label>
+                        <input type="text" id="res-descricao" class="form-control fw-bold" required>
                     </div>
-                    <div class="row">
+                    <div class="row g-3">
                         <div class="col-6 mb-3">
-                            <label class="form-label">Valor Extraído</label>
-                            <input type="text" id="res-valor" class="form-control money-input" required>
+                            <label class="form-label fw-bold small text-muted">Valor Extraído (R$)</label>
+                            <input type="text" id="res-valor" class="form-control money-input fw-black text-danger" required>
                         </div>
                         <div class="col-6 mb-3">
-                            <label class="form-label">Data da Compra</label>
-                            <input type="date" id="res-data" class="form-control" required>
+                            <label class="form-label fw-bold small text-muted">Data da Operação</label>
+                            <input type="date" id="res-data" class="form-control fw-bold text-muted" required>
                         </div>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">Categoria (Opcional)</label>
-                        <select id="res-categoria" class="form-select">
-                            <option value="">-- Selecione --</option>
+                        <label class="form-label fw-bold small text-muted">Plano de Contas (Opcional)</label>
+                        <select id="res-categoria" class="form-select fw-bold">
+                            <option value="">-- Autocategorizar / Ignorar --</option>
                             {% for c in categorias %}
                                 <option value="{{ c.id }}">{{ c.nome }} ({{ c.tipo }})</option>
                             {% endfor %}
                         </select>
                     </div>
                     <div class="mb-4">
-                        <label class="form-label">Conta de Pagamento</label>
-                        <select id="res-meio" class="form-select" required>
+                        <label class="form-label fw-bold small text-muted">Conta de Pagamento</label>
+                        <select id="res-meio" class="form-select fw-bold" required>
                             {% for c in contas %}
-                                <option value="conta_{{ c.id }}">{{ c.nome }}</option>
+                                <option value="conta_{{ c.id }}">🏦 {{ c.nome }}</option>
                             {% endfor %}
-                            <option value="dinheiro">Dinheiro Físico</option>
+                            <option value="dinheiro">💵 Dinheiro Físico</option>
                         </select>
                     </div>
                     
-                    <button type="submit" class="btn btn-brand w-100" style="background:var(--purple);padding:12px;">
-                        <i class="bi bi-check-circle-fill me-2"></i> Confirmar e Salvar Lançamento
+                    <button type="submit" class="btn btn-brand w-100 fw-bold rounded-pill shadow-sm" style="background:var(--purple);padding:12px;">
+                        <i class="bi bi-hdd-fill me-2"></i> Confirmar e Salvar Registro
                     </button>
-                    <button type="button" class="btn btn-outline-secondary w-100 mt-2" onclick="resetarOCR()">Ler outro recibo</button>
+                    <button type="button" class="btn btn-outline-secondary fw-bold rounded-pill w-100 mt-3" onclick="resetarOCR()">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i> Escanear novo documento
+                    </button>
                 </form>
             </div>
         </div>
@@ -83,7 +85,7 @@ const loadingZone = document.getElementById('loading-zone');
 const resultZone = document.getElementById('result-zone');
 
 dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.style.borderColor = 'var(--purple)'; dropZone.style.backgroundColor = 'rgba(124,58,237,.05)'; });
-dropZone.addEventListener('dragleave', () => { dropZone.style.borderColor = 'var(--border)'; dropZone.style.backgroundColor = 'transparent'; });
+dropZone.addEventListener('dragleave', () => { dropZone.style.borderColor = 'var(--border)'; dropZone.style.backgroundColor = 'var(--surface-2)'; });
 dropZone.addEventListener('drop', (e) => { e.preventDefault(); if (e.dataTransfer.files.length) processarImagem(e.dataTransfer.files[0]); });
 fileInput.addEventListener('change', (e) => { if (e.target.files.length) processarImagem(e.target.files[0]); });
 
@@ -94,7 +96,7 @@ function resetarOCR() {
 }
 
 function processarImagem(file) {
-    if (!file.type.startsWith('image/')) { showToast('Por favor, selecione uma imagem.', 'danger'); return; }
+    if (!file.type.startsWith('image/')) { showToast('Formato inválido. Por favor, selecione uma imagem.', 'danger'); return; }
     
     uploadCard.classList.add('d-none');
     loadingZone.classList.remove('d-none');
@@ -126,12 +128,12 @@ function processarImagem(file) {
                     document.getElementById('res-valor').value = (reais || '0') + ',' + v.slice(-2);
                 }
                 if (data.id_categoria) document.getElementById('res-categoria').value = data.id_categoria;
-                showToast('Leitura concluída! Verifique os dados.', 'success');
+                showToast('Leitura concluída com sucesso! Verifique os dados.', 'success');
             }
         })
         .catch(err => {
             loadingZone.classList.add('d-none');
-            showToast('Erro ao processar imagem.', 'danger');
+            showToast('Falha na comunicação com o motor OCR.', 'danger');
             resetarOCR();
         });
     };
@@ -142,7 +144,7 @@ document.getElementById('form-salvar').addEventListener('submit', function(e) {
     e.preventDefault();
     const btn = this.querySelector('button[type="submit"]');
     btn.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Salvando...';
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Registrando...';
 
     const rawValor = document.getElementById('res-valor').value.replace(/\D/g, '');
     const payload = {
@@ -160,7 +162,7 @@ document.getElementById('form-salvar').addEventListener('submit', function(e) {
     })
     .then(r => r.json())
     .then(data => {
-        if(data.erro) { showToast(data.erro, 'danger'); btn.disabled = false; btn.innerHTML = '<i class="bi bi-check-circle-fill me-2"></i> Confirmar e Salvar'; }
+        if(data.erro) { showToast(data.erro, 'danger'); btn.disabled = false; btn.innerHTML = '<i class="bi bi-hdd-fill me-2"></i> Confirmar e Salvar Registro'; }
         else { showToast(data.mensagem, 'success'); setTimeout(() => window.location.href = '/lancamentos', 1500); }
     });
 });

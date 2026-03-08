@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Central de Avisos — FinançasPro {% endblock %}
+{% block title %}Central de Alertas — FinançasPro {% endblock %}
 {% block page_key %}notificacoes{% endblock %}
 
 {% block content %}
@@ -7,15 +7,15 @@
   
   <div class="d-flex flex-wrap align-items-center justify-content-between mb-4 gap-3">
     <div>
-        <h1 class="section-title mb-1"><i class="bi bi-bell-fill me-2" style="color:var(--pendente);"></i>Caixa de Entrada</h1>
-        <p class="section-subtitle mb-0">Os seus avisos do sistema, alertas de orçamento e comunicações.</p>
+        <h1 class="section-title mb-1"><i class="bi bi-bell-fill me-2" style="color:var(--pendente);"></i>Central de Alertas</h1>
+        <p class="section-subtitle mb-0">Histórico de notificações operacionais, alertas de teto de gastos e mensagens do sistema.</p>
     </div>
     <div class="d-flex gap-2">
       <button class="btn btn-sm btn-outline-secondary fw-bold rounded-pill px-3 shadow-sm bg-white" id="btn-marcar-todas">
-          <i class="bi bi-check-all me-1"></i>Marcar Lidas
+          <i class="bi bi-check-all me-1"></i>Marcar como Lidas
       </button>
       <button class="btn btn-sm btn-outline-danger fw-bold rounded-pill px-3 shadow-sm bg-white" id="btn-limpar">
-          <i class="bi bi-trash3-fill me-1"></i>Limpar Tudo
+          <i class="bi bi-trash3-fill me-1"></i>Limpar Histórico
       </button>
     </div>
   </div>
@@ -24,8 +24,8 @@
   <div class="card shadow-sm border-0" style="border-radius:var(--r-xl);">
       <div class="card-body text-center py-5 text-muted">
           <i class="bi bi-envelope-paper fs-1 text-muted opacity-25 d-block mb-3"></i>
-          A sua caixa de entrada está limpa!<br>
-          Não tem novas notificações no momento.
+          Sua central de alertas está vazia!<br>
+          Nenhuma ocorrência registrada no momento.
       </div>
   </div>
   {% else %}

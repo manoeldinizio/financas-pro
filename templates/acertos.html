@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Acerto de Contas — FinançasPro {% endblock %}
+{% block title %}Rateio de Despesas — FinançasPro {% endblock %}
 {% block page_key %}acertos{% endblock %}
 
 {% block content %}
@@ -7,18 +7,18 @@
 
   <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-3">
     <div>
-      <h1 class="section-title mb-1"><i class="bi bi-people-fill me-2" style="color:var(--purple);"></i>Acerto de Contas</h1>
-      <p class="section-subtitle mb-0">Divisão de despesas entre amigos, família ou viagens.</p>
+      <h1 class="section-title mb-1"><i class="bi bi-people-fill me-2" style="color:var(--purple);"></i>Rateio de Despesas</h1>
+      <p class="section-subtitle mb-0">Gerencie custos compartilhados e liquide saldos pendentes com facilidade.</p>
     </div>
     <div class="d-flex gap-2 align-items-center flex-wrap">
       <form method="GET" action="{{ url_for('split.acertos') }}" class="d-flex gap-2 form-loading">
         <input type="month" name="mes" value="{{ mes }}" class="form-control form-control-sm fw-bold" style="width:160px;" onchange="this.form.submit()">
       </form>
       <button class="btn btn-outline-secondary btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#modalNovaMembro">
-        <i class="bi bi-person-plus-fill me-1"></i>Membro
+        <i class="bi bi-person-plus-fill me-1"></i>Participante
       </button>
       <button class="btn btn-brand btn-sm fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#modalNovaDespesa">
-        <i class="bi bi-plus-lg me-1"></i>Despesa
+        <i class="bi bi-plus-lg me-1"></i>Novo Rateio
       </button>
     </div>
   </div>
@@ -26,25 +26,25 @@
   <div class="row g-3 mb-4">
     <div class="col-6 col-md-3">
       <div class="kpi-card text-center h-100" style="border-top:3px solid var(--text-2);">
-        <div class="kpi-label">Membros</div>
+        <div class="kpi-label">Participantes</div>
         <div class="kpi-value valor-neutro">{{ membros|length }}</div>
       </div>
     </div>
     <div class="col-6 col-md-3">
       <div class="kpi-card text-center h-100" style="border-top:3px solid var(--purple);">
-        <div class="kpi-label">Despesas no mês</div>
+        <div class="kpi-label">Despesas do Ciclo</div>
         <div class="kpi-value" style="color:var(--purple);">{{ despesas|length }}</div>
       </div>
     </div>
     <div class="col-6 col-md-3">
       <div class="kpi-card text-center h-100" style="border-top:3px solid var(--despesa);">
-        <div class="kpi-label">Total Gasto</div>
+        <div class="kpi-label">Volume Total</div>
         <div class="kpi-value valor-negativo">{{ total_despesas | brl }}</div>
       </div>
     </div>
     <div class="col-6 col-md-3">
       <div class="kpi-card text-center h-100" style="border-top:3px solid var(--pendente);">
-        <div class="kpi-label">Acertos Pendentes</div>
+        <div class="kpi-label">Liquidações Pendentes</div>
         <div class="kpi-value valor-pendente">{{ acertos_list|length }}</div>
       </div>
     </div>
@@ -56,7 +56,7 @@
 
       <div class="card mb-4 shadow-sm border-0" style="border-radius:var(--r-xl);overflow:hidden;">
         <div class="card-header bg-white p-3 border-bottom d-flex justify-content-between align-items-center">
-          <span class="fw-bold text-dark"><i class="bi bi-arrow-left-right me-2" style="color:var(--brand);"></i>Quem paga a quem?</span>
+          <span class="fw-bold text-dark"><i class="bi bi-arrow-left-right me-2" style="color:var(--brand);"></i>Mapa de Liquidação</span>
         </div>
         {% if acertos_list %}
         <ul class="list-group list-group-flush">
@@ -74,14 +74,14 @@
         {% else %}
         <div class="card-body text-center text-muted py-5 bg-light">
           <i class="bi bi-check-circle-fill fs-1 d-block mb-2 text-success opacity-50"></i>
-          {% if despesas %}<span class="fw-bold">Tudo quitado!</span> Ninguém deve a ninguém.{% else %}Sem despesas no período.{% endif %}
+          {% if despesas %}<span class="fw-bold">Saldos Liquidados!</span> Nenhuma transferência pendente no grupo.{% else %}Nenhum registro de gasto no período.{% endif %}
         </div>
         {% endif %}
       </div>
       
       <div class="card shadow-sm border-0" style="border-radius:var(--r-xl);overflow:hidden;">
         <div class="card-header bg-white p-3 border-bottom d-flex justify-content-between align-items-center">
-          <span class="fw-bold text-dark"><i class="bi bi-people-fill me-2 text-muted"></i>Grupo / Membros</span>
+          <span class="fw-bold text-dark"><i class="bi bi-people-fill me-2 text-muted"></i>Participantes do Grupo</span>
           <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalNovaMembro" style="border-radius:99px;padding:2px 8px;">
             <i class="bi bi-plus-lg"></i>
           </button>
@@ -102,7 +102,7 @@
                   {% if m.email %}<div class="text-muted small">{{ m.email }}</div>{% endif %}
                 </div>
             </div>
-            <form method="POST" action="{{ url_for('split.remover_membro', mid=m.id) }}" class="m-0 form-loading" onsubmit="return confirm('Remover {{ m.nome }} do grupo?');">
+            <form method="POST" action="{{ url_for('split.remover_membro', mid=m.id) }}" class="m-0 form-loading" onsubmit="return confirm('Remover {{ m.nome }} do grupo de rateio?');">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
               <button type="submit" class="btn btn-sm btn-outline-danger border-0"><i class="bi bi-trash3-fill"></i></button>
             </form>
@@ -112,8 +112,8 @@
         {% else %}
         <div class="card-body text-muted text-center py-5 bg-light">
           <i class="bi bi-person-bounding-box fs-1 d-block mb-3 opacity-25"></i>
-          <span class="fw-bold text-dark">Nenhum membro</span><br>
-          <button class="btn btn-sm btn-outline-secondary mt-3 fw-bold rounded-pill" data-bs-toggle="modal" data-bs-target="#modalNovaMembro">Adicionar pessoas</button>
+          <span class="fw-bold text-dark">Nenhum participante</span><br>
+          <button class="btn btn-sm btn-outline-secondary mt-3 fw-bold rounded-pill" data-bs-toggle="modal" data-bs-target="#modalNovaMembro">Adicionar Participante</button>
         </div>
         {% endif %}
       </div>
@@ -123,9 +123,9 @@
     <div class="col-12 col-lg-8">
       <div class="card shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;">
         <div class="card-header bg-white p-3 border-bottom d-flex justify-content-between align-items-center">
-          <span class="fw-bold text-dark"><i class="bi bi-receipt-cutoff me-2 text-muted"></i>Despesas do Grupo</span>
+          <span class="fw-bold text-dark"><i class="bi bi-receipt-cutoff me-2 text-muted"></i>Histórico de Transações</span>
           <button class="btn btn-sm btn-brand fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#modalNovaDespesa">
-            <i class="bi bi-plus-lg me-1"></i>Lançar Nova
+            <i class="bi bi-plus-lg me-1"></i>Registrar Nova
           </button>
         </div>
         {% if despesas %}
@@ -138,22 +138,22 @@
                 <div class="text-muted small mt-1">
                   <span class="badge bg-light border text-dark me-1"><i class="bi bi-calendar-event me-1"></i>{{ d.data_competencia }}</span>
                   {% if d.cat_nome %}<span class="badge" style="background:var(--brand-lt);color:var(--brand);">{{ d.cat_nome }}</span>{% endif %}
-                  <div class="mt-2"><i class="bi bi-person-check-fill me-1 text-success"></i>Pago por: <strong class="text-dark">{{ d.pago_por_nome }}</strong></div>
+                  <div class="mt-2"><i class="bi bi-person-check-fill me-1 text-success"></i>Liquidação original por: <strong class="text-dark">{{ d.pago_por_nome }}</strong></div>
                 </div>
               </div>
               <div class="text-end">
                 <div class="fw-black fs-5 valor-negativo">{{ d.valor_total | brl }}</div>
-                <form method="POST" action="{{ url_for('split.remover_despesa', did=d.id) }}" class="mt-2 form-loading" onsubmit="return confirm('Tem a certeza que deseja apagar esta despesa do grupo?');">
+                <form method="POST" action="{{ url_for('split.remover_despesa', did=d.id) }}" class="mt-2 form-loading" onsubmit="return confirm('Confirma a exclusão definitiva deste rateio?');">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                   <input type="hidden" name="mes" value="{{ mes }}">
-                  <button type="submit" class="btn btn-sm btn-outline-danger" style="padding:2px 8px;font-size:0.75rem;"><i class="bi bi-trash3-fill me-1"></i>Apagar</button>
+                  <button type="submit" class="btn btn-sm btn-outline-danger" style="padding:2px 8px;font-size:0.75rem;"><i class="bi bi-trash3-fill me-1"></i>Excluir</button>
                 </form>
               </div>
             </div>
             
             {% if d.divisoes %}
             <div class="p-3 rounded-3" style="background:var(--surface-2);border:1px dashed var(--border);">
-                <div class="text-uppercase text-muted fw-bold mb-2" style="font-size:0.65rem;letter-spacing:1px;">Divisão do Valor</div>
+                <div class="text-uppercase text-muted fw-bold mb-2" style="font-size:0.65rem;letter-spacing:1px;">Detalhamento da Divisão</div>
                 <div class="d-flex flex-wrap gap-2">
                   {% for div in d.divisoes %}
                   <div class="d-flex align-items-center gap-2 px-3 py-2 rounded-pill shadow-sm" 
@@ -167,12 +167,12 @@
                     <form method="POST" action="{{ url_for('split.marcar_pago', div_id=div.id) }}" class="m-0 ms-1 form-loading">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                       <input type="hidden" name="mes" value="{{ mes }}">
-                      <button type="submit" class="btn btn-sm btn-outline-success border-0 rounded-circle p-0 d-flex align-items-center justify-content-center" style="width:24px;height:24px;" title="Marcar parte como Paga">
+                      <button type="submit" class="btn btn-sm btn-outline-success border-0 rounded-circle p-0 d-flex align-items-center justify-content-center" style="width:24px;height:24px;" title="Confirmar Liquidação">
                         <i class="bi bi-check-lg"></i>
                       </button>
                     </form>
                     {% else %}
-                    <i class="bi bi-check-circle-fill text-success ms-1" title="Pago em {{ div.data_pagamento }}"></i>
+                    <i class="bi bi-check-circle-fill text-success ms-1" title="Liquidado em {{ div.data_pagamento }}"></i>
                     {% endif %}
                   </div>
                   {% endfor %}
@@ -185,9 +185,9 @@
         {% else %}
         <div class="card-body text-center text-muted py-5 bg-light h-100 d-flex flex-column align-items-center justify-content-center">
           <i class="bi bi-receipt fs-1 d-block mb-3 opacity-25"></i>
-          <span class="fw-bold text-dark fs-5 mb-2">Grupo Limpo</span>
-          <p class="small mb-4">Nenhuma despesa partilhada lançada em {{ mes }}.</p>
-          <button class="btn btn-brand fw-bold rounded-pill shadow-sm px-4" data-bs-toggle="modal" data-bs-target="#modalNovaDespesa"><i class="bi bi-plus-lg me-2"></i>Dividir uma Fatura</button>
+          <span class="fw-bold text-dark fs-5 mb-2">Nenhuma Pendência</span>
+          <p class="small mb-4">Nenhuma despesa compartilhada foi registrada na competência de {{ mes }}.</p>
+          <button class="btn btn-brand fw-bold rounded-pill shadow-sm px-4" data-bs-toggle="modal" data-bs-target="#modalNovaDespesa"><i class="bi bi-plus-lg me-2"></i>Ratear Nova Despesa</button>
         </div>
         {% endif %}
       </div>
@@ -202,31 +202,31 @@
       <form method="POST" action="{{ url_for('split.adicionar_membro') }}" class="form-loading">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <div class="modal-header border-bottom">
-          <h5 class="modal-title fw-bold"><i class="bi bi-person-plus-fill me-2 text-brand"></i>Novo Elemento</h5>
+          <h5 class="modal-title fw-bold"><i class="bi bi-person-plus-fill me-2 text-brand"></i>Novo Participante</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
         </div>
         <div class="modal-body p-4">
           <div class="mb-3">
-            <label class="form-label text-muted small fw-bold">Nome *</label>
-            <input type="text" name="nome" class="form-control form-control-lg fw-bold" placeholder="Ex: Maria" required>
+            <label class="form-label text-muted small fw-bold">Nome completo *</label>
+            <input type="text" name="nome" class="form-control form-control-lg fw-bold" placeholder="Ex: Maria Santos" required>
           </div>
           <div class="mb-3">
-            <label class="form-label text-muted small fw-bold">Email (Opcional)</label>
+            <label class="form-label text-muted small fw-bold">E-mail (Opcional)</label>
             <input type="email" name="email" class="form-control" placeholder="email@exemplo.com">
           </div>
           
           <div class="form-check mt-3 p-3 rounded-3" style="background:var(--brand-lt);border:1px solid var(--brand-border);">
             <input class="form-check-input ms-1" type="checkbox" name="is_eu" id="is_eu" value="1">
             <label class="form-check-label small fw-bold ms-2" for="is_eu" style="color:var(--brand);">
-              <i class="bi bi-star-fill me-1"></i>Atribuir como "Eu"
+              <i class="bi bi-star-fill me-1"></i>Vincular à minha conta (Eu)
             </label>
-            <div class="text-muted mt-1 lh-sm" style="font-size:0.7rem;">Permite que as suas partes a pagar caiam no seu Orçamento Geral.</div>
+            <div class="text-muted mt-1 lh-sm" style="font-size:0.7rem;">Sincroniza automaticamente a sua cota-parte no seu fluxo de caixa pessoal.</div>
           </div>
           
         </div>
         <div class="modal-footer border-0 pb-4 px-4">
           <button type="button" class="btn btn-outline-secondary fw-bold flex-fill rounded-pill" data-bs-dismiss="modal">Cancelar</button>
-          <button type="submit" class="btn btn-brand fw-bold flex-fill rounded-pill shadow-sm">Adicionar</button>
+          <button type="submit" class="btn btn-brand fw-bold flex-fill rounded-pill shadow-sm">Confirmar Inclusão</button>
         </div>
       </form>
     </div>
@@ -240,44 +240,44 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="mes" value="{{ mes }}">
         <div class="modal-header border-bottom">
-          <h5 class="modal-title fw-bold"><i class="bi bi-receipt-cutoff me-2 text-purple"></i>Registrar Despesa em Grupo</h5>
+          <h5 class="modal-title fw-bold"><i class="bi bi-receipt-cutoff me-2 text-purple"></i>Registrar Nova Despesa</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
         </div>
         <div class="modal-body p-4">
 
           {% if not membros %}
-          <div class="alert alert-warning fw-bold"><i class="bi bi-exclamation-triangle-fill me-2"></i>Adicione membros ao grupo primeiro.</div>
+          <div class="alert alert-warning fw-bold"><i class="bi bi-exclamation-triangle-fill me-2"></i>É obrigatório adicionar participantes antes de registrar um rateio.</div>
           {% else %}
 
           <div class="row g-3">
             <div class="col-12 col-md-8">
-              <label class="form-label text-muted small fw-bold">Descrição *</label>
+              <label class="form-label text-muted small fw-bold">Descrição da Transação *</label>
               <input type="text" name="descricao" class="form-control form-control-lg fw-bold" placeholder="Ex: Jantar de Sábado, Airbnb..." required>
             </div>
             <div class="col-12 col-md-4">
-              <label class="form-label text-muted small fw-bold">Custo Total *</label>
+              <label class="form-label text-muted small fw-bold">Valor Total (R$) *</label>
               <div class="input-group">
                 <span class="input-group-text bg-white border-end-0 fw-bold">R$</span>
                 <input type="text" inputmode="numeric" name="valor_total" class="form-control form-control-lg money-input border-start-0 fw-black text-danger text-end" placeholder="0,00" required>
               </div>
             </div>
             <div class="col-12 col-md-4">
-              <label class="form-label text-muted small fw-bold">Data do Gasto</label>
+              <label class="form-label text-muted small fw-bold">Data da Transação</label>
               <input type="date" name="data_competencia" class="form-control">
             </div>
             <div class="col-12 col-md-4">
-              <label class="form-label text-muted small fw-bold">Categoria (para o seu Orçamento)</label>
+              <label class="form-label text-muted small fw-bold">Categoria (Orçamento Pessoal)</label>
               <select name="id_categoria" class="form-select fw-bold">
-                <option value="">-- Sem Categoria --</option>
+                <option value="">-- Ignorar Classificação --</option>
                 {% for cat in categorias %}
                 <option value="{{ cat.id }}">{{ cat.nome }}</option>
                 {% endfor %}
               </select>
             </div>
             <div class="col-12 col-md-4">
-              <label class="form-label text-muted small fw-bold">Quem pagou a totalidade? *</label>
+              <label class="form-label text-muted small fw-bold">Quem realizou o pagamento? *</label>
               <select name="pago_por" class="form-select fw-bold text-success" required>
-                <option value="">Selecionar...</option>
+                <option value="">Selecionar titular...</option>
                 {% for m in membros %}
                 <option value="{{ m.id }}">{{ m.nome }} {% if m.is_usuario_principal %}(Eu){% endif %}</option>
                 {% endfor %}
@@ -286,19 +286,19 @@
           </div>
 
           <div class="mt-4 pt-3 border-top">
-            <label class="form-label text-dark fw-bold mb-3"><i class="bi bi-pie-chart-fill me-2 text-brand"></i>Como vamos dividir a conta?</label>
+            <label class="form-label text-dark fw-bold mb-3"><i class="bi bi-pie-chart-fill me-2 text-brand"></i>Método de Rateio</label>
             <div class="d-flex flex-wrap gap-3 mb-4 p-2 rounded-pill bg-light border d-inline-flex">
               <div class="form-check mb-0">
                 <input class="form-check-input d-none" type="radio" name="tipo_split" value="igual" id="splitIgual" checked onchange="atualizarSplit()">
-                <label class="form-check-label btn btn-sm btn-outline-secondary rounded-pill border-0 fw-bold px-3 py-1" for="splitIgual">Partes Iguais</label>
+                <label class="form-check-label btn btn-sm btn-outline-secondary rounded-pill border-0 fw-bold px-3 py-1" for="splitIgual">Divisão Igualitária</label>
               </div>
               <div class="form-check mb-0">
                 <input class="form-check-input d-none" type="radio" name="tipo_split" value="percentual" id="splitPct" onchange="atualizarSplit()">
-                <label class="form-check-label btn btn-sm btn-outline-secondary rounded-pill border-0 fw-bold px-3 py-1" for="splitPct">Por %</label>
+                <label class="form-check-label btn btn-sm btn-outline-secondary rounded-pill border-0 fw-bold px-3 py-1" for="splitPct">Proporcional (%)</label>
               </div>
               <div class="form-check mb-0">
                 <input class="form-check-input d-none" type="radio" name="tipo_split" value="personalizado" id="splitCustom" onchange="atualizarSplit()">
-                <label class="form-check-label btn btn-sm btn-outline-secondary rounded-pill border-0 fw-bold px-3 py-1" for="splitCustom">Manual (Exato)</label>
+                <label class="form-check-label btn btn-sm btn-outline-secondary rounded-pill border-0 fw-bold px-3 py-1" for="splitCustom">Valores Exatos</label>
               </div>
             </div>
 
@@ -334,7 +334,7 @@
                 <div class="form-check form-switch m-0 d-flex align-items-center gap-2">
                     <input class="form-check-input mt-0" type="checkbox" name="sincronizar_orcamento" id="sync_orcamento" value="1" checked style="width:40px;height:20px;">
                     <label class="form-check-label fw-bold" for="sync_orcamento" style="color:var(--brand);">
-                        Incluir a minha parte nas minhas Despesas Oficiais
+                        Debitar a minha cota-parte no meu Orçamento Pessoal
                     </label>
                 </div>
             </div>
@@ -345,7 +345,7 @@
         <div class="modal-footer border-top bg-light" style="border-radius:0 0 var(--r-xl) var(--r-xl);">
           <button type="button" class="btn btn-outline-secondary fw-bold rounded-pill px-4" data-bs-dismiss="modal">Cancelar</button>
           {% if membros %}
-          <button type="submit" class="btn btn-brand fw-bold rounded-pill px-4 shadow-sm"><i class="bi bi-check2-circle me-2"></i>Guardar e Dividir</button>
+          <button type="submit" class="btn btn-brand fw-bold rounded-pill px-4 shadow-sm"><i class="bi bi-check2-circle me-2"></i>Processar Rateio</button>
           {% endif %}
         </div>
       </form>

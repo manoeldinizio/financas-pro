@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Faturas — FinançasPro{% endblock %}
+{% block title %}Cartões de Crédito — FinançasPro{% endblock %}
 {% block page_key %}faturas{% endblock %}
 
 {% block head %}
@@ -43,12 +43,12 @@
 <div class="py-3 py-lg-4">
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
     <div>
-        <h1 class="section-title mb-1"><i class="bi bi-credit-card-2-front-fill me-2" style="color:var(--brand);"></i>Gestão de Faturas</h1>
-        <p class="section-subtitle mb-0">Liquidação de pendências por ciclo de cartão de crédito.</p>
+        <h1 class="section-title mb-1"><i class="bi bi-credit-card-2-front-fill me-2" style="color:var(--brand);"></i>Controle de Faturas</h1>
+        <p class="section-subtitle mb-0">Acompanhamento e liquidação de compromissos por ciclo de cartão de crédito.</p>
     </div>
     <form method="GET" action="{{ url_for('contas.faturas') }}" class="d-flex align-items-center gap-2 form-loading">
         <div class="input-group shadow-sm" style="border-radius:var(--r-md);overflow:hidden;">
-            <span class="input-group-text bg-white border-end-0 fw-bold text-muted small"><i class="bi bi-calendar-event me-2"></i>MÊS</span>
+            <span class="input-group-text bg-white border-end-0 fw-bold text-muted small"><i class="bi bi-calendar-event me-2"></i>COMPETÊNCIA</span>
             <input type="month" name="mes" class="form-control border-start-0 fw-bold"
                    value="{{ mes }}" onchange="this.form.submit()" style="max-width:160px;cursor:pointer;">
         </div>
@@ -63,21 +63,21 @@
                 <div>
                     <h5 class="fw-black mb-1 text-dark"><i class="bi bi-credit-card-fill me-2 text-muted"></i>{{ fatura['nome'] }}</h5>
                     <span class="badge bg-light text-dark border shadow-sm mt-1" style="font-size:.7rem;letter-spacing:0.5px;">
-                        FECHA: {{ fatura['dia_fechamento'] }} • VENCE: {{ fatura['dia_vencimento'] }}
+                        FECHAMENTO: {{ fatura['dia_fechamento'] }} • VENCIMENTO: {{ fatura['dia_vencimento'] }}
                     </span>
                     <div class="text-muted mt-3 lh-sm" style="font-size:0.8rem;">
-                        <div><i class="bi bi-arrow-left-right me-2 text-primary"></i>Ciclo: <strong class="text-dark">{{ fatura['periodo_inicio'] }}</strong> a <strong class="text-dark">{{ fatura['periodo_fim'] }}</strong></div>
-                        <div class="mt-1"><i class="bi bi-calendar-x me-2 text-danger"></i>Vencimento: <strong class="text-dark">{{ fatura['data_vencimento'] }}</strong></div>
+                        <div><i class="bi bi-arrow-left-right me-2 text-primary"></i>Período de Apuração: <strong class="text-dark">{{ fatura['periodo_inicio'] }}</strong> a <strong class="text-dark">{{ fatura['periodo_fim'] }}</strong></div>
+                        <div class="mt-1"><i class="bi bi-calendar-x me-2 text-danger"></i>Data Limite: <strong class="text-dark">{{ fatura['data_vencimento'] }}</strong></div>
                     </div>
                 </div>
                 <span class="mes-badge-fatura">{{ fatura['mes_fatura'] }}</span>
             </div>
 
             <div class="text-center py-4 mb-4 rounded-4 shadow-sm" style="background:var(--surface-2);border:1px dashed var(--despesa);">
-                <div class="text-muted fw-bold text-uppercase" style="font-size:.7rem;letter-spacing:1px;margin-bottom:4px;">TOTAL A PAGAR</div>
+                <div class="text-muted fw-bold text-uppercase" style="font-size:.7rem;letter-spacing:1px;margin-bottom:4px;">VALOR DA FATURA</div>
                 <div class="total-pendente">{{ fatura['total_pendente']|brl }}</div>
                 <div class="badge rounded-pill mt-2 mx-auto" style="background:var(--despesa-bg);color:var(--despesa);border:1px solid var(--despesa-b);">
-                    <i class="bi bi-arrow-down-circle-fill me-1"></i>SAÍDA
+                    <i class="bi bi-arrow-down-circle-fill me-1"></i>A LIQUIDAR
                 </div>
             </div>
 
@@ -87,25 +87,25 @@
                 <input type="hidden" name="mes_fatura" value="{{ fatura['mes_fatura'] }}">
 
                 <div class="mb-3">
-                    <label class="form-label text-muted small fw-bold">Debitar desta conta:</label>
+                    <label class="form-label text-muted small fw-bold">Origem do Pagamento:</label>
                     <select class="form-select form-select-lg fw-bold text-dark" name="id_conta" required>
                         {% for conta in contas %}
                             <option value="{{ conta['id'] }}" {% if conta['id'] == fatura['id_conta_pagamento'] %}selected{% endif %}>
-                                🏦 {{ conta['nome'] }} (Saldo: {{ conta['saldo_atual']|brl }})
+                                🏦 {{ conta['nome'] }} (Disponível: {{ conta['saldo_atual']|brl }})
                             </option>
                         {% endfor %}
                     </select>
                 </div>
 
                 <div class="mb-4">
-                    <label class="form-label text-muted small fw-bold">Data efetiva do pagamento</label>
+                    <label class="form-label text-muted small fw-bold">Data Efetiva de Liquidação</label>
                     <input type="date" class="form-control text-muted fw-bold" name="data_pagamento"
                            id="pg_{{ fatura['id'] }}" value="{{ fatura['data_vencimento'] }}" required>
                 </div>
 
                 <button type="submit" class="btn btn-brand w-100 fw-bold btn-lg shadow-sm rounded-pill"
-                    onclick="return confirm('Confirma a liquidação total da fatura de {{ fatura.mes_fatura }}?\nEste valor será deduzido imediatamente do saldo da conta selecionada.');">
-                    <i class="bi bi-check2-circle me-2"></i>Pagar Fatura
+                    onclick="return confirm('Confirmar a liquidação integral da fatura referente a {{ fatura.mes_fatura }}?\nO saldo será deduzido automaticamente da conta de origem selecionada.');">
+                    <i class="bi bi-check2-circle me-2"></i>Liquidar Fatura
                 </button>
             </form>
         </div>
@@ -114,8 +114,8 @@
     <div class="col-12">
         <div class="card p-5 text-center shadow-sm border-0" style="border-radius:var(--r-xl);border-top:5px solid var(--receita)!important;">
             <i class="bi bi-emoji-sunglasses-fill" style="font-size:4rem;color:var(--receita);display:block;margin-bottom:1rem;"></i>
-            <h3 class="fw-black text-dark mb-2">Tudo Limpo!</h3>
-            <p class="text-muted mb-0 fs-5">Não existem faturas de crédito pendentes para <strong>{{ mes }}</strong>.</p>
+            <h3 class="fw-black text-dark mb-2">Tudo em dia!</h3>
+            <p class="text-muted mb-0 fs-5">Você não possui faturas de crédito em aberto para a competência de <strong>{{ mes }}</strong>.</p>
         </div>
     </div>
     {% endfor %}

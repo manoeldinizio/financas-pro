@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Assinaturas Fixas — FinançasPro {% endblock %}
+{% block title %}Assinaturas e Recorrências — FinançasPro {% endblock %}
 {% block page_key %}recorrentes{% endblock %}
 
 {% block content %}
@@ -7,21 +7,21 @@
 
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
     <div>
-        <h1 class="section-title mb-1"><i class="bi bi-arrow-repeat me-2 text-info"></i>Assinaturas Mensais</h1>
-        <p class="section-subtitle mb-0">Despesas ou receitas fixas lançadas automaticamente todos os meses.</p>
+        <h1 class="section-title mb-1"><i class="bi bi-arrow-repeat me-2 text-info"></i>Assinaturas e Recorrências</h1>
+        <p class="section-subtitle mb-0">Automatize o lançamento de despesas e receitas fixas mensais.</p>
     </div>
 </div>
 
 <div class="row g-4">
     <div class="col-12 col-xl-4">
         <div class="card p-4 h-100 shadow-sm border-0" style="border-radius:var(--r-xl);border-top:5px solid var(--info)!important;">
-            <h5 class="fw-bold text-dark mb-4"><i class="bi bi-plus-circle-fill text-info me-2"></i>Nova Assinatura</h5>
+            <h5 class="fw-bold text-dark mb-4"><i class="bi bi-plus-circle-fill text-info me-2"></i>Nova Automação</h5>
             <form method="POST" class="form-loading row g-3">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 
                 <div class="col-12">
-                    <label class="form-label text-muted small fw-bold">Descrição / Nome do Serviço</label>
-                    <input type="text" class="form-control form-control-lg fw-bold" name="descricao" placeholder="Ex: Netflix, Renda, Condomínio..." required>
+                    <label class="form-label text-muted small fw-bold">Descrição do Serviço / Contrato</label>
+                    <input type="text" class="form-control form-control-lg fw-bold" name="descricao" placeholder="Ex: Netflix, Condomínio, Salário..." required>
                 </div>
 
                 <div class="col-12 col-md-6">
@@ -30,12 +30,12 @@
                 </div>
 
                 <div class="col-12 col-md-6">
-                    <label class="form-label text-muted small fw-bold">Dia Fixo de Cobrança</label>
+                    <label class="form-label text-muted small fw-bold">Dia de Execução (Mês)</label>
                     <input type="number" class="form-control form-control-lg text-center fw-bold" name="dia_vencimento" min="1" max="31" placeholder="Ex: 5" required>
                 </div>
 
                 <div class="col-12">
-                    <label class="form-label text-muted small fw-bold">De onde sai/entra o dinheiro?</label>
+                    <label class="form-label text-muted small fw-bold">Conta de Liquidação (Origem/Destino)</label>
                     <select class="form-select fw-bold" name="meio_pagamento" required>
                         <option value="">Selecionar Método...</option>
                         <optgroup label="Contas Bancárias">
@@ -48,9 +48,9 @@
                 </div>
 
                 <div class="col-12 mt-4 pt-3 border-top">
-                    <label class="form-label text-muted small fw-bold"><i class="bi bi-tag-fill me-1 text-brand"></i>Gaveta Mestra (Categoria)</label>
+                    <label class="form-label text-muted small fw-bold"><i class="bi bi-tag-fill me-1 text-brand"></i>Categoria Principal</label>
                     <select class="form-select" name="id_categoria" id="id_categoria" required onchange="carregarSubcategorias()">
-                        <option value="">A aguardar seleção...</option>
+                        <option value="">Aguardando seleção...</option>
                         {% set receitas = categorias | selectattr('tipo', 'equalto', 'Receita') | list %}
                         {% set despesas = categorias | selectattr('tipo', 'ne', 'Receita') | list %}
                         {% if receitas %}
@@ -69,12 +69,12 @@
                 <div class="col-12">
                     <label class="form-label text-muted small fw-bold">Subcategoria (Opcional)</label>
                     <select class="form-select" name="id_subcategoria" id="id_subcategoria" disabled>
-                        <option value="">Primeiro escolha a categoria...</option>
+                        <option value="">Selecione a categoria primeiro...</option>
                     </select>
                 </div>
                 
                 <div class="col-12 mt-4 text-end">
-                    <button type="submit" class="btn btn-info w-100 fw-bold shadow-sm btn-lg text-white"><i class="bi bi-save2-fill me-2"></i>Ativar Serviço Recorrente</button>
+                    <button type="submit" class="btn btn-info w-100 fw-bold shadow-sm btn-lg text-white"><i class="bi bi-save2-fill me-2"></i>Ativar Recorrência</button>
                 </div>
             </form>
         </div>
@@ -83,8 +83,8 @@
     <div class="col-12 col-xl-8">
         <div class="card p-0 shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;">
             <div class="card-header bg-white p-4 border-bottom d-flex justify-content-between align-items-center">
-                <h5 class="fw-bold text-dark mb-0"><i class="bi bi-list-columns-reverse me-2 text-muted"></i>Serviços e Contratos Ativos</h5>
-                <span class="badge bg-light text-dark border">{{ recorrentes|length }} Subscrições</span>
+                <h5 class="fw-bold text-dark mb-0"><i class="bi bi-list-columns-reverse me-2 text-muted"></i>Contratos Ativos</h5>
+                <span class="badge bg-light text-dark border">{{ recorrentes|length }} Assinaturas</span>
             </div>
             
             <div class="table-responsive bg-light h-100" style="max-height: 700px; overflow-y: auto;">
@@ -94,8 +94,8 @@
                             <th class="ps-4 py-3 text-muted small fw-bold" style="width:100px;">DATA</th>
                             <th class="py-3 text-muted small fw-bold">SERVIÇO / CONTRATO</th>
                             <th class="py-3 text-muted small fw-bold">CLASSIFICAÇÃO</th>
-                            <th class="py-3 text-muted small fw-bold text-end">MONTANTE</th>
-                            <th class="pe-4 py-3 text-muted small fw-bold text-end">AÇÕES</th>
+                            <th class="py-3 text-muted small fw-bold text-end">VALOR FIXO</th>
+                            <th class="pe-4 py-3 text-muted small fw-bold text-end">GERENCIAR</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -129,14 +129,14 @@
                                 {{ rec['valor']|brl }}
                             </td>
                             <td class="text-end pe-4">
-                                <form action="{{ url_for('patrimonio.deletar_recorrente', id=rec['id']) }}" method="POST" class="d-inline form-loading" onsubmit="return confirm('ATENÇÃO: Cancelar esta assinatura interrompe a geração de cobranças futuras, mas mantém os históricos passados intactos. Continuar?');">
+                                <form action="{{ url_for('patrimonio.deletar_recorrente', id=rec['id']) }}" method="POST" class="d-inline form-loading" onsubmit="return confirm('Atenção: Cancelar esta assinatura interrompe a geração automática de novas cobranças, mas mantém os históricos passados. Deseja prosseguir?');">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger shadow-sm rounded-pill px-3 fw-bold" title="Cancelar Assinatura Automática"><i class="bi bi-x-circle-fill me-1"></i>Cancelar</button>
+                                    <button type="submit" class="btn btn-sm btn-outline-danger shadow-sm rounded-pill px-3 fw-bold" title="Excluir Assinatura"><i class="bi bi-x-circle-fill me-1"></i>Cancelar</button>
                                 </form>
                             </td>
                         </tr>
                         {% else %}
-                        <tr><td colspan="5" class="text-center text-muted py-5"><i class="bi bi-wind fs-1 d-block mb-3 opacity-25"></i>Você não tem despesas nem receitas fixas programadas.</td></tr>
+                        <tr><td colspan="5" class="text-center text-muted py-5"><i class="bi bi-wind fs-1 d-block mb-3 opacity-25"></i>Nenhum contrato ou assinatura recorrente programado no sistema.</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
@@ -153,11 +153,11 @@
         const idCategoria = document.getElementById('id_categoria').value;
         const selectSub = document.getElementById('id_subcategoria');
         
-        selectSub.innerHTML = '<option value="">A processar...</option>';
+        selectSub.innerHTML = '<option value="">Consultando banco de dados...</option>';
         selectSub.disabled = true;
 
         if (!idCategoria) {
-            selectSub.innerHTML = '<option value="">Primeiro escolha a categoria...</option>';
+            selectSub.innerHTML = '<option value="">Selecione a categoria primeiro...</option>';
             return;
         }
 
@@ -166,19 +166,19 @@
             const subcategorias = await response.json();
 
             if (!Array.isArray(subcategorias) || subcategorias.length === 0) {
-                selectSub.innerHTML = '<option value="">(Sem subdivisão interna)</option>';
+                selectSub.innerHTML = '<option value="">(Sem subdivisão cadastrada)</option>';
                 selectSub.disabled = true;
                 return;
             }
 
-            selectSub.innerHTML = '<option value="">Pode afunilar (Opcional)...</option>';
+            selectSub.innerHTML = '<option value="">Subcategoria (Opcional)...</option>';
             const _esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
             subcategorias.forEach(sub => {
                 selectSub.innerHTML += `<option value="${sub.id}">${_esc(sub.nome)}</option>`;
             });
             selectSub.disabled = false;
         } catch(e) {
-            selectSub.innerHTML = '<option value="">Erro de ligação.</option>';
+            selectSub.innerHTML = '<option value="">Falha na conexão.</option>';
         }
     }
 </script>

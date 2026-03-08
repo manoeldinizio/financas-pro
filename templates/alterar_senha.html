@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Alterar Senha — FinançasPro{% endblock %}
+{% block title %}Segurança da Conta — FinançasPro{% endblock %}
 {% block page_key %}config{% endblock %}
 
 {% block content %}
@@ -10,8 +10,8 @@
         <i class="bi bi-arrow-left"></i>
     </a>
     <div>
-      <h3 class="fw-bold mb-0 text-dark"><i class="bi bi-key-fill me-2" style="color:var(--brand);"></i>Troca de Chaves</h3>
-      <p class="text-muted small mb-0">Atualize a sua palavra-passe de acesso ao cofre.</p>
+      <h3 class="fw-bold mb-0 text-dark"><i class="bi bi-shield-lock-fill me-2" style="color:var(--brand);"></i>Segurança da Conta</h3>
+      <p class="text-muted small mb-0">Atualize sua senha para manter a proteção dos seus dados e ativos.</p>
     </div>
   </div>
 
@@ -20,7 +20,7 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
       <div class="mb-4">
-        <label class="form-label fw-bold small text-uppercase text-muted" style="letter-spacing:.05em;">Chave Atual</label>
+        <label class="form-label fw-bold small text-uppercase text-muted" style="letter-spacing:.05em;">Senha Atual</label>
         <div style="position:relative;">
           <input type="password" name="senha_atual" id="inp-atual" class="form-control form-control-lg fw-bold" required autocomplete="current-password" placeholder="••••••••">
           <button type="button" onclick="togglePass('inp-atual','ico-atual')" style="position:absolute;right:.75rem;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text-3);cursor:pointer;font-size:1.2rem;">
@@ -30,7 +30,7 @@
       </div>
 
       <div class="mb-3">
-        <label class="form-label fw-bold small text-uppercase text-muted" style="letter-spacing:.05em;">Nova Chave Blindada</label>
+        <label class="form-label fw-bold small text-uppercase text-muted" style="letter-spacing:.05em;">Nova Senha Segura</label>
         <div style="position:relative;">
           <input type="password" name="nova_senha" id="inp-nova" class="form-control form-control-lg fw-bold" required autocomplete="new-password" placeholder="••••••••">
           <button type="button" onclick="togglePass('inp-nova','ico-nova')" style="position:absolute;right:.75rem;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text-3);cursor:pointer;font-size:1.2rem;">
@@ -43,13 +43,13 @@
           <div id="req-len" style="margin:4px 0;color:var(--text-3);transition:color 0.3s;"><i class="bi bi-circle me-2"></i>Ter no mínimo 8 caracteres</div>
           <div id="req-mai" style="margin:4px 0;color:var(--text-3);transition:color 0.3s;"><i class="bi bi-circle me-2"></i>Pelo menos 1 letra MAIÚSCULA</div>
           <div id="req-min" style="margin:4px 0;color:var(--text-3);transition:color 0.3s;"><i class="bi bi-circle me-2"></i>Pelo menos 1 letra minúscula</div>
-          <div id="req-num" style="margin:4px 0;color:var(--text-3);transition:color 0.3s;"><i class="bi bi-circle me-2"></i>Pelo menos 1 algarismo (0-9)</div>
+          <div id="req-num" style="margin:4px 0;color:var(--text-3);transition:color 0.3s;"><i class="bi bi-circle me-2"></i>Pelo menos 1 número (0-9)</div>
           <div id="req-esp" style="margin:4px 0;color:var(--text-3);transition:color 0.3s;"><i class="bi bi-circle me-2"></i>Pelo menos 1 símbolo especial (!@#$%)</div>
         </div>
       </div>
 
       <div class="mb-5">
-        <label class="form-label fw-bold small text-uppercase text-muted" style="letter-spacing:.05em;">Repita a Nova Chave</label>
+        <label class="form-label fw-bold small text-uppercase text-muted" style="letter-spacing:.05em;">Confirme a Nova Senha</label>
         <div style="position:relative;">
           <input type="password" name="confirmar" id="inp-conf" class="form-control form-control-lg fw-bold" required autocomplete="new-password" placeholder="••••••••">
           <button type="button" onclick="togglePass('inp-conf','ico-conf')" style="position:absolute;right:.75rem;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text-3);cursor:pointer;font-size:1.2rem;">
@@ -60,7 +60,7 @@
       </div>
 
       <button type="submit" class="btn btn-dark btn-lg w-100 fw-bold rounded-pill shadow-sm" id="btnSalvarSenha">
-        <i class="bi bi-shield-lock-fill me-2"></i>Trancar Nova Senha
+        <i class="bi bi-check2-circle me-2"></i>Confirmar Alteração
       </button>
     </form>
   </div>
@@ -74,7 +74,6 @@ function togglePass(inputId, iconId) {
   else { inp.type = 'password'; ico.className = 'bi bi-eye'; }
 }
 
-// Live strength checker
 var nova = document.getElementById('inp-nova');
 var conf = document.getElementById('inp-conf');
 var rules = [
@@ -103,9 +102,9 @@ function checkMatch() {
   if (!conf.value) { hint.style.display = 'none'; return; }
   hint.style.display = 'block';
   if (nova.value === conf.value) {
-    hint.innerHTML = '<span class="text-success"><i class="bi bi-check2-all me-1"></i>As senhas coincidem na perfeição.</span>';
+    hint.innerHTML = '<span class="text-success"><i class="bi bi-check2-all me-1"></i>As senhas coincidem perfeitamente.</span>';
   } else {
-    hint.innerHTML = '<span class="text-danger"><i class="bi bi-x-octagon-fill me-1"></i>Atenção: As senhas estão diferentes!</span>';
+    hint.innerHTML = '<span class="text-danger"><i class="bi bi-x-octagon-fill me-1"></i>Atenção: As senhas estão divergentes!</span>';
   }
 }
 </script>

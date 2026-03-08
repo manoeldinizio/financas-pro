@@ -14,12 +14,12 @@
   <div class="d-flex gap-2 flex-wrap align-items-center">
       <form method="GET" class="d-flex gap-2 align-items-center form-loading m-0">
         <div class="input-group shadow-sm" style="border-radius:var(--r-md);overflow:hidden;">
-            <span class="input-group-text bg-white border-end-0 fw-bold text-muted small">Cartões de</span>
+            <span class="input-group-text bg-white border-end-0 fw-bold text-muted small">Faturas de</span>
             <input type="month" class="form-control border-start-0 fw-bold" name="mes" value="{{ mes if mes|length==7 else '' }}" onchange="this.form.submit()">
         </div>
       </form>
     
-      <form method="POST" action="{{ url_for('dashboard.auditoria_recalcular_saldos') }}" class="m-0 form-loading" onsubmit="return confirm('Forçar o motor a ler todos os registos do passado e recalcular os saldos matemáticos atuais de todas as contas?');">
+      <form method="POST" action="{{ url_for('dashboard.auditoria_recalcular_saldos') }}" class="m-0 form-loading" onsubmit="return confirm('Forçar o motor a ler todos os registros do passado e recalcular os saldos matemáticos atuais de todas as contas?');">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <button class="btn btn-dark fw-bold shadow-sm rounded-pill px-4"><i class="bi bi-calculator-fill me-2"></i>Calcular Saldos (Hard Reset)</button>
       </form>
@@ -33,7 +33,7 @@
       <div class="card-header bg-white p-4 border-bottom d-flex justify-content-between align-items-center">
         <div>
             <h5 class="fw-bold text-dark mb-0"><i class="bi bi-tag-fill me-2 text-warning"></i>Despesas Sem Categoria</h5>
-            <div class="text-muted small mt-1">Lançamentos órfãos que estragam os gráficos (Últimos 60 dias).</div>
+            <div class="text-muted small mt-1">Lançamentos órfãos que distorcem os gráficos (Últimos 60 dias).</div>
         </div>
         <a class="btn btn-sm btn-outline-warning fw-bold text-dark rounded-pill shadow-sm" href="{{ url_for('lancamentos.lancamentos', sem_categoria=1) }}">Corrigir no Extrato</a>
       </div>
@@ -78,8 +78,8 @@
     <div class="card p-0 shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;border-top:5px solid var(--despesa)!important;">
       <div class="card-header bg-white p-4 border-bottom d-flex justify-content-between align-items-center">
         <div>
-            <h5 class="fw-bold text-dark mb-0"><i class="bi bi-alarm-fill me-2 text-danger"></i>Esquecimentos Vencidos</h5>
-            <div class="text-muted small mt-1">Contas em atraso (Vencimento anterior a hoje).</div>
+            <h5 class="fw-bold text-dark mb-0"><i class="bi bi-alarm-fill me-2 text-danger"></i>Obrigações Vencidas</h5>
+            <div class="text-muted small mt-1">Contas em atraso (Vencimento anterior à data atual).</div>
         </div>
         <a class="btn btn-sm btn-outline-danger fw-bold rounded-pill shadow-sm" href="{{ url_for('lancamentos.lancamentos', pendentes_vencidos=1) }}">Pagar no Extrato</a>
       </div>
@@ -104,7 +104,7 @@
                 <td class="text-end pe-4 text-danger fw-black fs-6">{{ (it.valor|abs)|brl }}</td>
               </tr>
             {% else %}
-              <tr><td colspan="3" class="text-center text-muted py-5"><i class="bi bi-emoji-smile-fill text-success fs-1 opacity-50 d-block mb-3"></i>Sem furos. Tudo pago a tempo e horas!</td></tr>
+              <tr><td colspan="3" class="text-center text-muted py-5"><i class="bi bi-emoji-smile-fill text-success fs-1 opacity-50 d-block mb-3"></i>Tudo em dia. Nenhuma pendência encontrada!</td></tr>
             {% endfor %}
           </tbody>
         </table>
@@ -158,7 +158,7 @@
     <div class="card p-0 shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;border-top:5px solid var(--info)!important;">
       <div class="card-header bg-white p-4 border-bottom">
         <h5 class="fw-bold text-dark mb-0"><i class="bi bi-files me-2 text-info"></i>Caça Duplicados</h5>
-        <div class="text-muted small mt-1">Sonda matemática que procura clones baseados em Hash (Data + Valor + Nome).</div>
+        <div class="text-muted small mt-1">Algoritmo de varredura que identifica registros duplicados baseados em Hash (Data + Valor + Nome).</div>
       </div>
 
       <div class="table-responsive bg-light h-100" style="max-height:400px;overflow-y:auto;">
@@ -176,7 +176,7 @@
                 <td class="text-muted font-monospace pe-4" style="font-size:0.75rem; word-break:break-all;">{{ d.fingerprint }}</td>
               </tr>
             {% else %}
-              <tr><td colspan="2" class="text-center text-muted py-5"><i class="bi bi-shield-check fs-1 d-block mb-3 opacity-25 text-info"></i>Base de dados imaculada.</td></tr>
+              <tr><td colspan="2" class="text-center text-muted py-5"><i class="bi bi-shield-check fs-1 d-block mb-3 opacity-25 text-info"></i>Base de dados íntegra. Nenhuma duplicidade encontrada.</td></tr>
             {% endfor %}
           </tbody>
         </table>

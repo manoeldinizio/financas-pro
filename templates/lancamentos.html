@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Lançamentos — FinançasPro {% endblock %}
+{% block title %}Extrato e Lançamentos — FinançasPro {% endblock %}
 {% block page_key %}lancamentos{% endblock %}
 
 {% block head %}
@@ -29,7 +29,6 @@
     border-bottom: 1px solid var(--border);
 }
 
-/* O famoso CSS Fantasma agora tem utilidade no formulário! */
 .tipo-toggle { display: flex; gap: 8px; margin-bottom: 0; }
 .tipo-toggle label {
     flex: 1; text-align: center; cursor: pointer;
@@ -83,14 +82,14 @@
     <div class="d-flex align-items-center gap-2 mb-3">
       <div style="width:36px;height:36px;border-radius:10px;background:var(--brand-lt);color:var(--brand);display:flex;align-items:center;justify-content:center;font-size:1.2rem;"><i class="bi bi-magic"></i></div>
       <div>
-          <div class="fw-bold fs-6">Lançamento Mágico</div>
-          <div class="text-muted" style="font-size:0.75rem;">Escreva livremente e a IA preenche o formulário por si.</div>
+          <div class="fw-bold fs-6">Lançamento Expresso via IA</div>
+          <div class="text-muted" style="font-size:0.75rem;">Digite normalmente e o robô estrutura os dados para você.</div>
       </div>
       <span class="badge ms-auto" style="background:var(--brand);color:#fff;font-size:0.65rem;letter-spacing:1px;">NOVIDADE</span>
     </div>
     <div class="input-group input-group-lg">
       <input type="text" id="texto-natural-input" class="form-control" style="font-size:0.95rem;border-color:var(--border);"
-             placeholder='Ex: "Comprei 45 euros de pão no mercado ontem com o cartão"'
+             placeholder='Ex: "Paguei 45 reais de pão no mercado hoje com o cartão"'
              autocomplete="off">
       <button class="btn fw-bold" style="background:var(--brand);color:#fff;min-width:60px;" id="btn-parse-texto" type="button">
         <span id="btn-parse-icon"><i class="bi bi-send-fill"></i></span>
@@ -105,16 +104,16 @@
 
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
     <div>
-        <h1 class="section-title mb-1"><i class="bi bi-journal-text me-2" style="color:var(--brand);"></i>{% if only_form %}Criar Lançamento{% else %}O seu Extrato{% endif %}</h1>
-        <p class="section-subtitle mb-0">{% if only_form %}Preencha os campos abaixo de forma manual.{% else %}Controle total sobre as suas entradas e saídas de dinheiro.{% endif %}</p>
+        <h1 class="section-title mb-1"><i class="bi bi-journal-text me-2" style="color:var(--brand);"></i>{% if only_form %}Novo Registro{% else %}Livro Razão (Extrato){% endif %}</h1>
+        <p class="section-subtitle mb-0">{% if only_form %}Preencha os dados contábeis manualmente abaixo.{% else %}Acompanhamento detalhado de todas as movimentações do caixa.{% endif %}</p>
     </div>
     {% if not only_form %}
     <div class="d-flex gap-2">
         <a href="{{ url_for('contas.exportar_relatorio') }}" class="btn btn-sm btn-outline-secondary fw-bold">
-            <i class="bi bi-file-earmark-excel me-1 text-success"></i>Exportar Excel
+            <i class="bi bi-file-earmark-excel me-1 text-success"></i>Exportar Planilha
         </a>
         <a href="{{ url_for('lancamentos.lancar') }}" class="btn btn-sm btn-brand fw-bold">
-            <i class="bi bi-plus-lg me-1"></i>Novo
+            <i class="bi bi-plus-lg me-1"></i>Registrar Movimentação
         </a>
     </div>
     {% endif %}
@@ -127,20 +126,20 @@
         <div class="col-12 mb-2">
             <div class="tipo-toggle">
                 <input type="radio" name="natureza_valor" id="t_despesa" value="despesa" checked onchange="sincronizarCorForm()">
-                <label for="t_despesa"><i class="bi bi-arrow-down-circle-fill me-2"></i>Foi uma Despesa</label>
+                <label for="t_despesa"><i class="bi bi-arrow-down-circle-fill me-2"></i>Registrar Saída (Despesa)</label>
                 
                 <input type="radio" name="natureza_valor" id="t_receita" value="receita" onchange="sincronizarCorForm()">
-                <label for="t_receita"><i class="bi bi-arrow-up-circle-fill me-2"></i>Foi uma Receita</label>
+                <label for="t_receita"><i class="bi bi-arrow-up-circle-fill me-2"></i>Registrar Entrada (Receita)</label>
             </div>
         </div>
 
         <div class="col-12 col-md-3">
-            <label class="form-label">Data da transação</label>
+            <label class="form-label">Data da Transação</label>
             <input type="date" class="form-control" name="data_competencia" id="data_principal" required onchange="sincronizarDatas()">
         </div>
 
         <div class="col-12 col-md-3">
-            <label class="form-label">Valor exato</label>
+            <label class="form-label">Valor Efetivo</label>
             <div class="input-group">
                 <select name="moeda" class="form-select form-select-sm" style="max-width:85px;background:var(--surface-2);font-weight:700;" id="moeda_selector" onchange="verificarCambio()">
                     <option value="{{ session.get('moeda_padrao', 'BRL') }}">{{ session.get('moeda_padrao', 'BRL') }}</option>
@@ -153,20 +152,20 @@
         </div>
 
         <div class="col-12 col-md-6">
-            <label class="form-label">O que foi? (Descrição)</label>
+            <label class="form-label">Especificação (O que foi?)</label>
             <input type="text" class="form-control" name="descricao" id="inputDescricao" placeholder="Ex: Supermercado, Abastecimento, Salário..." required>
         </div>
 
         <div class="col-12 col-md-4">
-            <label class="form-label">Cliente / Fornecedor / Loja</label>
-            <input type="text" class="form-control" name="cliente_fornecedor" id="cliente_fornecedor" list="datalist_fornecedores" placeholder="Ex: iFood, BP, Continente...">
+            <label class="form-label">Beneficiário / Origem</label>
+            <input type="text" class="form-control" name="cliente_fornecedor" id="cliente_fornecedor" list="datalist_fornecedores" placeholder="Ex: iFood, Posto BR, Empresa X...">
             <datalist id="datalist_fornecedores"></datalist>
         </div>
 
         <div class="col-12 col-md-4">
-            <label class="form-label">Meio de Pagamento</label>
+            <label class="form-label">Origem do Saldo (Conta)</label>
             <select class="form-select" name="meio_pagamento" id="meio_pagamento" required onchange="autoConfigurarEstado()">
-                <option value="">Selecione de onde saiu o dinheiro...</option>
+                <option value="">Selecione a fonte pagadora...</option>
                 <optgroup label="Contas Bancárias">
                     {% for conta in contas %}
                     <option value="conta_{{ conta['id'] }}">🏦 {{ conta['nome'] }}</option>
@@ -186,24 +185,24 @@
         </div>
         
         <div class="col-12 col-md-2">
-            <label class="form-label">Estado</label>
+            <label class="form-label">Status</label>
             <select class="form-select fw-bold" name="realizado" id="selectRealizado" required onchange="toggleDataPagamento()">
-                <option value="SIM" class="text-success">Pago / Confirmado</option>
+                <option value="SIM" class="text-success">Liquidado</option>
                 <option value="NAO" class="text-warning">Pendente</option>
             </select>
         </div>
 
         <div class="col-12 col-md-6">
             <label class="form-label d-flex justify-content-between">
-                <span>Categoria</span>
+                <span>Plano de Contas (Categoria)</span>
                 <span style="font-size:0.6rem;color:var(--brand);"><i class="bi bi-stars"></i> IA Ativa</span>
             </label>
             <select class="form-select" name="id_categoria" id="id_categoria" required onchange="carregarSubcategorias(this)">
-                <option value="">A aguardar seleção...</option>
-                <optgroup label="📈 RECEITAS" id="opt_receitas">
+                <option value="">Aguardando sua seleção...</option>
+                <optgroup label="📈 ENTRADAS" id="opt_receitas">
                     {% for cat in categorias if cat.tipo == 'Receita' %}<option value="{{ cat.id }}" data-tipo="Receita">{{ cat.nome }}</option>{% endfor %}
                 </optgroup>
-                <optgroup label="📉 DESPESAS" id="opt_despesas">
+                <optgroup label="📉 SAÍDAS" id="opt_despesas">
                     {% for cat in categorias if cat.tipo != 'Receita' %}<option value="{{ cat.id }}" data-tipo="Despesa">{{ cat.nome }}</option>{% endfor %}
                 </optgroup>
             </select>
@@ -213,33 +212,33 @@
         <div class="col-12 col-md-6">
             <label class="form-label">Subcategoria</label>
             <select class="form-select" name="id_subcategoria" id="id_subcategoria" disabled>
-                <option value="">Selecione primeiro a categoria principal...</option>
+                <option value="">Selecione a categoria mestre primeiro...</option>
             </select>
         </div>
 
         <div class="col-12 mt-4 pt-3 border-top">
             <button type="button" class="btn btn-sm btn-outline-secondary fw-bold px-3 py-2" onclick="toggleDatasAvancadas()" style="border-radius:var(--r-full);">
-                <i class="bi bi-sliders me-2"></i>Mostrar campos avançados (Vencimentos e Tags)
+                <i class="bi bi-sliders me-2"></i>Mostrar configurações de Vencimento e Tags
             </button>
         </div>
         
         <div id="boxDatasAvancadas" class="col-12" style="display:none;">
             <div class="row g-3 p-4 rounded-4 mt-1" style="background:var(--surface-2);border:1px dashed var(--border);">
                 <div class="col-12 col-md-4">
-                    <label class="form-label text-muted">Data Vencimento Original</label>
+                    <label class="form-label text-muted">Data Limite (Vencimento)</label>
                     <input type="date" class="form-control" name="vencimento" id="inputVencimento">
                 </div>
                 <div class="col-12 col-md-4" id="divDataPagamento">
-                    <label class="form-label text-muted">Data Efetiva que pagou</label>
+                    <label class="form-label text-muted">Data Efetiva da Movimentação</label>
                     <input type="date" class="form-control" name="data_pagamento" id="inputDataPagamento">
                 </div>
                 <div class="col-12 col-md-4">
-                    <label class="form-label text-muted">Etiquetas / Tags</label>
-                    <input type="text" class="form-control" name="tags" placeholder="Ex: viagem_lisboa, carro">
+                    <label class="form-label text-muted">Etiquetas Internas</label>
+                    <input type="text" class="form-control" name="tags" placeholder="Ex: lazer, urgencia">
                 </div>
                 <div class="col-12">
-                    <label class="form-label text-muted">Anotações Internas</label>
-                    <textarea class="form-control" name="notas" rows="2" placeholder="Opcional: N° de fatura, observações, etc."></textarea>
+                    <label class="form-label text-muted">Observações</label>
+                    <textarea class="form-control" name="notas" rows="2" placeholder="Opcional: N° de nota fiscal, detalhes..."></textarea>
                 </div>
             </div>
         </div>
@@ -248,12 +247,12 @@
             <div class="form-check form-switch ps-0 d-flex align-items-center gap-2">
                 <input class="form-check-input ms-0 mt-0" type="checkbox" name="compartilhada" id="compartilhada" role="switch" style="width:40px;height:20px;">
                 <label class="form-check-label fw-bold text-muted mt-1" for="compartilhada">
-                    <i class="bi bi-house-heart-fill me-1" style="color:var(--brand);"></i>Divisão Família
+                    <i class="bi bi-house-heart-fill me-1" style="color:var(--brand);"></i>Divisão Compartilhada
                 </label>
             </div>
             
             <button type="submit" class="btn btn-brand px-5 py-2 shadow-sm fw-bold fs-6" id="btnSalvarPrincipal">
-                <i class="bi bi-check2-circle me-2"></i>Guardar Registo
+                <i class="bi bi-check2-circle me-2"></i>Processar Registro
             </button>
         </div>
     </form>
@@ -263,7 +262,7 @@
 <div class="card p-3 mb-4 shadow-sm" style="border-radius:var(--r-xl);border:1px solid var(--border);">
     <form method="GET" action="{{ url_for('lancamentos.lancamentos') }}" class="row g-2 align-items-end form-loading">
         <div class="col-12 col-md-2">
-            <label class="form-label small">Período</label>
+            <label class="form-label small">Referência</label>
             <select name="mes" class="form-select form-select-sm fw-bold">
                 <option value="ANO" {% if periodo_tipo=='ANO' %}selected{% endif %}>Ano Completo</option>
                 {% for m in range(1,13) %}
@@ -277,29 +276,29 @@
             <input type="number" name="ano" class="form-control form-control-sm text-center fw-bold" value="{{ ano_filtro }}">
         </div>
         <div class="col-12 col-md-3">
-            <label class="form-label small">Pesquisar</label>
-            <input type="text" name="busca" class="form-control form-control-sm" placeholder="Nome, loja, notas..." value="{{ busca_filtro }}">
+            <label class="form-label small">Palavra-chave</label>
+            <input type="text" name="busca" class="form-control form-control-sm" placeholder="Descrição, loja..." value="{{ busca_filtro }}">
         </div>
         <div class="col-12 col-md-2">
-            <label class="form-label small">Categoria</label>
+            <label class="form-label small">Filtro de Categoria</label>
             <select name="categoria" class="form-select form-select-sm">
-                <option value="">Todas as categorias</option>
+                <option value="">Todas</option>
                 {% for cat in categorias %}
                     <option value="{{ cat.id }}" {% if cat_filtro == cat.id|string %}selected{% endif %}>{{ cat.nome }}</option>
                 {% endfor %}
             </select>
         </div>
         <div class="col-12 col-md-2">
-            <label class="form-label small">Estado</label>
+            <label class="form-label small">Status</label>
             <select name="estado" class="form-select form-select-sm">
-                <option value="">Todos</option>
-                <option value="SIM" {% if estado_filtro == 'SIM' %}selected{% endif %}>Realizado (Pago)</option>
-                <option value="NAO" {% if estado_filtro == 'NAO' %}selected{% endif %}>A Pagar (Pendente)</option>
+                <option value="">Geral</option>
+                <option value="SIM" {% if estado_filtro == 'SIM' %}selected{% endif %}>Liquidados</option>
+                <option value="NAO" {% if estado_filtro == 'NAO' %}selected{% endif %}>Pendentes</option>
             </select>
         </div>
         <div class="col-12 col-md-2 d-flex gap-2">
-            <button type="submit" class="btn btn-brand btn-sm flex-fill fw-bold"><i class="bi bi-funnel-fill me-1"></i>Filtrar</button>
-            <a href="{{ url_for('lancamentos.lancamentos') }}" class="btn btn-sm btn-outline-secondary" title="Limpar Filtros"><i class="bi bi-eraser-fill"></i></a>
+            <button type="submit" class="btn btn-brand btn-sm flex-fill fw-bold"><i class="bi bi-funnel-fill me-1"></i>Aplicar</button>
+            <a href="{{ url_for('lancamentos.lancamentos') }}" class="btn btn-sm btn-outline-secondary" title="Resetar Filtros"><i class="bi bi-eraser-fill"></i></a>
         </div>
     </form>
 </div>
@@ -307,18 +306,18 @@
 <div class="d-flex flex-wrap align-items-center justify-content-between p-3 mb-4 rounded-4" style="background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow-sm);">
     <div class="d-flex align-items-center gap-4">
         <div>
-            <div class="text-uppercase fw-bold" style="font-size:0.65rem;letter-spacing:1px;color:var(--text-3);">ENTROU</div>
+            <div class="text-uppercase fw-bold" style="font-size:0.65rem;letter-spacing:1px;color:var(--text-3);">ENTRADAS TOTAIS</div>
             <div class="fw-bold" style="color:var(--receita);font-size:1.1rem;"><i class="bi bi-arrow-up-right me-1"></i>{{ total_receitas_periodo|brl }}</div>
         </div>
         <div style="width:1px;height:30px;background:var(--border);"></div>
         <div>
-            <div class="text-uppercase fw-bold" style="font-size:0.65rem;letter-spacing:1px;color:var(--text-3);">SAIU</div>
+            <div class="text-uppercase fw-bold" style="font-size:0.65rem;letter-spacing:1px;color:var(--text-3);">SAÍDAS TOTAIS</div>
             <div class="fw-bold" style="color:var(--despesa);font-size:1.1rem;"><i class="bi bi-arrow-down-right me-1"></i>{{ total_despesas_periodo|brl }}</div>
         </div>
     </div>
     
     <div class="text-end mt-2 mt-sm-0">
-        <div class="text-uppercase fw-bold" style="font-size:0.65rem;letter-spacing:1px;color:var(--text-3);">SALDO DO FILTRO</div>
+        <div class="text-uppercase fw-bold" style="font-size:0.65rem;letter-spacing:1px;color:var(--text-3);">RESULTADO CONSOLIDADO</div>
         <div class="fw-bold fs-4" style="color:{% if saldo_periodo >= 0 %}var(--receita){% else %}var(--despesa){% endif %};">
             {{ saldo_periodo|brl }}
         </div>
@@ -332,10 +331,10 @@
 <div id="barra-lote" class="d-none align-items-center gap-3 p-3 mb-3 rounded-3 shadow-sm" style="background:var(--brand-lt);border:1px solid var(--brand-border);">
     <div class="d-flex align-items-center gap-2">
         <i class="bi bi-check-all fs-4" style="color:var(--brand);"></i>
-        <span class="fw-bold" style="color:var(--brand);" id="lote-count">0 items selecionados</span>
+        <span class="fw-bold" style="color:var(--brand);" id="lote-count">0 items em análise</span>
     </div>
     <div class="ms-auto d-flex gap-2">
-        <button type="submit" form="form-pagar-lote" class="btn btn-sm fw-bold" style="background:var(--brand);color:#fff;border-radius:var(--r-md);"><i class="bi bi-check2-circle me-2"></i>Pagar Múltiplos</button>
+        <button type="submit" form="form-pagar-lote" class="btn btn-sm fw-bold" style="background:var(--brand);color:#fff;border-radius:var(--r-md);"><i class="bi bi-check2-circle me-2"></i>Baixar Documentos Selecionados</button>
         <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-deselect-all" style="background:var(--surface);"><i class="bi bi-x"></i></button>
     </div>
 </div>
@@ -345,15 +344,15 @@
         <table class="table table-hover align-middle mb-0" style="min-width:980px;">
             <thead>
                 <tr>
-                    <th style="width:40px;padding-left:1.2rem;"><input type="checkbox" id="check-all" class="form-check-input border-secondary" title="Selecionar página"></th>
+                    <th style="width:40px;padding-left:1.2rem;"><input type="checkbox" id="check-all" class="form-check-input border-secondary" title="Selecionar Todos"></th>
                     <th class="tipo-col">TIPO</th>
                     <th style="width:110px;">DATA</th>
-                    <th>DESCRIÇÃO</th>
-                    <th>DETALHES</th>
-                    <th>CONTA/CARTÃO</th>
-                    <th>ESTADO</th>
-                    <th class="text-end">VALOR</th>
-                    <th class="text-end" style="width:140px;padding-right:1rem;">AÇÕES</th>
+                    <th>NATUREZA</th>
+                    <th>ALOCAÇÃO</th>
+                    <th>FONTE</th>
+                    <th>STATUS</th>
+                    <th class="text-end">MONTANTE</th>
+                    <th class="text-end" style="width:140px;padding-right:1rem;">GERIR</th>
                 </tr>
             </thead>
             <tbody>
@@ -369,13 +368,13 @@
                     </td>
                     <td>
                         <span class="{% if is_receita %}badge-receita{% else %}badge-despesa{% endif %}">
-                            <i class="bi {% if is_receita %}bi-arrow-up-circle-fill{% else %}bi-arrow-down-circle-fill{% endif %}"></i>{% if is_receita %}REC{% else %}DESP{% endif %}
+                            <i class="bi {% if is_receita %}bi-arrow-up-circle-fill{% else %}bi-arrow-down-circle-fill{% endif %}"></i>{% if is_receita %}ENT{% else %}SAI{% endif %}
                         </span>
                     </td>
                     <td>
                         <div class="fw-bold text-dark">{{ item.data_competencia }}</div>
                         {% if item.vencimento and item.vencimento != item.data_competencia %}
-                            <div style="font-size:0.7rem;color:var(--pendente);font-weight:600;" title="Data limite de Vencimento"><i class="bi bi-clock-history me-1"></i>{{ item.vencimento }}</div>
+                            <div style="font-size:0.7rem;color:var(--pendente);font-weight:600;" title="Prazo fatal para liquidação"><i class="bi bi-clock-history me-1"></i>{{ item.vencimento }}</div>
                         {% endif %}
                     </td>
                     <td>
@@ -384,7 +383,7 @@
                             <div class="text-muted fst-italic" style="font-size:0.75rem;"><i class="bi bi-card-text me-1"></i>{{ item.notas[:50] }}{% if item.notas|length > 50 %}...{% endif %}</div>
                         {% endif %}
                         {% if item.parcelas_total and item.parcelas_total > 1 %}
-                            <span class="badge mt-1" style="background:var(--surface-2);border:1px solid var(--border);color:var(--text-2);font-weight:700;">Parcela {{ item.parcela_atual }}/{{ item.parcelas_total }}</span>
+                            <span class="badge mt-1" style="background:var(--surface-2);border:1px solid var(--border);color:var(--text-2);font-weight:700;">Amortização {{ item.parcela_atual }}/{{ item.parcelas_total }}</span>
                         {% endif %}
                     </td>
                     <td>
@@ -411,14 +410,14 @@
                                 <div class="mt-1 fw-bold" style="font-size:0.7rem;color:var(--pendente);">Fatura: {{ item.mes_fatura }}</div>
                             {% endif %}
                         {% else %}
-                            <span class="text-muted small"><i class="bi bi-cash-coin me-1"></i>Espécie</span>
+                            <span class="text-muted small"><i class="bi bi-cash-coin me-1"></i>Numerário</span>
                         {% endif %}
                     </td>
                     <td>
                         {% if item.realizado == 'SIM' %}
-                            <span class="badge" style="background:var(--receita-bg);color:var(--receita);padding:5px 8px;border-radius:8px;"><i class="bi bi-check-circle-fill me-1"></i>Efetuado</span>
+                            <span class="badge" style="background:var(--receita-bg);color:var(--receita);padding:5px 8px;border-radius:8px;"><i class="bi bi-check-circle-fill me-1"></i>Baixado</span>
                         {% else %}
-                            <span class="badge" style="background:var(--pendente-bg);color:var(--pendente);padding:5px 8px;border-radius:8px;"><i class="bi bi-hourglass-split me-1"></i>A Pagar</span>
+                            <span class="badge" style="background:var(--pendente-bg);color:var(--pendente);padding:5px 8px;border-radius:8px;"><i class="bi bi-hourglass-split me-1"></i>Aberto</span>
                         {% endif %}
                     </td>
                     <td class="text-end">
@@ -431,22 +430,22 @@
                             {% if item.realizado == 'NAO' %}
                             <form action="{{ url_for('lancamentos.pagar_lancamento', id=item.id) }}" method="POST" class="d-inline form-loading">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                                <button type="submit" class="btn btn-sm btn-tbl btn-outline-success border-0" style="background:var(--receita-bg);" title="Confirmar Pagamento">
+                                <button type="submit" class="btn btn-sm btn-tbl btn-outline-success border-0" style="background:var(--receita-bg);" title="Confirmar Liquidação">
                                     <i class="bi bi-check-lg fs-6"></i>
                                 </button>
                             </form>
                             {% endif %}
-                            <a href="{{ url_for('lancamentos.editar_lancamento', id=item.id) }}" class="btn btn-sm btn-tbl btn-outline-secondary border-0" style="background:var(--surface-2);" title="Editar Lançamento">
+                            <a href="{{ url_for('lancamentos.editar_lancamento', id=item.id) }}" class="btn btn-sm btn-tbl btn-outline-secondary border-0" style="background:var(--surface-2);" title="Modificar">
                                 <i class="bi bi-pencil-fill"></i>
                             </a>
                             <form action="{{ url_for('lancamentos.deletar_lancamento', id=item.id) }}" method="POST" class="d-inline form-loading">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                                <button type="submit" class="btn btn-sm btn-tbl btn-outline-danger border-0" style="background:var(--despesa-bg);" title="Apagar" onclick="return confirm('Tem a certeza que deseja apagar permanentemente?')">
+                                <button type="submit" class="btn btn-sm btn-tbl btn-outline-danger border-0" style="background:var(--despesa-bg);" title="Estornar/Remover" onclick="return confirm('Confirma a exclusão permanente deste registro do livro de caixa?')">
                                     <i class="bi bi-trash3-fill"></i>
                                 </button>
                             </form>
                         {% else %}
-                            <span class="badge bg-secondary opacity-50"><i class="bi bi-lock-fill me-1"></i>Imutável</span>
+                            <span class="badge bg-secondary opacity-50"><i class="bi bi-lock-fill me-1"></i>Travado</span>
                         {% endif %}
                     </td>
                 </tr>
@@ -456,9 +455,9 @@
                         <div style="width:80px;height:80px;background:var(--surface-2);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 15px;">
                             <i class="bi bi-inbox text-muted fs-1"></i>
                         </div>
-                        <h6 class="fw-bold mb-1">Nada encontrado</h6>
-                        <div class="text-muted small mb-4">Nenhuma transação atende aos filtros aplicados.</div>
-                        <a href="{{ url_for('lancamentos.lancamentos') }}" class="btn btn-sm btn-outline-secondary fw-bold px-4">Remover Filtros</a>
+                        <h6 class="fw-bold mb-1">Nenhum documento encontrado</h6>
+                        <div class="text-muted small mb-4">O motor de busca não encontrou resultados para os critérios informados.</div>
+                        <a href="{{ url_for('lancamentos.lancamentos') }}" class="btn btn-sm btn-outline-secondary fw-bold px-4">Limpar Critérios</a>
                     </td>
                 </tr>
                 {% endfor %}
@@ -470,11 +469,11 @@
 {% if total_pages > 1 %}
 <nav class="d-flex justify-content-between align-items-center mb-5 flex-wrap gap-3">
     <div class="text-muted" style="font-size:0.85rem;">
-        Página <strong>{{ page }}</strong> de <strong>{{ total_pages }}</strong>
+        Exibindo página <strong>{{ page }}</strong> de <strong>{{ total_pages }}</strong>
     </div>
     <ul class="pagination pagination-sm mb-0">
         <li class="page-item {% if page <= 1 %}disabled{% endif %}">
-            <a class="page-link shadow-sm" href="?mes={{ mes_select }}&ano={{ ano_filtro }}&busca={{ busca_filtro }}&categoria={{ cat_filtro }}&sub={{ sub_filtro }}&estado={{ estado_filtro }}&page={{ page-1 }}">Anterior</a>
+            <a class="page-link shadow-sm" href="?mes={{ mes_select }}&ano={{ ano_filtro }}&busca={{ busca_filtro }}&categoria={{ cat_filtro }}&sub={{ sub_filtro }}&estado={{ estado_filtro }}&page={{ page-1 }}">Voltar</a>
         </li>
         {% for p in range([1, page-2]|max, [total_pages+1, page+3]|min) %}
             <li class="page-item {% if p == page %}active{% endif %}">
@@ -482,18 +481,17 @@
             </li>
         {% endfor %}
         <li class="page-item {% if page >= total_pages %}disabled{% endif %}">
-            <a class="page-link shadow-sm" href="?mes={{ mes_select }}&ano={{ ano_filtro }}&busca={{ busca_filtro }}&categoria={{ cat_filtro }}&sub={{ sub_filtro }}&estado={{ estado_filtro }}&page={{ page+1 }}">Seguinte</a>
+            <a class="page-link shadow-sm" href="?mes={{ mes_select }}&ano={{ ano_filtro }}&busca={{ busca_filtro }}&categoria={{ cat_filtro }}&sub={{ sub_filtro }}&estado={{ estado_filtro }}&page={{ page+1 }}">Avançar</a>
         </li>
     </ul>
 </nav>
 {% endif %}
 
-{% endif %}{# Fim da lista #}
+{% endif %}
 {% endblock %}
 
 {% block scripts %}
 <script>
-// ── Formulário Lançamentos: Lógica Base ──────────────────────────────
 function sincronizarDatas() {
     const box = document.getElementById('boxDatasAvancadas');
     if (box && box.style.display === 'none') {
@@ -541,9 +539,7 @@ function toggleDatasAvancadas() {
     }
 }
 
-// ── Formulário Lançamentos: Categoria e Subcategoria ─────────────────
 async function carregarSubcategorias(selectEl) {
-    // Altera a cor do Radio caso o utilizador mude de ideias diretamente na Combo
     const opt = selectEl.options[selectEl.selectedIndex];
     if(opt && opt.dataset.tipo) {
         if(opt.dataset.tipo === 'Receita') document.getElementById('t_receita').checked = true;
@@ -555,21 +551,21 @@ async function carregarSubcategorias(selectEl) {
     const sel   = document.getElementById('id_subcategoria');
     if(!sel) return;
     sel.disabled = true;
-    sel.innerHTML = '<option value="">A carregar...</option>';
+    sel.innerHTML = '<option value="">Consultando base...</option>';
     
     if (!idCat) {
-        sel.innerHTML = '<option value="">Selecione primeiro a categoria principal...</option>';
+        sel.innerHTML = '<option value="">Depende da classificação principal...</option>';
         return;
     }
     
     try {
         const subs = await (await fetch(`/api/subcategorias/${idCat}`)).json();
-        sel.innerHTML = '<option value="">Sem subcategoria específica...</option>';
+        sel.innerHTML = '<option value="">Geral</option>';
         const escHTML = s => String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
         (subs || []).forEach(s => { sel.innerHTML += `<option value="${s.id}">${escHTML(s.nome)}</option>`; });
         sel.disabled = false;
     } catch (e) {
-        sel.innerHTML = '<option value="">Erro ao carregar detalhes</option>';
+        sel.innerHTML = '<option value="">Erro de conexão.</option>';
     }
 }
 
@@ -589,7 +585,6 @@ function sincronizarCorForm() {
     }
 }
 
-// ── Inteligência de Auto-Match (Motor Jaccard) ────────────────────────
 const descInput = document.getElementById('inputDescricao');
 const fornecedorInput = document.getElementById('cliente_fornecedor');
 const badge = document.getElementById('cat-sugestao-badge');
@@ -597,7 +592,7 @@ let lastSuggestedId = null;
 
 async function pedirSugestaoIA() {
     const catSeletor = document.getElementById('id_categoria');
-    if (!catSeletor || catSeletor.value) return; // Se o utilizador já preencheu, a IA não interrompe
+    if (!catSeletor || catSeletor.value) return;
     
     const desc = (descInput?.value || '').trim();
     const forn = (fornecedorInput?.value || '').trim();
@@ -618,8 +613,8 @@ async function pedirSugestaoIA() {
             
             badge.innerHTML = `
                 <div class="d-flex justify-content-between align-items-center">
-                    <span><i class="bi bi-robot me-1" style="color:var(--brand);"></i> IA: Provavelmente é <strong>${escL(res.nome_categoria)}</strong></span>
-                    <button type="button" class="btn btn-sm btn-brand fw-bold py-0" onclick="aceitarSugestaoIA(${res.id_categoria}, ${res.id_subcategoria || 'null'})">Aceitar Previsão</button>
+                    <span><i class="bi bi-robot me-1" style="color:var(--brand);"></i> IA Autocompleta: <strong>${escL(res.nome_categoria)}</strong></span>
+                    <button type="button" class="btn btn-sm btn-brand fw-bold py-0" onclick="aceitarSugestaoIA(${res.id_categoria}, ${res.id_subcategoria || 'null'})">Confirmar Dica</button>
                 </div>`;
             badge.classList.remove('d-none');
         }
@@ -635,7 +630,7 @@ window.aceitarSugestaoIA = async function(idCat, idSub) {
         if(idSub && subSel) subSel.value = String(idSub);
         lastSuggestedId = idCat;
         
-        badge.innerHTML = '<i class="bi bi-check-circle-fill me-1 text-success"></i>Preenchido automaticamente!';
+        badge.innerHTML = '<i class="bi bi-check-circle-fill me-1 text-success"></i>Automação concluída com sucesso!';
         setTimeout(() => badge.classList.add('d-none'), 2000);
     }
 };
@@ -644,7 +639,6 @@ let toIA;
 if(descInput) descInput.addEventListener('input', () => { clearTimeout(toIA); toIA = setTimeout(pedirSugestaoIA, 600); });
 if(fornecedorInput) fornecedorInput.addEventListener('input', () => { clearTimeout(toIA); toIA = setTimeout(pedirSugestaoIA, 600); });
 
-// ── Motor Câmbio Múltiplas Moedas ─────────────────────────────────────
 async function verificarCambio() {
     const ms = document.getElementById('moeda_selector');
     const hint = document.getElementById('moeda-hint');
@@ -655,20 +649,19 @@ async function verificarCambio() {
     }
     
     hint.classList.remove('d-none');
-    hint.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>A buscar câmbio online...';
+    hint.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Verificando PTAX / BCB...';
     
     try {
         const r = await fetch(`/api/moedas/cotacao/${ms.value}`);
         const d = await r.json();
         if(d.taxa) {
-            hint.innerHTML = `<i class="bi bi-globe-americas me-1"></i>Câmbio Oficial do Banco Central: 1 ${ms.value} = R$ ${d.taxa.toFixed(2)}`;
+            hint.innerHTML = `<i class="bi bi-globe-americas me-1"></i>Conversão comercial: 1 ${ms.value} = R$ ${d.taxa.toFixed(2)}`;
         } else {
-            hint.innerHTML = 'Não foi possível carregar a cotação exata.';
+            hint.innerHTML = 'Sistema de câmbio indisponível no momento.';
         }
     } catch(e) { hint.innerHTML = ''; }
 }
 
-// ── Seleção em Lote (Batch Payments) ──────────────────────────────────
 (function(){
     const chkAll = document.getElementById('check-all');
     const bLote = document.getElementById('barra-lote');
@@ -682,7 +675,7 @@ async function verificarCambio() {
             if(num > 0) { bLote.classList.remove('d-none'); bLote.classList.add('d-flex'); }
             else { bLote.classList.add('d-none'); bLote.classList.remove('d-flex'); }
         }
-        if(lCount) lCount.textContent = num + ' item(s) pronto(s) para liquidação';
+        if(lCount) lCount.textContent = num + ' título(s) selecionado(s)';
     }
     
     document.querySelectorAll('.lote-check').forEach(cb => cb.addEventListener('change', atualizar));
@@ -705,19 +698,17 @@ async function verificarCambio() {
         formLote.addEventListener('submit', function(e) {
             const num = document.querySelectorAll('.lote-check:checked').length;
             if(num === 0) { e.preventDefault(); return; }
-            if(!confirm(`Confirma o pagamento global de ${num} documento(s) financeiro(s)?`)) e.preventDefault();
+            if(!confirm(`Confirma a baixa automática de ${num} título(s) pendente(s)?`)) e.preventDefault();
         });
     }
 })();
 
-// Ativar Scripts no Boot
 document.addEventListener('DOMContentLoaded', () => {
     const dt = document.getElementById('data_principal');
     if(dt && !dt.value) { dt.value = localDateStr(); sincronizarDatas(); }
     autoConfigurarEstado();
 });
 
-// Ação Mágica (Registo Rápido IA Topo)
 document.getElementById('btn-parse-texto')?.addEventListener('click', async function() {
   const input = document.getElementById('texto-natural-input');
   const texto = input.value.trim();
@@ -732,14 +723,14 @@ document.getElementById('btn-parse-texto')?.addEventListener('click', async func
     });
     const d = await r.json();
     if (d.ok) {
-      document.getElementById('texto-natural-msg').innerHTML = `<i class="bi bi-check-circle-fill me-2"></i>Mágica feita! Registou <strong>${d.descricao}</strong> de ${d.valor_fmt}.`;
+      document.getElementById('texto-natural-msg').innerHTML = `<i class="bi bi-check-circle-fill me-2"></i>Processamento concluído! Registrou <strong>${d.descricao}</strong> no valor de ${d.valor_fmt}.`;
       document.getElementById('texto-natural-result').classList.remove('d-none');
       input.value = '';
       setTimeout(() => location.reload(), 1500);
     } else {
-      alert(d.erro || 'O Assistente não percebeu a sua frase. Seja mais direto com o valor.');
+      alert(d.erro || 'O motor da IA não conseguiu interpretar sua frase. Seja mais detalhista na descrição do valor.');
     }
-  } catch(e) { alert('Falha de ligação à API.'); }
+  } catch(e) { alert('Erro na comunicação com a API remota.'); }
   finally {
     this.disabled = false;
     document.getElementById('btn-parse-icon').innerHTML = '<i class="bi bi-send-fill"></i>';

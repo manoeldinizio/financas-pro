@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Metas Financeiras — FinançasPro {% endblock %}
+{% block title %}Objetivos Estratégicos — FinançasPro {% endblock %}
 {% block page_key %}metas{% endblock %}
 
 {% block content %}
@@ -7,36 +7,36 @@
 
   <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
     <div>
-      <h1 class="section-title mb-1"><i class="bi bi-star-fill me-2" style="color:var(--pendente);"></i>Metas Financeiras</h1>
-      <p class="section-subtitle mb-0">Defina objetivos e acompanhe o seu progresso de forma inteligente.</p>
+      <h1 class="section-title mb-1"><i class="bi bi-star-fill me-2" style="color:var(--pendente);"></i>Metas Estratégicas</h1>
+      <p class="section-subtitle mb-0">Trace objetivos de capital e monitore a sua evolução patrimonial.</p>
     </div>
     <button class="btn btn-brand btn-sm fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#modalNovaMeta">
-      <i class="bi bi-plus-lg me-1"></i>Nova Meta
+      <i class="bi bi-plus-lg me-1"></i>Novo Objetivo
     </button>
   </div>
 
   <div class="row g-3 mb-4">
     <div class="col-6 col-md-3">
       <div class="kpi-card text-center h-100" style="border-top:3px solid var(--text-2);">
-        <div class="kpi-label">Metas Ativas</div>
+        <div class="kpi-label">Metas em Execução</div>
         <div class="kpi-value valor-neutro">{{ metas | selectattr('ativa','equalto',1) | list | length }}</div>
       </div>
     </div>
     <div class="col-6 col-md-3">
       <div class="kpi-card text-center h-100" style="border-top:3px solid var(--purple);">
-        <div class="kpi-label">Total Alvo</div>
+        <div class="kpi-label">Montante Alvo Total</div>
         <div class="kpi-value" style="color:var(--purple);">{{ total_alvo|brl }}</div>
       </div>
     </div>
     <div class="col-6 col-md-3">
       <div class="kpi-card text-center h-100" style="border-top:3px solid var(--receita);">
-        <div class="kpi-label">Já Acumulado</div>
+        <div class="kpi-label">Capital Alocado</div>
         <div class="kpi-value valor-positivo">{{ total_atual|brl }}</div>
       </div>
     </div>
     <div class="col-6 col-md-3">
       <div class="kpi-card text-center h-100" style="border-top:3px solid var(--brand);">
-        <div class="kpi-label">Concluídas</div>
+        <div class="kpi-label">Metas Atingidas</div>
         <div class="kpi-value" style="color:var(--brand);">{{ metas_concluidas }}</div>
       </div>
     </div>
@@ -56,9 +56,9 @@
               <div>
                   <div class="fw-bold text-dark" style="font-size:1.05rem;line-height:1.2;">{{ m.nome }}</div>
                   {% if m.pct >= 100 %}
-                  <span class="badge bg-success mt-1"><i class="bi bi-check-circle-fill text-white me-1"></i>Concluída</span>
+                  <span class="badge bg-success mt-1"><i class="bi bi-check-circle-fill text-white me-1"></i>Atingida</span>
                   {% elif not m.ativa %}
-                  <span class="badge bg-secondary mt-1">Pausada</span>
+                  <span class="badge bg-secondary mt-1">Interrompida</span>
                   {% endif %}
               </div>
             </div>
@@ -68,7 +68,7 @@
               <ul class="dropdown-menu dropdown-menu-end shadow-sm">
                 <li>
                   <button class="dropdown-item" type="button" onclick="abrirAporteAuto({{ m.id }})">
-                    <i class="bi bi-robot me-2 text-primary"></i>Aporte Automático
+                    <i class="bi bi-robot me-2 text-primary"></i>Aporte Automatizado
                   </button>
                 </li>
                 <li><hr class="dropdown-divider"></li>
@@ -76,14 +76,14 @@
                   <form method="POST" action="{{ url_for('metas.toggle_meta', meta_id=m.id) }}" class="m-0 form-loading">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <button class="dropdown-item text-body">
-                      {% if m.ativa %}<i class="bi bi-pause-circle-fill me-2 text-warning"></i>Pausar Meta{% else %}<i class="bi bi-play-circle-fill me-2 text-success"></i>Reativar Meta{% endif %}
+                      {% if m.ativa %}<i class="bi bi-pause-circle-fill me-2 text-warning"></i>Suspender Meta{% else %}<i class="bi bi-play-circle-fill me-2 text-success"></i>Retomar Meta{% endif %}
                     </button>
                   </form>
                 </li>
                 <li>
-                  <form method="POST" action="{{ url_for('metas.deletar_meta', meta_id=m.id) }}" onsubmit="return confirm('Excluir esta meta permanentemente? O dinheiro deve ser reatribuído no seu Património manualmente se necessário.');" class="m-0 form-loading">
+                  <form method="POST" action="{{ url_for('metas.deletar_meta', meta_id=m.id) }}" onsubmit="return confirm('Confirma a exclusão definitiva desta meta? O capital alocado deverá ser redistribuído no seu Patrimônio caso necessário.');" class="m-0 form-loading">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                    <button class="dropdown-item text-danger"><i class="bi bi-trash3-fill me-2"></i>Excluir Meta</button>
+                    <button class="dropdown-item text-danger"><i class="bi bi-trash3-fill me-2"></i>Remover Registro</button>
                   </form>
                 </li>
               </ul>
@@ -95,7 +95,7 @@
           {% endif %}
 
           <div class="mb-1 d-flex justify-content-between align-items-center">
-            <span class="text-uppercase fw-bold" style="font-size:0.65rem;letter-spacing:1px;color:var(--text-3);">PROGRESSO</span>
+            <span class="text-uppercase fw-bold" style="font-size:0.65rem;letter-spacing:1px;color:var(--text-3);">ÍNDICE DE EVOLUÇÃO</span>
             <span class="fw-bold {% if m.pct >= 100 %}valor-positivo{% elif m.pct >= 60 %}valor-neutro{% else %}valor-negativo{% endif %}">
               {{ "%.1f"|format(m.pct) }}%
             </span>
@@ -107,17 +107,17 @@
 
           <div class="d-flex justify-content-between mb-3 p-2 rounded-3" style="background:var(--surface-2);border:1px solid var(--border);">
             <div class="text-center flex-fill border-end" style="border-color:var(--border)!important;">
-              <div class="kpi-label mb-0" style="font-size:0.6rem;">Acumulado</div>
+              <div class="kpi-label mb-0" style="font-size:0.6rem;">Alocado</div>
               <div class="valor-positivo fw-bold" style="font-size:0.9rem;">{{ m.valor_atual|brl }}</div>
             </div>
             <div class="text-center flex-fill border-end" style="border-color:var(--border)!important;">
-              <div class="kpi-label mb-0" style="font-size:0.6rem;">Falta</div>
+              <div class="kpi-label mb-0" style="font-size:0.6rem;">Restante</div>
               <div class="{% if m.falta <= 0 %}valor-positivo{% else %}valor-negativo{% endif %} fw-bold" style="font-size:0.9rem;">
                 {{ m.falta|brl }}
               </div>
             </div>
             <div class="text-center flex-fill">
-              <div class="kpi-label mb-0" style="font-size:0.6rem;">Alvo</div>
+              <div class="kpi-label mb-0" style="font-size:0.6rem;">Alvo Final</div>
               <div class="fw-bold text-dark" style="font-size:0.9rem;">{{ m.valor_alvo|brl }}</div>
             </div>
           </div>
@@ -125,17 +125,17 @@
           {% if m.data_prazo %}
           <div class="mb-3 d-flex align-items-center gap-2" style="font-size:0.8rem;">
             <i class="bi bi-calendar-event text-muted"></i>
-            <span class="text-muted">Prazo:</span>
+            <span class="text-muted">Deadline:</span>
             <strong class="text-dark">{{ m.data_prazo }}</strong>
             {% if m.dias_restantes is not none %}
               {% if m.dias_restantes < 0 %}
                 <span class="badge bg-danger rounded-pill shadow-sm">Vencida ({{ m.dias_restantes|abs }}d)</span>
               {% elif m.dias_restantes == 0 %}
-                <span class="badge bg-warning text-dark rounded-pill shadow-sm">Termina Hoje!</span>
+                <span class="badge bg-warning text-dark rounded-pill shadow-sm">Encerra Hoje!</span>
               {% elif m.dias_restantes <= 30 %}
-                <span class="badge bg-warning text-dark rounded-pill shadow-sm">{{ m.dias_restantes }}d restantes</span>
+                <span class="badge bg-warning text-dark rounded-pill shadow-sm">{{ m.dias_restantes }} dias restantes</span>
               {% else %}
-                <span class="badge bg-light text-dark border rounded-pill">{{ m.dias_restantes }}d restantes</span>
+                <span class="badge bg-light text-dark border rounded-pill">{{ m.dias_restantes }} dias restantes</span>
               {% endif %}
             {% endif %}
           </div>
@@ -143,28 +143,28 @@
 
           {% if m.ativa and m.pct < 100 %}
           <button class="btn btn-outline-success btn-sm w-100 fw-bold rounded-pill" data-bs-toggle="collapse" data-bs-target="#aporte{{ m.id }}">
-            <i class="bi bi-piggy-bank-fill me-1"></i>Registrar Aporte
+            <i class="bi bi-piggy-bank-fill me-1"></i>Realizar Aporte
           </button>
           <div class="collapse mt-3" id="aporte{{ m.id }}">
             <form method="POST" action="{{ url_for('metas.aporte_meta', meta_id=m.id) }}" class="p-3 rounded-3 shadow-sm form-loading" style="background:var(--surface-2);border:1px solid var(--receita-b);">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-              <div class="fw-bold small text-success mb-2"><i class="bi bi-arrow-down-right-circle me-1"></i>Novo Aporte</div>
+              <div class="fw-bold small text-success mb-2"><i class="bi bi-arrow-down-right-circle me-1"></i>Novo Depósito</div>
               <div class="input-group input-group-sm mb-2">
                 <span class="input-group-text bg-white border-end-0 text-muted fw-bold">R$</span>
                 <input type="text" inputmode="numeric" name="valor" class="form-control money-input border-start-0 fw-bold" placeholder="0,00" required>
               </div>
               <div class="d-flex gap-2 mb-2">
                   <input type="date" name="data" class="form-control form-control-sm text-muted">
-                  <input type="text" name="nota" class="form-control form-control-sm" placeholder="Observação (opcional)">
+                  <input type="text" name="nota" class="form-control form-control-sm" placeholder="Detalhes (Opcional)">
               </div>
-              <button type="submit" class="btn btn-success btn-sm w-100 fw-bold"><i class="bi bi-check-lg me-1"></i> Confirmar Depósito</button>
+              <button type="submit" class="btn btn-success btn-sm w-100 fw-bold"><i class="bi bi-check-lg me-1"></i> Confirmar Aporte</button>
             </form>
           </div>
           {% endif %}
 
           {% if m.aportes %}
           <div class="mt-3 pt-2 border-top">
-            <div class="text-uppercase text-muted fw-bold mb-2" style="font-size:0.65rem;letter-spacing:1px;">Histórico Recente</div>
+            <div class="text-uppercase text-muted fw-bold mb-2" style="font-size:0.65rem;letter-spacing:1px;">Histórico de Depósitos</div>
             {% for a in m.aportes %}
             <div class="d-flex justify-content-between align-items-center mb-1">
               <div class="text-truncate pe-2" style="font-size:0.75rem;color:var(--text-2);">
@@ -187,9 +187,9 @@
     <div style="width:80px;height:80px;background:var(--surface-2);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 15px;">
         <i class="bi bi-bullseye text-muted fs-1"></i>
     </div>
-    <h5 class="fw-bold text-dark">Nenhuma meta em vista</h5>
-    <p class="text-muted small mb-4">Transforme os seus sonhos em objetivos matemáticos alcançáveis.</p>
-    <button class="btn btn-brand fw-bold px-4 rounded-pill shadow-sm" data-bs-toggle="modal" data-bs-target="#modalNovaMeta"><i class="bi bi-plus-lg me-2"></i>Criar a minha primeira meta</button>
+    <h5 class="fw-bold text-dark">Nenhum objetivo definido</h5>
+    <p class="text-muted small mb-4">Transforme os seus planos em marcos financeiros tangíveis.</p>
+    <button class="btn btn-brand fw-bold px-4 rounded-pill shadow-sm" data-bs-toggle="modal" data-bs-target="#modalNovaMeta"><i class="bi bi-plus-lg me-2"></i>Parametrizar Primeiro Objetivo</button>
   </div>
   {% endif %}
 
@@ -199,7 +199,7 @@
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content shadow-lg" style="border-radius:var(--r-xl);border:none;">
       <div class="modal-header border-bottom">
-        <h5 class="modal-title fw-bold fs-5"><i class="bi bi-bullseye me-2 text-brand"></i>Nova Meta Financeira</h5>
+        <h5 class="modal-title fw-bold fs-5"><i class="bi bi-bullseye me-2 text-brand"></i>Novo Objetivo Estratégico</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <form method="POST" action="{{ url_for('metas.nova_meta') }}" class="form-loading">
@@ -207,60 +207,60 @@
         <div class="modal-body p-4">
           
           <div class="mb-3">
-            <label class="form-label text-muted small fw-bold">O que quer alcançar? *</label>
-            <input type="text" name="nome" class="form-control form-control-lg" placeholder="Ex.: Fundo de Emergência, Carro..." required maxlength="100">
+            <label class="form-label text-muted small fw-bold">Nome do Objetivo *</label>
+            <input type="text" name="nome" class="form-control form-control-lg" placeholder="Ex.: Fundo de Oportunidade, Troca de Veículo..." required maxlength="100">
           </div>
           
           <div class="row g-3 mb-3">
             <div class="col-6">
-              <label class="form-label text-muted small fw-bold">Ícone Representativo</label>
+              <label class="form-label text-muted small fw-bold">Categoria Visual</label>
               <select name="icone" class="form-select fw-bold" style="font-size:1.1rem;">
-                <option value="🎯">🎯 Meta Padrão</option>
-                <option value="🏠">🏠 Casa / Imóvel</option>
-                <option value="🚗">🚗 Veículo</option>
-                <option value="✈️">✈️ Viagens</option>
-                <option value="📚">📚 Educação</option>
-                <option value="🏖️">🏖️ Lazer / Férias</option>
-                <option value="💍">💍 Casamento</option>
-                <option value="👶">👶 Família / Bebé</option>
-                <option value="💰">💰 Investimento</option>
-                <option value="🛡️">🛡️ Reserva Segura</option>
-                <option value="💻">💻 Equipamentos</option>
-                <option value="🏋️">🏋️ Saúde / Ginásio</option>
-                <option value="🏗️">🏗️ Obras / Reforma</option>
+                <option value="🎯">🎯 Estratégia Base</option>
+                <option value="🏠">🏠 Aquisição Imobiliária</option>
+                <option value="🚗">🚗 Mobilidade</option>
+                <option value="✈️">✈️ Viagens Internacionais</option>
+                <option value="📚">📚 Fundo Educacional</option>
+                <option value="🏖️">🏖️ Férias e Lazer</option>
+                <option value="💍">💍 Eventos</option>
+                <option value="👶">👶 Fundo Familiar</option>
+                <option value="💰">💰 Construção de Patrimônio</option>
+                <option value="🛡️">🛡️ Margem de Segurança</option>
+                <option value="💻">💻 Bens de Capital</option>
+                <option value="🏋️">🏋️ Bem-Estar e Saúde</option>
+                <option value="🏗️">🏗️ Reformas</option>
               </select>
             </div>
             <div class="col-6">
-              <label class="form-label text-muted small fw-bold">Cor de Destaque</label>
+              <label class="form-label text-muted small fw-bold">Cores de Interface</label>
               <select name="cor" class="form-select">
-                <option value="info">🔵 Azul Sereno</option>
-                <option value="success">🟢 Verde Crescimento</option>
-                <option value="warning">🟡 Amarelo Alerta</option>
-                <option value="danger">🔴 Vermelho Urgente</option>
-                <option value="primary">🟣 Roxo Premium</option>
+                <option value="info">🔵 Azul Base</option>
+                <option value="success">🟢 Verde Aporte</option>
+                <option value="warning">🟡 Amarelo Retenção</option>
+                <option value="danger">🔴 Vermelho Crítico</option>
+                <option value="primary">🟣 Roxo Institucional</option>
               </select>
             </div>
           </div>
           
           <div class="mb-3">
-            <label class="form-label text-muted small fw-bold">Qual é o Valor Alvo? (R$) *</label>
+            <label class="form-label text-muted small fw-bold">Qual o montante necessário? (R$) *</label>
             <input type="text" inputmode="numeric" name="valor_alvo" class="form-control form-control-lg fw-bold money-input" placeholder="0,00" required>
           </div>
           
           <div class="mb-3">
-            <label class="form-label text-muted small fw-bold">Tem Prazo Definido? (Opcional)</label>
+            <label class="form-label text-muted small fw-bold">Data Limite (Deadline Opcional)</label>
             <input type="date" name="data_prazo" class="form-control text-muted">
           </div>
           
           <div class="mb-2">
-            <label class="form-label text-muted small fw-bold">Notas Adicionais</label>
-            <textarea name="descricao" class="form-control" rows="2" placeholder="Descreva os motivos ou regras desta meta..."></textarea>
+            <label class="form-label text-muted small fw-bold">Observações Internas</label>
+            <textarea name="descricao" class="form-control" rows="2" placeholder="Descreva os indicadores ou finalidade deste fundo..."></textarea>
           </div>
           
         </div>
         <div class="modal-footer border-top bg-light" style="border-radius:0 0 var(--r-xl) var(--r-xl);">
           <button type="button" class="btn btn-outline-secondary fw-bold rounded-pill px-4" data-bs-dismiss="modal">Cancelar</button>
-          <button type="submit" class="btn btn-brand fw-bold rounded-pill px-4 shadow-sm"><i class="bi bi-check2-circle me-2"></i>Gravar Meta</button>
+          <button type="submit" class="btn btn-brand fw-bold rounded-pill px-4 shadow-sm"><i class="bi bi-check2-circle me-2"></i>Criar Objetivo</button>
         </div>
       </form>
     </div>
@@ -271,31 +271,31 @@
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content shadow-lg" style="border-radius:var(--r-xl);border:none;">
       <div class="modal-header border-bottom" style="background:var(--brand-lt);">
-        <h5 class="modal-title fw-bold fs-5 text-brand"><i class="bi bi-robot me-2"></i>Motor de Aporte Automático</h5>
+        <h5 class="modal-title fw-bold fs-5 text-brand"><i class="bi bi-robot me-2"></i>Piloto Automático de Aportes</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <form id="form-aporte-auto" class="form-loading">
         <div class="modal-body p-4">
-          <p class="text-muted small mb-4">O robô do FinançasPro executará este depósito automaticamente <strong>todos os dias 1 de cada mês</strong>.</p>
+          <p class="text-muted small mb-4">O algoritmo do sistema executará a transferência do caixa para esta meta <strong>automaticamente todo dia 1º do mês</strong>.</p>
           <input type="hidden" name="meta_id" id="aa-meta-id">
           
           <div class="mb-4">
-            <label class="form-label fw-bold text-dark">Estratégia de Aporte</label>
+            <label class="form-label fw-bold text-dark">Modelo de Alocação</label>
             <select name="tipo" id="aa-tipo" class="form-select form-select-lg" onchange="toggleAporteAuto()">
-              <option value="fixo">Depósito Fixo Mensal</option>
-              <option value="percentual">Percentagem do Saldo Livre</option>
+              <option value="fixo">Aporte de Valor Fixo</option>
+              <option value="percentual">Percentual do Caixa Livre</option>
             </select>
           </div>
           
           <div class="mb-3 p-3 rounded-3" id="aa-valor-div" style="background:var(--surface-2);border:1px dashed var(--border);">
-            <label class="form-label fw-bold text-muted small"><i class="bi bi-cash-stack me-1"></i>Valor a debitar (R$)</label>
+            <label class="form-label fw-bold text-muted small"><i class="bi bi-cash-stack me-1"></i>Montante a transferir (R$)</label>
             <input type="number" name="valor" class="form-control form-control-lg fw-bold" placeholder="Ex: 200.00" step="0.01" min="0">
           </div>
           
           <div class="mb-3 p-3 rounded-3 d-none" id="aa-pct-div" style="background:var(--surface-2);border:1px dashed var(--border);">
-            <label class="form-label fw-bold text-muted small"><i class="bi bi-pie-chart-fill me-1"></i>Percentagem a retirar (%)</label>
+            <label class="form-label fw-bold text-muted small"><i class="bi bi-pie-chart-fill me-1"></i>Fração a alocar (%)</label>
             <input type="number" name="percentual" class="form-control form-control-lg fw-bold text-info" placeholder="Ex: 10" step="0.1" min="0" max="100">
-            <div class="form-text small">Será calculado com base no total líquido de todas as contas ativas.</div>
+            <div class="form-text small">O cálculo utilizará o saldo líquido consolidado de todas as contas na data da operação.</div>
           </div>
         </div>
         <div class="modal-footer border-top">
@@ -310,7 +310,6 @@
 
 {% block scripts %}
 <script>
-// FIX BUG-SCRIPT-CORTADO: Preenche data padrão nos campos de aporte que estavam a falhar
 document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('input[type="date"]').forEach(inp => {
     if (!inp.value && !inp.classList.contains('no-auto-date')) {
@@ -344,12 +343,12 @@ if(formAuto) {
           const d = await r.json();
           if (d.ok) { 
               bootstrap.Modal.getInstance(document.getElementById('modalAporteAuto')).hide(); 
-              showToast('Automação ativada com sucesso!', 'success');
+              showToast('Integração de aporte ativada!', 'success');
           } else {
-              showToast(d.erro || 'Falha ao salvar configuração.', 'danger');
+              showToast(d.erro || 'Falha ao salvar configuração algorítmica.', 'danger');
           }
       } catch(err) {
-          showToast('Erro de comunicação com o servidor.', 'danger');
+          showToast('Erro de comunicação com o servidor financeiro.', 'danger');
       }
     });
 }

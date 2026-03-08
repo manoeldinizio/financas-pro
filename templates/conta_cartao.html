@@ -7,13 +7,13 @@
 <div class="py-3 py-lg-4">
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
   <div>
-    <h1 class="section-title mb-1"><i class="bi bi-wallet2 me-2" style="color:var(--brand);"></i>Fluxo de Dinheiro Vivo</h1>
-    <p class="section-subtitle mb-0">Acompanhe os seus saldos bancários reais e evite o endividamento do cartão de crédito.</p>
+    <h1 class="section-title mb-1"><i class="bi bi-wallet2 me-2" style="color:var(--brand);"></i>Gestão de Tesouraria</h1>
+    <p class="section-subtitle mb-0">Acompanhe a liquidez das suas contas e o nível de comprometimento dos cartões de crédito.</p>
   </div>
 
   <form method="GET" action="{{ url_for('contas.conta_cartao') }}" class="d-flex gap-2 align-items-center form-loading">
     <div class="input-group shadow-sm" style="border-radius:var(--r-md);overflow:hidden;">
-        <span class="input-group-text bg-white border-end-0 fw-bold text-muted small"><i class="bi bi-calendar-event me-2"></i>MÊS</span>
+        <span class="input-group-text bg-white border-end-0 fw-bold text-muted small"><i class="bi bi-calendar-event me-2"></i>COMPETÊNCIA</span>
         <input type="month" name="mes" value="{{ mes }}" class="form-control border-start-0 fw-bold" onchange="this.form.submit()" style="max-width:160px;cursor:pointer;">
     </div>
   </form>
@@ -21,7 +21,7 @@
 
 <div class="card shadow-sm mb-5 border-0" style="border-radius:var(--r-xl);overflow:hidden;">
   <div class="card-header p-4 bg-white border-bottom d-flex justify-content-between align-items-center">
-    <h5 class="mb-0 fw-bold text-dark"><i class="bi bi-bank me-2" style="color:var(--receita);"></i>Depósitos à Ordem (Bancos)</h5>
+    <h5 class="mb-0 fw-bold text-dark"><i class="bi bi-bank me-2" style="color:var(--receita);"></i>Contas Correntes e Investimentos</h5>
     <a class="btn btn-sm btn-outline-secondary fw-bold rounded-pill px-3 shadow-sm" href="{{ url_for('config.index_contas') }}"><i class="bi bi-gear-fill me-1"></i>Gerenciar</a>
   </div>
   
@@ -29,12 +29,12 @@
     <table class="table table-hover align-middle mb-0" style="min-width:800px;">
       <thead style="background:var(--surface-2);">
         <tr>
-          <th class="ps-4 py-3 text-muted small fw-bold">CONTA / BANCO</th>
-          <th class="text-end py-3 text-muted small fw-bold">SALDO (MÊS ANTERIOR)</th>
-          <th class="text-end py-3 text-muted small fw-bold">ENTROU</th>
-          <th class="text-end py-3 text-muted small fw-bold">SAIU</th>
-          <th class="text-end py-3 text-muted small fw-bold" style="background:rgba(0,166,153,.05);">PROJETO FIM MÊS</th>
-          <th class="text-end pe-4 py-3 text-muted small fw-bold" style="background:var(--brand-lt);">REAL DISPONÍVEL <i class="bi bi-info-circle ms-1" title="O dinheiro que você tem hoje"></i></th>
+          <th class="ps-4 py-3 text-muted small fw-bold">INSTITUIÇÃO BANCÁRIA</th>
+          <th class="text-end py-3 text-muted small fw-bold">SALDO ANTERIOR</th>
+          <th class="text-end py-3 text-muted small fw-bold">ENTRADAS</th>
+          <th class="text-end py-3 text-muted small fw-bold">SAÍDAS</th>
+          <th class="text-end py-3 text-muted small fw-bold" style="background:rgba(0,166,153,.05);">PROJEÇÃO MENSAL</th>
+          <th class="text-end pe-4 py-3 text-muted small fw-bold" style="background:var(--brand-lt);">SALDO DISPONÍVEL <i class="bi bi-info-circle ms-1" title="Saldo real disponível neste momento"></i></th>
         </tr>
       </thead>
       <tbody>
@@ -43,7 +43,7 @@
             <td class="ps-4 py-3">
               <div class="fw-bold text-dark fs-6">{{ c.nome }}</div>
               {% if c.compartilhada %}
-                <span class="badge mt-1" style="background:var(--purple-bg);color:var(--purple);border:1px solid rgba(124,58,237,.2);font-size:0.7rem;"><i class="bi bi-house-door-fill me-1"></i>Partilhada</span>
+                <span class="badge mt-1" style="background:var(--purple-bg);color:var(--purple);border:1px solid rgba(124,58,237,.2);font-size:0.7rem;"><i class="bi bi-house-door-fill me-1"></i>Compartilhada</span>
               {% else %}
                 <span class="badge mt-1 bg-light border text-muted" style="font-size:0.7rem;"><i class="bi bi-person-fill me-1"></i>Privada</span>
               {% endif %}
@@ -57,7 +57,7 @@
             </td>
           </tr>
         {% else %}
-          <tr><td colspan="6" class="text-center text-muted py-5"><i class="bi bi-bank fs-1 d-block mb-3 opacity-25"></i>Sem bancos associados.<br>Controle onde está o seu dinheiro no menu Definições.</td></tr>
+          <tr><td colspan="6" class="text-center text-muted py-5"><i class="bi bi-bank fs-1 d-block mb-3 opacity-25"></i>Nenhum banco associado.<br>Cadastre suas contas no menu de Configurações para habilitar a gestão.</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -66,7 +66,7 @@
 
 <div class="card shadow-sm border-0" style="border-radius:var(--r-xl);overflow:hidden;">
   <div class="card-header p-4 bg-white border-bottom d-flex justify-content-between align-items-center">
-    <h5 class="mb-0 fw-bold text-dark"><i class="bi bi-credit-card-2-front-fill me-2" style="color:var(--purple);"></i>Controlo de Crédito & Endividamento</h5>
+    <h5 class="mb-0 fw-bold text-dark"><i class="bi bi-credit-card-2-front-fill me-2" style="color:var(--purple);"></i>Controle de Crédito e Faturas</h5>
     <a class="btn btn-sm btn-outline-secondary fw-bold rounded-pill px-3 shadow-sm" href="{{ url_for('config.index_contas') }}"><i class="bi bi-gear-fill me-1"></i>Gerenciar</a>
   </div>
   
@@ -74,17 +74,16 @@
     <table class="table table-hover align-middle mb-0" style="min-width:1000px;">
       <thead style="background:var(--surface-2);">
         <tr>
-          <th class="ps-4 py-3 text-muted small fw-bold">CARTÃO E BANCO DE DÉBITO</th>
-          <th class="text-end py-3 text-muted small fw-bold">TETO DE CRÉDITO</th>
-          <th class="py-3 text-muted small fw-bold" style="width:200px;">NÍVEL DE ENDIVIDAMENTO (MAGIA)</th>
+          <th class="ps-4 py-3 text-muted small fw-bold">CARTÃO DE CRÉDITO</th>
+          <th class="text-end py-3 text-muted small fw-bold">LIMITE TOTAL</th>
+          <th class="py-3 text-muted small fw-bold" style="width:200px;">NÍVEL DE COMPROMETIMENTO</th>
           <th class="text-end py-3 text-muted small fw-bold">FATURA DO CICLO</th>
-          <th class="text-end py-3 text-muted small fw-bold">VALOR AINDA PENDENTE</th>
+          <th class="text-end py-3 text-muted small fw-bold">VALOR PENDENTE</th>
           <th class="text-end pe-4 py-3 text-muted small fw-bold">STATUS DA FATURA</th>
         </tr>
       </thead>
       <tbody>
         {% for c in cartoes %}
-          {# NOVIDADE: A matemática para a Barra de Tensão #}
           {% set uso_bruto = c.total_ciclo %}
           {% set limite_total = c.limite if c.limite > 0 else 1 %}
           {% set pct_uso = (uso_bruto / limite_total * 100) %}
@@ -93,7 +92,7 @@
           <tr style="border-left: 3px solid {% if is_danger %}var(--despesa){% else %}var(--purple){% endif %};">
             <td class="ps-4 py-3">
               <div class="fw-bold text-dark fs-6">{{ c.nome }}</div>
-              <div class="text-muted small"><i class="bi bi-arrow-return-right me-1"></i>Debita na conta: <span class="fw-bold">{{ c.conta_nome }}</span></div>
+              <div class="text-muted small"><i class="bi bi-arrow-return-right me-1"></i>Débito automático em: <span class="fw-bold">{{ c.conta_nome }}</span></div>
             </td>
             
             <td class="text-end text-muted fw-bold">{{ c.limite|brl }}</td>
@@ -114,19 +113,19 @@
             
             <td class="text-end pe-4">
               {% if c.fatura_paga %}
-                <span class="badge rounded-pill shadow-sm" style="background:var(--receita-bg);color:var(--receita);padding:8px 12px;font-size:0.8rem;"><i class="bi bi-check-circle-fill me-1"></i>Pago e Resolvido</span>
-                <div class="text-muted mt-1" style="font-size:0.65rem;">Baixou {{ c.fatura_pago_valor|brl }} a {{ c.fatura_pago_data }}</div>
+                <span class="badge rounded-pill shadow-sm" style="background:var(--receita-bg);color:var(--receita);padding:8px 12px;font-size:0.8rem;"><i class="bi bi-check-circle-fill me-1"></i>Liquidada</span>
+                <div class="text-muted mt-1" style="font-size:0.65rem;">Baixou {{ c.fatura_pago_valor|brl }} em {{ c.fatura_pago_data }}</div>
               {% else %}
-                <span class="badge rounded-pill shadow-sm" style="background:var(--despesa-bg);color:var(--despesa);padding:8px 12px;font-size:0.8rem;border:1px solid rgba(193,53,21,.2);"><i class="bi bi-exclamation-triangle-fill me-1"></i>Fatura em Aberto</span>
+                <span class="badge rounded-pill shadow-sm" style="background:var(--despesa-bg);color:var(--despesa);padding:8px 12px;font-size:0.8rem;border:1px solid rgba(193,53,21,.2);"><i class="bi bi-exclamation-triangle-fill me-1"></i>Em Aberto</span>
                 <div class="text-muted mt-2 lh-sm fw-bold" style="font-size:0.65rem;">
-                    Fecha a <span class="text-dark">{{ c.fechamento }}</span><br>
-                    Cobra a <span class="text-dark">{{ c.vencimento }}</span>
+                    Fecha em: <span class="text-dark">{{ c.fechamento }}</span><br>
+                    Vence em: <span class="text-dark">{{ c.vencimento }}</span>
                 </div>
               {% endif %}
             </td>
           </tr>
         {% else %}
-          <tr><td colspan="6" class="text-center text-muted py-5"><i class="bi bi-credit-card-2-front fs-1 d-block mb-3 opacity-25"></i>Vive livre de cartões de crédito? Excelente!<br>Se precisar registar um, faça-o em Definições.</td></tr>
+          <tr><td colspan="6" class="text-center text-muted py-5"><i class="bi bi-credit-card-2-front fs-1 d-block mb-3 opacity-25"></i>Nenhum cartão de crédito cadastrado.<br>Se precisar de acompanhamento de limites, adicione seu cartão nas Configurações.</td></tr>
         {% endfor %}
       </tbody>
     </table>

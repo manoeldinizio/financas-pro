@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Oráculo (IA) — FinançasPro {% endblock %}
+{% block title %}Assistente IA — FinançasPro {% endblock %}
 {% block page_key %}assistente{% endblock %}
 
 {% block head %}
@@ -88,8 +88,8 @@
 
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
   <div>
-    <h1 class="section-title mb-1"><i class="bi bi-robot me-2" style="color:var(--brand);"></i>Oráculo Pessoal</h1>
-    <p class="section-subtitle mb-0">IA desenhada para analisar os seus gastos e dar conselhos matemáticos.</p>
+    <h1 class="section-title mb-1"><i class="bi bi-robot me-2" style="color:var(--brand);"></i>Assistente Financeiro IA</h1>
+    <p class="section-subtitle mb-0">Inteligência neural desenhada para analisar seu fluxo de caixa e fornecer insights analíticos.</p>
   </div>
   <div class="d-flex gap-2 align-items-center flex-wrap">
     <form method="GET" action="{{ url_for('assistente.assistente') }}" class="d-flex gap-2 form-loading">
@@ -109,8 +109,8 @@
       <div class="bg-white p-3 border-bottom d-flex align-items-center gap-3">
           <div class="bot-avatar" style="width:44px;height:44px;font-size:1.4rem;background:linear-gradient(135deg, var(--brand), var(--purple));color:white;"><i class="bi bi-stars"></i></div>
           <div>
-              <div class="fw-bold fs-5 text-dark lh-1">Oráculo FinançasPro</div>
-              <div class="text-success small fw-bold mt-1" style="font-size:0.7rem;"><i class="bi bi-circle-fill me-1" style="font-size:0.4rem;"></i>Conectado à Base de Dados: {{ mes }}</div>
+              <div class="fw-bold fs-5 text-dark lh-1">Auditor Neural</div>
+              <div class="text-success small fw-bold mt-1" style="font-size:0.7rem;"><i class="bi bi-circle-fill me-1" style="font-size:0.4rem;"></i>Analisando competência: {{ mes }}</div>
           </div>
       </div>
         
@@ -118,10 +118,10 @@
         <div class="msg bot">
           <div class="bot-avatar"><i class="bi bi-robot"></i></div>
           <div class="bubble">
-            <p class="fw-bold mb-2 text-dark">Olá! Analisei os seus dados de {{ mes }}.</p>
-            Posso desenhar um resumo do mês, identificar para onde está a fugir o seu dinheiro, ou dizer-lhe exatamente o que fazer para melhorar a sua Saúde Financeira.
+            <p class="fw-bold mb-2 text-dark">Olá! O processamento dos dados de {{ mes }} foi concluído.</p>
+            Posso gerar um relatório executivo do mês, identificar gargalos no seu orçamento ou fornecer diretrizes estratégicas para otimizar sua Saúde Financeira.
             <div class="mt-3 text-muted" style="font-size:0.8rem;border-top:1px solid var(--border);padding-top:10px;">
-              <i class="bi bi-lightbulb-fill text-warning me-1"></i><strong>Dica:</strong> Se quiser simular uma compra urgente, use a calculadora "Cabe no bolso?" ao lado.
+              <i class="bi bi-lightbulb-fill text-warning me-1"></i><strong>Dica:</strong> Precisa validar uma despesa não planejada? Utilize o simulador "Cabe no bolso?" ao lado.
             </div>
           </div>
         </div>
@@ -129,21 +129,21 @@
 
       <div class="chat-input-area">
         <div class="d-flex flex-wrap gap-2 mb-3">
-          <button class="quick-btn" type="button" data-q="Faz-me um resumo financeiro de {{ mes }}.">📊 Resumo do Mês</button>
-          <button class="quick-btn" type="button" data-q="Quais são as 3 categorias onde gastei mais em {{ mes }}?">📉 Onde gastei mais?</button>
-          <button class="quick-btn" type="button" data-q="A minha Reserva de Emergência está saudável? O que devo fazer?">🛡️ Avaliar Reserva</button>
-          <button class="quick-btn" type="button" data-q="Dá-me 3 conselhos drásticos para cortar despesas este mês.">✂️ Dicas de Corte</button>
+          <button class="quick-btn" type="button" data-q="Gere um resumo financeiro executivo de {{ mes }}.">📊 Resumo do Mês</button>
+          <button class="quick-btn" type="button" data-q="Quais foram os 3 maiores centros de custo (categorias) em {{ mes }}?">📉 Maiores Despesas</button>
+          <button class="quick-btn" type="button" data-q="Avalie o status da minha Reserva de Emergência e sugira próximos passos.">🛡️ Status da Reserva</button>
+          <button class="quick-btn" type="button" data-q="Elabore um plano de ação rápido para redução de custos neste mês.">✂️ Plano de Corte</button>
         </div>
 
         <form id="chatForm" class="d-flex gap-2 bg-light p-2 rounded-pill border">
-          <input type="text" class="form-control border-0 bg-transparent fw-medium" id="chatInput" placeholder="Pergunte qualquer coisa ao seu Gestor..." value="{{ q }}" autocomplete="off" style="box-shadow:none;">
+          <input type="text" class="form-control border-0 bg-transparent fw-medium" id="chatInput" placeholder="Faça uma pergunta ao seu assistente neural..." value="{{ q }}" autocomplete="off" style="box-shadow:none;">
           <button class="btn btn-brand fw-bold rounded-pill px-4 shadow-sm" type="submit" id="btnSend">
             <i class="bi bi-send-fill fs-6"></i>
           </button>
         </form>
 
         <div class="text-center text-muted mt-3" style="font-size:0.65rem;">
-          <i class="bi bi-lock-fill me-1 text-success"></i>O Oráculo apenas processa os números brutos do mês e obedece aos limites estritos das APIs seguras (OpenAI/Claude/Gemini).
+          <i class="bi bi-shield-lock-fill me-1 text-success"></i>O Assistente processa apenas dados financeiros agregados, operando sob rigorosos protocolos de privacidade de API.
         </div>
       </div>
     </div>
@@ -154,12 +154,12 @@
     <div class="card shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);overflow:hidden;">
       <div class="card-header bg-white p-4 border-bottom d-flex justify-content-between align-items-center">
         <div>
-          <div class="fw-bold text-dark"><i class="bi bi-clipboard-data-fill me-2 text-primary"></i>Contexto Fornecido à IA</div>
-          <div class="text-muted small">Os números exatos que o Oráculo está a analisar</div>
+          <div class="fw-bold text-dark"><i class="bi bi-clipboard-data-fill me-2 text-primary"></i>Contexto de Auditoria</div>
+          <div class="text-muted small">Métricas base fornecidas ao algoritmo</div>
         </div>
         {% if snapshot.saude_financeira and snapshot.saude_financeira.score is not none %}
           <div class="text-center px-3 py-1 rounded-3" style="background: {{ snapshot.saude_financeira.cor or '#8b949e' }}; color:#fff;">
-              <div style="font-size:0.6rem;letter-spacing:1px;font-weight:700;">SAÚDE SCORE</div>
+              <div style="font-size:0.6rem;letter-spacing:1px;font-weight:700;">HEALTH SCORE</div>
               <div class="fw-black fs-4 lh-1">{{ snapshot.saude_financeira.score }}<span style="font-size:1rem;">/100</span></div>
           </div>
         {% endif %}
@@ -168,27 +168,27 @@
       <div class="card-body p-4 bg-light">
         <div class="p-3 bg-white border rounded-4 shadow-sm">
             <div class="kpi-mini">
-              <span class="lbl">Soma das Receitas</span>
+              <span class="lbl">Volume de Entradas</span>
               <span class="val text-success">{{ snapshot.kpis.receitas_mes|brl }}</span>
             </div>
             <div class="kpi-mini">
-              <span class="lbl">Soma das Despesas</span>
+              <span class="lbl">Volume de Saídas</span>
               <span class="val text-danger">{{ snapshot.kpis.despesas_mes|brl }}</span>
             </div>
             <div class="kpi-mini">
-              <span class="lbl">Saldo do Período</span>
+              <span class="lbl">Resultado do Exercício</span>
               <span class="val text-dark fw-black">{{ snapshot.kpis.saldo_mes|brl }}</span>
             </div>
             <div class="kpi-mini">
-              <span class="lbl">Dinheiro Imediato nas Contas</span>
+              <span class="lbl">Liquidez Imediata (Caixa)</span>
               <span class="val text-primary">{{ snapshot.kpis.disponivel|brl }}</span>
             </div>
             <div class="kpi-mini">
-              <span class="lbl">Falta p/ Reserva Segurança</span>
+              <span class="lbl">Déficit da Reserva de Segurança</span>
               <span class="val text-warning">{{ snapshot.kpis.reserva_gap|brl }}</span>
             </div>
             <div class="kpi-mini">
-              <span class="lbl">Esforço de Poupança</span>
+              <span class="lbl">Margem de Retenção (Poupança)</span>
               <span class="val badge {% if snapshot.kpis.taxa_poupanca_pct >= 20 %}bg-success{% elif snapshot.kpis.taxa_poupanca_pct >= 0 %}bg-warning text-dark{% else %}bg-danger{% endif %} fs-6">{{ snapshot.kpis.taxa_poupanca_pct|pct(1) }}</span>
             </div>
         </div>
@@ -197,23 +197,23 @@
 
     <div class="card shadow-sm border-0" style="border-radius:var(--r-xl);overflow:hidden;border-top:5px solid var(--brand)!important;">
       <div class="card-header bg-white p-4 border-bottom">
-        <h5 class="fw-bold text-dark mb-1"><i class="bi bi-cart-x-fill me-2 text-brand"></i>Calculadora: "Cabe no bolso?"</h5>
-        <div class="text-muted small">Mande a IA cruzar o seu orçamento com esta compra impulsiva.</div>
+        <h5 class="fw-bold text-dark mb-1"><i class="bi bi-cart-x-fill me-2 text-brand"></i>Simulador: "Cabe no bolso?"</h5>
+        <div class="text-muted small">Verifique o impacto de uma nova transação no seu fluxo de caixa atual.</div>
       </div>
 
       <div class="card-body p-4 bg-light">
         <form id="cnbForm" class="row g-3">
           <div class="col-12 col-sm-7">
-            <label class="form-label text-muted small fw-bold"><i class="bi bi-tag-fill me-1"></i>Preço do Artigo (R$)</label>
+            <label class="form-label text-muted small fw-bold"><i class="bi bi-tag-fill me-1"></i>Valor da Compra (R$)</label>
             <input type="number" step="0.01" min="0" class="form-control form-control-lg fw-bold" id="cnbValor" placeholder="Ex: 500,00" style="border-color:var(--border);">
           </div>
           <div class="col-12 col-sm-5">
-            <label class="form-label text-muted small fw-bold"><i class="bi bi-arrow-repeat me-1"></i>Prestações</label>
+            <label class="form-label text-muted small fw-bold"><i class="bi bi-arrow-repeat me-1"></i>Parcelamento</label>
             <input type="number" min="1" max="48" class="form-control form-control-lg fw-bold text-center" id="cnbParcelas" value="1" style="border-color:var(--border);">
           </div>
           <div class="col-12 mt-4">
             <button class="btn btn-brand btn-lg w-100 fw-bold shadow-sm rounded-pill" type="submit">
-              <i class="bi bi-magic me-2"></i>Simular Risco
+              <i class="bi bi-magic me-2"></i>Processar Simulação
             </button>
           </div>
           <div class="col-12 mt-2">
@@ -304,9 +304,9 @@
       
       if(!resp.ok) {
         const errMsg = resp.status === 429
-          ? '⏳ O Provedor de IA impôs um limite de velocidade (Rate Limit). Espere uns segundos.'
-          : (data?.error || "Erro de ligação ao Oráculo.");
-        addMsg("bot", `**Erro:** ${errMsg}`);
+          ? '⏳ O Servidor neural detectou tráfego elevado. Aguarde alguns instantes.'
+          : (data?.error || "Falha na comunicação com o servidor neural.");
+        addMsg("bot", `**Alerta:** ${errMsg}`);
       } else {
         const respostaReal = data.resposta || "—";
         addMsg("bot", respostaReal);
@@ -314,7 +314,7 @@
         chatHistory.push({ role: "assistant", content: respostaReal });
       }
     } catch(e) {
-      addMsg("bot", '**Falha:** Não foi possível contactar o servidor da IA.');
+      addMsg("bot", '**Falha Crítica:** Não foi possível estabelecer conexão com a IA.');
     } finally {
       btn.disabled = false;
       btn.innerHTML = btnContent;
@@ -345,13 +345,13 @@
     out.style.display = 'block';
     
     if(!valor || valor <= 0) {
-      out.innerHTML = '<span class="text-warning fw-bold"><i class="bi bi-exclamation-triangle-fill me-2"></i>Informe um valor acima de zero.</span>';
+      out.innerHTML = '<span class="text-warning fw-bold"><i class="bi bi-exclamation-triangle-fill me-2"></i>Insira um valor numérico válido.</span>';
       return;
     }
     
     const btnCnb = cnbForm.querySelector('button[type="submit"]');
     btnCnb.disabled = true;
-    out.innerHTML = '<div class="d-flex align-items-center gap-2"><span class="spinner-border spinner-border-sm text-brand"></span><span class="text-muted fw-bold">A processar limites...</span></div>';
+    out.innerHTML = '<div class="d-flex align-items-center gap-2"><span class="spinner-border spinner-border-sm text-brand"></span><span class="text-muted fw-bold">Calculando viabilidade...</span></div>';
     
     try {
       const resp = await fetch("{{ url_for('assistente.api_cabe_no_bolso') }}", {
@@ -362,7 +362,7 @@
       const data = await resp.json();
       
       if(!resp.ok) {
-        out.innerHTML = `<span class="text-danger fw-bold"><i class="bi bi-x-circle-fill me-2"></i>${data?.error || "Algoritmo indisponível."}</span>`;
+        out.innerHTML = `<span class="text-danger fw-bold"><i class="bi bi-x-circle-fill me-2"></i>${data?.error || "Serviço indisponível no momento."}</span>`;
         return;
       }
       
@@ -370,14 +370,14 @@
       out.innerHTML = `
         <div class="d-flex align-items-center gap-2 mb-2">
             <span class="badge rounded-pill shadow-sm fs-6 px-3 ${isOk ? 'bg-success' : 'bg-danger'}">
-                <i class="bi ${isOk ? 'bi-check-lg' : 'bi-x-lg'} me-1"></i>${isOk ? 'Aprovado' : 'Perigo'}
+                <i class="bi ${isOk ? 'bi-check-lg' : 'bi-x-lg'} me-1"></i>${isOk ? 'Viável' : 'Risco Elevado'}
             </span>
             <span class="fw-black text-dark fs-6 lh-1">${data.titulo || ""}</span>
         </div>
         <div class="text-muted" style="font-size:0.8rem;line-height:1.4;">${data.resumo || ""}</div>
       `;
     } catch(err) {
-      out.innerHTML = '<span class="text-danger fw-bold">Falha de ligação ao Oráculo.</span>';
+      out.innerHTML = '<span class="text-danger fw-bold">Falha de comunicação com a API de auditoria.</span>';
     } finally {
       btnCnb.disabled = false;
     }

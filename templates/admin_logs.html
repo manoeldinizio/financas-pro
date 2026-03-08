@@ -6,15 +6,15 @@
 
   <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-3">
     <div>
-      <h1 class="section-title mb-1 text-danger"><i class="bi bi-terminal-fill me-2"></i>Central de Observação</h1>
+      <h1 class="section-title mb-1 text-danger"><i class="bi bi-terminal-fill me-2"></i>Terminal de Logs</h1>
       <p class="section-subtitle mb-0 font-monospace text-muted">{{ log_path }}</p>
     </div>
     <div class="d-flex gap-2 flex-wrap">
       <a href="{{ url_for('admin.logs_download') }}" class="btn btn-outline-secondary fw-bold rounded-pill bg-white shadow-sm">
-        <i class="bi bi-download me-2"></i>Extrair RAW
+        <i class="bi bi-download me-2"></i>Baixar Log
       </a>
       <a href="{{ url_for('admin.index') }}" class="btn btn-dark fw-bold rounded-pill shadow-sm px-4">
-        <i class="bi bi-arrow-left me-2"></i>Voltar à Base
+        <i class="bi bi-arrow-left me-2"></i>Voltar ao Painel
       </a>
     </div>
   </div>
@@ -65,7 +65,7 @@
                 {% endif %}
               {% endfor %}
             {% else %}
-              <div class="text-muted fst-italic text-center mt-5">Silêncio absoluto nos sensores.</div>
+              <div class="text-muted fst-italic text-center mt-5">Nenhum evento registrado no log.</div>
             {% endif %}
           </div>
         </div>
@@ -73,8 +73,8 @@
         <div class="card-footer d-flex justify-content-between align-items-center p-3" style="background:#030712;border-top:1px solid #1F2937;">
           <span id="lastUpdate" class="text-success small fw-bold font-monospace"><span class="spinner-grow spinner-grow-sm me-2" style="animation-duration: 2s;"></span>Sistema Ativo</span>
           <span>
-            <button class="btn btn-sm fw-bold" style="background:#374151;color:white;" onclick="scrollToBottom()"><i class="bi bi-arrow-down me-1"></i>Fundo</button>
-            <button class="btn btn-sm fw-bold ms-1" style="background:#374151;color:white;" onclick="scrollToTop()"><i class="bi bi-arrow-up me-1"></i>Topo</button>
+            <button class="btn btn-sm fw-bold" style="background:#374151;color:white;" onclick="scrollToBottom()"><i class="bi bi-arrow-down me-1"></i>Rolar para o Fim</button>
+            <button class="btn btn-sm fw-bold ms-1" style="background:#374151;color:white;" onclick="scrollToTop()"><i class="bi bi-arrow-up me-1"></i>Rolar para o Topo</button>
           </span>
         </div>
       </div>
@@ -83,7 +83,7 @@
     <div class="col-lg-3">
       <div class="card shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);overflow:hidden;">
         <div class="card-header bg-white p-4 border-bottom">
-            <h6 class="fw-bold text-dark mb-0"><i class="bi bi-archive-fill me-2 text-muted"></i>Discos Frios</h6>
+            <h6 class="fw-bold text-dark mb-0"><i class="bi bi-archive-fill me-2 text-muted"></i>Arquivos de Log (Backup)</h6>
         </div>
         <div class="card-body p-0 bg-light">
           <ul class="list-group list-group-flush">
@@ -101,7 +101,7 @@
               </a>
             </li>
             {% else %}
-            <li class="list-group-item text-center text-muted small py-4">A base de dados de backup está vazia.</li>
+            <li class="list-group-item text-center text-muted small py-4">Nenhum log armazenado para download.</li>
             {% endfor %}
           </ul>
         </div>
@@ -126,7 +126,7 @@
   document.getElementById('autoRefresh').addEventListener('change', function() {
     if (this.checked) {
         startRefresh();
-        document.getElementById('lastUpdate').innerHTML = '<span class="spinner-border spinner-border-sm text-warning me-2"></span>A fazer ping aos sensores...';
+        document.getElementById('lastUpdate').innerHTML = '<span class="spinner-border spinner-border-sm text-warning me-2"></span>Consultando sensores...';
         document.getElementById('lastUpdate').className = 'text-warning small fw-bold font-monospace';
     } else {
         stopRefresh();

@@ -10,7 +10,7 @@
       </div>
       <div>
         <h1 class="section-title mb-0">Base de Operações</h1>
-        <p class="section-subtitle mb-0">Supervisão técnica absoluta do servidor e utilizadores.</p>
+        <p class="section-subtitle mb-0">Supervisão técnica absoluta do servidor e usuários.</p>
       </div>
     </div>
     <a href="{{ url_for('admin.logs') }}" class="btn btn-dark fw-bold rounded-pill px-4 shadow-sm">
@@ -19,10 +19,10 @@
   </div>
 
   <ul class="nav nav-pills mb-4 gap-2 border-bottom pb-3" id="adminTabs" role="tablist">
-    <li class="nav-item"><button class="nav-link active fw-bold px-4 rounded-pill" data-bs-toggle="pill" data-bs-target="#tab-usuarios"><i class="bi bi-people-fill me-2"></i>Utilizadores</button></li>
+    <li class="nav-item"><button class="nav-link active fw-bold px-4 rounded-pill" data-bs-toggle="pill" data-bs-target="#tab-usuarios"><i class="bi bi-people-fill me-2"></i>Usuários</button></li>
     <li class="nav-item"><button class="nav-link fw-bold px-4 rounded-pill" data-bs-toggle="pill" data-bs-target="#tab-sistema"><i class="bi bi-hdd-rack-fill me-2"></i>Servidor & Nuvem</button></li>
     <li class="nav-item"><button class="nav-link fw-bold px-4 rounded-pill" data-bs-toggle="pill" data-bs-target="#tab-apis"><i class="bi bi-key-fill me-2"></i>Motores e APIs</button></li>
-    <li class="nav-item"><button class="nav-link fw-bold px-4 rounded-pill" data-bs-toggle="pill" data-bs-target="#tab-auditoria"><i class="bi bi-clipboard-data-fill me-2"></i>Registo Forense</button></li>
+    <li class="nav-item"><button class="nav-link fw-bold px-4 rounded-pill" data-bs-toggle="pill" data-bs-target="#tab-auditoria"><i class="bi bi-clipboard-data-fill me-2"></i>Registro Forense</button></li>
   </ul>
 
   <div class="tab-content">
@@ -30,11 +30,11 @@
     {# ══════════════════════════ ABA USUÁRIOS ══════════════════════════ #}
     <div class="tab-pane fade show active" id="tab-usuarios">
       <div class="row g-3 mb-4">
-        <div class="col-6 col-md-4 col-xl-2"><div class="kpi-card h-100" style="border-top:3px solid var(--text-2);"><div class="kpi-label">Utilizadores</div><div class="kpi-value text-dark fs-3">{{ usuarios|length }}</div></div></div>
+        <div class="col-6 col-md-4 col-xl-2"><div class="kpi-card h-100" style="border-top:3px solid var(--text-2);"><div class="kpi-label">Usuários</div><div class="kpi-value text-dark fs-3">{{ usuarios|length }}</div></div></div>
         <div class="col-6 col-md-4 col-xl-2"><div class="kpi-card h-100" style="border-top:3px solid var(--success);"><div class="kpi-label">Ativos</div><div class="kpi-value text-success fs-3">{{ usuarios|selectattr('ativo','eq',1)|list|length }}</div></div></div>
-        <div class="col-6 col-md-4 col-xl-2"><div class="kpi-card h-100" style="border-top:3px solid var(--brand);"><div class="kpi-label">Registos DB</div><div class="kpi-value" style="color:var(--brand);font-size:1.6rem;">{{ stats.total_lancamentos }}</div></div></div>
+        <div class="col-6 col-md-4 col-xl-2"><div class="kpi-card h-100" style="border-top:3px solid var(--brand);"><div class="kpi-label">Registros no BD</div><div class="kpi-value" style="color:var(--brand);font-size:1.6rem;">{{ stats.total_lancamentos }}</div></div></div>
         <div class="col-6 col-md-4 col-xl-2"><div class="kpi-card h-100" style="border-top:3px solid var(--purple);"><div class="kpi-label">Bancos Lidos</div><div class="kpi-value" style="color:var(--purple);font-size:1.6rem;">{{ stats.total_contas }}</div></div></div>
-        <div class="col-6 col-md-4 col-xl-2"><div class="kpi-card h-100" style="border-top:3px solid var(--pendente);"><div class="kpi-label">Sonhos Ativos</div><div class="kpi-value valor-pendente fs-3">{{ stats.total_metas }}</div></div></div>
+        <div class="col-6 col-md-4 col-xl-2"><div class="kpi-card h-100" style="border-top:3px solid var(--pendente);"><div class="kpi-label">Metas Ativas</div><div class="kpi-value valor-pendente fs-3">{{ stats.total_metas }}</div></div></div>
         <div class="col-6 col-md-4 col-xl-2"><div class="kpi-card h-100" style="border-top:3px solid #229ED9;"><div class="kpi-label">Aparelhos TG</div><div class="kpi-value fs-3" style="color:#229ED9;">{{ stats.total_telegram }}</div></div></div>
       </div>
 
@@ -50,7 +50,7 @@
                 <th class="text-muted small fw-bold py-3 text-center">PRIVILÉGIOS</th>
                 <th class="text-center text-muted small fw-bold py-3">LANÇAMENTOS</th>
                 <th class="text-muted small fw-bold py-3">ÚLTIMO SINAL DE VIDA</th>
-                <th class="text-end pe-4 text-muted small fw-bold py-3">CONTROLO GOVERNAMENTAL</th>
+                <th class="text-end pe-4 text-muted small fw-bold py-3">CONTROLE ADMINISTRATIVO</th>
               </tr>
             </thead>
             <tbody>
@@ -68,7 +68,7 @@
                     {% else %}<span class="badge bg-success-subtle text-success border border-success-subtle">NORMAL</span>{% endif %}
                 </td>
                 <td class="text-center fw-bold fs-6">{{ u.total_lancamentos }}</td>
-                <td class="text-muted small"><i class="bi bi-clock-history me-1"></i>{{ u.ultimo_acesso[:16] if u.ultimo_acesso else 'Nunca logou' }}</td>
+                <td class="text-muted small"><i class="bi bi-clock-history me-1"></i>{{ u.ultimo_acesso[:16] if u.ultimo_acesso else 'Nunca acessou' }}</td>
                 
                 <td class="text-end pe-4">
                   <div class="d-flex gap-2 justify-content-end">
@@ -86,7 +86,7 @@
                       </button>
                     </form>
                     {% endif %}
-                    <form method="post" action="{{ url_for('admin.revogar_sessao', uid=u.id) }}" class="m-0 form-loading" onsubmit="return confirm('Este aviso ficará registado. Prosseguir?');">
+                    <form method="post" action="{{ url_for('admin.revogar_sessao', uid=u.id) }}" class="m-0 form-loading" onsubmit="return confirm('Este aviso ficará registrado. Prosseguir?');">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                       <button class="btn btn-sm btn-outline-dark fw-bold" title="Gerar Alerta Disciplinar">
                         <i class="bi bi-exclamation-triangle-fill"></i>
@@ -114,10 +114,10 @@
             <div class="card-body p-4 bg-light">
                 <div class="d-flex align-items-center justify-content-between p-4 bg-white border rounded-4 shadow-sm mb-4">
                     <div>
-                        <div class="text-muted fw-bold small text-uppercase" style="letter-spacing:1px;">Peso do Ficheiro SQL</div>
+                        <div class="text-muted fw-bold small text-uppercase" style="letter-spacing:1px;">Peso do Arquivo SQL</div>
                         <div class="fw-black fs-2 text-dark">{{ stats.db_size_mb }} <span class="fs-5 text-muted">MB</span></div>
                     </div>
-                    <a href="{{ download_db_url }}" class="btn btn-brand btn-lg fw-bold rounded-pill shadow-sm" onclick="return confirm('O Ficheiro raw .db contém todas as palavras-passe encriptadas e dados de todos os utilizadores. Tem a certeza de que quer baixar para a sua máquina local?');">
+                    <a href="{{ download_db_url }}" class="btn btn-brand btn-lg fw-bold rounded-pill shadow-sm" onclick="return confirm('O Arquivo bruto .db contém todas as senhas criptografadas e dados de todos os usuários. Tem certeza de que quer baixar para a sua máquina local?');">
                         <i class="bi bi-cloud-arrow-down-fill me-2"></i>Extrair DB
                     </a>
                 </div>
@@ -153,8 +153,8 @@
                 
                 <div class="p-4 bg-white border rounded-4 shadow-sm">
                     <div class="fw-bold text-dark mb-1"><i class="bi bi-robot me-2 text-warning"></i>Mass-Update Gemini 2.0</div>
-                    <div class="text-muted small mb-3 lh-sm">Força todos os utilizadores que ainda tenham modelos obsoletos nas configurações a usar o motor mais rápido atual.</div>
-                    <form method="post" action="{{ url_for('admin.resetar_gemini') }}" class="form-loading" onsubmit="return confirm('Alterar as bases de dados de todos os utilizadores?');">
+                    <div class="text-muted small mb-3 lh-sm">Força todos os usuários que ainda tenham modelos obsoletos nas configurações a usar o motor mais rápido atual.</div>
+                    <form method="post" action="{{ url_for('admin.resetar_gemini') }}" class="form-loading" onsubmit="return confirm('Alterar os bancos de dados de todos os usuários?');">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                         <button class="btn btn-warning text-dark fw-bold rounded-pill px-4 shadow-sm w-100">Injetar Upgrade IA</button>
                     </form>
@@ -170,19 +170,19 @@
     <div class="tab-pane fade" id="tab-apis">
       <div class="card shadow-sm border-0" style="border-radius:var(--r-xl);overflow:hidden;">
         <div class="card-header bg-white p-4 border-bottom">
-            <h6 class="fw-bold text-dark mb-0"><i class="bi bi-plug-fill me-2 text-success"></i>Ligações ao Mundo Exterior</h6>
+            <h6 class="fw-bold text-dark mb-0"><i class="bi bi-plug-fill me-2 text-success"></i>Conexões Externas</h6>
         </div>
         <div class="card-body p-4 bg-light">
           <div class="row g-3">
             {% set api_info = [
               ('gemini',    'Google Gemini (IA)',  'GEMINI_API_KEY',    'O Oráculo base para classificação e previsões.'),
-              ('openai',    'OpenAI (GPT-4o)',     'OPENAI_API_KEY',    'Motor auxiliar super pesado.'),
+              ('openai',    'OpenAI (GPT-4o)',     'OPENAI_API_KEY',    'Motor auxiliar de alta performance.'),
               ('anthropic', 'Anthropic (Claude)',  'ANTHROPIC_API_KEY', 'Motor inteligente para documentos complexos.'),
-              ('telegram',  'Telegram Bot',        'TELEGRAM_BOT_TOKEN','Receção de faturas via chat.'),
-              ('smtp',      'SMTP Disparo Mails',  'SMTP_HOST',         'Envio de links de nova palavra-passe.'),
+              ('telegram',  'Telegram Bot',        'TELEGRAM_BOT_TOKEN','Recepção de faturas e comandos via chat.'),
+              ('smtp',      'SMTP Disparo Mails',  'SMTP_HOST',         'Envio de links para redefinição de senha.'),
               ('brapi',     'Brapi Bovespa',       'BRAPI_TOKEN',       'Atualização ao segundo das Bolsas de Valores.'),
               ('gdrive',    'Google Drive Cloud',  'GDRIVE_CREDENTIALS_JSON', 'Cofre militar de Backups Diários.'),
-              ('pluggy',    'Open Finance Sync',   'PLUGGY_CLIENT_ID',  'Ligação direta aos bancos europeus/BR.'),
+              ('pluggy',    'Open Finance Sync',   'PLUGGY_CLIENT_ID',  'Ligação direta aos bancos (Open Banking).'),
             ] %}
             {% for key, label, env_var, descricao in api_info %}
             <div class="col-12 col-md-6 col-xl-4">
@@ -205,7 +205,7 @@
     <div class="tab-pane fade" id="tab-auditoria">
       <div class="card shadow-sm border-0" style="border-radius:var(--r-xl);overflow:hidden;">
         <div class="card-header bg-white p-4 border-bottom">
-            <h6 class="fw-bold text-dark mb-0"><i class="bi bi-fingerprint me-2 text-purple"></i>Rasto Forense dos Utilizadores</h6>
+            <h6 class="fw-bold text-dark mb-0"><i class="bi bi-fingerprint me-2 text-purple"></i>Rastro Forense dos Usuários</h6>
         </div>
         <div class="table-responsive bg-white">
           <table class="table table-hover align-middle mb-0" style="min-width:800px;">
@@ -226,7 +226,7 @@
                 <td class="pe-4 text-muted small fw-bold font-monospace text-end">{{ ev.ip or 'localhost' }}</td>
               </tr>
               {% else %}
-              <tr><td colspan="4" class="text-center text-muted py-5">Nenhum evento anómalo detetado pelas sondas.</td></tr>
+              <tr><td colspan="4" class="text-center text-muted py-5">Nenhum evento anômalo detectado pelas sondas.</td></tr>
               {% endfor %}
             </tbody>
           </table>

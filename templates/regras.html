@@ -16,7 +16,7 @@
 </div>
 
 <div class="card p-4 mb-4 shadow-sm border-0" style="border-radius:var(--r-xl);background:linear-gradient(135deg, var(--surface), var(--surface-2));">
-  <h5 class="fw-bold text-info mb-4"><i class="bi bi-plus-square-fill me-2"></i>Injetar Nova Lógica de Rotina</h5>
+  <h5 class="fw-bold text-info mb-4"><i class="bi bi-plus-square-fill me-2"></i>Nova Regra de Automação</h5>
   <form method="POST" class="row g-3 form-loading">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="acao" value="add">
@@ -36,7 +36,7 @@
     </div>
 
     <div class="col-12 col-md-3">
-      <label class="form-label text-muted small fw-bold">Regra Lógica (Gatilho)</label>
+      <label class="form-label text-muted small fw-bold">Condição (Gatilho)</label>
       <select class="form-select form-select-lg fw-bold" name="operador" style="color:var(--brand);">
         <option value="contains">Contém a palavra</option>
         <option value="startswith">Começa com</option>
@@ -132,12 +132,12 @@
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
               <input type="hidden" name="acao" value="delete">
               <input type="hidden" name="id" value="{{ r['id'] }}">
-              <button type="submit" class="btn btn-sm btn-outline-danger shadow-sm rounded-circle p-0 d-flex align-items-center justify-content-center" style="width:32px;height:32px;" title="Apagar Regra"><i class="bi bi-trash3-fill"></i></button>
+              <button type="submit" class="btn btn-sm btn-outline-danger shadow-sm rounded-circle p-0 d-flex align-items-center justify-content-center" style="width:32px;height:32px;" title="Excluir Regra"><i class="bi bi-trash3-fill"></i></button>
             </form>
           </td>
         </tr>
         {% else %}
-        <tr><td colspan="7" class="text-center text-muted py-5"><i class="bi bi-robot fs-1 d-block mb-3 opacity-25 text-info"></i>Ainda não treinou a IA. Adicione a sua primeira rotina acima.</td></tr>
+        <tr><td colspan="7" class="text-center text-muted py-5"><i class="bi bi-robot fs-1 d-block mb-3 opacity-25 text-info"></i>A IA ainda não possui regras configuradas. Adicione a sua primeira rotina acima.</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -234,7 +234,7 @@ async function carregarSubRegra(){
       headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
       body: JSON.stringify({ ordens })
     }).then(r => r.json()).then(d => {
-      if (d.ok && typeof showToast === 'function') showToast('Nova hierarquia guardada na nuvem.', 'success');
+      if (d.ok && typeof showToast === 'function') showToast('Nova hierarquia salva na nuvem.', 'success');
     }).catch(() => {
       if(typeof showToast === 'function') showToast('Erro de sincronização.', 'danger');
     });

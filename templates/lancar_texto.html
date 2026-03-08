@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Assistente Inteligente — FinançasPro {% endblock %}
+{% block title %}Automação por IA — FinançasPro {% endblock %}
 {% block page_key %}lancar_texto{% endblock %}
 
 {% block content %}
@@ -8,12 +8,12 @@
   <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-3">
     <div>
       <h1 class="section-title mb-1">
-        <i class="bi bi-stars me-2" style="color:var(--brand);"></i>Robô de Registo
+        <i class="bi bi-stars me-2" style="color:var(--brand);"></i>Processamento Natural (IA)
       </h1>
-      <p class="section-subtitle mb-0">Escreva em português normal. A IA trata da burocracia.</p>
+      <p class="section-subtitle mb-0">Descreva a transação em português fluido. O algoritmo estruturará os dados.</p>
     </div>
     <a href="{{ url_for('lancamentos.lancamentos') }}" class="btn btn-outline-secondary fw-bold rounded-pill">
-      <i class="bi bi-journal-text me-1"></i>Ver Livro Caixa
+      <i class="bi bi-journal-text me-1"></i>Ir para o Extrato
     </a>
   </div>
 
@@ -27,8 +27,8 @@
             <i class="bi bi-robot"></i>
           </div>
           <div>
-              <div class="fw-bold fs-5 lh-1">Oráculo FinançasPro</div>
-              <div class="text-success small fw-bold" style="font-size:0.75rem;"><i class="bi bi-circle-fill me-1" style="font-size:0.4rem;"></i>Online e pronto a ouvir</div>
+              <div class="fw-bold fs-5 lh-1">Assistente Lógico</div>
+              <div class="text-success small fw-bold" style="font-size:0.75rem;"><i class="bi bi-circle-fill me-1" style="font-size:0.4rem;"></i>Módulo neural ativo e operante</div>
           </div>
         </div>
         
@@ -37,12 +37,12 @@
             <div class="d-flex gap-3 mb-4">
               <div class="rounded-circle shadow-sm flex-shrink-0" style="width:36px;height:36px;background:var(--brand-lt);color:var(--brand);display:flex;align-items:center;justify-content:center;"><i class="bi bi-robot"></i></div>
               <div class="p-3 rounded-4 shadow-sm" style="background:var(--surface);border:1px solid var(--border);border-top-left-radius:4px;max-width:85%;">
-                <p class="mb-2 fw-medium text-dark">Olá! Conte-me como foi a sua movimentação. Exemplos reais:</p>
+                <p class="mb-2 fw-medium text-dark">Saudações! Sou o motor de automação. Informe os detalhes da operação. Exemplos padrão:</p>
                 <ul class="mb-0 ps-3 small text-muted lh-lg">
-                  <li><em>"Paguei R$ 120 de mercado hoje no cartão"</em></li>
-                  <li><em>"Uber 18 reais ontem"</em></li>
-                  <li><em>"A minha empresa depositou Salário de 3200 no banco"</em></li>
-                  <li><em>"Devolução da Zara de 45 euros hoje"</em></li>
+                  <li><em>"Paguei R$ 120 de mercado hoje no cartão de crédito"</em></li>
+                  <li><em>"Fiz um Pix de 45 reais para o Uber ontem"</em></li>
+                  <li><em>"A empresa depositou meu salário de 3200 na conta digital"</em></li>
+                  <li><em>"Comprei 80 reais na farmácia agora pouco"</em></li>
                 </ul>
               </div>
             </div>
@@ -50,12 +50,12 @@
 
           <div class="p-3" style="background:var(--surface);border-top:1px solid var(--border);">
             <div class="d-flex flex-wrap gap-2 mb-3">
-              {% for ex in ['🍕 Jantar 35€ ontem', '🚗 Abastecimento 40€ hoje', '💰 Salário 2000 na conta'] %}
+              {% for ex in ['🍕 Jantar 85 reais ontem', '🚗 Abastecimento 150 hoje', '💰 Salário 4000 na conta corrente'] %}
               <button class="btn btn-sm text-muted rounded-pill" style="background:var(--surface-2);border:1px solid var(--border);font-size:.75rem;font-weight:600;" onclick="preencherExemplo('{{ ex }}')">{{ ex }}</button>
               {% endfor %}
             </div>
             <div class="input-group input-group-lg shadow-sm" style="border-radius:var(--r-lg);">
-              <input type="text" id="inputTexto" class="form-control fw-medium" placeholder="Ex: Comprei 40€ de pão hoje com a conta bancária..." style="border-radius:var(--r-lg) 0 0 var(--r-lg);border-right:none;font-size:1rem;" autocomplete="off">
+              <input type="text" id="inputTexto" class="form-control fw-medium" placeholder="Digite seu lançamento aqui..." style="border-radius:var(--r-lg) 0 0 var(--r-lg);border-right:none;font-size:1rem;" autocomplete="off">
               <button class="btn btn-brand" id="btnAnalisar" style="border-radius:0 var(--r-lg) var(--r-lg) 0;padding-left:1.5rem;padding-right:1.5rem;">
                 <i class="bi bi-send-fill fs-5"></i>
               </button>
@@ -68,7 +68,7 @@
     <div class="col-12 col-lg-5">
       <div class="card shadow-sm h-100" style="border-radius:var(--r-xl);">
         <div class="card-header py-3" style="background:transparent;border-bottom:1px solid var(--border);">
-          <span class="fw-bold fs-6"><i class="bi bi-clock-history me-2" style="color:var(--text-3);"></i>Trabalhos Recentes da IA</span>
+          <span class="fw-bold fs-6"><i class="bi bi-clock-history me-2" style="color:var(--text-3);"></i>Últimos Processamentos</span>
         </div>
         <div class="card-body p-0">
             {% if historico %}
@@ -88,8 +88,8 @@
             {% else %}
             <div class="text-center text-muted py-5 px-3">
               <i class="bi bi-inbox fs-1 d-block mb-3" style="opacity:0.3;"></i>
-              <div class="fw-bold mb-1 text-dark">Nenhuma ordem executada</div>
-              <div style="font-size:0.85rem;">Os lançamentos que fizer com a ajuda do Robô aparecerão aqui.</div>
+              <div class="fw-bold mb-1 text-dark">Log vazio</div>
+              <div style="font-size:0.85rem;">O histórico das movimentações capturadas automaticamente será exibido nesta seção.</div>
             </div>
             {% endif %}
         </div>
@@ -103,11 +103,11 @@
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content shadow-lg" style="border-radius:var(--r-xl);border:none;">
       <div class="modal-header border-0 pb-0">
-        <h5 class="modal-title fw-bold fs-4"><i class="bi bi-shield-check me-2 text-success"></i>Análise Concluída</h5>
+        <h5 class="modal-title fw-bold fs-4"><i class="bi bi-shield-check me-2 text-success"></i>Auditoria Neural Concluída</h5>
       </div>
       <div class="modal-body pt-3 pb-4">
         
-        <p class="text-muted small mb-3">Reverifique os dados matemáticos extraídos pelo processador de linguagem natural antes de fechar a operação.</p>
+        <p class="text-muted small mb-3">Por favor, faça a revisão fina das informações extraídas antes de validar a transação na base de dados.</p>
         
         <div id="previewCard" class="p-4 rounded-4 mb-4 text-center position-relative" style="background:var(--surface-2);border:2px dashed var(--border);">
           <div class="fw-bold text-dark fs-5 mb-1" id="previewDesc">—</div>
@@ -121,7 +121,7 @@
           
           <div class="mt-4 pt-3 border-top" style="border-style:dashed!important;">
             <div class="d-flex align-items-center justify-content-center gap-2">
-              <span class="small text-muted fw-bold text-uppercase" style="letter-spacing:1px;font-size:0.65rem;">IA Confidence</span>
+              <span class="small text-muted fw-bold text-uppercase" style="letter-spacing:1px;font-size:0.65rem;">Confiabilidade (IA)</span>
               <div class="progress" style="height:6px;width:120px;border-radius:99px;">
                 <div class="progress-bar" id="previewConfiancaBar" style="width:0%;"></div>
               </div>
@@ -134,37 +134,37 @@
           <div class="accordion-item border-0" style="background:transparent;">
             <h2 class="accordion-header">
               <button class="accordion-button collapsed fw-bold rounded-3" type="button" data-bs-toggle="collapse" data-bs-target="#correcaoCollapse" style="background:var(--surface-3)!important;box-shadow:none;color:var(--text-2)!important;font-size:0.9rem;">
-                <i class="bi bi-sliders me-2"></i>Intervenção Manual (Corrigir Alguma Coisa)
+                <i class="bi bi-sliders me-2"></i>Ajuste Manual e Correções Finais
               </button>
             </h2>
             <div id="correcaoCollapse" class="accordion-collapse collapse">
               <div class="accordion-body px-0 pb-0 pt-3">
                 <div class="row g-3">
                   <div class="col-12">
-                    <label class="form-label fw-bold small text-muted mb-1">Descrição Real</label>
+                    <label class="form-label fw-bold small text-muted mb-1">Descrição Corrigida</label>
                     <input type="text" id="confDesc" class="form-control">
                   </div>
                   <div class="col-6">
-                    <label class="form-label fw-bold small text-muted mb-1">Valor Final Absoluto</label>
+                    <label class="form-label fw-bold small text-muted mb-1">Valor Final</label>
                     <input type="text" id="confValor" class="form-control fw-bold" placeholder="0,00">
                   </div>
                   <div class="col-6">
-                    <label class="form-label fw-bold small text-muted mb-1">Data Real</label>
+                    <label class="form-label fw-bold small text-muted mb-1">Data Efetiva</label>
                     <input type="date" id="confData" class="form-control">
                   </div>
                   <div class="col-12">
-                    <label class="form-label fw-bold small text-muted mb-1">Cofre de Categoria</label>
+                    <label class="form-label fw-bold small text-muted mb-1">Classificação (Categoria)</label>
                     <select id="confCat" class="form-select fw-bold">
-                      <option value="">Sem categoria</option>
+                      <option value="">Sem categoria definida</option>
                       {% for cat in categorias %}
                       <option value="{{ cat.id }}" data-tipo="{{ cat.tipo }}">{{ cat.tipo|upper }}: {{ cat.nome }}</option>
                       {% endfor %}
                     </select>
                   </div>
                   <div class="col-12">
-                    <label class="form-label fw-bold small text-muted mb-1">Gaveta Monetária (Meio)</label>
+                    <label class="form-label fw-bold small text-muted mb-1">Conta de Compensação</label>
                     <select id="confMeio" class="form-select fw-bold">
-                      <option value="dinheiro">Dinheiro Físico</option>
+                      <option value="dinheiro">Dinheiro (Espécie)</option>
                       {% for c in contas %}<option value="conta_{{ c.id }}">🏦 Conta: {{ c.nome }}</option>{% endfor %}
                       {% for ca in cartoes %}<option value="cartao_{{ ca.id }}">💳 Cartão: {{ ca.nome }}</option>{% endfor %}
                     </select>
@@ -176,9 +176,9 @@
         </div>
       </div>
       <div class="modal-footer border-0 p-3 pt-0 d-flex gap-2">
-        <button type="button" class="btn btn-outline-danger flex-fill fw-bold py-2" data-bs-dismiss="modal">Abortar</button>
+        <button type="button" class="btn btn-outline-danger flex-fill fw-bold py-2" data-bs-dismiss="modal">Descartar</button>
         <button type="button" class="btn btn-success flex-fill fw-bold py-2 fs-6 shadow" id="btnSalvar">
-          <i class="bi bi-hdd-fill me-2"></i>Registrar no Livro
+          <i class="bi bi-check2-circle me-2"></i>Confirmar e Salvar
         </button>
       </div>
     </div>
@@ -191,7 +191,7 @@ let dadosExtraidos = {}; // Memória Cache do Oráculo
 
 function preencherExemplo(texto) {
     const i = document.getElementById('inputTexto');
-    i.value = texto.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF] /g, ''); // Remove emojis do exemplo antes de pôr no input
+    i.value = texto.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF] /g, ''); 
     i.focus();
 }
 
@@ -239,7 +239,7 @@ async function analisarTexto() {
     input.value = '';
     document.getElementById('btnAnalisar').disabled = true;
 
-    adicionarMensagem('bot', '<div class="d-flex align-items-center gap-2"><div class="spinner-border spinner-border-sm" style="color:var(--brand);"></div> <span class="fw-bold" style="color:var(--brand);">O Motor NLP está a ler...</span></div>', true);
+    adicionarMensagem('bot', '<div class="d-flex align-items-center gap-2"><div class="spinner-border spinner-border-sm" style="color:var(--brand);"></div> <span class="fw-bold" style="color:var(--brand);">A IA está analisando a mensagem...</span></div>', true);
 
     try {
         const resp = await fetch('/api/lancar-texto/analisar', {
@@ -248,20 +248,18 @@ async function analisarTexto() {
             body: JSON.stringify({texto}),
         });
 
-        // Remove o balão de "A ler..."
         document.getElementById('chatArea').lastChild.remove();
 
         const data = await resp.json();
-        if(data.erro) { adicionarMensagem('bot', `❌ <strong class="text-danger">Bloqueio Sistémico:</strong> ${escHTML(data.erro)}`, true); return; }
+        if(data.erro) { adicionarMensagem('bot', `❌ <strong class="text-danger">Alerta do Sistema:</strong> ${escHTML(data.erro)}`, true); return; }
 
         dadosExtraidos = data;
 
-        // BUGFIX DO SINAL: A API devolve o valor já com sinal negativo se for despesa!
         const isReceita = (data.valor > 0); 
         const cor = isReceita ? 'var(--receita)' : 'var(--despesa)';
         
         const html = `
-            <div class="mb-3 fw-bold"><i class="bi bi-lightning-charge-fill me-1 text-warning"></i>Extracção limpa e concluída.</div>
+            <div class="mb-3 fw-bold"><i class="bi bi-lightning-charge-fill me-1 text-warning"></i>Extração concluída com sucesso.</div>
             <div style="background:var(--surface-2);border-radius:12px;padding:16px;border:1px solid var(--border);">
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <span class="fw-bold fs-6">${escHTML(data.descricao)}</span>
@@ -273,7 +271,7 @@ async function analisarTexto() {
                     <span class="badge bg-white text-dark border"><i class="bi bi-wallet2 me-1"></i>${escHTML(data.meio_nome)}</span>
                 </div>
                 <div class="d-flex align-items-center gap-2">
-                    <small class="text-muted fw-bold" style="font-size:0.65rem;letter-spacing:1px;">CONFIANÇA NLP:</small>
+                    <small class="text-muted fw-bold" style="font-size:0.65rem;letter-spacing:1px;">ÍNDICE DE CONFIANÇA:</small>
                     <div class="progress flex-fill" style="height:6px;border-radius:99px;">
                         <div class="progress-bar ${data.confianca >= 80 ? 'bg-success' : data.confianca >= 50 ? 'bg-warning' : 'bg-danger'}"
                              style="width:${data.confianca}%"></div>
@@ -281,12 +279,11 @@ async function analisarTexto() {
                 </div>
             </div>
             <div class="mt-3 d-flex gap-2">
-                <button class="btn btn-success fw-bold px-4 flex-fill shadow-sm" onclick="abrirConfirmacao()"><i class="bi bi-check2-circle me-1"></i>É isto mesmo</button>
+                <button class="btn btn-success fw-bold px-4 flex-fill shadow-sm" onclick="abrirConfirmacao()"><i class="bi bi-check2-circle me-1"></i>Avançar e Validar</button>
                 <button class="btn btn-outline-danger fw-bold flex-fill" onclick="this.closest('.d-flex.mb-4').remove()"><i class="bi bi-x-lg"></i></button>
             </div>`;
         adicionarMensagem('bot', html, true);
 
-        // Preenche Shadow Form para caso o utilizador abra a edição
         document.getElementById('confDesc').value = data.descricao || '';
         document.getElementById('confData').value = data.data || '';
         
@@ -297,7 +294,7 @@ async function analisarTexto() {
 
     } catch(e) {
         document.getElementById('chatArea').lastChild?.remove();
-        adicionarMensagem('bot', '❌ <strong class="text-danger">Erro de Rede.</strong> Os servidores da IA não responderam.', true);
+        adicionarMensagem('bot', '❌ <strong class="text-danger">Timeout.</strong> Servidores neurais indisponíveis no momento.', true);
     } finally {
         document.getElementById('btnAnalisar').disabled = false;
         document.getElementById('inputTexto').focus();
@@ -307,7 +304,6 @@ async function analisarTexto() {
 function abrirConfirmacao() {
     document.getElementById('previewDesc').innerHTML = escHTML(dadosExtraidos.descricao) || '—';
     
-    // Cor e Sinal Baseados no Motor da API
     const isReceita = (dadosExtraidos.valor > 0);
     const valorR = (dadosExtraidos.valor_reais || 0);
     const valorEl = document.getElementById('previewValor');
@@ -329,7 +325,6 @@ function abrirConfirmacao() {
 }
 
 document.getElementById('btnSalvar').addEventListener('click', async () => {
-    // Recolhe a "verdade" que está dentro do formulário manual colapsável (caso o utilizador tenha alterado)
     const desc = document.getElementById('confDesc').value.trim();
     const dataVal = document.getElementById('confData').value;
     const catSel = document.getElementById('confCat');
@@ -339,25 +334,22 @@ document.getElementById('btnSalvar').addEventListener('click', async () => {
     const valorStr = document.getElementById('confValor').value.replace(',', '.').replace(/[^\d.]/g, '');
     const valorFloat = parseFloat(valorStr) || 0;
     
-    // BUGFIX CRÍTICO DA MATEMÁTICA: O Sinal
-    // Tenta primeiro descobrir o sinal pela Categoria que o utilizador escolheu no Select Manual
     let ehReceita = false;
     if (catId) {
         const opt = catSel.options[catSel.selectedIndex];
         ehReceita = (opt.dataset.tipo === 'Receita');
     } else {
-        // Se ele não mudou a categoria, mantém o sinal que a API decidiu inicialmente
         ehReceita = (dadosExtraidos.valor > 0);
     }
     
     const valorCentavos = Math.round(valorFloat * 100) * (ehReceita ? 1 : -1);
 
-    if(!desc) { alert('A descrição é inegociável para a auditoria.'); return; }
-    if(valorCentavos === 0) { alert('Matemática inválida. O valor não pode ser zero.'); return; }
+    if(!desc) { alert('Descrição é um campo obrigatório.'); return; }
+    if(valorCentavos === 0) { alert('Valor incorreto. O montante não pode ser zerado.'); return; }
 
     const btn = document.getElementById('btnSalvar');
     btn.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>A gravar na Cloud...';
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Salvando registro...';
 
     try {
         const resp = await fetch('/api/lancar-texto/salvar', {
@@ -375,20 +367,19 @@ document.getElementById('btnSalvar').addEventListener('click', async () => {
         bootstrap.Modal.getInstance(document.getElementById('modalConfirmar')).hide();
 
         if(data.ok) {
-            adicionarMensagem('bot', `<div class="d-flex align-items-center gap-2"><i class="bi bi-check-circle-fill text-success fs-5"></i> <strong>Missão Cumprida!</strong> O registo foi inserido no Livro Caixa oficial.</div>`, true);
-            setTimeout(() => location.reload(), 1500); // Reload força o card lateral a dar render atualizado por Jinja
+            adicionarMensagem('bot', `<div class="d-flex align-items-center gap-2"><i class="bi bi-check-circle-fill text-success fs-5"></i> <strong>Transação validada!</strong> O registro consta no seu extrato atualizado.</div>`, true);
+            setTimeout(() => location.reload(), 1500);
         } else {
-            adicionarMensagem('bot', `❌ Ocorreu um embargo do sistema: ${escHTML(data.erro)}`, true);
+            adicionarMensagem('bot', `❌ A transação foi recusada pelo sistema: ${escHTML(data.erro)}`, true);
         }
     } catch(e) {
-        adicionarMensagem('bot', '❌ Acidente técnico. O Servidor recusou a gravação de estado.', true);
+        adicionarMensagem('bot', '❌ Falha crítica de conexão. O servidor ignorou a chamada.', true);
     } finally {
         btn.disabled = false;
-        btn.innerHTML = '<i class="bi bi-hdd-fill me-2"></i>Registrar no Livro';
+        btn.innerHTML = '<i class="bi bi-check2-circle me-2"></i>Confirmar e Salvar';
     }
 });
 
-// Ação de enter natural
 document.getElementById('inputTexto').addEventListener('keypress', e => { if(e.key === 'Enter') analisarTexto(); });
 document.getElementById('btnAnalisar').addEventListener('click', analisarTexto);
 </script>

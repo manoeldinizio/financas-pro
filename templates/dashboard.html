@@ -69,8 +69,8 @@
 <div class="py-3 py-lg-4">
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2 dash-header-mobile">
     <div>
-        <h1 class="section-title mb-1"><i class="bi bi-bar-chart-line-fill me-2" style="color:var(--brand);"></i>Painel Financeiro</h1>
-        <p class="section-subtitle mb-0">Visão geral de <strong style="color:var(--brand);">{{ mes }}</strong></p>
+        <h1 class="section-title mb-1"><i class="bi bi-bar-chart-line-fill me-2" style="color:var(--brand);"></i>Visão Geral Consolidada</h1>
+        <p class="section-subtitle mb-0">Competência de <strong style="color:var(--brand);">{{ mes }}</strong></p>
     </div>
     <div class="d-flex gap-2 flex-wrap align-items-center">
         <form method="GET" action="{{ url_for('dashboard.dashboard') }}" class="d-flex gap-2 align-items-center form-loading">
@@ -78,7 +78,7 @@
                    onchange="this.form.submit()" style="width:auto;min-width:140px;font-weight:600;">
         </form>
         <a href="{{ url_for('relatorio.relatorio_mes', mes=mes) }}" class="btn btn-sm btn-outline-secondary fw-bold">
-            <i class="bi bi-file-earmark-text me-1"></i><span class="d-none d-sm-inline">Relatório</span>
+            <i class="bi bi-file-earmark-text me-1"></i><span class="d-none d-sm-inline">Relatório Executivo</span>
         </a>
         <a href="{{ url_for('lancamentos.lancar') }}" class="btn btn-sm btn-brand d-lg-none fw-bold">
             <i class="bi bi-plus-lg me-1"></i>Lançar
@@ -89,8 +89,8 @@
 {% if alertas and alertas|length > 0 %}
 <div class="alert-dash mb-4 shadow-sm">
     <div class="d-flex justify-content-between align-items-center mb-2">
-        <div class="fw-bold"><i class="bi bi-exclamation-triangle-fill text-warning me-1"></i>Alertas Importantes</div>
-        <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('config.config') }}">Ajustar Alertas</a>
+        <div class="fw-bold"><i class="bi bi-exclamation-triangle-fill text-warning me-1"></i>Alertas do Sistema</div>
+        <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('config.config') }}">Ajustar Notificações</a>
     </div>
     {% for a in alertas %}
         <div class="d-flex align-items-center gap-2 py-1 border-bottom" style="border-color:var(--border)!important;">
@@ -105,35 +105,35 @@
     <div class="col-6 col-md-4 col-lg-2">
         <div class="kpi-card kpi-receita h-100">
             <span class="kpi-icon"><i class="bi bi-arrow-up-circle-fill"></i></span>
-            <div class="kpi-label">Receitas</div>
+            <div class="kpi-label">Entradas</div>
             <div class="kpi-value valor-positivo">{{ receitas_mes|brl }}</div>
-            <div class="kpi-sub">Total do mês</div>
+            <div class="kpi-sub">Total no período</div>
         </div>
     </div>
     <div class="col-6 col-md-4 col-lg-2">
         <div class="kpi-card kpi-despesa h-100">
             <span class="kpi-icon"><i class="bi bi-arrow-down-circle-fill"></i></span>
-            <div class="kpi-label">Despesas</div>
+            <div class="kpi-label">Saídas</div>
             <div class="kpi-value valor-negativo">{{ despesas_mes|brl }}</div>
-            <div class="kpi-sub">Total do mês</div>
+            <div class="kpi-sub">Total no período</div>
         </div>
     </div>
     <div class="col-6 col-md-4 col-lg-2">
         <div class="kpi-card kpi-saldo h-100" style="--kpi-accent:{% if saldo_mes >= 0 %}var(--receita){% else %}var(--despesa){% endif %};">
             <span class="kpi-icon"><i class="bi bi-wallet2"></i></span>
-            <div class="kpi-label">Saldo do Mês</div>
+            <div class="kpi-label">Resultado Líquido</div>
             <div class="kpi-value {% if saldo_mes >= 0 %}valor-positivo{% else %}valor-negativo{% endif %}">{{ saldo_mes|brl }}</div>
-            <div class="kpi-sub">Receitas − Despesas</div>
+            <div class="kpi-sub">Entradas − Saídas</div>
         </div>
     </div>
     <div class="col-6 col-md-4 col-lg-2">
         <div class="kpi-card kpi-poupanca h-100">
             <span class="kpi-icon"><i class="bi bi-piggy-bank-fill"></i></span>
-            <div class="kpi-label">Taxa Poupança</div>
+            <div class="kpi-label">Margem Salva</div>
             <div class="kpi-value {% if taxa_poupanca >= 10 %}valor-positivo{% elif taxa_poupanca >= 0 %}valor-neutro{% else %}valor-negativo{% endif %}">{{ taxa_poupanca|pct(1) }}</div>
             <div class="kpi-sub mt-1">
-                {% if taxa_poupanca >= 20 %}<span class="trend-badge trend-up"><i class="bi bi-arrow-up"></i>Ótimo</span>
-                {% elif taxa_poupanca >= 10 %}<span class="trend-badge trend-neutral">Bom</span>
+                {% if taxa_poupanca >= 20 %}<span class="trend-badge trend-up"><i class="bi bi-arrow-up"></i>Excelente</span>
+                {% elif taxa_poupanca >= 10 %}<span class="trend-badge trend-neutral">Saudável</span>
                 {% elif taxa_poupanca >= 0 %}<span class="trend-badge" style="background:var(--pendente-bg);color:var(--pendente);">Atenção</span>
                 {% else %}<span class="trend-badge trend-down"><i class="bi bi-arrow-down"></i>Déficit</span>{% endif %}
             </div>
@@ -142,17 +142,17 @@
     <div class="col-6 col-md-4 col-lg-2">
         <div class="kpi-card kpi-media h-100">
             <span class="kpi-icon"><i class="bi bi-graph-up"></i></span>
-            <div class="kpi-label">Custo Médio 3m</div>
+            <div class="kpi-label">Média (3 Meses)</div>
             <div class="kpi-value" style="color:var(--purple);">{{ custo_medio_3m|brl }}</div>
-            <div class="kpi-sub">Últimos 3 meses</div>
+            <div class="kpi-sub">Custo de vida médio</div>
         </div>
     </div>
     <div class="col-6 col-md-4 col-lg-2">
         <div class="kpi-card kpi-projetado h-100">
             <span class="kpi-icon"><i class="bi bi-calculator-fill"></i></span>
-            <div class="kpi-label">Saldo Projetado</div>
+            <div class="kpi-label">Projeção de Caixa</div>
             <div class="kpi-value" style="color:var(--brand);">{{ saldo_projetado|brl }}</div>
-            <div class="kpi-sub">Contas + Pendentes</div>
+            <div class="kpi-sub">Disponível + Pendências</div>
         </div>
     </div>
 </div>
@@ -161,18 +161,18 @@
   <div class="col-6 col-md-4 col-lg-3">
     <div class="kpi-card kpi-disponivel h-100">
       <span class="kpi-icon"><i class="bi bi-cash-coin"></i></span>
-      <div class="kpi-label">Dinheiro Disponível</div>
+      <div class="kpi-label">Liquidez Imediata</div>
       <div class="kpi-value valor-positivo">{{ disponivel_total|brl }}</div>
-      <div class="kpi-sub">Soma das contas ativas</div>
+      <div class="kpi-sub">Soma de saldos em conta</div>
     </div>
   </div>
 
   <div class="col-6 col-md-4 col-lg-3">
     <div class="kpi-card kpi-investido h-100">
       <span class="kpi-icon"><i class="bi bi-graph-up-arrow"></i></span>
-      <div class="kpi-label">Investido (Patrimônio)</div>
+      <div class="kpi-label">Patrimônio Investido</div>
       <div class="kpi-value" style="color:var(--investido);">{{ investido_total|brl }}</div>
-      <div class="kpi-sub">Renda fixa + variável</div>
+      <div class="kpi-sub">Renda Fixa e Variável</div>
     </div>
   </div>
 
@@ -181,18 +181,18 @@
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
         <div>
           <div class="fw-bold" style="color:var(--text-1);">
-            <i class="bi bi-robot me-1" style="color:var(--brand);"></i>Assistente IA: "Cabe no bolso?"
+            <i class="bi bi-robot me-1" style="color:var(--brand);"></i>Auditor IA: Simulação de Compra
           </div>
-          <div class="text-muted small">Simula o impacto de uma nova compra no seu orçamento atual.</div>
+          <div class="text-muted small">Analise o impacto de um novo compromisso no seu caixa atual.</div>
         </div>
         <a class="btn btn-sm btn-brand fw-bold" href="{{ url_for('assistente.assistente', mes=mes) }}">
-          <i class="bi bi-chat-dots me-1"></i>Conversar
+          <i class="bi bi-chat-dots me-1"></i>Acessar Assistente
         </a>
       </div>
 
       <form id="cnbForm" class="row g-2 align-items-end mt-2">
         <div class="col-6 col-lg-3">
-          <label class="form-label text-muted small fw-bold mb-1">Valor da Compra</label>
+          <label class="form-label text-muted small fw-bold mb-1">Valor do Item</label>
           <input type="number" step="0.01" min="0" class="form-control" id="cnbValor" placeholder="Ex: 250,00">
         </div>
         <div class="col-6 col-lg-2">
@@ -201,7 +201,7 @@
         </div>
         <div class="col-12 col-lg-3">
           <button class="btn btn-success w-100 fw-bold" type="submit">
-            <i class="bi bi-magic me-1"></i>Simular
+            <i class="bi bi-magic me-1"></i>Processar
           </button>
         </div>
         <div class="col-12 col-lg-4">
@@ -218,7 +218,7 @@
         <div class="card p-4 h-100" style="border-top:4px solid {{ saude.cor }};">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <div class="fw-bold small" style="color:{{ saude.cor }};text-transform:uppercase;letter-spacing:.06em;">
-                    <i class="bi bi-heart-pulse me-1"></i>Saúde Financeira
+                    <i class="bi bi-heart-pulse me-1"></i>Índice de Saúde Financeira
                 </div>
                 <span class="badge fw-bold" style="background:{{ saude.cor }};color:#fff;font-size:.75rem;">{{ saude.nivel }}</span>
             </div>
@@ -228,7 +228,7 @@
                     <div class="progress" style="height:8px;background:var(--surface-2);">
                         <div class="progress-bar" style="width:{{ saude.score }}%;background:{{ saude.cor }};"></div>
                     </div>
-                    <div class="text-muted" style="font-size:.7rem;margin-top:3px;">Score 0–100</div>
+                    <div class="text-muted" style="font-size:.7rem;margin-top:3px;">Métrica de 0 a 100</div>
                 </div>
             </div>
             {% if saude.dicas %}
@@ -243,19 +243,19 @@
     <div class="col-12 col-md-8">
         <div class="card p-4 h-100" style="border-top:4px solid var(--pendente);">
             <div class="fw-bold small mb-1" style="color:var(--pendente);text-transform:uppercase;letter-spacing:.06em;">
-                <i class="bi bi-search me-1"></i>Assinaturas Fantasmas Detectadas
+                <i class="bi bi-search me-1"></i>Débitos Suspeitos Detectados
             </div>
-            <div class="text-muted small mb-3">Estes lançamentos aparecem todo o mês mas não estão formalmente cadastrados:</div>
+            <div class="text-muted small mb-3">A inteligência do sistema identificou saídas contínuas não registradas como assinaturas formais:</div>
             <div style="max-height:160px;overflow-y:auto;padding-right:5px;">
                 {% for rs in recorrentes_suspeitos %}
                     <div class="d-flex justify-content-between align-items-center py-2 border-bottom" style="border-color:var(--border)!important;">
                         <div>
                             <span class="fw-bold" style="font-size:.88rem;color:var(--text-1);">{{ rs.descricao }}</span>
-                            <span class="text-muted ms-2" style="font-size:.72rem;">Visto {{ rs.meses_detectados }}x recentemente</span>
+                            <span class="text-muted ms-2" style="font-size:.72rem;">Incidência: {{ rs.meses_detectados }}x recentes</span>
                         </div>
                         <div class="d-flex align-items-center gap-2">
                             <span class="fw-bold" style="font-size:.88rem;color:var(--pendente);">{{ rs.valor_reais|brl }}</span>
-                            <a href="{{ url_for('patrimonio.recorrentes') }}" class="btn btn-sm btn-outline-secondary" style="font-size:.72rem;padding:2px 8px;">Cadastrar</a>
+                            <a href="{{ url_for('patrimonio.recorrentes') }}" class="btn btn-sm btn-outline-secondary" style="font-size:.72rem;padding:2px 8px;">Formalizar</a>
                         </div>
                     </div>
                 {% endfor %}
@@ -268,9 +268,9 @@
             <div class="text-center">
                 <i class="bi bi-check-circle-fill d-block mb-2" style="font-size:2rem;color:var(--receita);"></i>
                 <div class="fw-bold mb-1" style="color:var(--receita);text-transform:uppercase;letter-spacing:.06em;">
-                    Assinaturas sob controle
+                    Contratos Regulares
                 </div>
-                <div class="text-muted small">A IA não detetou nenhuma assinatura ou mensalidade esquecida nos últimos meses. Tudo organizado! 🎉</div>
+                <div class="text-muted small">Nenhum débito fantasma detectado no período auditado. A sua conta está otimizada! 🎉</div>
             </div>
         </div>
     </div>
@@ -285,13 +285,13 @@
         <div class="d-flex justify-content-between align-items-center mb-3">
             <div>
             <span class="fw-bold small" style="color:var(--brand);text-transform:uppercase;letter-spacing:.06em;">
-                <i class="bi bi-thermometer-half me-1"></i>Ritmo de Gasto (Burn Rate)
+                <i class="bi bi-thermometer-half me-1"></i>Ritmo de Consumo (Burn Rate)
             </span>
             <span class="text-muted small ms-2 d-none d-sm-inline">
                 Dia {{ burn_rate.dia_atual }} de {{ burn_rate.dias_no_mes }} (Restam {{ burn_rate.dias_restantes }})
             </span>
             </div>
-            <a href="{{ url_for('orcamento.orcamento', mes=mes) }}" class="btn btn-sm btn-outline-secondary">Ajustar</a>
+            <a href="{{ url_for('orcamento.orcamento', mes=mes) }}" class="btn btn-sm btn-outline-secondary">Gerenciar Tetos</a>
         </div>
         <div class="row g-2">
             {% for cat in burn_rate.categorias[:6] %}
@@ -306,10 +306,10 @@
                     style="width:{{ [cat.pct, 100]|min }}%;"></div>
                 </div>
                 {% if cat.status == 'danger' %}
-                <div class="text-danger" style="font-size:.65rem;margin-top:3px;font-weight:700;">&#9888; Cuidado: Ritmo Acelerado</div>
+                <div class="text-danger" style="font-size:.65rem;margin-top:3px;font-weight:700;">&#9888; Cuidado: Esgotamento Precoce</div>
                 {% else %}
                 <div class="text-muted" style="font-size:.65rem;margin-top:3px;">
-                Limite seguro: <strong>R$ {{ '%.0f'|format(cat.limite_diario) }}/dia</strong>
+                Cota diária: <strong>R$ {{ '%.0f'|format(cat.limite_diario) }}</strong>
                 </div>
                 {% endif %}
             </div>
@@ -325,7 +325,7 @@
         <div class="card p-4 h-100" style="border-top:4px solid var(--pendente);">
         <div class="d-flex align-items-center justify-content-between mb-3">
             <span class="fw-bold small" style="color:var(--pendente);text-transform:uppercase;letter-spacing:.06em;">
-                <i class="bi bi-activity me-1"></i>Anomalias
+                <i class="bi bi-activity me-1"></i>Variações Atípicas
             </span>
             <span class="badge fw-bold" style="background:var(--pendente);color:#fff;">{{ anomalias_rec|length }}</span>
         </div>
@@ -336,8 +336,8 @@
                 <div>
                 <div class="fw-bold" style="font-size:.82rem;color:var(--text-1);">{{ an.descricao }}</div>
                 <div class="text-muted" style="font-size:.75rem;">
-                    Este mês: <strong>R$ {{ '%.2f'|format(an.valor_atual_r) }}</strong><br>
-                    Média Antiga: R$ {{ '%.2f'|format(an.valor_medio_r) }}
+                    Atual: <strong>R$ {{ '%.2f'|format(an.valor_atual_r) }}</strong><br>
+                    Histórico: R$ {{ '%.2f'|format(an.valor_medio_r) }}
                 </div>
                 <span class="badge mt-1 {% if an.tipo == 'alta' %}bg-danger{% else %}bg-success{% endif %}" style="font-size:.7rem;">
                     {{ '%+.1f'|format(an.variacao_pct) }}% de variação
@@ -356,9 +356,9 @@
         <div class="card p-4 h-100" style="border-top:4px solid var(--pendente);">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <div class="fw-bold small" style="color:var(--pendente);text-transform:uppercase;letter-spacing:.06em;">
-                    <i class="bi bi-bullseye me-1"></i>Orçamento Global de Despesas
+                    <i class="bi bi-bullseye me-1"></i>Consumo do Teto Global
                 </div>
-                <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('orcamento.orcamento', mes=mes) }}">Detalhar</a>
+                <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('orcamento.orcamento', mes=mes) }}">Ver Detalhes</a>
             </div>
             {% if orc_total_despesas > 0 %}
                 {% set pct_capped = [orc_pct, 150]|min %}
@@ -369,14 +369,14 @@
                     <div class="progress-bar {% if orc_pct >= 100 %}bg-danger{% elif orc_pct >= 80 %}bg-warning{% else %}" style="background:var(--receita);{% endif %}width:{{ pct_capped|round(0) }}%;"></div>
                 </div>
                 <div class="d-flex justify-content-between mt-2">
-                    <span class="text-muted small">Utilizado: <strong>{{ "%.0f"|format(orc_pct) }}%</strong></span>
+                    <span class="text-muted small">Alocado: <strong>{{ "%.0f"|format(orc_pct) }}%</strong></span>
                     <span class="small {% if orc_real_despesas > orc_total_despesas %}valor-negativo{% else %}valor-positivo{% endif %} fw-bold">
-                        {% if orc_real_despesas > orc_total_despesas %}Excedido:{% else %}Restante:{% endif %}
+                        {% if orc_real_despesas > orc_total_despesas %}Déficit:{% else %}Margem:{% endif %}
                         {{ (orc_total_despesas - orc_real_despesas)|brl }}
                     </span>
                 </div>
             {% else %}
-                <div class="text-muted small py-2">Sem limites definidos para as despesas. <a href="{{ url_for('orcamento.orcamento', mes=mes) }}" style="color:var(--brand);font-weight:bold;">Criar Orçamento →</a></div>
+                <div class="text-muted small py-2">Não há tetos configurados no momento. <a href="{{ url_for('orcamento.orcamento', mes=mes) }}" style="color:var(--brand);font-weight:bold;">Definir Teto →</a></div>
             {% endif %}
         </div>
     </div>
@@ -384,9 +384,9 @@
         <div class="card p-4 h-100" style="border-top:4px solid var(--purple);">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <div class="fw-bold small" style="color:var(--purple);text-transform:uppercase;letter-spacing:.06em;">
-                    <i class="bi bi-life-preserver me-1"></i>Reserva de Emergência
+                    <i class="bi bi-life-preserver me-1"></i>Fundo de Segurança (Reserva)
                 </div>
-                <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('config.config') }}">Configurar</a>
+                <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('config.config') }}">Configurar Parâmetros</a>
             </div>
             <div class="fw-bold" style="font-size:1.1rem;color:var(--purple);">{{ reserva_atual|brl }}
                 <span class="text-muted fw-normal" style="font-size:.85rem;">/ {{ reserva_alvo|brl }}</span>
@@ -395,11 +395,11 @@
                 <div class="progress-bar" style="width:{{ ([reserva_pct, 100]|min)|round(0) }}%;background:var(--purple);"></div>
             </div>
             <div class="d-flex justify-content-between mt-2">
-                <span class="text-muted small">Progresso: <strong>{{ "%.0f"|format(reserva_pct) }}%</strong></span>
+                <span class="text-muted small">Cobertura: <strong>{{ "%.0f"|format(reserva_pct) }}%</strong></span>
                 <span class="small text-muted fw-bold">
-                    {% if reserva_pct >= 100 %}<span class="valor-positivo">✓ Meta Atingida! Protegido.</span>
-                    {% elif reserva_alvo > 0 %}Faltam {{ ([reserva_alvo - reserva_atual, 0]|max)|brl }}
-                    {% else %}Configure nos ajustes{% endif %}
+                    {% if reserva_pct >= 100 %}<span class="valor-positivo">✓ Margem de Segurança Atingida.</span>
+                    {% elif reserva_alvo > 0 %}Falta {{ ([reserva_alvo - reserva_atual, 0]|max)|brl }}
+                    {% else %}Necessita configuração{% endif %}
                 </span>
             </div>
         </div>
@@ -410,8 +410,8 @@
     <div class="col-12 col-lg-7">
         <div class="card p-4 h-100">
             <div class="d-flex justify-content-between align-items-center mb-3">
-                <h6 class="fw-bold mb-0" style="color:var(--text-1);"><i class="bi bi-bank me-1" style="color:var(--brand);"></i>Saldo das Contas</h6>
-                <a class="btn btn-sm btn-outline-secondary fw-bold" href="{{ url_for('config.index_contas') }}">Gerenciar</a>
+                <h6 class="fw-bold mb-0" style="color:var(--text-1);"><i class="bi bi-bank me-1" style="color:var(--brand);"></i>Posição de Tesouraria</h6>
+                <a class="btn btn-sm btn-outline-secondary fw-bold" href="{{ url_for('config.index_contas') }}">Gerir Contas</a>
             </div>
             {% for c in contas %}
                 <div class="conta-row">
@@ -421,12 +421,12 @@
                     </div>
                 </div>
             {% else %}
-                <div class="text-muted small py-3 text-center">Nenhuma conta bancária cadastrada no momento.<br><br> <a href="{{ url_for('config.index_contas') }}" class="btn btn-sm btn-brand">Adicionar Conta</a></div>
+                <div class="text-muted small py-3 text-center">Nenhum vínculo bancário ativo no momento.<br><br> <a href="{{ url_for('config.index_contas') }}" class="btn btn-sm btn-brand">Vincular Nova Instituição</a></div>
             {% endfor %}
             
             {% if contas|length > 0 %}
                 <div class="d-flex justify-content-between align-items-center pt-3 mt-2" style="border-top:2px solid var(--border);">
-                    <span class="text-muted" style="font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;">TOTAL LÍQUIDO DISPONÍVEL</span>
+                    <span class="text-muted" style="font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;">SALDO GLOBAL</span>
                     <span class="fw-bold fs-5 {% if contas|sum(attribute='saldo_atual') >= 0 %}valor-positivo{% else %}valor-negativo{% endif %}">
                         {{ (contas|sum(attribute='saldo_atual'))|brl }}
                     </span>
@@ -437,7 +437,7 @@
     
     <div class="col-12 col-lg-5">
         <div class="card p-4 h-100">
-            <h6 class="fw-bold mb-3" style="color:var(--text-1);"><i class="bi bi-hourglass-split me-1" style="color:var(--pendente);"></i>A Pagar / Receber</h6>
+            <h6 class="fw-bold mb-3" style="color:var(--text-1);"><i class="bi bi-hourglass-split me-1" style="color:var(--pendente);"></i>Compromissos Pendentes</h6>
             <div style="max-height:250px;overflow-y:auto;padding-right:5px;">
                 {% for p in pendentes %}
                     <div class="pendente-item">
@@ -452,7 +452,7 @@
                             <span class="fw-bold" style="font-size:.9rem;color:var(--pendente);">{{ (p["valor"]|abs)|brl }}</span>
                             <form action="{{ url_for('lancamentos.pagar_lancamento', id=p['id']) }}" method="POST" class="d-inline form-loading">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                                <button class="btn btn-sm btn-outline-success" style="padding:2px 8px;font-size:.72rem;" title="Marcar como Pago">
+                                <button class="btn btn-sm btn-outline-success" style="padding:2px 8px;font-size:.72rem;" title="Processar Liquidação">
                                     <i class="bi bi-check-lg"></i>
                                 </button>
                             </form>
@@ -461,11 +461,11 @@
                 {% else %}
                     <div class="text-muted small py-4 text-center">
                         <i class="bi bi-emoji-sunglasses text-success fs-2 d-block mb-2"></i>
-                        Não tem pendências futuras.
+                        Sem contas em atraso ou faturas iminentes.
                     </div>
                 {% endfor %}
             </div>
-            <a class="btn btn-sm btn-outline-secondary w-100 mt-3 fw-bold" href="{{ url_for('lancamentos.lancamentos') }}?estado=NAO">Ver tudo que está pendente</a>
+            <a class="btn btn-sm btn-outline-secondary w-100 mt-3 fw-bold" href="{{ url_for('lancamentos.lancamentos') }}?estado=NAO">Consultar Linha do Tempo</a>
         </div>
     </div>
 </div>
@@ -473,18 +473,18 @@
 <div class="row g-3 mb-4">
     <div class="col-12 col-md-5">
         <div class="card p-4 h-100">
-            <h6 class="fw-bold mb-3" style="color:var(--text-1);"><i class="bi bi-pie-chart-fill me-1" style="color:var(--brand);"></i>Despesas por Categoria</h6>
+            <h6 class="fw-bold mb-3" style="color:var(--text-1);"><i class="bi bi-pie-chart-fill me-1" style="color:var(--brand);"></i>Alocação de Capital (Saídas)</h6>
             {% if donut_values and donut_values != '[]' %}
                 <div class="chart-container" style="height:240px;"><canvas id="chartDonut"></canvas></div>
-                <div class="text-center text-muted mt-3" style="font-size:0.7rem;">Clique numa fatia para ver o detalhe</div>
+                <div class="text-center text-muted mt-3" style="font-size:0.7rem;">Toque num setor para inspecionar os detalhes</div>
             {% else %}
-                <div class="text-muted small text-center py-5">Nenhuma despesa registada neste mês.</div>
+                <div class="text-muted small text-center py-5">O sistema ainda não tem dados de saídas suficientes neste ciclo.</div>
             {% endif %}
         </div>
     </div>
     <div class="col-12 col-md-7 chart-mobile-hide">
         <div class="card p-4 h-100">
-            <h6 class="fw-bold mb-3" style="color:var(--text-1);"><i class="bi bi-graph-up-arrow me-1" style="color:var(--receita);"></i>Evolução de 6 Meses</h6>
+            <h6 class="fw-bold mb-3" style="color:var(--text-1);"><i class="bi bi-graph-up-arrow me-1" style="color:var(--receita);"></i>Trajetória Financeira (6 Meses)</h6>
             <div class="chart-container" style="height:240px;"><canvas id="chartTendencia"></canvas></div>
         </div>
     </div>
@@ -494,15 +494,15 @@
   <div class="modal-dialog modal-lg modal-dialog-scrollable">
     <div class="modal-content" style="background:var(--surface); border:1px solid var(--border);">
       <div class="modal-header border-bottom">
-        <h5 class="modal-title fw-bold" id="drilldownTitle" style="color:var(--text-1);">Detalhes da Categoria</h5>
+        <h5 class="modal-title fw-bold" id="drilldownTitle" style="color:var(--text-1);">Auditoria de Categoria</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body" id="drilldownBody" style="background:var(--surface);">
         <div class="text-center py-4"><div class="spinner-border" style="color:var(--brand);"></div></div>
       </div>
       <div class="modal-footer border-top">
-        <a id="drilldownLink" href="{{ url_for('lancamentos.lancamentos') }}" class="btn btn-sm btn-outline-secondary">Ver no Extrato Completo</a>
-        <button type="button" class="btn btn-sm btn-brand fw-bold" data-bs-dismiss="modal">Fechar</button>
+        <a id="drilldownLink" href="{{ url_for('lancamentos.lancamentos') }}" class="btn btn-sm btn-outline-secondary">Abrir Livro Razão completo</a>
+        <button type="button" class="btn btn-sm btn-brand fw-bold" data-bs-dismiss="modal">Fechar Inspeção</button>
       </div>
     </div>
   </div>
@@ -519,7 +519,7 @@ const THEME = {
     red:      css('--despesa')  || '#C13515',
     orange:   '#FC642D',
     purple:   css('--purple')   || '#7C3AED',
-    brand:    css('--brand')    || '#FF385C',
+    brand:    css('--brand')    || '#EA1D2C', // Adaptado para iFood
     dark:     css('--text-1')   || '#111827',
     foggy:    css('--text-3')   || '#9CA3AF',
     bg:       css('--surface')  || '#FFFFFF',
@@ -595,7 +595,7 @@ async function _drillDownCategoria(catNome, mes) {
     if (!modal) return;
     
     document.getElementById('drilldownTitle').innerHTML = `<i class="bi bi-tags-fill me-2" style="color:var(--brand);"></i>${catNome} <span class="text-muted" style="font-size:0.8rem;">(${mes})</span>`;
-    document.getElementById('drilldownBody').innerHTML = '<div class="text-center py-5"><div class="spinner-border" style="color:var(--brand);"></div><div class="mt-2 text-muted small">Carregando transações...</div></div>';
+    document.getElementById('drilldownBody').innerHTML = '<div class="text-center py-5"><div class="spinner-border" style="color:var(--brand);"></div><div class="mt-2 text-muted small">Extraindo dados do servidor...</div></div>';
     
     const drillLink = document.getElementById('drilldownLink');
     if (drillLink) drillLink.href = '/lancamentos?mes=' + encodeURIComponent(mes) + '&categoria_nome=' + encodeURIComponent(catNome);
@@ -611,15 +611,14 @@ async function _drillDownCategoria(catNome, mes) {
         const items = data.lancamentos || [];
         
         if (items.length === 0) {
-            document.getElementById('drilldownBody').innerHTML = '<p class="text-muted text-center py-4">Nenhum lançamento direto encontrado.</p>';
+            document.getElementById('drilldownBody').innerHTML = '<p class="text-muted text-center py-4">Sem registros alocados nesta categoria.</p>';
             return;
         }
         
         let html = '<div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0">';
-        html += '<thead><tr><th>Data</th><th>Descrição</th><th class="text-end">Valor</th></tr></thead><tbody>';
+        html += '<thead><tr><th>Data Contábil</th><th>Especificação</th><th class="text-end">Valor Nominal</th></tr></thead><tbody>';
         let total = 0;
         
-        // BUGFIX: Escapar texto para impedir XSS Injection nos nomes fornecidos pelos utilizadores
         const escH = s => String(s||'').replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
         
         items.forEach(l => {
@@ -637,13 +636,13 @@ async function _drillDownCategoria(catNome, mes) {
         });
         
         const totalFmt = total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-        html += `</tbody><tfoot><tr><th colspan="2" class="text-uppercase text-muted" style="font-size:0.7rem;letter-spacing:1px;">Total de ${items.length} itens</th>
+        html += `</tbody><tfoot><tr><th colspan="2" class="text-uppercase text-muted" style="font-size:0.7rem;letter-spacing:1px;">Auditoria de ${items.length} registros</th>
             <th class="text-end fw-bold" style="color:var(--text-1);">${totalFmt}</th></tr></tfoot></table></div>`;
             
         document.getElementById('drilldownBody').innerHTML = html;
         
     } catch (e) {
-        document.getElementById('drilldownBody').innerHTML = '<p class="text-danger text-center py-4"><i class="bi bi-exclamation-circle-fill me-2"></i>Erro ao carregar detalhes.</p>';
+        document.getElementById('drilldownBody').innerHTML = '<p class="text-danger text-center py-4"><i class="bi bi-exclamation-circle-fill me-2"></i>Falha ao contatar base de dados.</p>';
     }
 }
 
@@ -659,8 +658,8 @@ async function _drillDownCategoria(catNome, mes) {
         data:{
             labels,
             datasets:[
-                {label:'Receitas', data:rec,  borderColor:THEME.green, backgroundColor:hexToRgba(THEME.green,.15), tension:.4, fill:true, pointRadius:4, pointBackgroundColor:THEME.green, borderWidth:2},
-                {label:'Despesas', data:desp, borderColor:THEME.brand, backgroundColor:hexToRgba(THEME.brand,.10), tension:.4, fill:true, pointRadius:4, pointBackgroundColor:THEME.brand, borderWidth:2}
+                {label:'Entradas', data:rec,  borderColor:THEME.green, backgroundColor:hexToRgba(THEME.green,.15), tension:.4, fill:true, pointRadius:4, pointBackgroundColor:THEME.green, borderWidth:2},
+                {label:'Saídas', data:desp, borderColor:THEME.brand, backgroundColor:hexToRgba(THEME.brand,.10), tension:.4, fill:true, pointRadius:4, pointBackgroundColor:THEME.brand, borderWidth:2}
             ]
         },
         options:{
@@ -688,12 +687,12 @@ async function _drillDownCategoria(catNome, mes) {
     const parcelas = parseInt(elParcelas.value||"1",10) || 1;
     
     if (!valor || valor <= 0){
-      out.innerHTML = "<span class=\"text-warning fw-bold\"><i class=\"bi bi-exclamation-triangle-fill me-1\"></i>Valor inválido.</span>";
+      out.innerHTML = "<span class=\"text-warning fw-bold\"><i class=\"bi bi-exclamation-triangle-fill me-1\"></i>Montante inválido.</span>";
       return;
     }
     
     btn.disabled = true;
-    out.innerHTML = "<div class=\"spinner-border spinner-border-sm text-success me-2\"></div><span class=\"text-muted\">Consultando o oráculo...</span>";
+    out.innerHTML = "<div class=\"spinner-border spinner-border-sm text-success me-2\"></div><span class=\"text-muted\">A processar simulação via IA...</span>";
     
     try {
       const resp = await fetch("{{ url_for('assistente.api_cabe_no_bolso') }}", {
@@ -704,20 +703,19 @@ async function _drillDownCategoria(catNome, mes) {
       const data = await resp.json();
       
       if (!resp.ok){
-        out.innerHTML = `<span class="text-danger fw-bold"><i class="bi bi-x-circle-fill me-1"></i>${data?.error || "Erro na consulta."}</span>`;
+        out.innerHTML = `<span class="text-danger fw-bold"><i class="bi bi-x-circle-fill me-1"></i>${data?.error || "Servidor IA ocupado."}</span>`;
         return;
       }
       
-      const badge = data.ok ? `<span class="badge bg-success me-1 mb-1"><i class="bi bi-check-circle-fill me-1"></i>Aprovado</span>` : `<span class="badge bg-danger me-1 mb-1"><i class="bi bi-exclamation-octagon-fill me-1"></i>Não recomendado</span>`;
+      const badge = data.ok ? `<span class="badge bg-success me-1 mb-1"><i class="bi bi-check-circle-fill me-1\"></i>Viável</span>` : `<span class="badge bg-danger me-1 mb-1"><i class="bi bi-exclamation-octagon-fill me-1\"></i>Alerta de Risco</span>`;
       out.innerHTML = `${badge} <strong style="color:var(--text-1);">${data.titulo || ""}</strong><div class="mt-1" style="font-size:0.8rem;line-height:1.4;">${data.resumo || ""}</div>`;
       
     } catch(err){
-      out.innerHTML = "<span class=\"text-danger fw-bold\"><i class=\"bi bi-x-circle-fill me-1\"></i>Serviço indisponível.</span>";
+      out.innerHTML = "<span class=\"text-danger fw-bold\"><i class=\"bi bi-x-circle-fill me-1\"></i>Falha de conexão à rede neural.</span>";
     } finally {
       btn.disabled = false;
     }
   });
 })();
 </script>
-</div>
 {% endblock %}
