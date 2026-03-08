@@ -1137,37 +1137,33 @@ def api_status():
     bot_ok = bool(TELEGRAM_BOT_TOKEN)
     
     with get_db_connection() as conn:
-        chats = [dict(r) for r in conn.execute(
-            "SELECT chat_id, vinculado_em, notif_vencimentos, notif_semanal, notif_lancamento, notif_orcamento FROM telegram_usuarios WHERE usuario_id=? AND ativo=1",
-            (uid,)
-        ).fetchall()]
-        
+        chats = []
+        try:
+            # Seguro para o usuário logado
+            chats = [dict(r) for r in conn.execute(
+                "SELECT chat_id, notif_vencimentos, notif_semanal, notif_lancamento, notif_orcamento FROM telegram_usuarios WHERE usuario_id=? AND ativo=1",
+                (uid,)
+            ).fetchall()]
+        except Exception as e:
+            log.error(f"[Telegram Status] Erro ao buscar chats do usuario: {e}")
+            
         admin_users = []
         if current_user.is_admin:
             try:
-                # Tenta com a coluna de email
+                # ULTRA SEGURO: Apenas extrai as informações básicas sem quebrar o código
                 admin_users = [dict(r) for r in conn.execute(
-                    """SELECT t.chat_id, t.vinculado_em, u.nome, u.email 
+                    """SELECT t.chat_id, u.nome
                        FROM telegram_usuarios t 
                        JOIN usuarios u ON t.usuario_id = u.id 
                        WHERE t.ativo=1"""
                 ).fetchall()]
-            except Exception:
-                # Fallback seguro caso a coluna email não exista na sua base de dados antiga
-                admin_users = [dict(r) for r in conn.execute(
-                    """SELECT t.chat_id, t.vinculado_em, u.nome, '---' as email 
-                       FROM telegram_usuarios t 
-                       JOIN usuarios u ON t.usuario_id = u.id 
-                       WHERE t.ativo=1"""
-                ).fetchall()]
-            
+            except Exception as e:
+                log.error(f"[Telegram Status] Erro admin_users: {e}")
+                
         bot_info = {}
         if bot_ok:
-            try:
-                r = _api("getMe")
-                bot_info = r.get("result", {})
-            except Exception:
-                pass
+            try: bot_info = _api("getMe").get("result", {})
+            except Exception: pass
                 
     return jsonify({"bot_ok": bot_ok, "bot_info": bot_info, "chats": chats, "admin_users": admin_users})
 

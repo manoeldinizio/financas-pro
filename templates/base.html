@@ -19,8 +19,6 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="FinançasPro">
     <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='icons/favicon.ico') }}">
-    <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='icons/icon-32.png') }}">
-    <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='icons/icon-180.png') }}">
     
     <script>
         try {
@@ -33,7 +31,7 @@
     
     <style>
         :root {
-            /* Padrão iFood / Fintech Premium */
+            /* Padrão Fintech Premium */
             --brand: {{ brand_color|default('#EA1D2C') }};
             --brand-dk: {{ brand_dk_color|default('#C71724') }};
             --brand-lt: {{ brand_lt_color|default('rgba(234,29,44,.12)') }};
@@ -77,8 +75,8 @@
 <nav class="navbar-custom">
   <div class="container-xl d-flex align-items-center gap-2 h-100">
     
-    <a href="{{ url_for('dashboard.dashboard') }}" style="font-weight:800;font-size:1rem;letter-spacing:-.3px;color:var(--brand);text-decoration:none;display:flex;align-items:center;gap:8px;flex-shrink:0;">
-      <img src="{{ url_for('static', filename='icons/icon-512.png') }}" width="32" height="32" style="border-radius:9px;" alt="Logo">
+    <a href="{{ url_for('dashboard.dashboard') }}" style="font-weight:800;font-size:1.1rem;letter-spacing:-.3px;color:var(--brand);text-decoration:none;display:flex;align-items:center;gap:8px;flex-shrink:0;">
+      <div style="width:32px;height:32px;background:var(--brand);color:white;border-radius:8px;display:flex;align-items:center;justify-content:center;"><i class="bi bi-wallet2"></i></div>
       <span class="d-none d-md-inline">FinançasPro</span>
     </a>
     
@@ -94,7 +92,7 @@
       </form>
     </div>
     
-    <div class="d-none d-lg-flex align-items-center gap-1 ms-2">
+    <div class="d-none d-lg-flex align-items-center gap-1 ms-3">
       <a href="{{ url_for('dashboard.dashboard') }}" class="nav-link {% if request.endpoint == 'dashboard.dashboard' %}active{% endif %}"><i class="bi bi-grid-1x2-fill"></i> Visão Geral</a>
       <a href="{{ url_for('lancamentos.lancamentos') }}" class="nav-link {% if request.endpoint and 'lancamentos' in request.endpoint %}active{% endif %}"><i class="bi bi-journal-text"></i> Transações</a>
       <a href="{{ url_for('contas.faturas') }}" class="nav-link {% if request.endpoint == 'contas.faturas' %}active{% endif %}"><i class="bi bi-credit-card"></i> Faturas</a>
