@@ -82,6 +82,21 @@ html[data-theme="dark"] .bg-white { background-color: var(--surface) !important;
 html[data-theme="dark"] .bg-light { background-color: var(--surface-2) !important; color: var(--text-1) !important; }
 html[data-theme="dark"] .text-dark { color: var(--text-1) !important; }
 
+/* Correções Dinâmicas para a Tela de Logs e Terminais em Modo Escuro/Claro */
+html[data-theme="dark"] .bg-dark, 
+html[data-theme="dark"] pre,
+html[data-theme="dark"] code {
+    background-color: var(--surface-2) !important;
+    color: var(--text-1) !important;
+    border-color: var(--border) !important;
+}
+html[data-theme="light"] .bg-dark,
+html[data-theme="light"] pre {
+    background-color: #111827 !important; /* Mantém o aspeto "Hacker" de terminal só no modo claro */
+    color: #10B981 !important;
+}
+.log-path { color: var(--text-2) !important; }
+
 /* ── Base e Resets ── */
 *, *::before, *::after { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
@@ -102,7 +117,7 @@ body {
 @keyframes toastIn { from { transform: translateY(16px) scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* ── Navbar Desktop ── */
-.navbar-custom { position: sticky; top: 0; z-index: 1030; background: rgba(255,255,255,.97); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-bottom: 1px solid var(--border); box-shadow: var(--shadow-xs); }
+.navbar-custom { position: sticky; top: 0; z-index: 1030; background: rgba(255,255,255,.97); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-bottom: 1px solid var(--border); box-shadow: var(--shadow-xs); height: var(--navbar-h); }
 .nav-link { color: var(--text-1)!important; font-weight: 600; font-size: var(--text-sm); display: flex; align-items: center; gap: 5px; white-space: nowrap; border-radius: var(--r-full); padding: .42rem .85rem!important; transition: background .15s, color .15s; text-decoration: none; }
 .nav-link:hover { background: var(--surface-3); color: var(--brand)!important; }
 .nav-link.active { background: var(--brand-lt); color: var(--brand)!important; font-weight: 700; }
@@ -191,7 +206,7 @@ body {
 ::-webkit-scrollbar-thumb:hover { background: var(--text-3); }
 
 /* ==========================================================================
-   PADRONIZAÇÃO TIPOGRÁFICA GLOBAL E ALINHAMENTOS
+   PADRONIZAÇÃO TIPOGRÁFICA GLOBAL
    ========================================================================== */
 
 small, .small { font-size: var(--text-sm) !important; }
@@ -224,16 +239,20 @@ small, .small { font-size: var(--text-sm) !important; }
 .btn-sm { font-size: var(--text-xs) !important; }
 
 /* ==========================================================================
-   LAYOUT GLOBAL (ALINHAMENTO EXATO ENTRE NAVBAR E CONTEÚDO)
+   ALINHAMENTO GLOBAL (NAVBAR E PÁGINAS UNIFICADAS)
    ========================================================================== */
-.layout-global {
+.container-app {
     width: 100%;
-    max-width: 1280px; 
+    max-width: 1320px; /* Alinhamento central cravado para telas grandes */
     margin-left: auto;
     margin-right: auto;
     padding-left: 1.5rem !important;
     padding-right: 1.5rem !important;
 }
-@media (max-width: 768px) {
-    .layout-global { padding-left: 1rem !important; padding-right: 1rem !important; }
+
+@media (max-width: 991.98px) {
+    .container-app {
+        padding-left: 1rem !important;
+        padding-right: 1rem !important;
+    }
 }

@@ -1144,12 +1144,22 @@ def api_status():
         
         admin_users = []
         if current_user.is_admin:
-            admin_users = [dict(r) for r in conn.execute(
-                """SELECT t.chat_id, t.vinculado_em, u.nome, u.email 
-                   FROM telegram_usuarios t 
-                   JOIN usuarios u ON t.usuario_id = u.id 
-                   WHERE t.ativo=1"""
-            ).fetchall()]
+            try:
+                # Tenta com a coluna de email
+                admin_users = [dict(r) for r in conn.execute(
+                    """SELECT t.chat_id, t.vinculado_em, u.nome, u.email 
+                       FROM telegram_usuarios t 
+                       JOIN usuarios u ON t.usuario_id = u.id 
+                       WHERE t.ativo=1"""
+                ).fetchall()]
+            except Exception:
+                # Fallback seguro caso a coluna email não exista na sua base de dados antiga
+                admin_users = [dict(r) for r in conn.execute(
+                    """SELECT t.chat_id, t.vinculado_em, u.nome, '---' as email 
+                       FROM telegram_usuarios t 
+                       JOIN usuarios u ON t.usuario_id = u.id 
+                       WHERE t.ativo=1"""
+                ).fetchall()]
             
         bot_info = {}
         if bot_ok:

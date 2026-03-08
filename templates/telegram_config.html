@@ -3,7 +3,7 @@
 {% block page_key %}telegram_config{% endblock %}
 
 {% block content %}
-<div class="py-3 py-lg-4">
+<div>
 
   <div class="d-flex flex-wrap align-items-center gap-3 mb-4">
     <div style="width:60px;height:60px;border-radius:16px;background:rgba(34,158,217,.12);color:#229ED9;display:flex;align-items:center;justify-content:center;font-size:2rem;"><i class="bi bi-telegram"></i></div>
@@ -40,7 +40,7 @@
   </div>
 
   <div class="row g-4">
-    <div class="col-12 {% if is_admin %}col-xl-7{% else %}col-xl-8 mx-auto{% endif %}">
+    <div class="col-12 {% if current_user.is_admin %}col-xl-7{% else %}col-xl-8 mx-auto{% endif %}">
       
       <div class="card shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);overflow:hidden;border-top:5px solid #229ED9!important;">
         <div class="card-header bg-white p-4 border-bottom">
@@ -77,11 +77,11 @@
 
     </div>
 
-    {% if is_admin %}
+    {% if current_user.is_admin %}
     <div class="col-12 col-xl-5">
       <div class="card shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;">
         <div class="card-header bg-white p-4 border-bottom">
-            <h6 class="fw-bold text-dark mb-0"><i class="bi bi-cpu-fill me-2 text-success"></i>Status de Sincronização (Admin)</h6>
+            <h6 class="fw-bold text-dark mb-0"><i class="bi bi-cpu-fill me-2 text-success"></i>Sincronização Cloud (Admin)</h6>
         </div>
         <div class="card-body p-4 bg-light d-flex flex-column justify-content-center">
             
@@ -106,12 +106,39 @@
     {% endif %}
   </div>
 
+  {% if current_user.is_admin %}
+  <div class="row mt-4">
+      <div class="col-12">
+          <div class="card shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);overflow:hidden;">
+              <div class="card-header bg-white p-4 border-bottom d-flex justify-content-between align-items-center">
+                  <h6 class="fw-bold text-dark mb-0"><i class="bi bi-people-fill me-2 text-primary"></i>Usuários Conectados no Telegram</h6>
+                  <span class="badge bg-light text-dark border" id="admin-users-count">0</span>
+              </div>
+              <div class="table-responsive bg-white">
+                  <table class="table table-hover mb-0 align-middle">
+                      <thead style="background:var(--surface-2);">
+                          <tr>
+                              <th class="ps-4 py-3 text-muted small fw-bold">USUÁRIO</th>
+                              <th class="py-3 text-muted small fw-bold">E-MAIL</th>
+                              <th class="py-3 text-muted small fw-bold">CHAT ID (TELEGRAM)</th>
+                              <th class="pe-4 py-3 text-muted small fw-bold text-end">VINCULADO EM</th>
+                          </tr>
+                      </thead>
+                      <tbody id="admin-users-list">
+                          <tr><td colspan="4" class="text-center text-muted py-4"><span class="spinner-border spinner-border-sm me-2"></span>Carregando lista...</td></tr>
+                      </tbody>
+                  </table>
+              </div>
+          </div>
+      </div>
+  </div>
+  {% endif %}
+
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-// Usa a função global do base.html para obter o CSRF com segurança
 function _getHeaders() {
   return {
     'Content-Type': 'application/json',
@@ -125,7 +152,6 @@ async function carregarStatus() {
     const r = await fetch('/telegram/status', { method: 'GET', headers: _getHeaders() });
     const d = await r.json();
     
-    // Atualiza a Badge Principal
     if (d.bot_ok) {
       bdg.className = 'badge bg-success px-3 py-2 rounded-pill shadow-sm';
       bdg.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>Servidor Online';
@@ -134,8 +160,27 @@ async function carregarStatus() {
       bdg.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i>Bot Desconectado';
     }
 
-    // Renderiza a lista de Aparelhos do Usuário
     renderDispositivos(d.chats);
+    
+    if (d.admin_users) {
+        const tbody = document.getElementById('admin-users-list');
+        const count = document.getElementById('admin-users-count');
+        if (tbody && count) {
+            count.textContent = d.admin_users.length;
+            if (d.admin_users.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-4">Nenhum utilizador conectado ao bot no momento.</td></tr>';
+            } else {
+                tbody.innerHTML = d.admin_users.map(u => `
+                    <tr>
+                        <td class="ps-4 fw-bold text-dark">${u.nome || 'Não Registado'}</td>
+                        <td class="text-muted small">${u.email || '---'}</td>
+                        <td><span class="badge bg-light text-dark border font-monospace">${u.chat_id}</span></td>
+                        <td class="pe-4 text-end text-muted small">${u.vinculado_em || '---'}</td>
+                    </tr>
+                `).join('');
+            }
+        }
+    }
 
   } catch(e) { 
       bdg.className = 'badge bg-danger px-3 py-2 rounded-pill shadow-sm';
@@ -194,7 +239,7 @@ function renderDispositivos(chats) {
 async function gerarCodigo() {
     const btn = document.getElementById('btn-gerar');
     btn.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Processando Criptografia...';
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Processando...';
 
     try {
         const r = await fetch('/api/telegram/gerar-codigo', { method: 'POST', headers: _getHeaders() });
@@ -207,7 +252,7 @@ async function gerarCodigo() {
                 linkEl.href = d.deep_link;
                 linkEl.classList.remove('d-none');
             }
-            if(typeof showToast === 'function') showToast('Token seguro gerado com sucesso.', 'success');
+            if(typeof showToast === 'function') showToast('Token gerado com sucesso.', 'success');
         } else {
             if(typeof showToast === 'function') showToast(d.erro || 'Falha ao processar código.', 'danger');
         }
@@ -220,7 +265,7 @@ async function gerarCodigo() {
 }
 
 async function desvincular(chat_id) {
-    if (!confirm('Esta ação revogará o acesso deste aparelho ao seu banco de dados financeiro. Deseja prosseguir?')) return;
+    if (!confirm('Esta ação revogará o acesso deste aparelho ao seu banco de dados. Deseja prosseguir?')) return;
     
     try {
         const r = await fetch('/api/telegram/desvincular', {
@@ -230,11 +275,11 @@ async function desvincular(chat_id) {
         });
         const d = await r.json();
         if (d.ok) {
-            if(typeof showToast === 'function') showToast('Acesso revogado e aparelho desconectado.', 'success');
+            if(typeof showToast === 'function') showToast('Acesso revogado.', 'success');
             carregarStatus();
         }
     } catch(e) {
-        if(typeof showToast === 'function') showToast('Erro na remoção do aparelho.', 'danger');
+        if(typeof showToast === 'function') showToast('Erro na remoção.', 'danger');
     }
 }
 
@@ -254,12 +299,10 @@ async function salvarNotificacoes(chat_id, formEl) {
         });
         const d = await r.json();
         if (d.ok) {
-            if(typeof showToast === 'function') showToast('Preferências de notificação salvas na nuvem!', 'success');
-        } else {
-            if(typeof showToast === 'function') showToast(d.erro || 'Falha na gravação.', 'danger');
+            if(typeof showToast === 'function') showToast('Preferências salvas!', 'success');
         }
     } catch(e) {
-        if(typeof showToast === 'function') showToast('Erro de comunicação com o servidor.', 'danger');
+        if(typeof showToast === 'function') showToast('Erro de comunicação.', 'danger');
     }
 }
 
@@ -267,18 +310,18 @@ async function registrarWebhook(event) {
   const btn = event.target.closest('.btn');
   const orig = btn.innerHTML;
   btn.disabled = true; 
-  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2 text-info"></span>Injetando Webhook...';
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2 text-info"></span>A Sincronizar...';
   
   try {
       const r = await fetch('/telegram/registrar-webhook', { method: 'POST', headers: _getHeaders() });
       const d = await r.json();
       const res = document.getElementById('webhook-result');
       res.classList.remove('d-none');
-      res.innerHTML = d.ok ? '<i class="bi bi-check-circle-fill text-success me-2"></i>Canal Webhook estabelecido com a nuvem.' : `<i class="bi bi-x-circle-fill text-danger me-2"></i>Falha no processo.`;
+      res.innerHTML = d.ok ? '<i class="bi bi-check-circle-fill text-success me-2"></i>Webhook estabelecido.' : `<i class="bi bi-x-circle-fill text-danger me-2"></i>Falha no processo.`;
   } catch(e) {
       const res = document.getElementById('webhook-result');
       res.classList.remove('d-none');
-      res.innerHTML = '<i class="bi bi-x-circle-fill text-danger me-2"></i>Erro de conexão com a API.';
+      res.innerHTML = '<i class="bi bi-x-circle-fill text-danger me-2"></i>Erro de conexão.';
   } finally {
       btn.disabled = false; 
       btn.innerHTML = orig;
@@ -290,14 +333,14 @@ async function registrarComandos(event) {
   const btn = event.target.closest('.btn');
   const orig = btn.innerHTML;
   btn.disabled = true; 
-  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2 text-warning"></span>Sincronizando Comandos...';
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2 text-warning"></span>Enviando comandos...';
   
   try {
       const r = await fetch('/telegram/registrar-comandos', { method: 'POST', headers: _getHeaders() });
       const d = await r.json();
       const res = document.getElementById('webhook-result');
       res.classList.remove('d-none');
-      res.innerHTML = d.ok ? '<i class="bi bi-check-circle-fill text-success me-2"></i>Menu operacional atualizado no Telegram.' : `<i class="bi bi-x-circle-fill text-danger me-2"></i>Erro de sincronização.`;
+      res.innerHTML = d.ok ? '<i class="bi bi-check-circle-fill text-success me-2"></i>Menu atualizado.' : `<i class="bi bi-x-circle-fill text-danger me-2"></i>Erro de sincronização.`;
   } catch(e) {
       const res = document.getElementById('webhook-result');
       res.classList.remove('d-none');
@@ -308,7 +351,6 @@ async function registrarComandos(event) {
   }
 }
 
-// Inicializar a busca de status no carregamento
 document.addEventListener('DOMContentLoaded', carregarStatus);
 </script>
 {% endblock %}
