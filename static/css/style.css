@@ -191,13 +191,11 @@ body {
 ::-webkit-scrollbar-thumb:hover { background: var(--text-3); }
 
 /* ==========================================================================
-   PADRONIZAÇÃO TIPOGRÁFICA GLOBAL (FORÇADA - OVERRIDE DO BOOTSTRAP)
+   PADRONIZAÇÃO TIPOGRÁFICA GLOBAL E ALINHAMENTOS
    ========================================================================== */
 
-/* 1. Reset Base e Forçar Tamanhos Nativos */
 small, .small { font-size: var(--text-sm) !important; }
 
-/* 2. Forçar a escala nas classes do Bootstrap */
 .fs-1 { font-size: 2.5rem !important; }
 .fs-2 { font-size: var(--text-3xl) !important; }
 .fs-3 { font-size: 1.75rem !important; }
@@ -205,29 +203,37 @@ small, .small { font-size: var(--text-sm) !important; }
 .fs-5 { font-size: var(--text-xl) !important; }
 .fs-6 { font-size: var(--text-lg) !important; }
 
-/* 3. Títulos de Página e Secção */
 .section-title { font-size: var(--text-2xl) !important; font-weight: 800; letter-spacing: -.4px; color: var(--text-1); }
 .section-subtitle { font-size: var(--text-sm) !important; color: var(--text-2); }
 
-/* 4. Cards e Painéis */
 .card-header h5, .card-header h6, .card-title { font-size: var(--text-xl) !important; }
 .kpi-value { font-size: var(--text-3xl) !important; font-weight: 800; line-height: 1.15; letter-spacing: -.5px; color: var(--text-1); }
 .kpi-label { font-size: var(--text-xs) !important; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); margin-bottom: 4px; }
 
-@media(max-width: 575px) {
-    .kpi-value { font-size: 1.4rem !important; }
-}
+@media(max-width: 575px) { .kpi-value { font-size: 1.4rem !important; } }
 
-/* 5. Tabelas (Extrato, Balanço, etc) */
 .table th { font-size: var(--text-xs) !important; letter-spacing: 0.05em; }
 .table td { font-size: var(--text-sm) !important; }
 
-/* 6. Formulários (Inputs e Labels) */
 .form-label { font-size: var(--text-sm) !important; }
 .form-control, .form-select { font-size: var(--text-base) !important; }
 
-/* 7. Elementos Menores e Botões */
 .badge { font-size: var(--text-xs) !important; padding: 0.35em 0.65em !important; }
 .btn { font-size: var(--text-sm) !important; }
 .btn-lg { font-size: var(--text-base) !important; }
 .btn-sm { font-size: var(--text-xs) !important; }
+
+/* ==========================================================================
+   LAYOUT GLOBAL (ALINHAMENTO EXATO ENTRE NAVBAR E CONTEÚDO)
+   ========================================================================== */
+.layout-global {
+    width: 100%;
+    max-width: 1280px; 
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: 1.5rem !important;
+    padding-right: 1.5rem !important;
+}
+@media (max-width: 768px) {
+    .layout-global { padding-left: 1rem !important; padding-right: 1rem !important; }
+}

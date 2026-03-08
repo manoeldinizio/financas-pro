@@ -1142,6 +1142,15 @@ def api_status():
             (uid,)
         ).fetchall()]
         
+        admin_users = []
+        if current_user.is_admin:
+            admin_users = [dict(r) for r in conn.execute(
+                """SELECT t.chat_id, t.vinculado_em, u.nome, u.email 
+                   FROM telegram_usuarios t 
+                   JOIN usuarios u ON t.usuario_id = u.id 
+                   WHERE t.ativo=1"""
+            ).fetchall()]
+            
         bot_info = {}
         if bot_ok:
             try:
@@ -1150,7 +1159,7 @@ def api_status():
             except Exception:
                 pass
                 
-    return jsonify({"bot_ok": bot_ok, "bot_info": bot_info, "chats": chats})
+    return jsonify({"bot_ok": bot_ok, "bot_info": bot_info, "chats": chats, "admin_users": admin_users})
 
 
 @bp.route("/api/telegram/gerar-codigo", methods=["POST"])
