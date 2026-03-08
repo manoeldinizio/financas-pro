@@ -192,7 +192,7 @@ body {
 
 
 /* ==========================================================================
-   PADRONIZAÇÃO TIPOGRÁFICA GLOBAL (FORÇADA - OVERRIDE DO BOOTSTRAP)
+   PADRONIZAÇÃO TIPOGRÁFICA GLOBAL E ALINHAMENTOS
    ========================================================================== */
 
 /* 1. Reset Base e Forçar Tamanhos Nativos */
@@ -232,3 +232,25 @@ small, .small { font-size: var(--text-sm) !important; }
 .btn { font-size: var(--text-sm) !important; }
 .btn-lg { font-size: var(--text-base) !important; }
 .btn-sm { font-size: var(--text-xs) !important; }
+
+/* ==========================================================================
+   LAYOUT GLOBAL E ALINHAMENTO ESTRUTURAL
+   ========================================================================== */
+
+/* Força o alinhamento perfeito do conteúdo com a Navbar */
+.layout-global {
+    width: 100%;
+    max-width: 1280px; /* Largura máxima ideal e exata da Navbar */
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: 1rem !important;
+    padding-right: 1rem !important;
+    min-height: calc(100vh - 120px); 
+}
+
+@media (min-width: 768px) {
+    .layout-global {
+        padding-left: 1.5rem !important;
+        padding-right: 1.5rem !important;
+    }
+}
