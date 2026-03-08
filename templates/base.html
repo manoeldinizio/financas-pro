@@ -56,7 +56,7 @@
             --shadow-xl: 0 20px 25px rgba(0,0,0,.10), 0 10px 10px rgba(0,0,0,.04);
             
             --r-sm: 6px; --r-md: 8px; --r-lg: 12px; --r-xl: 16px; --r-2xl: 20px; --r-full: 9999px;
-            --navbar-h: 60px; --botnav-h: 64px;
+            --navbar-h: 64px; --botnav-h: 64px;
             accent-color: var(--brand);
         }
     </style>
@@ -74,8 +74,8 @@
 <div id="toast-container" style="position:fixed;bottom:100px;right:20px;z-index:1060;display:flex;flex-direction:column;gap:10px;"></div>
 
 {% if current_user.is_authenticated %}
-<nav class="navbar-custom">
-  <div class="d-flex align-items-center gap-2 h-100" style="max-width:1280px;margin:0 auto;padding:0 16px;height:60px;">
+<nav class="navbar-custom" style="height: var(--navbar-h);">
+  <div class="container-xl d-flex align-items-center gap-2 h-100">
     
     <a href="{{ url_for('dashboard.dashboard') }}" style="font-weight:800;font-size:1rem;letter-spacing:-.3px;color:var(--brand);text-decoration:none;display:flex;align-items:center;gap:8px;flex-shrink:0;">
       <img src="{{ url_for('static', filename='icons/icon-512.png') }}" width="32" height="32" style="border-radius:9px;" alt="Logo">
@@ -217,7 +217,7 @@
 </nav>
 {% endif %}
 
-<main class="layout-global pb-5">
+<main class="container-xl pb-5">
   {% with messages = get_flashed_messages(with_categories=true) %}
     {% if messages %}
       <div class="mt-3">

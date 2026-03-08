@@ -28,9 +28,9 @@
     --shadow-lg: 0 10px 15px rgba(0,0,0,.08), 0 4px 6px rgba(0,0,0,.05);
     --shadow-xl: 0 20px 25px rgba(0,0,0,.10), 0 10px 10px rgba(0,0,0,.04);
     
-    /* Cantos Otimizados para App Utilitário (Mais diretos e corporativos) */
+    /* Cantos Otimizados */
     --r-sm: 6px; --r-md: 8px; --r-lg: 12px; --r-xl: 16px; --r-2xl: 20px; --r-full: 9999px;
-    --navbar-h: 60px; --botnav-h: 64px;
+    --navbar-h: 64px; --botnav-h: 64px;
 
     /* Escala Tipográfica Fintech (Padronização Global) */
     --text-xs: 0.75rem;    /* 12px - Badges, labels de tabelas, dicas */
@@ -190,15 +190,14 @@ body {
 ::-webkit-scrollbar-thumb { background: var(--border-dk); border-radius: 3px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--text-3); }
 
-
 /* ==========================================================================
-   PADRONIZAÇÃO TIPOGRÁFICA GLOBAL E ALINHAMENTOS
+   PADRONIZAÇÃO TIPOGRÁFICA GLOBAL (FORÇADA - OVERRIDE DO BOOTSTRAP)
    ========================================================================== */
 
 /* 1. Reset Base e Forçar Tamanhos Nativos */
 small, .small { font-size: var(--text-sm) !important; }
 
-/* 2. Forçar a escala nas classes do Bootstrap (Ignora inline styles desregulados) */
+/* 2. Forçar a escala nas classes do Bootstrap */
 .fs-1 { font-size: 2.5rem !important; }
 .fs-2 { font-size: var(--text-3xl) !important; }
 .fs-3 { font-size: 1.75rem !important; }
@@ -216,7 +215,7 @@ small, .small { font-size: var(--text-sm) !important; }
 .kpi-label { font-size: var(--text-xs) !important; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); margin-bottom: 4px; }
 
 @media(max-width: 575px) {
-    .kpi-value { font-size: 1.4rem !important; } /* Ajuste elegante para mobile */
+    .kpi-value { font-size: 1.4rem !important; }
 }
 
 /* 5. Tabelas (Extrato, Balanço, etc) */
@@ -232,25 +231,3 @@ small, .small { font-size: var(--text-sm) !important; }
 .btn { font-size: var(--text-sm) !important; }
 .btn-lg { font-size: var(--text-base) !important; }
 .btn-sm { font-size: var(--text-xs) !important; }
-
-/* ==========================================================================
-   LAYOUT GLOBAL E ALINHAMENTO ESTRUTURAL
-   ========================================================================== */
-
-/* Força o alinhamento perfeito do conteúdo com a Navbar */
-.layout-global {
-    width: 100%;
-    max-width: 1280px; /* Largura máxima ideal e exata da Navbar */
-    margin-left: auto;
-    margin-right: auto;
-    padding-left: 1rem !important;
-    padding-right: 1rem !important;
-    min-height: calc(100vh - 120px); 
-}
-
-@media (min-width: 768px) {
-    .layout-global {
-        padding-left: 1.5rem !important;
-        padding-right: 1.5rem !important;
-    }
-}

@@ -1130,7 +1130,7 @@ def api_registrar_comandos():
         return jsonify({"ok": False, "error": str(e)}), 500
 
 
-@bp.route("/telegram/status")
+@bp.route("/telegram/status", methods=["GET", "POST"])
 @login_required
 def api_status():
     uid = int(current_user.id)
@@ -1138,7 +1138,7 @@ def api_status():
     
     with get_db_connection() as conn:
         chats = [dict(r) for r in conn.execute(
-            "SELECT chat_id, vinculado_em, notif_vencimentos, notif_semanal, notif_lancamento FROM telegram_usuarios WHERE usuario_id=? AND ativo=1",
+            "SELECT chat_id, vinculado_em, notif_vencimentos, notif_semanal, notif_lancamento, notif_orcamento FROM telegram_usuarios WHERE usuario_id=? AND ativo=1",
             (uid,)
         ).fetchall()]
         
