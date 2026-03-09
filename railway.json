@@ -10,7 +10,7 @@
     "volumeMounts": [
       {
         "mountPath": "/var/data",
-        "name": "financas-data"
+        "name": "web-volume"
       }
     ]
   }
