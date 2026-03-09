@@ -275,6 +275,7 @@
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <form id="form-aporte-auto" class="form-loading">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><!-- BUG-013 FIX -->
         <div class="modal-body p-4">
           <p class="text-muted small mb-4">O algoritmo do sistema executará a transferência do caixa para esta meta <strong>automaticamente todo dia 1º do mês</strong>.</p>
           <input type="hidden" name="meta_id" id="aa-meta-id">
@@ -289,7 +290,7 @@
           
           <div class="mb-3 p-3 rounded-3" id="aa-valor-div" style="background:var(--surface-2);border:1px dashed var(--border);">
             <label class="form-label fw-bold text-muted small"><i class="bi bi-cash-stack me-1"></i>Montante a transferir (R$)</label>
-            <input type="number" name="valor" class="form-control form-control-lg fw-bold" placeholder="Ex: 200.00" step="0.01" min="0">
+            <input type="number" name="valor" class="form-control form-control-lg fw-bold" placeholder="Ex: 200.00" step="0.01" min="0.01"><!-- BUG-016 FIX -->
           </div>
           
           <div class="mb-3 p-3 rounded-3 d-none" id="aa-pct-div" style="background:var(--surface-2);border:1px dashed var(--border);">

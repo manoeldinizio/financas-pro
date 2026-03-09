@@ -427,7 +427,9 @@ def _score_saude_financeira(receitas: float, despesas: float, reserva_atual: flo
 def detectar_assinaturas_ativas(conn, uid: int, meses: int = 3) -> list:
     from datetime import date
     hoje = date.today()
-    inicio = f"{hoje.year - (1 if hoje.month <= meses else 0)}-{(hoje.month - meses) % 12 or 12:02d}-01"
+    # BUG-021 FIX: cálculo correto de data de início N meses atrás
+    _ini_total_meses = hoje.year * 12 + (hoje.month - 1) - meses
+    inicio = f"{_ini_total_meses // 12}-{(_ini_total_meses % 12) + 1:02d}-01"
     rows = conn.execute(
         """
         SELECT descricao, valor, COUNT(DISTINCT strftime('%Y-%m', data_competencia)) AS meses_count,
@@ -512,7 +514,7 @@ def prever_fechamento_mes(conn, uid: int, mes_ym: str, casa_id=None) -> dict:
         return {
             "dias_decorridos": dias_decorridos,
             "total_dias": total_dias,
-            "pct_mes": round(dias_decorridos / total_dias * 100, 1),
+            "pct_mes": round(dias_decorridos / max(1, total_dias) * 100, 1),  # BUG-009 FIX
             "desp_atual": desp_atual,
             "rec_atual": rec_atual,
             "desp_projetada": round(desp_projetada, 2),

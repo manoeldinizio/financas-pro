@@ -40,16 +40,25 @@ bp = Blueprint("lancamentos", __name__)
 # Helper: cria lançamento a partir do form (reutilizado em /lancamentos e /lancar)
 # ─────────────────────────────────────────────────────────────────────────────
 
-def _criar_lancamento_from_form(conn, uid: int) -> None:
+def _criar_lancamento_from_form(conn, uid: int) -> bool:
     id_categoria_raw = request.form.get("id_categoria") or None
     sub_id_raw = request.form.get("id_subcategoria") or None
     id_categoria, sub_id = _validar_categoria_subcategoria(conn, uid, id_categoria_raw, sub_id_raw)
 
     valor_total = _normalizar_valor_por_categoria(conn, id_categoria, _parse_centavos(request.form.get("valor")))
-    parcelas = max(1, min(int(request.form.get("parcelas") or 1), 360))  # FIX DOS-001: cap em 360x
+    try:
+        parcelas = max(1, min(int(request.form.get("parcelas") or 1), 360))
+    except (ValueError, TypeError):
+        parcelas = 1  # BUG-001 FIX: input não-numérico não lança ValueError
     meio_pagamento = request.form.get("meio_pagamento")
     data_comp = _safe_ymd(request.form.get("data_competencia"))
+    if not data_comp:
+        flash("Data de competência inválida ou ausente. O lançamento não foi salvo.", "warning")
+        return  # BUG-002 FIX: evita IntegrityError por NOT NULL
     descricao = (request.form.get("descricao") or "").strip()
+    if not descricao:
+        flash("A descrição do lançamento é obrigatória.", "warning")
+        return  # BUG-003 FIX: evita lançamentos sem nome
     forn = request.form.get("cliente_fornecedor")
     notas = (request.form.get("notas") or "").strip() or None
     tags = (request.form.get("tags") or "").strip() or None
@@ -80,7 +89,7 @@ def _criar_lancamento_from_form(conn, uid: int) -> None:
             _inserir_lancamento(
                 conn, uid, int(valor_parcela), desc_parcela, forn,
                 int(id_categoria) if id_categoria else None, sub_id,
-                meio_pagamento, dt, dt, None, "NAO",
+                meio_pagamento, dt, None, None, "NAO",  # BUG-011 FIX: vencimento não é competência
                 compartilhar,
                 grupo_parcelas=grupo, parcela_atual=i, parcelas_total=parcelas,
                 notas=notas, tags=tags
@@ -98,6 +107,7 @@ def _criar_lancamento_from_form(conn, uid: int) -> None:
             compartilhar, parcelas_total=1,
             notas=notas, tags=tags
         )
+    return True  # BUG-010 / BUG-002 / BUG-003 FIX: retorna True só após inserção real
 
 
 @bp.route("/lancamentos", methods=["GET", "POST"])
@@ -106,9 +116,10 @@ def lancamentos():
     uid = int(current_user.id)
     with get_db_connection() as conn:
         if request.method == "POST":
-            _criar_lancamento_from_form(conn, uid)
-
+            ok = _criar_lancamento_from_form(conn, uid)
             conn.commit()
+            if ok:
+                flash("Lançamento registrado com sucesso!", "success")  # BUG-008 FIX
             return redirect(url_for('lancamentos.lancamentos', mes=request.args.get('mes', ''), ano=request.args.get('ano', '')))
 
         # =========================
@@ -346,9 +357,10 @@ def lancar():
     uid = int(current_user.id)
     with get_db_connection() as conn:
         if request.method == "POST":
-            _criar_lancamento_from_form(conn, uid)
+            ok = _criar_lancamento_from_form(conn, uid)
             conn.commit()
-            flash("Lançamento salvo!", "success")
+            if ok:
+                flash("Lançamento salvo!", "success")
             return redirect(url_for('lancamentos.lancar'))
 
         categorias = conn.execute(

@@ -85,6 +85,50 @@ html[data-theme="dark"] #global-spinner { background: rgba(17,24,39,.9); }
 
 html[data-theme="dark"] .bg-white { background-color: var(--surface) !important; color: var(--text-1) !important; }
 html[data-theme="dark"] .bg-light { background-color: var(--surface-2) !important; color: var(--text-1) !important; }
+
+/* ── Terminal de Logs: Classes com suporte a tema claro/escuro ── */
+.terminal-card {
+    background: #111827;
+    color: #D1D5DB;
+}
+.terminal-card-header {
+    background: #1F2937;
+    --terminal-border: #374151;
+}
+.terminal-log-body {
+    color: #D1D5DB;
+}
+.terminal-card-footer {
+    background: #030712;
+    border-top: 1px solid #1F2937;
+}
+.terminal-select {
+    background: #374151;
+    color: white;
+}
+.terminal-btn {
+    background: #374151;
+    color: white;
+}
+
+/* Em modo claro: terminal mantém visual "hacker" com verde Matrix */
+html[data-theme="light"] .terminal-card { background: #0F172A; }
+html[data-theme="light"] .terminal-card-header { background: #1E293B; }
+html[data-theme="light"] .terminal-log-body { color: #A3E635; }
+html[data-theme="light"] .terminal-card-footer { background: #020617; border-color: #1E293B; }
+
+/* Em modo escuro: terminal se integra à surface do tema */
+html[data-theme="dark"] .terminal-card { background: var(--surface) !important; color: var(--text-1) !important; }
+html[data-theme="dark"] .terminal-card-header { background: var(--surface-2) !important; }
+html[data-theme="dark"] .terminal-log-body { color: var(--text-1) !important; }
+html[data-theme="dark"] .terminal-card-footer { background: var(--surface-3) !important; border-color: var(--border) !important; }
+html[data-theme="dark"] .terminal-select { background: var(--surface-3) !important; color: var(--text-1) !important; border-color: var(--border) !important; }
+html[data-theme="dark"] .terminal-btn { background: var(--surface-3) !important; color: var(--text-1) !important; }
+/* Reforça que listas de log também mudem de cor em dark */
+html[data-theme="dark"] .terminal-log-body div[class*="text-danger"] { color: #F87171 !important; }
+html[data-theme="dark"] .terminal-log-body div { color: var(--text-2) !important; }
+html[data-theme="dark"] .terminal-log-body .text-muted { color: var(--text-3) !important; }
+
 html[data-theme="dark"] .text-dark { color: var(--text-1) !important; }
 
 /* Correções Dinâmicas para a Tela de Logs e Terminais em Modo Escuro/Claro */

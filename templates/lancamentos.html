@@ -719,7 +719,7 @@ document.getElementById('btn-parse-texto')?.addEventListener('click', async func
     // 1) Analisa o texto
     const rAnalise = await fetch('/api/lancar-texto/analisar', {
       method: 'POST',
-      headers: {'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('input[name="csrf_token"]').value},
+      headers: {'Content-Type': 'application/json', 'X-CSRFToken': (document.querySelector('input[name="csrf_token"]')?.value || document.querySelector('meta[name="csrf-token"]')?.content || '')  /* BUG-024 FIX */},
       body: JSON.stringify({texto})
     });
     const analise = await rAnalise.json();
@@ -730,7 +730,7 @@ document.getElementById('btn-parse-texto')?.addEventListener('click', async func
     // 2) Salva o lançamento analisado
     const rSalvar = await fetch('/api/lancar-texto/salvar', {
       method: 'POST',
-      headers: {'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('input[name="csrf_token"]').value},
+      headers: {'Content-Type': 'application/json', 'X-CSRFToken': (document.querySelector('input[name="csrf_token"]')?.value || document.querySelector('meta[name="csrf-token"]')?.content || '')  /* BUG-024 FIX */},
       body: JSON.stringify({
         descricao: analise.descricao,
         valor: analise.valor,

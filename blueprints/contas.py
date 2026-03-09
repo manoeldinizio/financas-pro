@@ -70,8 +70,21 @@ def conta_cartao():
                     (uid, f"conta_{cid}", mes)
                 ).fetchone()
 
-            entradas = _centavos_to_reais(row_mov["entradas"], 0.0) + _centavos_to_reais(conn.execute("SELECT COALESCE(SUM(valor),0) AS total FROM transferencias WHERE usuario_id = ? AND conta_destino = ? AND strftime('%Y-%m', data_competencia) = ?", (uid, cid, mes)).fetchone()["total"], 0.0)
-            saidas = abs(_centavos_to_reais(row_mov["saidas"], 0.0)) + _centavos_to_reais(conn.execute("SELECT COALESCE(SUM(valor),0) AS total FROM transferencias WHERE usuario_id = ? AND conta_origem = ? AND strftime('%Y-%m', data_competencia) = ?", (uid, cid, mes)).fetchone()["total"], 0.0) + _centavos_to_reais(conn.execute("SELECT COALESCE(SUM(valor),0) AS total FROM pagamentos_fatura WHERE usuario_id = ? AND conta_id = ? AND strftime('%Y-%m', data_pagamento) = ?", (uid, cid, mes)).fetchone()["total"], 0.0)
+            # BUG-022 FIX: query única para transferências de entrada/saída
+            trf_row = conn.execute(
+                "SELECT "
+                "COALESCE(SUM(CASE WHEN conta_destino=? THEN valor ELSE 0 END),0) AS trf_entrada, "
+                "COALESCE(SUM(CASE WHEN conta_origem=? THEN valor ELSE 0 END),0) AS trf_saida "
+                "FROM transferencias WHERE usuario_id=? AND strftime('%Y-%m', data_competencia)=?",
+                (cid, cid, uid, mes)
+            ).fetchone()
+            pag_row = conn.execute(
+                "SELECT COALESCE(SUM(valor),0) AS total FROM pagamentos_fatura "
+                "WHERE usuario_id=? AND conta_id=? AND strftime('%Y-%m', data_pagamento)=?",
+                (uid, cid, mes)
+            ).fetchone()
+            entradas = _centavos_to_reais(row_mov["entradas"], 0.0) + _centavos_to_reais(trf_row["trf_entrada"], 0.0)
+            saidas = abs(_centavos_to_reais(row_mov["saidas"], 0.0)) + _centavos_to_reais(trf_row["trf_saida"], 0.0) + _centavos_to_reais(pag_row["total"], 0.0)
 
             contas_view.append({
                 "id": cid, "nome": c["nome"], "saldo_ini": _centavos_to_reais(_balance_conta_ate(conn, uid, cid, dt_ini_prev, casa_id_view), 0.0),
@@ -229,9 +242,13 @@ def transferencias():
                 return redirect(url_for("contas.transferencias"))
 
             valor = abs(_parse_centavos(request.form.get("valor")))
+            if valor <= 0:  # BUG-006 FIX: bloqueia transferência de R$0,00
+                flash("O valor da transferência deve ser maior que zero.", "warning")
+                return redirect(url_for("contas.transferencias"))
             _ajustar_saldo_conta(conn, origem, -valor, uid); _ajustar_saldo_conta(conn, destino, +valor, uid)
             conn.execute("INSERT INTO transferencias (data_competencia, valor, descricao, conta_origem, conta_destino, tag, usuario_id) VALUES (?, ?, ?, ?, ?, ?, ?)", (_safe_ymd(request.form.get("data")), valor, request.form.get("descricao"), origem, destino, f"TRF-{uuid.uuid4().hex[:10]}", uid))
             conn.commit()
+            flash("Transferência realizada com sucesso!", "success")  # BUG-007 FIX
             return redirect(url_for("contas.transferencias"))
         
         contas = [dict(c) for c in conn.execute("SELECT * FROM contas WHERE usuario_id = ?", (uid,)).fetchall()]

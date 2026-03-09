@@ -174,9 +174,14 @@ def _orcamento_total_por_categoria(categorias: List[Dict[str, Any]], orc_map: Di
 
 def _inserir_lancamento(conn, usuario_id, valor_centavos, descricao, cliente_fornecedor, id_categoria, id_subcategoria, meio_pagamento, data_competencia, vencimento, data_pagamento, realizado, compartilhada=0, grupo_parcelas=None, parcela_atual=None, parcelas_total=None, notas=None, tags=None):
     cartao_id = _cartao_id_from_meio(meio_pagamento)
+    # BUG-012 FIX: para cartão, o sistema mantém realizado=NAO por padrão,
+    # mas preserva data_pagamento se o chamador a informou explicitamente
+    # (ex: lançamento retroativo de cartão já pago).
     if cartao_id and str(realizado or "SIM").upper() != "NAO":
         realizado = "NAO"
-        data_pagamento = None  
+        # Só descarta data_pagamento se não foi fornecida explicitamente
+        if not data_pagamento:
+            data_pagamento = None
     ano_mes_fatura = None
     ano_mes_ciclo = None
     if cartao_id:

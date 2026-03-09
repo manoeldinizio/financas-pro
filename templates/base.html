@@ -75,10 +75,12 @@
 <nav class="navbar-custom">
   <div class="container-xl d-flex align-items-center gap-2 h-100">
     
+    <div style="flex:1;min-width:0;display:flex;align-items:center;">
     <a href="{{ url_for('dashboard.dashboard') }}" style="font-weight:800;font-size:1.1rem;letter-spacing:-.3px;color:var(--brand);text-decoration:none;display:flex;align-items:center;gap:8px;flex-shrink:0;">
       <div style="width:32px;height:32px;background:var(--brand);color:white;border-radius:8px;display:flex;align-items:center;justify-content:center;"><i class="bi bi-wallet2"></i></div>
       <span class="d-none d-md-inline">FinançasPro</span>
     </a>
+    </div>
     
     <button class="d-lg-none btn p-0 ms-auto" id="btnSearchMobile" style="color:var(--text-2);width:36px;height:36px;border:none;border-radius:50%;display:flex;align-items:center;justify-content:center;background:transparent;">
       <i class="bi bi-search" style="font-size:1.1rem;"></i>
@@ -133,7 +135,7 @@
       </div>
     </div>
     
-    <div class="d-none d-lg-flex align-items-center gap-2 flex-shrink-0">
+    <div class="d-none d-lg-flex align-items-center gap-2 flex-shrink-0" style="flex:1;justify-content:flex-end;">
       
       <form class="d-flex" method="GET" action="{{ url_for('lancamentos.lancamentos') }}">
         <input type="hidden" name="mes" value="ANO"><input type="hidden" name="scope" value="ALL">

@@ -1110,7 +1110,7 @@ def webhook():
         log.warning("[Telegram] Webhook recebido mas TELEGRAM_WEBHOOK_SECRET não configurado — rejeitando.")
         return jsonify({"ok": False, "error": "Webhook não autenticado"}), 403
         
-    if secret != TELEGRAM_WEBHOOK_SECRET:
+    if not hmac.compare_digest(secret or "", TELEGRAM_WEBHOOK_SECRET or ""):  # BUG-004 FIX: timing-safe
         return jsonify({"ok": False}), 403
 
     try:

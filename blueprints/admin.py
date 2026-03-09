@@ -1,5 +1,5 @@
 """
-blueprints/admin.py  —  FinançasPro v38
+blueprints/admin.py  —  FinançasPro v36-final
 Painel de administração completo:
   - Gerenciamento de usuários
   - Status das APIs (IA, Telegram, email)
@@ -28,12 +28,16 @@ def admin_required(f):
     def decorated(*args, **kwargs):
         if not current_user.is_authenticated:
             return redirect(url_for("auth.login"))
-        with get_db_connection() as conn:
-            row = conn.execute(
-                "SELECT is_admin FROM usuarios WHERE id = ?", (int(current_user.id),)
-            ).fetchone()
-            
-        if not row or not int(row["is_admin"] or 0):
+        # BUG-023 FIX: usa is_admin do objeto de sessão (carregado no login).
+        # Fallback ao banco apenas se o atributo não estiver disponível.
+        is_admin_val = getattr(current_user, "is_admin", None)
+        if is_admin_val is None:
+            with get_db_connection() as conn:
+                row = conn.execute(
+                    "SELECT is_admin FROM usuarios WHERE id = ?", (int(current_user.id),)
+                ).fetchone()
+            is_admin_val = int(row["is_admin"] or 0) if row else 0
+        if not int(is_admin_val or 0):
             abort(403)
         return f(*args, **kwargs)
     return decorated

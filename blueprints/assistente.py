@@ -75,15 +75,29 @@ def api_assistente():
 @bp.route("/api/cabe-no-bolso", methods=["POST"])
 @login_required
 def api_cabe_no_bolso():
-    """Calculadora preditiva avançada de risco financeiro"""
+    """Calculadora preditiva: impacto + comparativo à vista vs parcelado"""
     uid = int(current_user.id)
     data = request.get_json(silent=True) or {}
-    valor = float(data.get("valor", 0.0))
-    parcelas = int(data.get("parcelas", 1))
+
+    try:
+        valor = float(str(data.get("valor", 0)).replace(",", "."))
+    except (ValueError, TypeError):
+        valor = 0.0
+
+    try:
+        parcelas = max(1, int(data.get("parcelas", 1)))
+    except (ValueError, TypeError):
+        parcelas = 1
+
+    try:
+        juros_mes = float(str(data.get("juros_mes", 0)).replace(",", "."))
+    except (ValueError, TypeError):
+        juros_mes = 0.0
+
     mes = str(data.get("mes", datetime.now().strftime("%Y-%m"))).strip()
 
     if valor <= 0:
-        return jsonify({"error": "Valor inválido."}), 400
+        return jsonify({"error": "Insira um valor maior que zero."}), 400
 
     with get_db_connection() as conn:
         cfg = _ensure_user_config(conn, uid)
@@ -91,49 +105,110 @@ def api_cabe_no_bolso():
         snapshot = build_ai_snapshot(conn, uid, mes, cfg, casa_id if modo_casa else None)
 
     kpis = snapshot.get("kpis", {})
-    saldo_atual = kpis.get("saldo_mes", 0)
-    disponivel = kpis.get("disponivel", 0)
-    reserva_gap = kpis.get("reserva_gap", 0)
-    reserva_atual = kpis.get("reserva_atual", 0)
-    
-    meta_desp = kpis.get("orcamento_total_despesas", 0)
-    real_desp = kpis.get("orcamento_realizado_despesas", 0)
-    restante_orc = meta_desp - real_desp if meta_desp > 0 else 0
 
-    valor_cents = int(valor * 100)
-    impacto_mes = valor_cents // parcelas if parcelas > 1 else valor_cents
+    # Todos os valores do snapshot já estão em REAIS (float)
+    saldo_mes      = float(kpis.get("saldo_mes", 0) or 0)
+    disponivel     = float(kpis.get("disponivel", 0) or 0)
+    reserva_gap    = float(kpis.get("reserva_gap", 0) or 0)
+    reserva_atual  = float(kpis.get("reserva_atual", 0) or 0)
+    receitas_mes   = float(kpis.get("receitas_mes", 0) or 0)
+    meta_desp      = float(kpis.get("orcamento_total_despesas", 0) or 0)
+    real_desp      = float(kpis.get("orcamento_realizado_despesas", 0) or 0)
+    restante_orc   = (meta_desp - real_desp) if meta_desp > 0 else 0.0
 
-    ok = True
-    if meta_desp > 0 and impacto_mes > restante_orc:
-        ok = False
-    if impacto_mes > disponivel:
-        ok = False
+    def _brl(v): return _fmt_brl(int(round(v * 100)))
 
-    saldo_depois = saldo_atual - impacto_mes
+    # ── À VISTA ──────────────────────────────────────────────────────
+    impacto_avista = valor
+    saldo_pos_avista = saldo_mes - impacto_avista
+    ok_avista = True
+    alertas_avista = []
 
-    if parcelas > 1:
-        titulo = f"{'Aprovado' if ok else 'Atenção'} — {parcelas}x de {_fmt_brl(impacto_mes)}"
-        detalhe_parc = f"Impacto mensal na conta: {_fmt_brl(impacto_mes)} (durante {parcelas} meses)."
+    if impacto_avista > disponivel:
+        ok_avista = False
+        alertas_avista.append(f"Saldo disponível insuficiente ({_brl(disponivel)})")
+    if meta_desp > 0 and impacto_avista > restante_orc:
+        ok_avista = False
+        alertas_avista.append(f"Estoura o orçamento mensal (sobra {_brl(max(0, restante_orc))})")
+    if reserva_atual > 0 and (impacto_avista / reserva_atual) >= 0.20:
+        alertas_avista.append(f"Compromete {(impacto_avista/reserva_atual)*100:.0f}% da reserva de emergência")
+
+    # ── PARCELADO ────────────────────────────────────────────────────
+    # Calcula total com juros compostos (Price), ou sem juros se juros_mes=0
+    if parcelas > 1 and juros_mes > 0:
+        i = juros_mes / 100.0
+        # Fórmula Price: PMT = PV * i*(1+i)^n / ((1+i)^n - 1)
+        fator = (1 + i) ** parcelas
+        parcela_valor = valor * i * fator / (fator - 1)
+        total_parcelado = parcela_valor * parcelas
+        total_juros = total_parcelado - valor
     else:
-        titulo = f"{'Cabe no bolso' if ok else 'Atenção'} — {_fmt_brl(valor_cents)} à vista"
-        detalhe_parc = f"Impacto direto neste mês: {_fmt_brl(valor_cents)}."
+        parcela_valor = valor / parcelas if parcelas > 1 else valor
+        total_parcelado = valor
+        total_juros = 0.0
 
-    pontos = [f"Saldo do mês projetado após a compra: <b>{_fmt_brl(saldo_depois)}</b>"]
-    if meta_desp > 0:
-        pontos.append(f"Orçamento livre restante: <b>{_fmt_brl(restante_orc)}</b>")
-        
-    if reserva_atual > 0:
-        pct_reserva = (valor_cents / reserva_atual) * 100
-        if pct_reserva >= 20:
-            pontos.append(f"⚠️ <b>Perigo:</b> Esta compra custa o equivalente a <b>{pct_reserva:.1f}%</b> da sua reserva de emergência!")
-            
-    if reserva_gap > 0:
-        pontos.append(f"Faltam-lhe <b>{_fmt_brl(reserva_gap)}</b> para atingir a sua margem de segurança.")
+    impacto_parc_mes = parcela_valor  # custo mensal
+    saldo_pos_parc = saldo_mes - impacto_parc_mes
+    ok_parc = True
+    alertas_parc = []
 
-    resumo = detalhe_parc + "<br><br> • " + "<br> • ".join(pontos)
+    if impacto_parc_mes > disponivel:
+        ok_parc = False
+        alertas_parc.append(f"Parcela maior que o saldo disponível ({_brl(disponivel)})")
+    if meta_desp > 0 and impacto_parc_mes > restante_orc:
+        ok_parc = False
+        alertas_parc.append(f"Parcela estoura o orçamento mensal (sobra {_brl(max(0, restante_orc))})")
+
+    # ── RECOMENDAÇÃO ─────────────────────────────────────────────────
+    if parcelas == 1:
+        recomendacao = "avista"
+        motivo_rec = "Sem parcelamento selecionado — pagamento único."
+    elif not ok_avista and ok_parc:
+        recomendacao = "parcelar"
+        motivo_rec = f"À vista comprometeria o orçamento; parcelar em {parcelas}x de {_brl(parcela_valor)} é viável."
+    elif ok_avista and not ok_parc:
+        recomendacao = "avista"
+        motivo_rec = "Você tem saldo para pagar à vista e evita o custo de juros."
+    elif not ok_avista and not ok_parc:
+        recomendacao = "nenhum"
+        motivo_rec = "Nenhuma das opções cabe no orçamento atual. Considere adiar a compra."
+    elif total_juros > 0:
+        # Ambos viáveis mas há juros: pagar à vista economiza
+        recomendacao = "avista"
+        motivo_rec = f"Parcelando você pagará {_brl(total_juros)} a mais em juros. Vale pagar à vista."
+    else:
+        # Sem juros, ambos viáveis: parcelar preserva fluxo de caixa
+        if receitas_mes > 0 and (impacto_avista / receitas_mes) > 0.30:
+            recomendacao = "parcelar"
+            motivo_rec = f"Sem juros e o pagamento à vista consumiria {(impacto_avista/receitas_mes)*100:.0f}% da sua renda mensal. Parcelar preserva o caixa."
+        else:
+            recomendacao = "avista"
+            motivo_rec = "Sem juros no parcelamento, mas pagar à vista encerra a dívida imediatamente."
 
     return jsonify({
-        "ok": bool(ok),
-        "titulo": titulo,
-        "resumo": resumo
+        "ok": ok_avista or ok_parc,
+        "recomendacao": recomendacao,
+        "motivo_rec": motivo_rec,
+        "avista": {
+            "ok": ok_avista,
+            "valor": _brl(valor),
+            "saldo_depois": _brl(saldo_pos_avista),
+            "alertas": alertas_avista,
+        },
+        "parcelado": {
+            "ok": ok_parc,
+            "parcelas": parcelas,
+            "parcela_valor": _brl(parcela_valor),
+            "total": _brl(total_parcelado),
+            "total_juros": _brl(total_juros),
+            "tem_juros": total_juros > 0,
+            "saldo_depois": _brl(saldo_pos_parc),
+            "alertas": alertas_parc,
+        },
+        "contexto": {
+            "disponivel": _brl(disponivel),
+            "saldo_mes": _brl(saldo_mes),
+            "restante_orc": _brl(restante_orc) if meta_desp > 0 else None,
+            "reserva_gap": _brl(reserva_gap) if reserva_gap > 0 else None,
+        }
     })
