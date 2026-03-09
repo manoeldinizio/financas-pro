@@ -1,4 +1,5 @@
 from __future__ import annotations
+import logging
 from datetime import datetime
 from flask import Blueprint, render_template, request, jsonify
 from flask_login import current_user, login_required
@@ -166,8 +167,7 @@ def relatorio_anual():
             buff.seek(0)
             return send_file(buff, as_attachment=True, download_name=f"Relatorio_Anual_{ano}.pdf", mimetype="application/pdf")
         except Exception as e:
-            import logging as _log
-            _log.getLogger(__name__).error("Erro ao gerar PDF anual: %s", e)
+            logging.getLogger(__name__).error("Erro ao gerar PDF anual: %s", e)
             from flask import abort
             abort(500)
 

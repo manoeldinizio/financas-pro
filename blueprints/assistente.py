@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from datetime import datetime
 
 from flask import Blueprint, jsonify, render_template, request
@@ -67,8 +68,7 @@ def api_assistente():
             texto_final = resposta_dict.get("resposta", "A IA não conseguiu gerar uma resposta.")
             return jsonify({"resposta": texto_final})
         except Exception as e:
-            import logging
-            logging.getLogger(__name__).error(f"[IA Erro]: {e}")
+            logging.getLogger(__name__).error("[IA Erro]: %s", e)
             return jsonify({"error": f"Falha no Oráculo de IA. Verifique as configurações."}), 500
 
 

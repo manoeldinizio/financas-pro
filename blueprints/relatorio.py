@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from datetime import datetime
 
 from flask import Blueprint, render_template, request, send_file
@@ -217,8 +218,7 @@ def relatorio_mes():
                     return send_file(pdf, as_attachment=True, download_name=f"Relatorio_{mes}.pdf", mimetype="application/pdf")
                 except Exception as e:
                     from flask import abort
-                    import logging as _log
-                    _log.getLogger(__name__).error("Erro ao gerar PDF: %s", e)
+                    logging.getLogger(__name__).error("Erro ao gerar PDF: %s", e)
                     abort(500)
 
             df_receitas = sanitize_excel_dataframe(pd.DataFrame(receitas))
