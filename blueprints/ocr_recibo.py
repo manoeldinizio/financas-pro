@@ -35,7 +35,8 @@ def _extrair_dados_recibo(img_bytes: bytes, conn=None, uid: int=0) -> dict:
                 try:
                     valor = int(float(raw) * 100)
                     break
-                except Exception:
+                except Exception as _e:
+                    _log.warning('[ocr_recibo] Erro silenciado (linha ~38): %s', _e)  # auto-logged
                     pass
 
         data_str = date.today().isoformat()
@@ -65,7 +66,8 @@ def _extrair_dados_recibo(img_bytes: bytes, conn=None, uid: int=0) -> dict:
                 if sug and sug.get("id_categoria"):
                     resultado["id_categoria"] = sug["id_categoria"]
                     resultado["nome_categoria"] = sug["nome_categoria"]
-            except Exception:
+            except Exception as _e:
+                _log.warning('[ocr_recibo] Erro silenciado (linha ~68): %s', _e)  # auto-logged
                 pass
 
         return resultado

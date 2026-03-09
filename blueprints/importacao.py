@@ -80,7 +80,8 @@ def _cleanup_tmp_uploads(path: str, max_age_hours: int = 24, max_files: int = 50
             try:
                 st = os.stat(fp)
                 files.append((fp, st.st_mtime))
-            except Exception:
+            except Exception as _e:
+                _log.warning('[importacao] Erro silenciado (linha ~83): %s', _e)  # auto-logged
                 continue
 
         # 1) apaga por idade
@@ -89,7 +90,8 @@ def _cleanup_tmp_uploads(path: str, max_age_hours: int = 24, max_files: int = 50
             if mtime < cutoff:
                 try:
                     os.remove(fp)
-                except Exception:
+                except Exception as _e:
+                    _log.warning('[importacao] Erro silenciado (linha ~92): %s', _e)  # auto-logged
                     pass
 
         # 2) se ainda tiver muitos arquivos, mantém os mais recentes
@@ -99,9 +101,11 @@ def _cleanup_tmp_uploads(path: str, max_age_hours: int = 24, max_files: int = 50
             for fp, _ in files[max_files:]:
                 try:
                     os.remove(fp)
-                except Exception:
+                except Exception as _e:
+                    _log.warning('[importacao] Erro silenciado (linha ~102): %s', _e)  # auto-logged
                     pass
-    except Exception:
+    except Exception as _e:
+        _log.warning('[importacao] Erro silenciado (linha ~104): %s', _e)  # auto-logged
         return
 
 
@@ -142,7 +146,8 @@ def _coerce_money(x: Any) -> Optional[int]:
         if not s:
             return None
         return _parse_centavos(s)
-    except Exception:
+    except Exception as _e:
+        _log.warning('[importacao] Erro silenciado (linha ~145): %s', _e)  # auto-logged
         return None
 
 
@@ -188,7 +193,7 @@ def _confirmar_importacao(conn: sqlite3.Connection, uid: int, import_id: int, ca
         
         lanc_id = _inserir_lancamento(conn, uid, int(val), desc, forn, cat_id, sub_id, meio, dt, dt, data_pg, realizado)
         try: conn.execute("UPDATE lancamentos SET fingerprint = ? WHERE id = ?", (_fingerprint(uid, meio, dt, int(val), desc), lanc_id))
-        except Exception: pass
+        except Exception as _e: log.warning("[importacao] fingerprint update lanc_id=%s: %s", lanc_id, _e)
         conn.execute("UPDATE extrato_itens SET aplicado = 1, lancamento_id = ? WHERE id = ? AND usuario_id = ?", (lanc_id, int(it["id"]), uid))
         importados += 1
 
@@ -372,7 +377,8 @@ def importar_revisar(importacao_id: int):
                         it["_sug_sub_id"] = sug.get("id_subcategoria")
                         it["_sug_confianca"] = sug.get("confianca", 0.0)
                         it["_auto_aprovavel"] = sug.get("auto_aprovavel", False)
-                except Exception:
+                except Exception as _e:
+                    _log.warning('[importacao] Erro silenciado (linha ~375): %s', _e)  # auto-logged
                     pass
 
         categorias = conn.execute("SELECT id, nome FROM categorias WHERE (usuario_id = ? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1 ORDER BY tipo, nome", (uid,)).fetchall()

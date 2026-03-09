@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import calendar
+import logging
 import secrets
 import sqlite3
 from datetime import date, datetime, timedelta
@@ -24,6 +25,8 @@ from services import (
     _fingerprint,
 )
 
+_log = logging.getLogger(__name__)
+
 # =============================================================================
 # MODO CASA (ISOLAMENTO POR CASA_ID)
 # =============================================================================
@@ -33,8 +36,8 @@ def _get_user_casa_id(conn: sqlite3.Connection, uid: int) -> Optional[str]:
         row = conn.execute("SELECT casa_id FROM usuarios WHERE id = ?", (uid,)).fetchone()
         if row and row["casa_id"]:
             return str(row["casa_id"])
-    except Exception:
-        pass
+    except Exception as _e:
+        _log.debug("[common] _get_user_casa_id uid=%s: %s", uid, _e)
     return None
 
 def _visao_where(conn: sqlite3.Connection, uid: int, alias: Optional[str] = None) -> Tuple[str, List[Any], bool, Optional[str]]:
@@ -49,7 +52,8 @@ def _visao_where(conn: sqlite3.Connection, uid: int, alias: Optional[str] = None
     try:
         from flask import has_request_context
         modo_casa = bool(session.get("modo_casa", False)) if has_request_context() else False
-    except Exception:
+    except Exception as _e:
+        _log.debug("[common] _visao_where modo_casa fallback uid=%s: %s", uid, _e)
         modo_casa = False
     casa_id = _get_user_casa_id(conn, uid)
     p = f"{alias}." if alias else ""
@@ -83,7 +87,8 @@ def _fetch_categorias_com_subs(conn: sqlite3.Connection, uid: int) -> List[Dict[
 def _validar_categoria_subcategoria(conn: sqlite3.Connection, uid: int, id_categoria_raw: Any, id_subcategoria_raw: Any) -> Tuple[Optional[int], Optional[int]]:
     try:
         cid = int(id_categoria_raw) if id_categoria_raw not in (None, '', 'None') else None
-    except Exception:
+    except Exception as _e:
+        _log.debug("[common] _validar_categoria id_categoria_raw=%r: %s", id_categoria_raw, _e)
         cid = None
 
     if cid is None:
@@ -98,7 +103,8 @@ def _validar_categoria_subcategoria(conn: sqlite3.Connection, uid: int, id_categ
 
     try:
         sid = int(id_subcategoria_raw) if id_subcategoria_raw not in (None, '', 'None') else None
-    except Exception:
+    except Exception as _e:
+        _log.debug("[common] _validar_categoria id_subcategoria_raw=%r: %s", id_subcategoria_raw, _e)
         sid = None
 
     if sid is None:
@@ -190,7 +196,8 @@ def _inserir_lancamento(conn, usuario_id, valor_centavos, descricao, cliente_for
             r = conn.execute("SELECT casa_id FROM usuarios WHERE id = ?", (usuario_id,)).fetchone()
             if r and r["casa_id"]:
                 casa_id = str(r["casa_id"])
-    except Exception:
+    except Exception as _e:
+        _log.warning("[common] Erro ao buscar casa_id para uid=%s: %s", usuario_id, _e)
         casa_id = None
 
     fp = _fingerprint(usuario_id, meio_pagamento or "", _safe_ymd(data_competencia) or "", int(valor_centavos or 0), descricao or "")
@@ -417,7 +424,8 @@ def sanitize_excel_dataframe(df: Any) -> Any:
             if out[col].dtype == object:
                 out[col] = out[col].map(sanitize_excel_value)
         return out
-    except Exception:
+    except Exception as _e:
+        _log.warning("[common] sanitize_excel_dataframe falhou: %s", _e)
         return df
 
 
@@ -439,8 +447,8 @@ def registrar_auditoria(conn, usuario_id: int, acao: str,
                VALUES (?,?,?,?,?,?,?)""",
             (usuario_id, acao, tabela, registro_id, detalhes, ip, ua)
         )
-    except Exception:
-        pass
+    except Exception as _e:
+        _log.warning("[common] registrar_auditoria uid=%s acao=%s: %s", usuario_id, acao, _e)
 
 
 def criar_notificacao(conn, usuario_id: int, tipo: str,
@@ -458,5 +466,5 @@ def criar_notificacao(conn, usuario_id: int, tipo: str,
                ) AND usuario_id=?""",
             (usuario_id, usuario_id)
         )
-    except Exception:
-        pass
+    except Exception as _e:
+        _log.warning("[common] criar_notificacao uid=%s tipo=%s: %s", usuario_id, tipo, _e)

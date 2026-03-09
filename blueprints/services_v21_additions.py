@@ -239,8 +239,8 @@ def buscar_cotacao_ativo(ticker: str, token: str = "") -> dict:
                 "nome": result.get("shortName", ticker),
                 "fonte": "brapi",
             }
-    except Exception:
-        pass
+    except Exception as _e:
+        log.debug('[cotacoes] brapi fallback ticker=%s: %s', ticker, _e)
 
     # 2. Fallback: Yahoo Finance (Global - Não força mais o .SA, liberando Crypto e Ações Internacionais)
     try:
@@ -260,7 +260,8 @@ def buscar_cotacao_ativo(ticker: str, token: str = "") -> dict:
             "nome": meta.get("symbol", ticker),
             "fonte": "yahoo",
         }
-    except Exception:
+    except Exception as _e:
+        log.warning('[services_v21_additions] Erro silenciado (linha ~263): %s', _e)  # auto-logged
         pass
 
     return {}
@@ -295,8 +296,8 @@ def sugerir_categoria_alta_confianca(conn, uid: int, descricao: str,
                 "confianca": 1.0,
                 "auto_aprovavel": True,
             }
-    except Exception:
-        pass
+    except Exception as _e:
+        log.debug('[services_v21] sugerir_categoria_alta_confianca: %s', _e)
 
     # 2. Jaccard ponderado por frequência
     desc_norm = _re.sub(r'[^a-z0-9 ]', '', descricao.lower().strip())

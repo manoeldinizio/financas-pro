@@ -27,6 +27,7 @@ from services import (
 )
 
 bp = Blueprint("dashboard", __name__)
+_log = logging.getLogger(__name__)
 
 
 def _6_meses_anteriores(mes_atual_ym: str):
@@ -296,7 +297,8 @@ def dashboard():
                 reserva_atual, reserva_alvo,
                 metas_ativas
             )
-        except Exception:
+        except Exception as _e:
+            _log.warning('[dashboard] _score_saude uid=%s: %s', uid, _e)
             saude = {'score': 0, 'nivel': 'Sem dados', 'cor': '#8b949e', 'dicas': []}
 
         # v26: Persistir score no histórico
@@ -308,8 +310,9 @@ def dashboard():
                 int(receitas_mes * 100),
                 int(despesas_mes * 100),
             )
-        except Exception:
-            pass
+        except Exception as _e:
+            import logging as _lg
+            _lg.getLogger(__name__).warning("[dashboard] salvar_score_historico uid=%s mes=%s: %s", uid, mes_atual, _e)
 
         # === HEURÍSTICA: Detectar recorrentes suspeitos ===
         try:
@@ -318,37 +321,43 @@ def dashboard():
             recorrentes_suspeitos = recorrentes_suspeitos[:3]
             for rs in recorrentes_suspeitos:
                 rs['valor_reais'] = _centavos_to_reais(abs(rs['valor_centavos']), 0.0)
-        except Exception:
+        except Exception as _e:
+            _log.warning('[dashboard] _detectar_recorrentes uid=%s: %s', uid, _e)
             recorrentes_suspeitos = []
 
         # ── NOVO v21: Anomalias em Recorrentes ──────────────────────────────
         try:
             anomalias_rec = detectar_anomalias_recorrentes(conn, uid)
-        except Exception:
+        except Exception as _e:
+            _log.warning('[dashboard] detectar_anomalias uid=%s: %s', uid, _e)
             anomalias_rec = []
 
         # v26: Assinaturas detectadas
         try:
             assinaturas = detectar_assinaturas_ativas(conn, uid)
-        except Exception:
+        except Exception as _e:
+            _log.warning('[dashboard] detectar_assinaturas uid=%s: %s', uid, _e)
             assinaturas = []
 
         # v26: Cobranças duplicadas
         try:
             duplicadas = detectar_cobranças_duplicadas(conn, uid)
-        except Exception:
+        except Exception as _e:
+            _log.warning('[dashboard] detectar_duplicadas uid=%s: %s', uid, _e)
             duplicadas = []
 
         # v26: Previsão de fechamento do mês
         try:
             previsao_mes = prever_fechamento_mes(conn, uid, mes_atual)
-        except Exception:
+        except Exception as _e:
+            _log.warning('[dashboard] prever_fechamento uid=%s: %s', uid, _e)
             previsao_mes = {}
 
         # v26: Score histórico
         try:
             score_hist = get_score_historico(conn, uid, 12)
-        except Exception:
+        except Exception as _e:
+            _log.warning('[dashboard] get_score_hist uid=%s: %s', uid, _e)
             score_hist = []
 
         # ── NOVO v21: Termômetro de Burn Rate ───────────────────────────────
@@ -357,7 +366,8 @@ def dashboard():
                 conn, uid, mes_atual,
                 casa_id if casa_id else None
             )
-        except Exception:
+        except Exception as _e:
+            _log.warning("[dashboard] burn_rate uid=%s: %s", uid, _e)
             burn_rate = {"categorias": [], "dia_atual": 1, "dias_no_mes": 30, "dias_restantes": 15}
 
         return render_template(

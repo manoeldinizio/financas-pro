@@ -1,11 +1,14 @@
 import calendar
 import hashlib
+import logging
 import re
 import regex
 import pandas as pd
 import sqlite3
 from datetime import datetime, date, timedelta
 from typing import Any, Dict, List, Optional, Tuple
+
+_log = logging.getLogger(__name__)
 
 
 # =============================================================================
@@ -309,8 +312,8 @@ def _sugerir_categoria_por_historico(conn, uid: int, descricao: str, valor_centa
                 'nome_categoria': melhor_nome,
                 'confianca': round(melhor_score, 2)
             }
-    except Exception:
-        pass
+    except Exception as _e:
+        _log.debug("[services] _sugerir_categoria_por_historico uid=%s: %s", uid, _e)
     return {}
 
 
@@ -348,7 +351,8 @@ def _detectar_recorrentes_suspeitos(conn, uid: int, meses: int = 3) -> list:
                     'meses_detectados': row['meses_distintos'],
                 })
         return suspeitos
-    except Exception:
+    except Exception as _e:
+        _log.warning("[services] _detectar_recorrentes_suspeitos uid=%s: %s", uid, _e)
         return []
 
 
@@ -515,7 +519,8 @@ def prever_fechamento_mes(conn, uid: int, mes_ym: str, casa_id=None) -> dict:
             "rec_projetada": round(rec_projetada, 2),
             "saldo_projetado": round(saldo_projetado, 2),
         }
-    except Exception:
+    except Exception as _e:
+        _log.warning("[services] prever_fechamento_mes uid=%s mes=%s: %s", uid, mes_ym, _e)
         return {}
 
 
@@ -561,8 +566,8 @@ def calcular_fluxo_caixa_90dias(conn, uid: int) -> list:
                                 entradas += v
                             else:
                                 saidas += abs(v)
-                except Exception:
-                    pass
+                except Exception as _e:
+                    _log.warning("[services] calcular_fluxo_caixa_90dias rec=%s semana=%s: %s", dict(rec), w, _e)
                     
             saldo_corrente = saldo_corrente + entradas - saidas
             semanas.append({
@@ -592,8 +597,8 @@ def salvar_score_historico(conn, uid: int, mes_ym: str,
                receitas=excluded.receitas, despesas=excluded.despesas""",
             (uid, mes_ym, score, nivel, int(receitas * 100), int(despesas * 100))
         )
-    except Exception:
-        pass
+    except Exception as _e:
+        _log.warning("[services] salvar_score_historico uid=%s mes=%s: %s", uid, mes_ym, _e)
 
 
 def get_score_historico(conn, uid: int, meses: int = 12) -> list:
@@ -605,5 +610,6 @@ def get_score_historico(conn, uid: int, meses: int = 12) -> list:
             (uid, meses)
         ).fetchall()
         return [dict(r) for r in reversed(rows)]
-    except Exception:
+    except Exception as _e:
+        _log.warning("[services] get_score_historico uid=%s: %s", uid, _e)
         return []

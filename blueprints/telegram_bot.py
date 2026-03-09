@@ -185,7 +185,8 @@ def _get_usuario_id(chat_id: str) -> Optional[int]:
                 (str(chat_id),)
             ).fetchone()
         return int(row["usuario_id"]) if row else None
-    except Exception:
+    except Exception as _e:
+        _log.warning('[telegram_bot] Erro silenciado (linha ~188): %s', _e)  # auto-logged
         return None
 
 
@@ -299,7 +300,8 @@ def cmd_saldo(chat_id: str, uid: int) -> None:
                 try:
                     conn.execute("ALTER TABLE contas ADD COLUMN saldo_atual INTEGER NOT NULL DEFAULT 0")
                     conn.commit()
-                except Exception:
+                except Exception as _e:
+                    _log.warning('[telegram_bot] Erro silenciado (linha ~302): %s', _e)  # auto-logged
                     pass
                     
             contas = conn.execute("SELECT nome, saldo_atual FROM contas WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall()
@@ -634,7 +636,8 @@ def _get_cfg_usuario(conn, uid: int) -> dict:
     try:
         from database import _ensure_user_config
         return _ensure_user_config(conn, uid)
-    except Exception:
+    except Exception as _e:
+        _log.warning('[telegram_bot] Erro silenciado (linha ~637): %s', _e)  # auto-logged
         return {}
 
 
@@ -730,7 +733,8 @@ def _processar_callback(cb: dict) -> None:
             with get_db_connection() as conn:
                 conn.execute("DELETE FROM telegram_pendentes WHERE id=?", (temp_id,))
                 conn.commit()
-        except Exception:
+        except Exception as _e:
+            _log.warning('[telegram_bot] Erro silenciado (linha ~733): %s', _e)  # auto-logged
             pass
         enviar_mensagem(chat_id, "🛑 Operação abortada com sucesso.")
 
@@ -824,7 +828,8 @@ def _processar_documento(chat_id: str, uid: int, doc: dict) -> None:
         finally:
             try:
                 os.unlink(tmp_path)
-            except Exception:
+            except Exception as _e:
+                _log.warning('[telegram_bot] Erro silenciado (linha ~827): %s', _e)  # auto-logged
                 pass
 
         if resultado.get("ok"):
@@ -887,7 +892,8 @@ def _importar_arquivo_via_telegram(tmp_path: str, ext: str, uid: int, nome_origi
                     criado_em TEXT NOT NULL DEFAULT (datetime('now'))
                 )
             """)
-        except Exception:
+        except Exception as _e:
+            _log.warning('[telegram_bot] Erro silenciado (linha ~890): %s', _e)  # auto-logged
             pass
 
         conn.execute("INSERT INTO importacoes (usuario_id, nome_arquivo) VALUES (?, ?)", (uid, nome_original))
@@ -925,7 +931,8 @@ def _importar_arquivo_via_telegram(tmp_path: str, ext: str, uid: int, nome_origi
                     sug = sugerir_categoria_alta_confianca(conn, uid, descricao, valor_cent)
                     if sug and sug.get("id_categoria"):
                         cat_id = sug["id_categoria"]
-                except Exception:
+                except Exception as _e:
+                    _log.warning('[telegram_bot] Erro silenciado (linha ~928): %s', _e)  # auto-logged
                     pass
 
                 # Se a tabela tiver coluna de categoria, grava
@@ -1041,7 +1048,8 @@ def processar_update(update: dict) -> None:
         with get_db_connection() as conn:
             conn.execute("UPDATE telegram_usuarios SET ultimo_comando=?, ultimo_comando_em=datetime('now') WHERE chat_id=?", (texto_raw[:100], chat_id))
             conn.commit()
-    except Exception:
+    except Exception as _e:
+        _log.warning('[telegram_bot] Erro silenciado (linha ~1044): %s', _e)  # auto-logged
         pass
 
     if texto_raw.startswith("/"):

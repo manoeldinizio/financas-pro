@@ -92,7 +92,7 @@
       </form>
     </div>
     
-    <div class="d-none d-lg-flex align-items-center gap-1 ms-3">
+    <div class="d-none d-lg-flex align-items-center gap-1 mx-auto">
       <a href="{{ url_for('dashboard.dashboard') }}" class="nav-link {% if request.endpoint == 'dashboard.dashboard' %}active{% endif %}"><i class="bi bi-grid-1x2-fill"></i> Visão Geral</a>
       <a href="{{ url_for('lancamentos.lancamentos') }}" class="nav-link {% if request.endpoint and 'lancamentos' in request.endpoint %}active{% endif %}"><i class="bi bi-journal-text"></i> Transações</a>
       <a href="{{ url_for('contas.faturas') }}" class="nav-link {% if request.endpoint == 'contas.faturas' %}active{% endif %}"><i class="bi bi-credit-card"></i> Faturas</a>
@@ -120,6 +120,7 @@
           <li><a class="dropdown-item" href="{{ url_for('ocr_recibo.analisar') }}"><i class="bi bi-receipt me-2" style="color:var(--purple);"></i>Análise de Faturas (OCR)</a></li>
           <li><a class="dropdown-item" href="{{ url_for('importacao.importar') }}"><i class="bi bi-cloud-download me-2"></i>Importação de Dados</a></li>
           <li><a class="dropdown-item" href="{{ url_for('relatorio.relatorio_mes') }}"><i class="bi bi-file-earmark-bar-graph me-2"></i>Relatórios Consolidados</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('relatorio_anual.relatorio_anual') }}"><i class="bi bi-calendar3 me-2"></i>Relatório Anual</a></li>
           <li><a class="dropdown-item" href="{{ url_for('notificacoes.notificacoes') }}"><i class="bi bi-bell-fill me-2" style="color:var(--pendente);"></i>Central de Alertas</a></li>
           <li><hr class="dropdown-divider"></li>
           <li><h6 class="dropdown-header">Administração</h6></li>
@@ -132,7 +133,7 @@
       </div>
     </div>
     
-    <div class="d-none d-lg-flex align-items-center gap-2 ms-auto">
+    <div class="d-none d-lg-flex align-items-center gap-2 flex-shrink-0">
       
       <form class="d-flex" method="GET" action="{{ url_for('lancamentos.lancamentos') }}">
         <input type="hidden" name="mes" value="ANO"><input type="hidden" name="scope" value="ALL">
@@ -324,6 +325,7 @@
     <a onclick="_menuIr(event,this)" href="{{ url_for('ocr_recibo.analisar') }}" class="menu-item"><span class="menu-icon" style="background:var(--purple-bg);color:var(--purple);"><i class="bi bi-receipt"></i></span>Análise de Faturas (OCR)</a>
     <a onclick="_menuIr(event,this)" href="{{ url_for('importacao.importar') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-cloud-download"></i></span>Importação de Dados</a>
     <a onclick="_menuIr(event,this)" href="{{ url_for('relatorio.relatorio_mes') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-file-earmark-bar-graph"></i></span>Relatórios Consolidados</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('relatorio_anual.relatorio_anual') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-calendar3"></i></span>Relatório Anual</a>
     
     <div style="height:1px;background:var(--border);margin:4px 0;"></div>
     
@@ -393,6 +395,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="{{ url_for('static', filename='dicas.js') }}" defer></script>
 <script>
 document.querySelectorAll('form.form-loading').forEach(function(form) {
     form.addEventListener('submit', function() {
@@ -452,6 +455,15 @@ function _menuIr(e, el) {
 function showSpinner(){ var s = document.getElementById('global-spinner'); if(s) s.classList.remove('d-none'); }
 function hideSpinner(){ var s = document.getElementById('global-spinner'); if(s) s.classList.add('d-none'); }
 function getCsrfToken(){ return (document.querySelector('meta[name="csrf-token"]') || {}).content || (document.querySelector('input[name="csrf_token"]') || {}).value || ''; }
+
+/* Retorna a data de hoje no formato YYYY-MM-DD (fuso local do browser) */
+function localDateStr() {
+    var d = new Date();
+    var y = d.getFullYear();
+    var m = String(d.getMonth() + 1).padStart(2, '0');
+    var day = String(d.getDate()).padStart(2, '0');
+    return y + '-' + m + '-' + day;
+}
 
 function moneyMask(input){
     var v = input.value.replace(/\D/g,'');

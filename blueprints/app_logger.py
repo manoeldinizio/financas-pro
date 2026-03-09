@@ -112,6 +112,17 @@ def init_logging(app: Flask) -> None:
         g._log_path    = safe_path.rstrip("?")
         g._log_uid     = "—"
 
+    @app.teardown_request
+    def _log_unhandled_exception(exc) -> None:
+        """Captura exceções não tratadas que escapam dos blueprints."""
+        if exc is not None:
+            logging.getLogger("unhandled").exception(
+                "Exceção não tratada: %s %s | uid=%s | %s",
+                request.method, request.path,
+                getattr(g, "_log_uid", "—"),
+                exc,
+            )
+
     @app.after_request
     def _log_request_end(resp):
         try:
@@ -131,6 +142,15 @@ def init_logging(app: Flask) -> None:
                 "%s %s → %d (%dms)",
                 request.method, request.path, resp.status_code, elapsed_ms,
             )
+            # Log extra para erros HTTP (4xx / 5xx) — facilita depuração
+            if resp.status_code >= 400:
+                logging.getLogger("http.error").warning(
+                    "%s %s → %d | uid=%s | ip=%s | elapsed=%dms",
+                    request.method, request.path, resp.status_code,
+                    getattr(g, "_log_uid", "—"),
+                    getattr(g, "_log_ip", "—"),
+                    elapsed_ms,
+                )
         return resp
 
     @app.errorhandler(404)

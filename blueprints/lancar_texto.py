@@ -5,6 +5,7 @@ Inspirado no GranAI: "Comprei 40 reais de pão e leite no débito hoje"
 """
 from __future__ import annotations
 
+import logging
 import re
 import json
 from datetime import datetime, date, timedelta
@@ -17,6 +18,8 @@ from database import get_db_connection
 from services import _centavos_to_reais, _safe_ymd, _parse_centavos, _normalizar_valor_por_categoria, _add_months
 from common import _inserir_lancamento, _validar_categoria_subcategoria
 from settings import APP_VERSION
+
+_log = logging.getLogger(__name__)
 
 bp = Blueprint("lancar_texto", __name__)
 
@@ -234,8 +237,8 @@ def _parse_linguagem_natural(texto: str, conn, uid: int) -> Dict[str, Any]:
             sug = sugerir_categoria_alta_confianca(conn, uid, descricao, valor)
             if sug:
                 cat_id = sug.get("id_categoria")
-        except Exception:
-            pass
+        except Exception as _e:
+            _log.debug("[lancar_texto] sugerir_categoria_alta_confianca: %s", _e)
 
     cat_nome = None
     if cat_id:
@@ -248,15 +251,15 @@ def _parse_linguagem_natural(texto: str, conn, uid: int) -> Dict[str, Any]:
             cid = int(meio.split("_")[1])
             row = conn.execute("SELECT nome FROM contas WHERE id=?", (cid,)).fetchone()
             meio_nome = f"Conta: {row['nome']}" if row else meio
-        except Exception:
-            pass
+        except Exception as _e:
+            _log.debug("[lancar_texto] lookup conta nome=%s: %s", meio, _e)
     elif meio.startswith("cartao_"):
         try:
             cid = int(meio.split("_")[1])
             row = conn.execute("SELECT nome FROM cartoes WHERE id=?", (cid,)).fetchone()
             meio_nome = f"Cartão: {row['nome']}" if row else meio
-        except Exception:
-            pass
+        except Exception as _e:
+            _log.debug("[lancar_texto] lookup cartao nome=%s: %s", meio, _e)
 
     score = 0
     if valor: score += 35

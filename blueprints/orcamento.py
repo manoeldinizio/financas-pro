@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import re
 from datetime import datetime
 
@@ -8,6 +9,8 @@ from flask_login import current_user, login_required
 
 from database import _ensure_user_config, get_db_connection
 from settings import APP_VERSION
+
+_log = logging.getLogger(__name__)
 from common import (
     _fetch_categorias_com_subs,
     _fetch_orcamentos_map,
@@ -188,7 +191,8 @@ def orcamento():
             for s in c.get("subs", []) or []:
                 try:
                     real_cat += float(real_map.get((cid, int(s["id"])), 0.0) or 0.0)
-                except Exception:
+                except Exception as _e:
+                    _log.debug("[orcamento] real_cat sub id=%s: %s", s.get("id"), _e)
                     continue
             if tipo == "Receita":
                 total_orc_rec += orc_cat

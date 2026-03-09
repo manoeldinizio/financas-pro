@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 from datetime import date, datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
+
+_log = logging.getLogger(__name__)
 
 try:
     import requests  # type: ignore
@@ -127,8 +130,8 @@ def build_ai_snapshot(conn, uid: int, mes: str, cfg: dict, casa_id: Optional[str
     for c in br.get("categorias", []):
         try:
             restante_orc += max(0, (int(c.get("orc_centavos") or 0) - int(c.get("real_centavos") or 0))) / 100.0
-        except Exception:
-            pass
+        except Exception as _e:
+            _log.debug("[ai_services] restante_orc cat=%s: %s", c.get("nome"), _e)
     restante_orc = round(restante_orc, 2)
 
     saude = _score_saude_financeira(receitas, despesas, reserva_atual, reserva_alvo, metas_ativas=0)
@@ -353,7 +356,8 @@ def _detectar_intencao_llm(pergunta: str, snapshot: Dict[str, Any], provider: st
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={clean_key}"
             r = requests.post(url, json={"contents": [{"parts": [{"text": f"{_intent_prompt}\n\n{pergunta}"}]}], "generationConfig": {"temperature": 0}}, timeout=10)
             if r.status_code == 200: return json.loads(" ".join(p.get("text", "") for p in ((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or []).strip().lstrip("```json").lstrip("```").rstrip("```").strip() or "{}").get("acao") and json.loads(" ".join(p.get("text", "") for p in ((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or []).strip().lstrip("```json").lstrip("```").rstrip("```").strip() or "{}")
-    except Exception: pass
+    except Exception as _e:
+        _log.warning("[ai_services] _detect_intent provider=%s: %s", provider if 'provider' in dir() else '?', _e)
     return None
 
 def _log_interacao_ia(conn, uid: int, pergunta: str, resposta: str, acao_executada: bool, provider: str, ms: int) -> None:
@@ -361,7 +365,8 @@ def _log_interacao_ia(conn, uid: int, pergunta: str, resposta: str, acao_executa
         conn.execute("CREATE TABLE IF NOT EXISTS ai_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, usuario_id INTEGER NOT NULL, pergunta TEXT, resposta TEXT, acao_executada INTEGER DEFAULT 0, provider TEXT, ms_resposta INTEGER, criado_em TEXT NOT NULL DEFAULT (datetime('now')))")
         conn.execute("INSERT INTO ai_logs (usuario_id, pergunta, resposta, acao_executada, provider, ms_resposta) VALUES (?,?,?,?,?,?)", (uid, pergunta[:500], resposta[:1000], int(acao_executada), provider, ms))
         conn.commit()
-    except Exception: pass
+    except Exception as _e:
+        _log.warning("[ai_services] _log_interacao_ia uid=%s provider=%s: %s", uid, provider, _e)
 
 def gerar_resposta_assistente(pergunta: str, snapshot: Dict[str, Any], cfg: dict, conn=None, uid: int = 0, historico: Optional[List[Dict]] = None) -> Dict[str, Any]:
     import time as _time

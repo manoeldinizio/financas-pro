@@ -334,7 +334,7 @@
         <span class="fw-bold" style="color:var(--brand);" id="lote-count">0 items em análise</span>
     </div>
     <div class="ms-auto d-flex gap-2">
-        <button type="submit" form="form-pagar-lote" class="btn btn-sm fw-bold" style="background:var(--brand);color:#fff;border-radius:var(--r-md);"><i class="bi bi-check2-circle me-2"></i>Baixar Documentos Selecionados</button>
+        <button type="submit" form="form-pagar-lote" class="btn btn-sm fw-bold" style="background:var(--brand);color:#fff;border-radius:var(--r-md);"><i class="bi bi-check2-circle me-2"></i>Confirmar Liquidação em Lote</button>
         <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-deselect-all" style="background:var(--surface);"><i class="bi bi-x"></i></button>
     </div>
 </div>
@@ -473,15 +473,15 @@
     </div>
     <ul class="pagination pagination-sm mb-0">
         <li class="page-item {% if page <= 1 %}disabled{% endif %}">
-            <a class="page-link shadow-sm" href="?mes={{ mes_select }}&ano={{ ano_filtro }}&busca={{ busca_filtro }}&categoria={{ cat_filtro }}&sub={{ sub_filtro }}&estado={{ estado_filtro }}&page={{ page-1 }}">Voltar</a>
+            <a class="page-link shadow-sm" href="?mes={{ mes_select }}&ano={{ ano_filtro }}&busca={{ busca_filtro }}&categoria={{ cat_filtro }}&sub={{ sub_filtro }}&estado={{ estado_filtro }}&tag={{ tag_filtro }}&page={{ page-1 }}">Voltar</a>
         </li>
         {% for p in range([1, page-2]|max, [total_pages+1, page+3]|min) %}
             <li class="page-item {% if p == page %}active{% endif %}">
-                <a class="page-link shadow-sm fw-bold" href="?mes={{ mes_select }}&ano={{ ano_filtro }}&busca={{ busca_filtro }}&categoria={{ cat_filtro }}&sub={{ sub_filtro }}&estado={{ estado_filtro }}&page={{ p }}">{{ p }}</a>
+                <a class="page-link shadow-sm fw-bold" href="?mes={{ mes_select }}&ano={{ ano_filtro }}&busca={{ busca_filtro }}&categoria={{ cat_filtro }}&sub={{ sub_filtro }}&estado={{ estado_filtro }}&tag={{ tag_filtro }}&page={{ p }}">{{ p }}</a>
             </li>
         {% endfor %}
         <li class="page-item {% if page >= total_pages %}disabled{% endif %}">
-            <a class="page-link shadow-sm" href="?mes={{ mes_select }}&ano={{ ano_filtro }}&busca={{ busca_filtro }}&categoria={{ cat_filtro }}&sub={{ sub_filtro }}&estado={{ estado_filtro }}&page={{ page+1 }}">Avançar</a>
+            <a class="page-link shadow-sm" href="?mes={{ mes_select }}&ano={{ ano_filtro }}&busca={{ busca_filtro }}&categoria={{ cat_filtro }}&sub={{ sub_filtro }}&estado={{ estado_filtro }}&tag={{ tag_filtro }}&page={{ page+1 }}">Avançar</a>
         </li>
     </ul>
 </nav>
@@ -716,21 +716,41 @@ document.getElementById('btn-parse-texto')?.addEventListener('click', async func
   this.disabled = true;
   document.getElementById('btn-parse-icon').innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
   try {
-    const r = await fetch('/lancar-texto/api', {
+    // 1) Analisa o texto
+    const rAnalise = await fetch('/api/lancar-texto/analisar', {
       method: 'POST',
       headers: {'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('input[name="csrf_token"]').value},
       body: JSON.stringify({texto})
     });
-    const d = await r.json();
+    const analise = await rAnalise.json();
+    if (!analise || !analise.valor) {
+      alert(analise.erro || 'O motor da IA não conseguiu interpretar sua frase. Seja mais detalhista na descrição do valor.');
+      return;
+    }
+    // 2) Salva o lançamento analisado
+    const rSalvar = await fetch('/api/lancar-texto/salvar', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('input[name="csrf_token"]').value},
+      body: JSON.stringify({
+        descricao: analise.descricao,
+        valor: analise.valor,
+        data: analise.data,
+        id_categoria: analise.id_categoria,
+        meio_pagamento: analise.meio_pagamento,
+        parcelas: analise.parcelas || 1
+      })
+    });
+    const d = await rSalvar.json();
     if (d.ok) {
-      document.getElementById('texto-natural-msg').innerHTML = `<i class="bi bi-check-circle-fill me-2"></i>Processamento concluído! Registrou <strong>${d.descricao}</strong> no valor de ${d.valor_fmt}.`;
+      const valorFmt = new Intl.NumberFormat('pt-BR', {style:'currency', currency:'BRL'}).format(Math.abs((analise.valor || 0) / 100));
+      document.getElementById('texto-natural-msg').innerHTML = `<i class="bi bi-check-circle-fill me-2"></i>Processamento concluído! Registrou <strong>${analise.descricao}</strong> no valor de ${valorFmt}.`;
       document.getElementById('texto-natural-result').classList.remove('d-none');
       input.value = '';
       setTimeout(() => location.reload(), 1500);
     } else {
-      alert(d.erro || 'O motor da IA não conseguiu interpretar sua frase. Seja mais detalhista na descrição do valor.');
+      alert(d.erro || 'Erro ao salvar o lançamento.');
     }
-  } catch(e) { alert('Erro na comunicação com a API remota.'); }
+  } catch(e) { alert('Erro na comunicação com a API. Tente novamente.'); }
   finally {
     this.disabled = false;
     document.getElementById('btn-parse-icon').innerHTML = '<i class="bi bi-send-fill"></i>';

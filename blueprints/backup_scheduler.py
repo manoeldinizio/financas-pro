@@ -43,7 +43,7 @@ def _resolve_backup_dir() -> str:
             _test = _Path(_bdir) / ".write_test"
             _test.write_text("ok", encoding="utf-8")
             try: _test.unlink()
-            except Exception: pass
+            except Exception as _te: log.debug("[backup] Falha ao remover .write_test em %s: %s", _bdir, _te)
             return _bdir
         except Exception:
             continue
@@ -77,8 +77,8 @@ def _criar_backup_local() -> Optional[str]:
                     src.backup(dst)
                     try:
                         dst.execute("PRAGMA wal_checkpoint(FULL);")
-                    except Exception:
-                        pass
+                    except Exception as _we:
+                        log.debug("[Backup] WAL checkpoint falhou (não crítico): %s", _we)
 
             # 2) compacta o snapshot
             with open(tmp_path, "rb") as f_in, gzip.open(dest, "wb") as f_out:
@@ -86,8 +86,8 @@ def _criar_backup_local() -> Optional[str]:
         finally:
             try:
                 os.remove(tmp_path)
-            except Exception:
-                pass
+            except Exception as _re:
+                log.debug("[Backup] Falha ao remover tmp %s: %s", tmp_path, _re)
 
         log.info("[Backup] Backup criado: %s (%.1f KB)", dest, os.path.getsize(dest) / 1024)
         return dest

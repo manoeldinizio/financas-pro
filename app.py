@@ -199,8 +199,9 @@ def inject_tema_cor():
                     if row and row["tema_cor"]: 
                         tema = row["tema_cor"]
                 _session[cache_key] = tema
-    except Exception: 
-        pass
+    except Exception as _e:
+        import logging as _lg
+        _lg.getLogger(__name__).debug("[app] Falha ao carregar tema do usuário: %s", _e)
         
     _TEMAS = {
         "coral": ("#FF385C", "#E31C5F", "rgba(255,56,92,.12)", "rgba(255,56,92,.25)"),

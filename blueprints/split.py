@@ -5,6 +5,7 @@ agora com sincronização automática para o Orçamento principal.
 """
 from __future__ import annotations
 
+import logging
 from datetime import datetime, date
 
 from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
@@ -13,6 +14,8 @@ from flask_login import current_user, login_required
 from database import get_db_connection
 from services import _parse_centavos, _centavos_to_reais, _safe_ymd, _normalizar_valor_por_categoria
 from common import _inserir_lancamento
+
+_log = logging.getLogger(__name__)
 from settings import APP_VERSION
 
 bp = Blueprint("split", __name__)
@@ -167,8 +170,8 @@ def adicionar_membro():
         if is_usuario_principal:
             try:
                 conn.execute("UPDATE split_membros SET is_usuario_principal = 0 WHERE usuario_id = ?", (uid,))
-            except Exception:
-                pass 
+            except Exception as _e:
+                _log.warning("[split] Falha ao desmarcar principal anterior uid=%s: %s", uid, _e)
 
         existe = conn.execute(
             "SELECT 1 FROM split_membros WHERE usuario_id=? AND LOWER(nome)=LOWER(?)",
@@ -183,8 +186,9 @@ def adicionar_membro():
                     "INSERT INTO split_membros (usuario_id, nome, email, is_usuario_principal) VALUES (?,?,?,?)",
                     (uid, nome, email, is_usuario_principal)
                 )
-            except Exception:
+            except Exception as _e:
                 # Fallback caso a migração da coluna is_usuario_principal ainda não tenha rodado
+                _log.warning("[split] Coluna is_usuario_principal ausente, usando INSERT sem ela: %s", _e)
                 conn.execute(
                     "INSERT INTO split_membros (usuario_id, nome, email) VALUES (?,?,?)",
                     (uid, nome, email)

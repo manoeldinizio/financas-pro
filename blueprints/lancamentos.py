@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import logging
 import re
 import uuid
+
+_log = logging.getLogger(__name__)
 
 from datetime import datetime, date, timedelta
 
@@ -546,8 +549,8 @@ def deletar_lancamento(id: int):
             try:
                 conta_id = int(meio.split("_")[1])
                 _ajustar_saldo_conta(conn, conta_id, -int(valor), uid)
-            except Exception:
-                pass
+            except Exception as _e:
+                _log.error("[lancamentos] Falha ao estornar saldo ao deletar lancamento id=%s conta=%s: %s", id, meio, _e)
 
         conn.execute("DELETE FROM lancamentos WHERE id = ? AND usuario_id = ?", (id, uid))
         conn.commit()
@@ -627,8 +630,8 @@ def pagar_lancamento(id: int):
             try:
                 conta_id = int(meio.split("_")[1])
                 _ajustar_saldo_conta(conn, conta_id, int(lanc["valor"] or 0), uid)
-            except Exception:
-                pass
+            except Exception as _e:
+                _log.error("[lancamentos] Falha ao ajustar saldo ao pagar lancamento id=%s conta=%s: %s", id, meio, _e)
 
         conn.execute(
             "UPDATE lancamentos SET realizado = 'SIM', data_pagamento = ? WHERE id = ? AND usuario_id = ?",
@@ -676,8 +679,8 @@ def pagar_pendentes_lote():
                 try:
                     conta_id = int(meio.split("_")[1])
                     _ajustar_saldo_conta(conn, conta_id, int(lanc["valor"] or 0), uid)
-                except Exception:
-                    pass
+                except Exception as _e:
+                    _log.error("[lancamentos] Falha ao ajustar saldo no lote lid=%s conta=%s: %s", lid, meio, _e)
             conn.execute(
                 "UPDATE lancamentos SET realizado = 'SIM', data_pagamento = ? WHERE id = ? AND usuario_id = ?",
                 (hoje, lid, uid)
