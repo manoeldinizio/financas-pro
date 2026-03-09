@@ -7,6 +7,9 @@ from database import get_db_connection
 from common import _inserir_lancamento, _validar_categoria_subcategoria
 from services import _centavos_to_reais, _safe_ymd, _normalizar_valor_por_categoria
 
+import logging
+_log = logging.getLogger(__name__)
+
 bp = Blueprint("ocr_recibo", __name__)
 
 def _ocr_disponivel() -> bool:

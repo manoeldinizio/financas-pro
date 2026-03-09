@@ -14,6 +14,9 @@ from flask import Blueprint, current_app, flash, redirect, render_template, requ
 from flask_login import current_user, login_required
 from werkzeug.utils import secure_filename
 
+import logging
+_log = logging.getLogger(__name__)
+
 from database import get_db_connection, _ensure_user_config
 from settings import APP_VERSION
 from common import _visao_where, _validar_categoria_subcategoria, _inserir_lancamento
@@ -193,7 +196,7 @@ def _confirmar_importacao(conn: sqlite3.Connection, uid: int, import_id: int, ca
         
         lanc_id = _inserir_lancamento(conn, uid, int(val), desc, forn, cat_id, sub_id, meio, dt, dt, data_pg, realizado)
         try: conn.execute("UPDATE lancamentos SET fingerprint = ? WHERE id = ?", (_fingerprint(uid, meio, dt, int(val), desc), lanc_id))
-        except Exception as _e: log.warning("[importacao] fingerprint update lanc_id=%s: %s", lanc_id, _e)
+        except Exception as _e: _log.warning("[importacao] fingerprint update lanc_id=%s: %s", lanc_id, _e)
         conn.execute("UPDATE extrato_itens SET aplicado = 1, lancamento_id = ? WHERE id = ? AND usuario_id = ?", (lanc_id, int(it["id"]), uid))
         importados += 1
 

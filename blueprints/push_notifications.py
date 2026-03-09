@@ -93,7 +93,7 @@ def subscribe():
             conn.execute("ALTER TABLE push_subscriptions ADD COLUMN endpoint TEXT")
             conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_push_endpoint ON push_subscriptions(usuario_id, endpoint)")
         except Exception as _e:
-            _log.warning('[push_notifications] Erro silenciado (linha ~95): %s', _e)  # auto-logged
+            log.warning('[push_notifications] Erro silenciado (linha ~95): %s', _e)  # auto-logged
             pass
 
         # Apaga registros antigos daquele mesmo dispositivo antes de salvar o novo
@@ -172,7 +172,7 @@ def _disparar_push_usuario(uid: int, payload: dict) -> int:
                     if _send_push(sub_info, payload):
                         enviados += 1
                 except Exception as _e:
-                    _log.warning('[push_notifications] Erro silenciado (linha ~173): %s', _e)  # auto-logged
+                    log.warning('[push_notifications] Erro silenciado (linha ~173): %s', _e)  # auto-logged
                     continue
     except Exception as e:
         log.error(f"[Push] Erro ao buscar subscrições: {e}")

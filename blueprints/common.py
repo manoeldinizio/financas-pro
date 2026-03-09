@@ -143,9 +143,12 @@ def _fetch_realizado_map(conn: sqlite3.Connection, uid: int, ano_mes: str, inclu
         where = "usuario_id = ?"
         params = (uid, ano_mes)
 
+    # FIX: usa COALESCE(data_pagamento, data_competencia) para consistência com
+    # ai_services.py — ambos devem referenciar o mesmo mês de competência efetiva
     rows = conn.execute(
         f"SELECT id_categoria, id_subcategoria, SUM(valor) AS total FROM lancamentos "
-        f"WHERE {where} AND id_categoria IS NOT NULL AND strftime('%Y-%m', data_competencia) = ? {extra} "
+        f"WHERE {where} AND id_categoria IS NOT NULL "
+        f"AND strftime('%Y-%m', COALESCE(data_pagamento, data_competencia)) = ? {extra} "
         f"GROUP BY id_categoria, id_subcategoria",
         params
     ).fetchall()

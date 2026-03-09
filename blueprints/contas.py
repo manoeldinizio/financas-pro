@@ -495,7 +495,7 @@ def exportar_relatorio():
                     ws.column_dimensions[ws.cell(row=1, column=i).column_letter].width = min(max(10, max_len + 2), 45)
                 ws.freeze_panes = "A2"
             except Exception as _e:
-                _log.warning('[contas] Erro silenciado (linha ~480): %s', _e)  # auto-logged
+                log.warning('[contas] Erro silenciado (linha ~480): %s', _e)  # auto-logged
                 pass
     output.seek(0)
     return send_file(output, download_name="Extrato.xlsx", as_attachment=True)

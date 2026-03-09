@@ -73,33 +73,24 @@
 
 {% if current_user.is_authenticated %}
 <nav class="navbar-custom">
-  <div class="container-xl d-flex align-items-center gap-2 h-100">
-    
-    <div style="flex:1;min-width:0;display:flex;align-items:center;">
-    <a href="{{ url_for('dashboard.dashboard') }}" style="font-weight:800;font-size:1.1rem;letter-spacing:-.3px;color:var(--brand);text-decoration:none;display:flex;align-items:center;gap:8px;flex-shrink:0;">
-      <div style="width:32px;height:32px;background:var(--brand);color:white;border-radius:8px;display:flex;align-items:center;justify-content:center;"><i class="bi bi-wallet2"></i></div>
-      <span class="d-none d-md-inline">FinançasPro</span>
-    </a>
+
+  {# ── DESKTOP (lg+): Grid 3 colunas — logo | nav central | ações ── #}
+  <div class="container-xl h-100 d-none d-lg-grid align-items-center" style="grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);">
+
+    {# Coluna 1 — Logo #}
+    <div>
+      <a href="{{ url_for('dashboard.dashboard') }}" style="font-weight:800;font-size:1.1rem;letter-spacing:-.3px;color:var(--brand);text-decoration:none;display:inline-flex;align-items:center;gap:8px;">
+        <div style="width:32px;height:32px;background:var(--brand);color:white;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><i class="bi bi-wallet2"></i></div>
+        <span>FinançasPro</span>
+      </a>
     </div>
-    
-    <button class="d-lg-none btn p-0 ms-auto" id="btnSearchMobile" style="color:var(--text-2);width:36px;height:36px;border:none;border-radius:50%;display:flex;align-items:center;justify-content:center;background:transparent;">
-      <i class="bi bi-search" style="font-size:1.1rem;"></i>
-    </button>
-    <div id="searchBarMobile" style="display:none;position:absolute;top:100%;left:0;right:0;background:var(--surface);border-bottom:1px solid var(--border);padding:10px 16px;z-index:1040;box-shadow:0 4px 16px rgba(0,0,0,.1);">
-      <form method="GET" action="{{ url_for('lancamentos.lancamentos') }}" class="d-flex gap-2">
-        <input type="hidden" name="mes" value="ANO">
-        <input type="hidden" name="scope" value="ALL">
-        <input class="form-control form-control-sm flex-fill" type="search" name="busca" placeholder="Buscar transações..." id="inputSearchMobile" autocomplete="off" value="{{ request.args.get('busca','') if request.path == '/lancamentos' else '' }}">
-        <button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-search"></i></button>
-      </form>
-    </div>
-    
-    <div class="d-none d-lg-flex align-items-center gap-1 mx-auto">
+
+    {# Coluna 2 — Menu central (auto width, não ultrapassa as colunas laterais) #}
+    <div class="d-flex align-items-center gap-1">
       <a href="{{ url_for('dashboard.dashboard') }}" class="nav-link {% if request.endpoint == 'dashboard.dashboard' %}active{% endif %}"><i class="bi bi-grid-1x2-fill"></i> Visão Geral</a>
       <a href="{{ url_for('lancamentos.lancamentos') }}" class="nav-link {% if request.endpoint and 'lancamentos' in request.endpoint %}active{% endif %}"><i class="bi bi-journal-text"></i> Transações</a>
       <a href="{{ url_for('contas.faturas') }}" class="nav-link {% if request.endpoint == 'contas.faturas' %}active{% endif %}"><i class="bi bi-credit-card"></i> Faturas</a>
       <a href="{{ url_for('orcamento.orcamento') }}" class="nav-link {% if request.endpoint == 'orcamento.orcamento' %}active{% endif %}"><i class="bi bi-bullseye"></i> Orçamentos</a>
-      
       <div class="dropdown">
         {% set menu_mais_endpoints = ['metas.metas', 'envelopes.envelopes', 'split.acertos', 'patrimonio.patrimonio_ultimate', 'contas.conta_cartao', 'config.index_contas', 'contas.transferencias', 'patrimonio.recorrentes', 'assistente.assistente', 'lancar_texto.lancar_texto', 'ocr_recibo.analisar', 'importacao.importar', 'relatorio.relatorio_mes', 'relatorio_anual.relatorio_anual', 'notificacoes.notificacoes', 'config.config', 'telegram_bot.pagina_configurar', 'config.categorias', 'config.regras', 'dashboard.auditoria'] %}
         <a class="nav-link dropdown-toggle {% if request.endpoint in menu_mais_endpoints %}active{% endif %}" href="#" role="button" data-bs-toggle="dropdown"><i class="bi bi-grid-3x3-gap"></i> Mais</a>
@@ -134,17 +125,16 @@
         </ul>
       </div>
     </div>
-    
-    <div class="d-none d-lg-flex align-items-center gap-2 flex-shrink-0" style="flex:1;justify-content:flex-end;">
-      
+
+    {# Coluna 3 — Ações direita (alinhado ao fim) #}
+    <div class="d-flex align-items-center gap-2 justify-content-end">
       <form class="d-flex" method="GET" action="{{ url_for('lancamentos.lancamentos') }}">
         <input type="hidden" name="mes" value="ANO"><input type="hidden" name="scope" value="ALL">
-        <div class="input-group input-group-sm" style="width:200px;">
+        <div class="input-group input-group-sm" style="width:190px;">
           <span class="input-group-text" style="background:var(--surface-2);border-color:var(--border);border-radius:99px 0 0 99px;border-right:none;"><i class="bi bi-search" style="color:var(--text-3);"></i></span>
           <input class="form-control border-start-0 ps-0" type="search" name="busca" placeholder="Pesquisar..." style="border-radius:0 99px 99px 0;background:var(--surface-2);border-color:var(--border);" value="{{ request.args.get('busca','') if request.path == '/lancamentos' else '' }}">
         </div>
       </form>
-      
       <div class="dropdown">
         <button class="btn-brand dropdown-toggle" type="button" data-bs-toggle="dropdown"><i class="bi bi-plus-lg"></i> Novo Registro</button>
         <ul class="dropdown-menu dropdown-menu-end shadow">
@@ -157,7 +147,6 @@
           <li><a class="dropdown-item" href="{{ url_for('importacao.importar') }}"><i class="bi bi-cloud-upload me-2"></i>Importar Arquivo Bancário</a></li>
         </ul>
       </div>
-      
       <div id="notif-wrapper" style="position:relative;">
         <button id="notif-btn" onclick="toggleNotifDropdown()" title="Central de Alertas" style="width:36px;height:36px;border-radius:50%;border:1px solid var(--border);background:var(--surface);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:15px;position:relative;transition:background .15s;">
           🔔<span id="notif-badge" class="d-none" style="position:absolute;top:-3px;right:-3px;min-width:16px;height:16px;background:var(--brand);color:#fff;border-radius:99px;font-size:.6rem;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 3px;border:2px solid var(--surface);">0</span>
@@ -168,7 +157,6 @@
           <div style="padding:8px 12px;border-top:1px solid var(--border);text-align:center;"><button class="btn btn-sm" style="color:var(--text-2);background:transparent;border:none;font-size:.8rem;" onclick="marcarTodasLidas()">Marcar tudo como lido</button></div>
         </div>
       </div>
-      
       <div class="dropdown">
         <button class="btn-user dropdown-toggle" type="button" data-bs-toggle="dropdown">
           <span class="user-avatar">{{ (current_user.nome or 'U')[0].upper() }}</span>
@@ -197,12 +185,10 @@
               </button>
           </li>
           <li><hr class="dropdown-divider"></li>
-          
           {% if current_user.is_admin %}
           <li><a class="dropdown-item d-flex align-items-center gap-2" href="{{ url_for('admin.index') }}"><span>🛡️</span> Painel de Administração</a></li>
           <li><hr class="dropdown-divider"></li>
           {% endif %}
-          
           <li class="px-2 pb-2">
               <form action="{{ url_for('auth.logout') }}" method="POST" class="m-0 form-loading">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -215,6 +201,26 @@
       </div>
     </div>
   </div>
+
+  {# ── MOBILE (< lg): flex simples — logo + botão busca + botão menu ── #}
+  <div class="container-xl h-100 d-flex d-lg-none align-items-center gap-2">
+    <a href="{{ url_for('dashboard.dashboard') }}" style="font-weight:800;font-size:1.1rem;color:var(--brand);text-decoration:none;display:flex;align-items:center;gap:8px;flex-shrink:0;">
+      <div style="width:32px;height:32px;background:var(--brand);color:white;border-radius:8px;display:flex;align-items:center;justify-content:center;"><i class="bi bi-wallet2"></i></div>
+      <span class="d-none d-sm-inline fw-bold">FinançasPro</span>
+    </a>
+    <button class="btn p-0 ms-auto" id="btnSearchMobile" style="color:var(--text-2);width:36px;height:36px;border:none;border-radius:50%;display:flex;align-items:center;justify-content:center;background:transparent;">
+      <i class="bi bi-search" style="font-size:1.1rem;"></i>
+    </button>
+    <div id="searchBarMobile" style="display:none;position:absolute;top:100%;left:0;right:0;background:var(--surface);border-bottom:1px solid var(--border);padding:10px 16px;z-index:1040;box-shadow:0 4px 16px rgba(0,0,0,.1);">
+      <form method="GET" action="{{ url_for('lancamentos.lancamentos') }}" class="d-flex gap-2">
+        <input type="hidden" name="mes" value="ANO">
+        <input type="hidden" name="scope" value="ALL">
+        <input class="form-control form-control-sm flex-fill" type="search" name="busca" placeholder="Buscar transações..." id="inputSearchMobile" autocomplete="off" value="{{ request.args.get('busca','') if request.path == '/lancamentos' else '' }}">
+        <button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-search"></i></button>
+      </form>
+    </div>
+  </div>
+
 </nav>
 {% endif %}
 

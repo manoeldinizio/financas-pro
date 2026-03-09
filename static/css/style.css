@@ -167,6 +167,11 @@ body {
 
 /* ── Navbar Desktop ── */
 .navbar-custom { position: sticky; top: 0; z-index: 1030; background: rgba(255,255,255,.97); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-bottom: 1px solid var(--border); box-shadow: var(--shadow-xs); height: var(--navbar-h); }
+
+/* ── Navbar Grid (Bootstrap não tem d-lg-grid nativo) ── */
+@media (min-width: 992px) {
+  .d-lg-grid { display: grid !important; }
+}
 .nav-link { color: var(--text-1)!important; font-weight: 600; font-size: var(--text-sm); display: flex; align-items: center; gap: 5px; white-space: nowrap; border-radius: var(--r-full); padding: .42rem .85rem!important; transition: background .15s, color .15s; text-decoration: none; }
 .nav-link:hover { background: var(--surface-3); color: var(--brand)!important; }
 .nav-link.active { background: var(--brand-lt); color: var(--brand)!important; font-weight: 700; }

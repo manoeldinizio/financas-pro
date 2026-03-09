@@ -129,13 +129,16 @@
         <div id="c_{{ cid }}" class="accordion-collapse collapse" data-bs-parent="#accOrcamento">
           <div class="accordion-body px-4 py-4" style="background:var(--surface-2);border-top:1px dashed var(--border);">
 
-            {% set meta_cat = orc_map.get((cid, None), 0.0) %}
-            {% set real_cat = (real_map.get((cid, None), 0.0) or 0.0) %}
+            {# Usa o teto total da categoria (inclui subcategorias) para meta e margem #}
+            {% set meta_cat = orc_cat_total.get(cid, 0.0) %}
+            {# FIX: usa namespace para que o acumulador seja visível fora do for loop (Jinja2 scoping) #}
+            {% set ns_rc = namespace(v=(real_map.get((cid, None), 0.0) or 0.0)) %}
             {% if c.subs %}
               {% for s in c.subs %}
-                {% set real_cat = real_cat + (real_map.get((cid, s.id), 0.0) or 0.0) %}
+                {% set ns_rc.v = ns_rc.v + (real_map.get((cid, s.id), 0.0) or 0.0) %}
               {% endfor %}
             {% endif %}
+            {% set real_cat = ns_rc.v %}
             {% set dif_cat = (meta_cat - real_cat) %}
             {% set pct_cat = ([((real_cat / meta_cat * 100) if meta_cat > 0 else 0), 150]|min) %}
 
