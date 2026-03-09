@@ -314,58 +314,6 @@ def health_check():
     from flask import jsonify
     return jsonify({"status": "ok", "version": _APP_VERSION})
 
-# =========================================================================
-# ROTAS SECRETAS DE HOMOLOGAÇÃO (E2E TEST) - ACESSO APENAS PARA O ADMIN
-# =========================================================================
-from flask import redirect, url_for
-from flask_login import current_user
-
-@app.route('/injetar-testes')
-@login_required
-def injetar_testes():
-    # Proteção de Segurança: Só você (o dono/admin) pode rodar isso
-    if not current_user.is_admin:
-        return "Acesso Negado. Apenas o Administrador pode gerar dados de teste.", 403
-    
-    try:
-        import e2e_tester
-        e2e_tester.injetar_dados_teste()
-        return """
-        <div style='font-family: sans-serif; padding: 40px; text-align: center;'>
-            <h2 style='color: #00A699;'>✅ Ambiente de Homologação Criado com Sucesso!</h2>
-            <p>Foram geradas contas de teste, cartões, categorias e dezenas de transações.</p>
-            <p><b>Credenciais criadas:</b></p>
-            <ul style='list-style: none; padding: 0;'>
-                <li>Admin: <code>admin@homologacao.financaspro</code></li>
-                <li>Usuário: <code>user@homologacao.financaspro</code></li>
-                <li>Senha Padrão: <code>Teste@123</code></li>
-            </ul>
-            <br>
-            <a href='/dashboard' style='background: #EA1D2C; color: white; padding: 10px 20px; text-decoration: none; border-radius: 8px; font-weight: bold;'>Voltar ao Sistema</a>
-        </div>
-        """
-    except Exception as e:
-        return f"<h2 style='color: red; font-family: sans-serif;'>❌ Erro ao injetar dados: {str(e)}</h2>"
-
-@app.route('/limpar-testes')
-@login_required
-def limpar_testes():
-    if not current_user.is_admin:
-        return "Acesso Negado.", 403
-    
-    try:
-        import e2e_tester
-        e2e_tester.limpar_dados_teste()
-        return """
-        <div style='font-family: sans-serif; padding: 40px; text-align: center;'>
-            <h2 style='color: #EA1D2C;'>🗑️ Ambiente de Homologação Limpo!</h2>
-            <p>Todos os dados falsos, transações, cartões e contas de teste foram apagados definitivamente.</p>
-            <a href='/dashboard' style='background: #111827; color: white; padding: 10px 20px; text-decoration: none; border-radius: 8px; font-weight: bold;'>Voltar ao Sistema</a>
-        </div>
-        """
-    except Exception as e:
-        return f"<h2 style='color: red; font-family: sans-serif;'>❌ Erro ao limpar dados: {str(e)}</h2>"
-
 if __name__ == "__main__":
     debug = os.environ.get("FLASK_DEBUG", "0") == "1"
     app.run(debug=debug)
