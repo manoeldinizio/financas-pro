@@ -74,27 +74,31 @@
 {% if current_user.is_authenticated %}
 <nav class="navbar-custom">
 
-  {# ── DESKTOP (lg+): Grid 3 colunas — logo | nav central | ações ── #}
-  <div class="container-xl h-100 d-none d-lg-grid align-items-center" style="grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);">
+  {# ── DESKTOP (lg+): Flexbox — logo | nav central | ações ── #}
+  {# FIX: O grid anterior (minmax(0,1fr) auto minmax(0,1fr)) causava overflow pois
+     a coluna de ações (~560px) recebia apenas ~390px, sobrepondo os itens do menu. #}
+  <div class="container-xl h-100 d-none d-lg-flex align-items-center" style="gap:0;">
 
-    {# Coluna 1 — Logo #}
-    <div>
+    {# Logo — flex-shrink:0 garante que nunca seja comprimido #}
+    <div style="flex-shrink:0;padding-right:8px;">
       <a href="{{ url_for('dashboard.dashboard') }}" style="font-weight:800;font-size:1.1rem;letter-spacing:-.3px;color:var(--brand);text-decoration:none;display:inline-flex;align-items:center;gap:8px;">
         <div style="width:32px;height:32px;background:var(--brand);color:white;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><i class="bi bi-wallet2"></i></div>
         <span>FinançasPro</span>
       </a>
     </div>
 
-    {# Coluna 2 — Menu central (auto width, não ultrapassa as colunas laterais) #}
-    <div class="d-flex align-items-center gap-1">
+    {# Menu central — flex:1 garante que ocupe o espaço restante e fique centralizado #}
+    {# Orçamentos foi movido para o dropdown "Mais" para reduzir a largura do nav #}
+    <div style="flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:4px;">
       <a href="{{ url_for('dashboard.dashboard') }}" class="nav-link {% if request.endpoint == 'dashboard.dashboard' %}active{% endif %}"><i class="bi bi-grid-1x2-fill"></i> Visão Geral</a>
       <a href="{{ url_for('lancamentos.lancamentos') }}" class="nav-link {% if request.endpoint and 'lancamentos' in request.endpoint %}active{% endif %}"><i class="bi bi-journal-text"></i> Transações</a>
       <a href="{{ url_for('contas.faturas') }}" class="nav-link {% if request.endpoint == 'contas.faturas' %}active{% endif %}"><i class="bi bi-credit-card"></i> Faturas</a>
-      <a href="{{ url_for('orcamento.orcamento') }}" class="nav-link {% if request.endpoint == 'orcamento.orcamento' %}active{% endif %}"><i class="bi bi-bullseye"></i> Orçamentos</a>
       <div class="dropdown">
-        {% set menu_mais_endpoints = ['metas.metas', 'envelopes.envelopes', 'split.acertos', 'patrimonio.patrimonio_ultimate', 'contas.conta_cartao', 'config.index_contas', 'contas.transferencias', 'patrimonio.recorrentes', 'assistente.assistente', 'lancar_texto.lancar_texto', 'ocr_recibo.analisar', 'importacao.importar', 'relatorio.relatorio_mes', 'relatorio_anual.relatorio_anual', 'notificacoes.notificacoes', 'config.config', 'telegram_bot.pagina_configurar', 'config.categorias', 'config.regras', 'dashboard.auditoria'] %}
+        {% set menu_mais_endpoints = ['orcamento.orcamento', 'metas.metas', 'envelopes.envelopes', 'split.acertos', 'patrimonio.patrimonio_ultimate', 'contas.conta_cartao', 'config.index_contas', 'contas.transferencias', 'patrimonio.recorrentes', 'assistente.assistente', 'lancar_texto.lancar_texto', 'ocr_recibo.analisar', 'importacao.importar', 'relatorio.relatorio_mes', 'relatorio_anual.relatorio_anual', 'notificacoes.notificacoes', 'config.config', 'telegram_bot.pagina_configurar', 'config.categorias', 'config.regras', 'dashboard.auditoria'] %}
         <a class="nav-link dropdown-toggle {% if request.endpoint in menu_mais_endpoints %}active{% endif %}" href="#" role="button" data-bs-toggle="dropdown"><i class="bi bi-grid-3x3-gap"></i> Mais</a>
         <ul class="dropdown-menu shadow dropdown-menu-scroll">
+          <li><a class="dropdown-item" href="{{ url_for('orcamento.orcamento') }}"><i class="bi bi-bullseye me-2" style="color:var(--brand);"></i>Orçamentos</a></li>
+          <li><hr class="dropdown-divider"></li>
           <li><h6 class="dropdown-header">Planejamento Estratégico</h6></li>
           <li><a class="dropdown-item" href="{{ url_for('metas.metas') }}"><i class="bi bi-star-fill me-2" style="color:var(--pendente);"></i>Objetivos & Metas</a></li>
           <li><a class="dropdown-item" href="{{ url_for('envelopes.envelopes') }}"><i class="bi bi-envelope-fill me-2" style="color:var(--brand);"></i>Envelopes Virtuais</a></li>
@@ -126,11 +130,11 @@
       </div>
     </div>
 
-    {# Coluna 3 — Ações direita (alinhado ao fim) #}
-    <div class="d-flex align-items-center gap-2 justify-content-end">
+    {# Ações direita — flex-shrink:0 garante que não seja comprimido pelo menu central #}
+    <div style="flex-shrink:0;display:flex;align-items:center;gap:8px;padding-left:8px;">
       <form class="d-flex" method="GET" action="{{ url_for('lancamentos.lancamentos') }}">
         <input type="hidden" name="mes" value="ANO"><input type="hidden" name="scope" value="ALL">
-        <div class="input-group input-group-sm" style="width:190px;">
+        <div class="input-group input-group-sm" style="width:160px;">
           <span class="input-group-text" style="background:var(--surface-2);border-color:var(--border);border-radius:99px 0 0 99px;border-right:none;"><i class="bi bi-search" style="color:var(--text-3);"></i></span>
           <input class="form-control border-start-0 ps-0" type="search" name="busca" placeholder="Pesquisar..." style="border-radius:0 99px 99px 0;background:var(--surface-2);border-color:var(--border);" value="{{ request.args.get('busca','') if request.path == '/lancamentos' else '' }}">
         </div>
