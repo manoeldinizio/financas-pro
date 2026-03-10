@@ -176,6 +176,15 @@ def recorrentes():
         for r in rows:
             d = dict(r)
             d["valor"] = _centavos_to_reais(d.get("valor"), 0.0)
+            # Resolve meio_tipo a partir do campo meio_pagamento (ex: "conta_3" → "Conta Bancária")
+            mp = d.get("meio_pagamento") or ""
+            d["meio_tipo"] = "Conta Bancária" if mp.startswith("conta_") else ("Cartão de Crédito" if mp.startswith("cartao_") else mp)
+            # Resolve sub_nome se houver id_subcategoria
+            if d.get("id_subcategoria"):
+                sub = conn.execute("SELECT nome FROM subcategorias WHERE id = ? AND usuario_id = ?", (d["id_subcategoria"], uid)).fetchone()
+                d["sub_nome"] = sub["nome"] if sub else ""
+            else:
+                d["sub_nome"] = ""
             recs.append(d)
         
         categorias = conn.execute("SELECT id, nome, tipo FROM categorias WHERE (usuario_id = ? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1 ORDER BY tipo, nome", (uid,)).fetchall()

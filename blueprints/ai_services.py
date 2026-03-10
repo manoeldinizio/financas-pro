@@ -290,10 +290,17 @@ def executar_acao_ia(intencao: Dict[str, Any], conn, uid: int) -> Dict[str, Any]
             return {"ok": True, "mensagem": f"✅ **{rows[0]['descricao']}** marcado como pago!", "dados": {}}
 
         elif acao == "criar_recorrente":
+            from common import gerar_recorrentes_do_mes
             valor_cent = int(round(float(params.get("valor_reais") or 0) * 100))
-            conn.execute("INSERT INTO lancamentos (valor, descricao, data_competencia, meio_pagamento, usuario_id, realizado, recorrente, periodicidade) VALUES (?,?,?,?,?,?,?,?)", (valor_cent, params.get("descricao", "Recorrente"), date.today().replace(day=min(max(1, int(params.get("dia") or 1)), 28)).isoformat(), "dinheiro", uid, "NAO", 1, params.get("periodicidade", "mensal")))
+            dia = min(max(1, int(params.get("dia") or 1)), 28)
+            conn.execute(
+                "INSERT INTO recorrentes (usuario_id, descricao, valor, meio_pagamento, dia_vencimento, ativo) VALUES (?,?,?,?,?,1)",
+                (uid, params.get("descricao", "Recorrente"), valor_cent, "dinheiro", dia)
+            )
+            mes_atual = date.today().strftime("%Y-%m")
+            gerar_recorrentes_do_mes(conn, uid, mes_atual)
             conn.commit()
-            return {"ok": True, "mensagem": f"✅ Assinatura criada!\n**{_fmt_brl(abs(valor_cent/100))}** — {params.get('descricao')}", "dados": {}}
+            return {"ok": True, "mensagem": f"✅ Assinatura criada e agendada!\n**{_fmt_brl(abs(valor_cent/100))}** — {params.get('descricao')}", "dados": {}}
 
         elif acao == "criar_conta":
             conn.execute("INSERT INTO contas (nome, saldo_inicial, saldo_atual, usuario_id) VALUES (?,?,?,?)", (params.get("nome", "Conta"), int(round(float(params.get("saldo_inicial") or 0) * 100)), int(round(float(params.get("saldo_inicial") or 0) * 100)), uid))
@@ -352,7 +359,7 @@ def _detectar_intencao_llm(pergunta: str, snapshot: Dict[str, Any], provider: st
             r = requests.post(url, headers={"x-api-key": clean_key, "anthropic-version": "2023-06-01", "content-type": "application/json"}, json={"model": _limpar_var(model or "claude-haiku-4-5-20251001"), "max_tokens": 200, "system": _intent_prompt, "messages": [{"role": "user", "content": pergunta}]}, timeout=10)
             if r.status_code == 200: return json.loads((r.json().get("content") or [{}])[0].get("text", "") or "{}").get("acao") and json.loads((r.json().get("content") or [{}])[0].get("text", "") or "{}")
         elif provider == "gemini":
-            m = _limpar_var(os.environ.get("GEMINI_MODEL") or "gemini-2.0-flash-lite")
+            m = _limpar_var(model or os.environ.get("GEMINI_MODEL") or "gemini-2.0-flash")
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={clean_key}"
             r = requests.post(url, json={"contents": [{"parts": [{"text": f"{_intent_prompt}\n\n{pergunta}"}]}], "generationConfig": {"temperature": 0}}, timeout=10)
             if r.status_code == 200: return json.loads(" ".join(p.get("text", "") for p in ((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or []).strip().lstrip("```json").lstrip("```").rstrip("```").strip() or "{}").get("acao") and json.loads(" ".join(p.get("text", "") for p in ((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or []).strip().lstrip("```json").lstrip("```").rstrip("```").strip() or "{}")
@@ -439,7 +446,8 @@ def _resposta_openai(pergunta: str, snapshot: Dict[str, Any], api_key: str, mode
 def _resposta_gemini(pergunta: str, snapshot: Dict[str, Any], api_key: str, model: str = "") -> str:
     if requests is None: return "⚠️ Biblioteca 'requests' não está disponível."
     try:
-        r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{_limpar_var(os.environ.get('GEMINI_MODEL') or 'gemini-2.0-flash-lite')}:generateContent?key={_limpar_var(api_key)}", json={"contents": [{"parts": [{"text": _SYSTEM_PROMPT_BASE + "\n\nSNAPSHOT_JSON:\n" + json.dumps(snapshot, ensure_ascii=False) + "\n\nPERGUNTA:\n" + pergunta}]}], "generationConfig": {"temperature": 0.2, "maxOutputTokens": 800}}, timeout=25)
+        m = _limpar_var(model or os.environ.get("GEMINI_MODEL") or "gemini-2.0-flash")
+        r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={_limpar_var(api_key)}", json={"contents": [{"parts": [{"text": _SYSTEM_PROMPT_BASE + "\n\nSNAPSHOT_JSON:\n" + json.dumps(snapshot, ensure_ascii=False) + "\n\nPERGUNTA:\n" + pergunta}]}], "generationConfig": {"temperature": 0.2, "maxOutputTokens": 800}}, timeout=25)
         return " ".join(p.get("text", "") for p in (((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or [])).strip() if r.status_code < 400 else f"⚠️ Erro Gemini: {r.status_code}"
     except Exception as e: return f"⚠️ Erro Gemini: {str(e)}"
 
