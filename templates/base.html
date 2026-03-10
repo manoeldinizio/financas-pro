@@ -89,7 +89,7 @@
 
     {# Menu central — flex:1 garante que ocupe o espaço restante e fique centralizado #}
     {# Orçamentos foi movido para o dropdown "Mais" para reduzir a largura do nav #}
-    <div style="flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:4px;">
+    <div style="flex:1;min-width:0;display:flex;align-items:center;gap:4px;padding:0 16px;">
       <a href="{{ url_for('dashboard.dashboard') }}" class="nav-link {% if request.endpoint == 'dashboard.dashboard' %}active{% endif %}"><i class="bi bi-grid-1x2-fill"></i> Visão Geral</a>
       <a href="{{ url_for('lancamentos.lancamentos') }}" class="nav-link {% if request.endpoint and 'lancamentos' in request.endpoint %}active{% endif %}"><i class="bi bi-journal-text"></i> Transações</a>
       <a href="{{ url_for('contas.faturas') }}" class="nav-link {% if request.endpoint == 'contas.faturas' %}active{% endif %}"><i class="bi bi-credit-card"></i> Faturas</a>
