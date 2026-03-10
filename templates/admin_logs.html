@@ -53,13 +53,13 @@
             {% if linhas %}
               {% for linha in linhas %}
                 {% if '| ERROR' in linha %}
-                  <div class="mb-1 text-danger fw-bold">{{ linha }}</div>
+                  <div class="mb-1 log-error">{{ linha }}</div>
                 {% elif '| WARNING' in linha %}
-                  <div class="mb-1" style="color:#FCD34D;font-weight:bold;">{{ linha }}</div>
+                  <div class="mb-1 log-warn">{{ linha }}</div>
                 {% elif '| INFO' in linha %}
-                  <div class="mb-1" style="color:#60A5FA;">{{ linha }}</div>
+                  <div class="mb-1 log-info">{{ linha }}</div>
                 {% elif '| DEBUG' in linha %}
-                  <div class="mb-1 text-muted">{{ linha }}</div>
+                  <div class="mb-1 log-debug">{{ linha }}</div>
                 {% else %}
                   <div class="mb-1">{{ linha }}</div>
                 {% endif %}
@@ -150,12 +150,12 @@
         const atBottom = c.scrollTop + c.clientHeight >= c.scrollHeight - 20;
         
         c.innerHTML = data.linhas.map(l => {
-          let extraStyle = '';
-          if (l.includes('| ERROR')) extraStyle = 'color:#EF4444;font-weight:bold;';
-          else if (l.includes('| WARNING')) extraStyle = 'color:#FCD34D;font-weight:bold;';
-          else if (l.includes('| INFO')) extraStyle = 'color:#60A5FA;';
-          else if (l.includes('| DEBUG')) extraStyle = 'color:#6B7280;';
-          return `<div class="mb-1" style="${extraStyle}">${escapeHtml(l)}</div>`;
+          let cls = '';
+          if (l.includes('| ERROR')) cls = 'log-error';
+          else if (l.includes('| WARNING')) cls = 'log-warn';
+          else if (l.includes('| INFO')) cls = 'log-info';
+          else if (l.includes('| DEBUG')) cls = 'log-debug';
+          return `<div class="mb-1 ${cls}">${escapeHtml(l)}</div>`;
         }).join('');
         
         if (atBottom) scrollToBottom();

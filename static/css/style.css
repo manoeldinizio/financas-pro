@@ -86,49 +86,50 @@ html[data-theme="dark"] #global-spinner { background: rgba(17,24,39,.9); }
 html[data-theme="dark"] .bg-white { background-color: var(--surface) !important; color: var(--text-1) !important; }
 html[data-theme="dark"] .bg-light { background-color: var(--surface-2) !important; color: var(--text-1) !important; }
 
-/* ── Terminal de Logs: Classes com suporte a tema claro/escuro ── */
+/* ── Terminal de Logs: modo claro é o padrão, escuro é override ── */
 .terminal-card {
-    background: #111827;
-    color: #D1D5DB;
+    background: var(--surface);
+    color: var(--text-1);
 }
 .terminal-card-header {
-    background: #1F2937;
-    --terminal-border: #374151;
+    background: var(--surface-2);
+    --terminal-border: var(--border);
 }
 .terminal-log-body {
-    color: #D1D5DB;
+    color: var(--text-1);
+    background: var(--surface);
 }
 .terminal-card-footer {
-    background: #030712;
-    border-top: 1px solid #1F2937;
+    background: var(--surface-3);
+    border-top: 1px solid var(--border);
 }
 .terminal-select {
-    background: #374151;
-    color: white;
+    background: var(--surface-3);
+    color: var(--text-1);
+    border-color: var(--border);
 }
 .terminal-btn {
-    background: #374151;
-    color: white;
+    background: var(--surface-3);
+    color: var(--text-1);
 }
 
-/* BUGFIX: lógica estava invertida — modo claro forçava visual escuro e vice-versa.
-   Modo claro: terminal usa surface do tema (fundo branco, texto escuro — consistente com o app)
-   Modo escuro: terminal mantém visual "hacker" escuro (já é o default das classes base) */
-html[data-theme="light"] .terminal-card { background: var(--surface) !important; color: var(--text-1) !important; }
-html[data-theme="light"] .terminal-card-header { background: var(--surface-2) !important; --terminal-border: var(--border); }
-html[data-theme="light"] .terminal-log-body { color: var(--text-1) !important; }
-html[data-theme="light"] .terminal-card-footer { background: var(--surface-3) !important; border-color: var(--border) !important; }
-html[data-theme="light"] .terminal-select { background: var(--surface-3) !important; color: var(--text-1) !important; border-color: var(--border) !important; }
-html[data-theme="light"] .terminal-btn { background: var(--surface-3) !important; color: var(--text-1) !important; }
-html[data-theme="light"] .terminal-log-body div[style*="color:#EF4444"] { color: var(--despesa) !important; }
-html[data-theme="light"] .terminal-log-body div[style*="color:#FCD34D"] { color: var(--pendente) !important; }
-html[data-theme="light"] .terminal-log-body div[style*="color:#60A5FA"] { color: var(--investido) !important; }
-html[data-theme="light"] .terminal-log-body .text-danger { color: var(--despesa) !important; }
-html[data-theme="light"] .terminal-log-body .text-muted { color: var(--text-3) !important; }
+/* Cores de nível de log no modo claro (padrão) */
+.log-error  { color: var(--despesa);  font-weight: bold; }
+.log-warn   { color: #B45309; font-weight: bold; }
+.log-info   { color: #1D4ED8; }
+.log-debug  { color: var(--text-3); }
 
-/* Modo escuro: mantém o visual de terminal (as classes base já são escuras — sem override necessário) */
-html[data-theme="dark"] .terminal-log-body div[class*="text-danger"] { color: #F87171 !important; }
-html[data-theme="dark"] .terminal-log-body .text-muted { color: var(--text-3) !important; }
+/* Modo escuro: terminal mantém visual "hacker" */
+html[data-theme="dark"] .terminal-card { background: #111827 !important; color: #D1D5DB !important; }
+html[data-theme="dark"] .terminal-card-header { background: #1F2937 !important; --terminal-border: #374151; }
+html[data-theme="dark"] .terminal-log-body { background: #111827 !important; color: #D1D5DB !important; }
+html[data-theme="dark"] .terminal-card-footer { background: #030712 !important; border-top: 1px solid #1F2937 !important; }
+html[data-theme="dark"] .terminal-select { background: #374151 !important; color: white !important; border-color: #4B5563 !important; }
+html[data-theme="dark"] .terminal-btn { background: #374151 !important; color: white !important; }
+html[data-theme="dark"] .log-error  { color: #F87171 !important; }
+html[data-theme="dark"] .log-warn   { color: #FCD34D !important; }
+html[data-theme="dark"] .log-info   { color: #60A5FA !important; }
+html[data-theme="dark"] .log-debug  { color: #6B7280 !important; }
 
 html[data-theme="dark"] .text-dark { color: var(--text-1) !important; }
 
