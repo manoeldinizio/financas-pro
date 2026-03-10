@@ -1006,7 +1006,8 @@ def iniciar_banco_automatico() -> None:
             conn.execute(
                 "UPDATE configuracoes SET ai_model = 'gemini-2.0-flash' "
                 "WHERE (ai_model IN ('gemini-1.5-flash', 'gemini-1.5-flash-latest', "
-                "'gemini-1.5-pro', 'gemini-pro')) AND ai_provider = 'gemini'"
+                "'gemini-1.5-pro', 'gemini-pro', 'gemini-2.0-flash-lite', 'gemini-2.0-flash-lite-001')) "
+                "AND ai_provider = 'gemini'"
             )
         except Exception: pass
 
