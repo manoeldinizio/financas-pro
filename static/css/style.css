@@ -111,22 +111,23 @@ html[data-theme="dark"] .bg-light { background-color: var(--surface-2) !importan
     color: white;
 }
 
-/* Em modo claro: terminal mantém visual "hacker" com verde Matrix */
-html[data-theme="light"] .terminal-card { background: #0F172A; }
-html[data-theme="light"] .terminal-card-header { background: #1E293B; }
-html[data-theme="light"] .terminal-log-body { color: #A3E635; }
-html[data-theme="light"] .terminal-card-footer { background: #020617; border-color: #1E293B; }
+/* BUGFIX: lógica estava invertida — modo claro forçava visual escuro e vice-versa.
+   Modo claro: terminal usa surface do tema (fundo branco, texto escuro — consistente com o app)
+   Modo escuro: terminal mantém visual "hacker" escuro (já é o default das classes base) */
+html[data-theme="light"] .terminal-card { background: var(--surface) !important; color: var(--text-1) !important; }
+html[data-theme="light"] .terminal-card-header { background: var(--surface-2) !important; --terminal-border: var(--border); }
+html[data-theme="light"] .terminal-log-body { color: var(--text-1) !important; }
+html[data-theme="light"] .terminal-card-footer { background: var(--surface-3) !important; border-color: var(--border) !important; }
+html[data-theme="light"] .terminal-select { background: var(--surface-3) !important; color: var(--text-1) !important; border-color: var(--border) !important; }
+html[data-theme="light"] .terminal-btn { background: var(--surface-3) !important; color: var(--text-1) !important; }
+html[data-theme="light"] .terminal-log-body div[style*="color:#EF4444"] { color: var(--despesa) !important; }
+html[data-theme="light"] .terminal-log-body div[style*="color:#FCD34D"] { color: var(--pendente) !important; }
+html[data-theme="light"] .terminal-log-body div[style*="color:#60A5FA"] { color: var(--investido) !important; }
+html[data-theme="light"] .terminal-log-body .text-danger { color: var(--despesa) !important; }
+html[data-theme="light"] .terminal-log-body .text-muted { color: var(--text-3) !important; }
 
-/* Em modo escuro: terminal se integra à surface do tema */
-html[data-theme="dark"] .terminal-card { background: var(--surface) !important; color: var(--text-1) !important; }
-html[data-theme="dark"] .terminal-card-header { background: var(--surface-2) !important; }
-html[data-theme="dark"] .terminal-log-body { color: var(--text-1) !important; }
-html[data-theme="dark"] .terminal-card-footer { background: var(--surface-3) !important; border-color: var(--border) !important; }
-html[data-theme="dark"] .terminal-select { background: var(--surface-3) !important; color: var(--text-1) !important; border-color: var(--border) !important; }
-html[data-theme="dark"] .terminal-btn { background: var(--surface-3) !important; color: var(--text-1) !important; }
-/* Reforça que listas de log também mudem de cor em dark */
+/* Modo escuro: mantém o visual de terminal (as classes base já são escuras — sem override necessário) */
 html[data-theme="dark"] .terminal-log-body div[class*="text-danger"] { color: #F87171 !important; }
-html[data-theme="dark"] .terminal-log-body div { color: var(--text-2) !important; }
 html[data-theme="dark"] .terminal-log-body .text-muted { color: var(--text-3) !important; }
 
 html[data-theme="dark"] .text-dark { color: var(--text-1) !important; }
@@ -141,8 +142,9 @@ html[data-theme="dark"] code {
 }
 html[data-theme="light"] .bg-dark,
 html[data-theme="light"] pre {
-    background-color: #111827 !important; /* Mantém o aspeto "Hacker" de terminal só no modo claro */
-    color: #10B981 !important;
+    /* BUGFIX: Removida substituição forçada de bg-dark no modo claro — mantém o valor do Bootstrap */
+    background-color: #212529 !important;
+    color: #ffffff !important;
 }
 .log-path { color: var(--text-2) !important; }
 
