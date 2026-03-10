@@ -363,6 +363,7 @@ def _detectar_intencao_llm(pergunta: str, snapshot: Dict[str, Any], provider: st
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={clean_key}"
             r = requests.post(url, json={"contents": [{"parts": [{"text": f"{_intent_prompt}\n\n{pergunta}"}]}], "generationConfig": {"temperature": 0}}, timeout=10)
             if r.status_code == 200: return json.loads(" ".join(p.get("text", "") for p in ((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or []).strip().lstrip("```json").lstrip("```").rstrip("```").strip() or "{}").get("acao") and json.loads(" ".join(p.get("text", "") for p in ((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or []).strip().lstrip("```json").lstrip("```").rstrip("```").strip() or "{}")
+            _log.warning("[ai_services] _detectar_intencao_llm gemini model=%s status=%s body=%s", m, r.status_code, r.text[:300])
     except Exception as _e:
         _log.warning("[ai_services] _detect_intent provider=%s: %s", provider if 'provider' in dir() else '?', _e)
     return None
@@ -382,6 +383,8 @@ def gerar_resposta_assistente(pergunta: str, snapshot: Dict[str, Any], cfg: dict
     provider = _limpar_var(cfg.get("ai_provider") or "off").lower()
     model = _limpar_var(cfg.get("ai_model") or "")
     key = _limpar_var(os.getenv(f"{provider.upper()}_API_KEY", ""))
+
+    _log.info("[ai_services] gerar_resposta uid=%s provider=%s model=%s habilitada=%s key_set=%s", uid, provider, model or "(default)", habil, bool(key))
 
     if conn is not None and uid:
         intencao = _detectar_intencao_llm(pergunta, snapshot, provider, key, model) if (habil and provider not in ("off", "local") and key) else _detectar_intencao(pergunta, snapshot)
@@ -448,8 +451,13 @@ def _resposta_gemini(pergunta: str, snapshot: Dict[str, Any], api_key: str, mode
     try:
         m = _limpar_var(model or os.environ.get("GEMINI_MODEL") or "gemini-2.0-flash")
         r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={_limpar_var(api_key)}", json={"contents": [{"parts": [{"text": _SYSTEM_PROMPT_BASE + "\n\nSNAPSHOT_JSON:\n" + json.dumps(snapshot, ensure_ascii=False) + "\n\nPERGUNTA:\n" + pergunta}]}], "generationConfig": {"temperature": 0.2, "maxOutputTokens": 800}}, timeout=25)
-        return " ".join(p.get("text", "") for p in (((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or [])).strip() if r.status_code < 400 else f"⚠️ Erro Gemini: {r.status_code}"
-    except Exception as e: return f"⚠️ Erro Gemini: {str(e)}"
+        if r.status_code < 400:
+            return " ".join(p.get("text", "") for p in (((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or [])).strip()
+        _log.warning("[ai_services] _resposta_gemini model=%s status=%s body=%s", m, r.status_code, r.text[:400])
+        return f"⚠️ Erro Gemini {r.status_code}: {(r.json().get('error') or {}).get('message', r.text[:120])}"
+    except Exception as e:
+        _log.warning("[ai_services] _resposta_gemini exception model=%s: %s", model, e)
+        return f"⚠️ Erro Gemini: {str(e)}"
 
 def _resposta_claude(pergunta: str, snapshot: Dict[str, Any], api_key: str, model: str = "", historico: Optional[List[Dict]] = None) -> str:
     if requests is None: return "⚠️ Biblioteca 'requests' não está disponível."
