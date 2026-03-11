@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+_log = logging.getLogger(__name__)
+
 import logging
 from datetime import datetime
 
@@ -31,6 +33,7 @@ def _pdf_relatorio_mensal(mes: str, total_receitas: float, total_despesas: float
             s = f"{abs(float(v)):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
             return ("-" if float(v) < 0 else "") + "R$ " + s
         except Exception:
+            _log.warning('[relatorio] Erro silencioso em: return (- if float(v) < 0 else ) + R$  + s')
             return "R$ 0,00"
 
     y = h - 18 * mm

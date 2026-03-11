@@ -213,7 +213,8 @@ def dashboard():
                     (uid,)
                 ).fetchone()
                 investido_total = round(_centavos_to_reais(row_inv["total"], 0.0), 2)
-        except Exception:
+        except Exception as _e:
+            _log.warning("[dashboard] investido_total fallback: %s", _e)
             investido_total = 0.0
 
         try:

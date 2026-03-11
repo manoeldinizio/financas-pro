@@ -244,6 +244,7 @@ def adicionar_despesa():
             eu_row = conn.execute("SELECT id FROM split_membros WHERE usuario_id=? AND is_usuario_principal=1", (uid,)).fetchone()
             meu_membro_id = int(eu_row["id"]) if eu_row else None
         except Exception:
+            _log.warning('[split] Erro silencioso em: meu_membro_id = int(eu_row[id]) if eu_row else Non')
             meu_membro_id = None
 
         membro_pago = conn.execute(
@@ -276,6 +277,7 @@ def adicionar_despesa():
             try:
                 membros_ids.append(int(m))
             except (ValueError, TypeError):
+                _log.warning('[split] Erro silencioso em: membros_ids.append(int(m))')
                 pass
 
         if not membros_ids:

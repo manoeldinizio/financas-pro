@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import logging
+_log = logging.getLogger(__name__)
+
 from datetime import datetime
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
@@ -105,6 +108,7 @@ def metas():
                     prazo = datetime.strptime(d["data_prazo"], "%Y-%m-%d").date()
                     d["dias_restantes"] = (prazo - datetime.now().date()).days
                 except Exception:
+                    _log.warning('[metas] Erro silencioso em: d[dias_restantes] = (prazo - datetime.now().date()')
                     d["dias_restantes"] = None
             else:
                 d["dias_restantes"] = None
@@ -247,6 +251,7 @@ def api_aporte_auto():
                 # Troca vírgula por ponto para suportar decimais PT-BR
                 pct = float(str(data.get("percentual") or 0).replace(",", "."))
             except ValueError:
+                _log.warning('[metas] Erro silencioso em: pct = float(str(data.get(percentual) or 0).replace')
                 pct = 0.0
 
         if existing:

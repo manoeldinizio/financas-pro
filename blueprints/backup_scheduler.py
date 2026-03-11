@@ -12,6 +12,8 @@ Ativação em app.py:
 """
 from __future__ import annotations
 
+_log = logging.getLogger(__name__)
+
 import gzip
 import logging
 import os
@@ -32,6 +34,7 @@ def _resolve_backup_dir() -> str:
         from database import DB_PATH as _DB_PATH
         _data_dir = str(_Path(_DB_PATH).parent)
     except Exception:
+        _log.warning('[backup_scheduler] Erro silencioso em: _data_dir = str(_Path(_DB_PATH).parent)')
         _data_dir = None
     candidates = [_data_dir, "/var/data/backups", "/data/backups"]
     for d in candidates:
@@ -46,6 +49,7 @@ def _resolve_backup_dir() -> str:
             except Exception as _te: log.debug("[backup] Falha ao remover .write_test em %s: %s", _bdir, _te)
             return _bdir
         except Exception:
+            _log.warning('[backup_scheduler] Erro silencioso em: return _bdir')
             continue
     return os.path.join(_tmp.gettempdir(), "financas_backups")
 
@@ -78,6 +82,7 @@ def _criar_backup_local() -> Optional[str]:
                     try:
                         dst.execute("PRAGMA wal_checkpoint(FULL);")
                     except Exception as _we:
+                        _log.warning('[backup_scheduler] Erro em dst.execute(PRAGMA wal_checkpoint(FULL);): %s', _we)
                         log.debug("[Backup] WAL checkpoint falhou (não crítico): %s", _we)
 
             # 2) compacta o snapshot
@@ -87,12 +92,14 @@ def _criar_backup_local() -> Optional[str]:
             try:
                 os.remove(tmp_path)
             except Exception as _re:
+                _log.warning('[backup_scheduler] Erro em os.remove(tmp_path): %s', _re)
                 log.debug("[Backup] Falha ao remover tmp %s: %s", tmp_path, _re)
 
         log.info("[Backup] Backup criado: %s (%.1f KB)", dest, os.path.getsize(dest) / 1024)
         return dest
 
     except Exception:
+        _log.warning('[backup_scheduler] Erro silencioso em: return dest')
         log.exception("[Backup] Erro ao criar backup local")
         return None
 
@@ -107,6 +114,7 @@ def _limpar_backups_antigos():
                 f.unlink()
                 log.info("[Backup] Arquivo antigo removido: %s", f.name)
     except Exception as e:
+        _log.warning('[backup_scheduler] Erro em log.info([Backup] Arquivo antigo removido: %s, f.n: %s', e)
         log.warning("[Backup] Erro ao limpar backups: %s", e)
 
 
@@ -115,6 +123,7 @@ def _enviar_gdrive(caminho_arquivo: str) -> bool:
     try:
         from settings import BACKUP_GDRIVE_CREDENTIALS, BACKUP_GDRIVE_FOLDER_ID
     except ImportError:
+        _log.warning('[backup_scheduler] Erro silencioso em: from settings import BACKUP_GDRIVE_CREDENTIALS, BA')
         return False
 
     if not BACKUP_GDRIVE_CREDENTIALS or not BACKUP_GDRIVE_FOLDER_ID:
@@ -142,9 +151,11 @@ def _enviar_gdrive(caminho_arquivo: str) -> bool:
         log.info("[Backup] Enviado para Google Drive: %s", file_name)
         return True
     except ImportError:
+        _log.warning('[backup_scheduler] Erro silencioso em: return True')
         log.warning("[Backup] google-api-python-client nao instalado. Ignorando GDrive.")
         return False
     except Exception as e:
+        _log.warning('[backup_scheduler] Erro em return False: %s', e)
         log.error("[Backup] Erro ao enviar para Google Drive: %s", e)
         return False
 
@@ -172,6 +183,7 @@ def job_manutencao_banco():
             conn.execute("ANALYZE;")
         log.info("[Database] Manutencao concluida com sucesso.")
     except Exception as e:
+        _log.warning('[backup_scheduler] Erro em log.info([Database] Manutencao concluida com suces: %s', e)
         log.error("[Database] Erro na manutencao do banco: %s", e)
 
 
@@ -181,6 +193,7 @@ def init_scheduler(app):
         from apscheduler.schedulers.background import BackgroundScheduler
         from apscheduler.triggers.cron import CronTrigger
     except ImportError:
+        _log.warning('[backup_scheduler] Erro silencioso em: from apscheduler.triggers.cron import CronTrigger')
         log.warning(
             "[Scheduler] APScheduler nao instalado. "
             "Instale com: pip install apscheduler"
@@ -215,6 +228,7 @@ def init_scheduler(app):
             from blueprints.push_notifications import job_lembretes_vencimentos
             job_lembretes_vencimentos()
         except Exception as e:
+            _log.warning('[backup_scheduler] Erro em job_lembretes_vencimentos(): %s', e)
             log.error("[Scheduler] Erro no job de lembretes: %s", e)
 
     # Vencimentos (Push Diário)
@@ -322,9 +336,11 @@ def job_resumo_semanal():
                     }
                     _disparar_push_usuario(uid, payload)
                 except Exception as push_err:
+                    _log.warning('[backup_scheduler] Erro em _disparar_push_usuario(uid, payload): %s', push_err)
                     log.error("[Scheduler] Erro ao enviar Push do Resumo Semanal: %s", push_err)
                     
     except Exception as e:
+        _log.warning('[backup_scheduler] Erro em log.error([Scheduler] Erro ao enviar Push do Resum: %s', e)
         log.error("[Scheduler] Erro no resumo semanal: %s", e)
 
 
@@ -379,6 +395,7 @@ def job_aporte_automatico_metas():
                          valor/100, r["meta_nome"], uid)
             conn.commit()
     except Exception as e:
+        _log.warning('[backup_scheduler] Erro em conn.commit(): %s', e)
         log.error("[Scheduler] Erro no aporte automático: %s", e)
 
 
@@ -390,6 +407,7 @@ def job_telegram_vencimentos():
         from blueprints.telegram_bot import notificar_vencimentos_telegram
         notificar_vencimentos_telegram()
     except Exception as e:
+        _log.warning('[backup_scheduler] Erro em notificar_vencimentos_telegram(): %s', e)
         log.error("[Scheduler] Telegram vencimentos: %s", e)
 
 
@@ -399,4 +417,5 @@ def job_telegram_resumo_semanal():
         from blueprints.telegram_bot import notificar_resumo_semanal_telegram
         notificar_resumo_semanal_telegram()
     except Exception as e:
+        _log.warning('[backup_scheduler] Erro em notificar_resumo_semanal_telegram(): %s', e)
         log.error("[Scheduler] Telegram resumo semanal: %s", e)

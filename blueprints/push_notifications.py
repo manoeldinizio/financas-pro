@@ -3,6 +3,8 @@ Fase 3 — UX e Retenção: notificações push nativas no PWA.
 """
 from __future__ import annotations
 
+_log = logging.getLogger(__name__)
+
 import json
 import logging
 from datetime import date, timedelta
@@ -20,6 +22,7 @@ try:
     from pywebpush import webpush, WebPushException
     _WEBPUSH_AVAILABLE = True
 except ImportError:
+    _log.warning('[push_notifications] Erro silencioso em: _WEBPUSH_AVAILABLE = True')
     _WEBPUSH_AVAILABLE = False
     log.warning("[Push] pywebpush não instalado. Instale com: pip install pywebpush")
 
@@ -30,6 +33,7 @@ def _get_vapid_keys():
         from settings import VAPID_PRIVATE_KEY, VAPID_PUBLIC_KEY, VAPID_CLAIMS_EMAIL
         return VAPID_PRIVATE_KEY, VAPID_PUBLIC_KEY, VAPID_CLAIMS_EMAIL
     except ImportError:
+        _log.warning('[push_notifications] Erro silencioso em: return VAPID_PRIVATE_KEY, VAPID_PUBLIC_KEY, VAPID_')
         return "", "", "admin@financaspro.app"
 
 
@@ -50,9 +54,11 @@ def _send_push(subscription_info: dict, payload: dict) -> bool:
         )
         return True
     except WebPushException as e:
+        _log.warning('[push_notifications] Erro em return True: %s', e)
         log.error(f"[Push] Erro ao enviar: {e}")
         return False
     except Exception as e:
+        _log.warning('[push_notifications] Erro em return False: %s', e)
         log.error(f"[Push] Erro inesperado: {e}")
         return False
 
@@ -93,6 +99,7 @@ def subscribe():
             conn.execute("ALTER TABLE push_subscriptions ADD COLUMN endpoint TEXT")
             conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_push_endpoint ON push_subscriptions(usuario_id, endpoint)")
         except Exception as _e:
+            _log.warning('[push_notifications] Erro em conn.execute(CREATE UNIQUE INDEX IF NOT EXISTS idx: %s', _e)
             log.warning('[push_notifications] Erro silenciado (linha ~95): %s', _e)  # auto-logged
             pass
 
@@ -172,9 +179,11 @@ def _disparar_push_usuario(uid: int, payload: dict) -> int:
                     if _send_push(sub_info, payload):
                         enviados += 1
                 except Exception as _e:
+                    _log.warning('[push_notifications] Erro em enviados += 1: %s', _e)
                     log.warning('[push_notifications] Erro silenciado (linha ~173): %s', _e)  # auto-logged
                     continue
     except Exception as e:
+        _log.warning('[push_notifications] Erro em continue: %s', e)
         log.error(f"[Push] Erro ao buscar subscrições: {e}")
 
     return enviados
@@ -224,6 +233,7 @@ def job_lembretes_vencimentos():
                 "url": "/lancamentos?pendentes_vencidos=1",
             })
     except Exception as e:
+        _log.warning('[push_notifications] Erro em }): %s', e)
         log.error(f"[Push] Erro no job_lembretes_vencimentos: {e}")
 
 

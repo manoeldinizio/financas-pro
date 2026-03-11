@@ -38,6 +38,7 @@ def _parse_centavos(value: Any, default: int = 0) -> int:
             d = Decimal(str(value)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
             return int((d * 100).to_integral_value(rounding=ROUND_HALF_UP))
         except Exception:
+            _log.warning('[services] Erro silencioso em: return int((d * 100).to_integral_value(rounding=RO')
             return int(default)
 
     s = str(value).strip()
@@ -68,6 +69,7 @@ def _parse_centavos(value: Any, default: int = 0) -> int:
         c = int((d * 100).to_integral_value(rounding=ROUND_HALF_UP))
         return -c if neg else c
     except (InvalidOperation, ValueError):
+        _log.warning('[services] Erro silencioso em: return -c if neg else c')
         return int(default)
 
 
@@ -77,6 +79,7 @@ def _centavos_to_reais(centavos: Any, default: float = 0.0) -> float:
             return float(default)
         return float(int(centavos)) / 100.0
     except Exception:
+        _log.warning('[services] Erro silencioso em: return float(int(centavos)) / 100.0')
         return float(default)
 
 
@@ -84,6 +87,7 @@ def _centavos_to_str(centavos: Any, default: str = "0.00") -> str:
     try:
         return f"{_centavos_to_reais(centavos, 0.0):.2f}"
     except Exception:
+        _log.warning('[services] Erro silencioso em: return f{_centavos_to_reais(centavos, 0.0):.2f}')
         return default
 
 def _parse_float(value: Any, default: float = 0.0) -> float:
@@ -91,6 +95,7 @@ def _parse_float(value: Any, default: float = 0.0) -> float:
     try:
         return _centavos_to_reais(_parse_centavos(value, int(round(float(default) * 100))), float(default))
     except Exception:
+        _log.warning('[services] Erro silencioso em: return _centavos_to_reais(_parse_centavos(value, i')
         return float(default)
 
 def _normalizar_valor_por_categoria(conn: sqlite3.Connection, id_categoria: Any, valor_centavos: int) -> int:
@@ -137,6 +142,7 @@ def _safe_ymd(value: Any) -> Optional[str]:
     try:
         return datetime.strptime(str(value).strip(), "%Y-%m-%d").strftime("%Y-%m-%d")
     except Exception:
+        _log.warning('[services] Erro silencioso em: return datetime.strptime(str(value).strip(), %Y-%m')
         return None
 
 def _ym_from_date(value: str) -> str:
@@ -172,6 +178,7 @@ def _calcular_ano_mes_fatura(data_competencia_ymd: str, dia_fechamento: int, dia
     try:
         compra = datetime.strptime(data_competencia_ymd, "%Y-%m-%d").date()
     except Exception:
+        _log.warning('[services] Erro silencioso em: compra = datetime.strptime(data_competencia_ymd, %')
         return _ym_from_date(data_competencia_ymd)
 
     fechamento_this = date(compra.year, compra.month, min(int(dia_fechamento or 1), _month_last_day(compra.year, compra.month)))
@@ -190,6 +197,7 @@ def _calcular_ano_mes_ciclo(data_competencia_ymd: str, dia_fechamento: int) -> s
     try:
         compra = datetime.strptime(data_competencia_ymd, "%Y-%m-%d").date()
     except Exception:
+        _log.warning('[services] Erro silencioso em: compra = datetime.strptime(data_competencia_ymd, %')
         return _ym_from_date(data_competencia_ymd)
 
     dia_f = int(dia_fechamento or 1)
@@ -245,6 +253,7 @@ def _apply_regras(conn: sqlite3.Connection, usuario_id: int, descricao: str, cli
                     else:
                         ok = bool(regex.search(_pat, alvo, flags=regex.IGNORECASE, timeout=0.05))
                 except regex.TimeoutError:
+                    _log.warning('[services] Erro silencioso em: ok = bool(regex.search(_pat, alvo, flags=regex.IGN')
                     ok = False
 
         except Exception: ok = False

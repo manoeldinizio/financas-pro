@@ -1,3 +1,5 @@
+_log = logging.getLogger(__name__)
+
 import logging
 import os
 import re
@@ -42,9 +44,11 @@ def _resolve_db_path() -> str:
             try:
                 test.unlink()
             except Exception:
+                _log.warning('[database] Erro silencioso em: test.unlink()')
                 pass
             return str(directory / "controle_financeiro.db")
         except Exception:
+            _log.warning('[database] Erro silencioso em: return str(directory / controle_financeiro.db)')
             continue
 
     return os.path.join(tempfile.gettempdir(), "controle_financeiro.db")
@@ -86,6 +90,7 @@ def _get_schema_version(conn: sqlite3.Connection) -> int:
         if row and row[0] is not None:
             return int(str(row[0]))
     except Exception:
+        _log.warning('[database] Erro silencioso em: return int(str(row[0]))')
         pass
     return 0
 
@@ -105,6 +110,7 @@ def _needs_centavos_migration(conn: sqlite3.Connection) -> bool:
                 t = str(c["type"] or "").upper()
                 return ("REAL" in t) or ("NUMERIC" in t) or (t.strip() == "")
     except Exception:
+        _log.warning('[database] Erro silencioso em: return (REAL in t) or (NUMERIC in t) or (t.strip()')
         pass
     return False
 
@@ -117,6 +123,7 @@ def _backup_db_file() -> Optional[str]:
         shutil.copy2(DB_PATH, backup)
         return backup
     except Exception:
+        _log.warning('[database] Erro silencioso em: return backup')
         return None
 
 def _migrate_money_tables_to_centavos(conn: sqlite3.Connection) -> None:
@@ -417,6 +424,7 @@ def maybe_migrar_para_centavos() -> None:
                             conn.commit()
                         break
             except Exception:
+                _log.warning('[database] Erro silencioso em: break')
                 pass
             return
 
@@ -438,13 +446,16 @@ def get_db_connection():
         conn.execute("PRAGMA synchronous = NORMAL;")
         conn.execute("PRAGMA busy_timeout = 5000;")
     except Exception:
+        _log.warning('[database] Erro silencioso em: conn.execute(PRAGMA busy_timeout = 5000;)')
         pass
     try:
         yield conn
     except Exception:
+        _log.warning('[database] Erro silencioso em: yield conn')
         try:
             conn.rollback()
         except Exception:
+            _log.warning('[database] Erro silencioso em: conn.rollback()')
             pass
         raise
     finally:
@@ -460,6 +471,7 @@ def _load_seed_catalog() -> Dict[str, Dict[str, List[str]]]:
             import json as _json
             return _json.loads(data)
     except Exception:
+        _log.warning('[database] Erro silencioso em: return _json.loads(data)')
         pass
     return {"Receita": {}, "Despesa": {}}
 
@@ -532,6 +544,7 @@ def _ensure_user_config(conn: sqlite3.Connection, usuario_id: int) -> Dict[str, 
             if row and row[key] is not None:
                 return int(row[key])
         except Exception:
+            _log.warning('[database] Erro silencioso em: return int(row[key])')
             pass
         return int(default)
 
@@ -540,6 +553,7 @@ def _ensure_user_config(conn: sqlite3.Connection, usuario_id: int) -> Dict[str, 
             if row and row[key] is not None:
                 return str(row[key])
         except Exception:
+            _log.warning('[database] Erro silencioso em: return str(row[key])')
             pass
         return str(default)
 
@@ -639,6 +653,7 @@ def iniciar_banco_automatico() -> None:
                     try:
                         conn.execute(f"ALTER TABLE {tabela} ADD COLUMN {col} {coltype};")
                     except sqlite3.OperationalError as _e:
+                        _log.warning('[database] Erro em conn.execute(fALTER TABLE {tabela} ADD COLUMN {col: %s', _e)
                         if "duplicate column name" not in str(_e).lower():
                             _logger_db.warning("[Migração] Erro ao adicionar coluna %s.%s: %s", tabela, col, _e)
 
@@ -658,6 +673,7 @@ def iniciar_banco_automatico() -> None:
                 "WHERE compartilhada = 1 AND (casa_id IS NULL OR casa_id = '')"
             )
         except Exception:
+            _log.warning('[database] Erro silencioso em: )')
             pass
 
         if not _col_exists(conn, "lancamentos", "ano_mes_ciclo"):
@@ -680,6 +696,7 @@ def iniciar_banco_automatico() -> None:
                 ym = _calcular_ano_mes_ciclo(dcomp, cartoes_cfg[cid])
                 conn.execute("UPDATE lancamentos SET ano_mes_ciclo = ? WHERE id = ?", (ym, int(r["id"])))
         except Exception:
+            _log.warning('[database] Erro silencioso em: conn.execute(UPDATE lancamentos SET ano_mes_ciclo ')
             pass
 
         if not _col_exists(conn, "lancamentos", "notas"):
@@ -698,6 +715,7 @@ def iniciar_banco_automatico() -> None:
             conn.execute("UPDATE subcategorias SET ativo = 1 WHERE ativo IS NULL;")
             _seed_catalog_if_needed(conn)
         except Exception:
+            _log.warning('[database] Erro silencioso em: _seed_catalog_if_needed(conn)')
             pass
 
         conn.execute("""
@@ -728,6 +746,7 @@ def iniciar_banco_automatico() -> None:
         try:
             conn.execute("ALTER TABLE split_membros ADD COLUMN is_usuario_principal INTEGER DEFAULT 0;")
         except Exception:
+            _log.warning('[database] Erro silencioso em: conn.execute(ALTER TABLE split_membros ADD COLUMN ')
             pass
 
         conn.execute("""
@@ -877,7 +896,7 @@ def iniciar_banco_automatico() -> None:
         ]
         for _sql in _v26_cols:
             try: conn.execute(_sql)
-            except Exception: pass
+            except Exception as _e: _log.debug("[database] migration sql skip: %s", _e)
 
         # ── v26: Tabela de metas e aportes ────────────────────────
         conn.execute("""
@@ -982,6 +1001,7 @@ def iniciar_banco_automatico() -> None:
             try:
                 conn.execute(_sql)
             except Exception as _e:
+                _log.warning('[database] Erro em conn.execute(_sql): %s', _e)
                 if "duplicate column name" not in str(_e).lower():
                     _logger_db.warning("[Migração v34] %s: %s", _sql[:60], _e)
 
@@ -992,6 +1012,7 @@ def iniciar_banco_automatico() -> None:
                 if primeiro:
                     conn.execute("UPDATE usuarios SET is_admin = 1 WHERE id = ?", (primeiro["id"],))
         except Exception:
+            _log.warning('[database] Erro silencioso em: conn.execute(UPDATE usuarios SET is_admin = 1 WHER')
             pass
 
         conn.commit()
@@ -1004,12 +1025,13 @@ def iniciar_banco_automatico() -> None:
 
         try:
             conn.execute(
-                "UPDATE configuracoes SET ai_model = 'gemini-2.0-flash' "
+                "UPDATE configuracoes SET ai_model = 'gemini-2.5-flash-lite' "
                 "WHERE (ai_model IN ('gemini-1.5-flash', 'gemini-1.5-flash-latest', "
-                "'gemini-1.5-pro', 'gemini-pro', 'gemini-2.0-flash-lite', 'gemini-2.0-flash-lite-001')) "
+                "'gemini-1.5-pro', 'gemini-pro', 'gemini-2.0-flash-lite', 'gemini-2.0-flash-lite-001', 'gemini-2.0-flash')) "
                 "AND ai_provider = 'gemini'"
             )
-        except Exception: pass
+        except Exception as _e:
+            _log.warning("[database] migration gemini model: %s", _e)
 
         try:
             conn.execute(
@@ -1018,7 +1040,8 @@ def iniciar_banco_automatico() -> None:
                 "'claude-3-sonnet-20240229', 'claude-3-opus-20240229') "
                 "AND ai_provider = 'anthropic'"
             )
-        except Exception: pass
+        except Exception as _e:
+            _log.warning("[database] migration claude model: %s", _e)
 
         _v42_cols = [
             "ALTER TABLE lancamentos ADD COLUMN recorrente INTEGER DEFAULT 0",
@@ -1026,7 +1049,7 @@ def iniciar_banco_automatico() -> None:
         ]
         for _sql in _v42_cols:
             try: conn.execute(_sql)
-            except Exception: pass
+            except Exception as _e: _log.debug("[database] v42 col skip: %s", _e)
 
         conn.commit()
 
@@ -1052,8 +1075,10 @@ def _ensure_telegram_schema():
                         conn.execute(f"ALTER TABLE {_tbl} ADD COLUMN {_col} {_ctype};")
                         _logger_db.info("[v37-patch] Coluna adicionada: %s.%s", _tbl, _col)
                     except Exception as _e:
+                        _log.warning('[database] Erro em _logger_db.info([v37-patch] Coluna adicionada: %s.: %s', _e)
                         if "duplicate column name" not in str(_e).lower():
                             _logger_db.warning("[v37-patch] Erro em %s.%s: %s", _tbl, _col, _e)
             conn.commit()
     except Exception as _e:
+        _log.warning('[database] Erro em conn.commit(): %s', _e)
         _logger_db.error("[v37-patch] Erro ao garantir schema telegram: %s", _e)

@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import logging
+_log = logging.getLogger(__name__)
+
 import uuid
 
 from flask import Blueprint, flash, redirect, request, session, url_for

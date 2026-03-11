@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import logging
+_log = logging.getLogger(__name__)
+
 from datetime import datetime, date, timedelta
 
 import regex
@@ -68,10 +71,12 @@ def index_contas():
                 try:
                     dia_fech = int(request.form.get("dia_fechamento") or 1)
                 except Exception:
+                    _log.warning('[config] Erro silencioso em: dia_fech = int(request.form.get(dia_fechamento) or')
                     dia_fech = 1
                 try:
                     dia_venc = int(request.form.get("dia_vencimento") or 10)
                 except Exception:
+                    _log.warning('[config] Erro silencioso em: dia_venc = int(request.form.get(dia_vencimento) or')
                     dia_venc = 10
 
                 # Evita valores fora do padrão (ciclos de cartão geralmente até 28 por causa de fevereiro)
@@ -81,6 +86,7 @@ def index_contas():
                 try:
                     id_conta = int(request.form.get("id_conta") or 0)
                 except Exception:
+                    _log.warning('[config] Erro silencioso em: id_conta = int(request.form.get(id_conta) or 0)')
                     id_conta = 0
 
                 ok = conn.execute("SELECT id FROM contas WHERE id = ? AND usuario_id = ?", (id_conta, uid)).fetchone()
@@ -194,6 +200,7 @@ def api_sugerir_categoria():
     try:
         valor_cents = int(float(valor_str.replace(",", ".")) * 100)
     except Exception:
+        _log.warning('[config] Erro silencioso em: valor_cents = int(float(valor_str.replace(,, .)) *')
         valor_cents = 0
 
     with get_db_connection() as conn:
@@ -359,6 +366,7 @@ def regras():
                     try:
                         regex.compile(padrao, flags=regex.IGNORECASE)
                     except Exception:
+                        _log.warning('[config] Erro silencioso em: regex.compile(padrao, flags=regex.IGNORECASE)')
                         flash("Regex inválida. Revise o padrão.", "warning")
                         return redirect(url_for("config.regras"))
 
@@ -408,6 +416,7 @@ def api_reordenar_regras():
                     (pri, rid, uid)
                 )
             except (KeyError, ValueError, TypeError):
+                _log.warning('[config] Erro silencioso em: )')
                 continue
         conn.commit()
     return jsonify({"ok": True, "updated": len(ordens)})

@@ -18,6 +18,7 @@ def _ocr_disponivel() -> bool:
         from PIL import Image
         return True
     except ImportError:
+        _log.warning('[ocr_recibo] Erro silencioso em: return True')
         return False
 
 def _extrair_dados_recibo(img_bytes: bytes, conn=None, uid: int=0) -> dict:
@@ -75,6 +76,7 @@ def _extrair_dados_recibo(img_bytes: bytes, conn=None, uid: int=0) -> dict:
 
         return resultado
     except Exception as e:
+        _log.warning('[ocr_recibo] Erro em return resultado: %s', e)
         return {"erro": str(e)}
 
 # ROTA GET: Abre a tela HTML (Resolve o Erro 405)
@@ -106,6 +108,7 @@ def api_processar():
             img_b64 = img_b64.split(",", 1)[1]
         img_bytes = base64.b64decode(img_b64)
     except Exception:
+        _log.warning('[ocr_recibo] Erro silencioso em: img_bytes = base64.b64decode(img_b64)')
         return jsonify({"erro": "Imagem inválida."}), 400
         
     with get_db_connection() as conn:
@@ -125,6 +128,7 @@ def salvar():
     try:
         valor = int(data.get("valor") or 0)
     except (ValueError, TypeError):
+        _log.warning('[ocr_recibo] Erro silencioso em: valor = int(data.get(valor) or 0)')
         return jsonify({"erro": "Valor inválido."}), 400
         
     descricao = (data.get("descricao") or "Compra via OCR").strip()

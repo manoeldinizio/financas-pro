@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+_log = logging.getLogger(__name__)
+
 import logging
 import smtplib
 import ssl
@@ -36,6 +38,7 @@ def _init_limiter(app) -> None:
         _storage_uri = _redis_url if _redis_url else "memory://"
         _limiter = Limiter(app=app, key_func=get_remote_address, default_limits=[], storage_uri=_storage_uri)
     except Exception:
+        _log.warning('[auth] Erro silencioso em: _limiter = Limiter(app=app, key_func=get_remote_ad')
         _limiter = None
 
 def _rate_limit(limit_str: str):

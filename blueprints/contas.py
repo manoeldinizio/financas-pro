@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+_log = logging.getLogger(__name__)
+
 import calendar
 import logging
 import sqlite3
@@ -196,6 +198,7 @@ def faturas():
                     conn.commit()
                     flash("Fatura paga com sucesso! Saldo da conta atualizado.", "success")
                 except Exception as _e:
+                    _log.warning('[contas] Erro em flash(Fatura paga com sucesso! Saldo da conta atua: %s', _e)
                     conn.rollback()
                     log.exception("Erro ao registrar pagamento")
                     flash("Erro ao registrar pagamento. Tente novamente.", "danger")
@@ -299,8 +302,10 @@ def deletar_conta(id: int):
             conn.commit()
             flash("Conta removida com sucesso.", "success")
         except sqlite3.IntegrityError:
+            _log.warning('[contas] Erro silencioso em: flash(Conta removida com sucesso., success)')
             flash("Não é possível remover: esta conta está em uso por lançamentos ou faturas.", "warning")
         except Exception as _e:
+            _log.warning('[contas] Erro em flash(Não é possível remover: esta conta está em u: %s', _e)
             log.error("[contas] Erro ao deletar conta id=%s: %s", id, _e)
             flash("Erro inesperado ao remover conta. Tente novamente.", "danger")
     return redirect(url_for("config.index_contas"))
@@ -351,8 +356,10 @@ def deletar_cartao(id: int):
             conn.commit()
             flash("Cartão removido com sucesso.", "success")
         except sqlite3.IntegrityError:
+            _log.warning('[contas] Erro silencioso em: flash(Cartão removido com sucesso., success)')
             flash("Não é possível remover: este cartão possui lançamentos ou faturas vinculadas.", "warning")
         except Exception as _e:
+            _log.warning('[contas] Erro em flash(Não é possível remover: este cartão possui l: %s', _e)
             log.error("[contas] Erro ao deletar cartão id=%s: %s", id, _e)
             flash("Erro inesperado ao remover cartão. Tente novamente.", "danger")
     return redirect(url_for("config.index_contas"))
@@ -377,6 +384,7 @@ def editar_cartao(id: int):
             dia_venc = max(1, min(28, int(request.form.get("dia_vencimento") or 10)))
             id_conta = int(request.form.get("id_conta") or 0)
         except (ValueError, TypeError):
+            _log.warning('[contas] Erro silencioso em: id_conta = int(request.form.get(id_conta) or 0)')
             flash("Valores inválidos.", "warning")
             return redirect(url_for("config.index_contas"))
         conta_ok = conn.execute("SELECT id FROM contas WHERE id = ? AND usuario_id = ?", (id_conta, uid)).fetchone()
@@ -495,6 +503,7 @@ def exportar_relatorio():
                     ws.column_dimensions[ws.cell(row=1, column=i).column_letter].width = min(max(10, max_len + 2), 45)
                 ws.freeze_panes = "A2"
             except Exception as _e:
+                _log.warning('[contas] Erro em ws.freeze_panes = A2: %s', _e)
                 log.warning('[contas] Erro silenciado (linha ~480): %s', _e)  # auto-logged
                 pass
     output.seek(0)

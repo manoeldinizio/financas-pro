@@ -21,6 +21,8 @@ Notificações automáticas (via scheduler):
 """
 from __future__ import annotations
 
+_log = logging.getLogger(__name__)
+
 import hashlib
 import hmac
 import json
@@ -75,6 +77,7 @@ def _api(method: str, **kwargs) -> dict:
         )
         return r.json()
     except Exception as e:
+        _log.warning('[telegram_bot] Erro em return r.json(): %s', e)
         log.error("[Telegram] Erro na chamada %s: %s", method, e)
         return {}
 
@@ -112,6 +115,7 @@ def enviar_para_usuario(usuario_id: int, texto: str) -> bool:
             
         return ok
     except Exception as e:
+        _log.warning('[telegram_bot] Erro em return ok: %s', e)
         log.error("[Telegram] enviar_para_usuario erro: %s", e)
         return False
 
@@ -146,6 +150,7 @@ def _registrar_comandos_bot() -> None:
     try:
         _api("setMyCommands", commands=comandos)
     except Exception as e:
+        _log.warning('[telegram_bot] Erro em _api(setMyCommands, commands=comandos): %s', e)
         import logging as _log
         log.warning("[Telegram] Falha ao registrar comandos: %s", e)
 
@@ -157,6 +162,7 @@ def _brl(centavos) -> str:
         v = float(centavos or 0) / 100
         return f"R$ {v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
     except Exception:
+        _log.warning('[telegram_bot] Erro silencioso em: return fR$ {v:,.2f}.replace(,, X).replace(., ,).re')
         return "R$ 0,00"
 
 
@@ -165,6 +171,7 @@ def _brl_r(reais) -> str:
         v = float(reais or 0)
         return f"R$ {v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
     except Exception:
+        _log.warning('[telegram_bot] Erro silencioso em: return fR$ {v:,.2f}.replace(,, X).replace(., ,).re')
         return "R$ 0,00"
 
 
@@ -186,6 +193,7 @@ def _get_usuario_id(chat_id: str) -> Optional[int]:
             ).fetchone()
         return int(row["usuario_id"]) if row else None
     except Exception as _e:
+        _log.warning('[telegram_bot] Erro em return int(row[usuario_id]) if row else None: %s', _e)
         log.warning('[telegram_bot] Erro silenciado (linha ~188): %s', _e)  # auto-logged
         return None
 
@@ -287,6 +295,7 @@ def cmd_vincular(chat_id: str, uid: Optional[int], args: str) -> None:
             "⚙️ /ajuda — Painel de Controle"
         ))
     except Exception as e:
+        _log.warning('[telegram_bot] Erro em )): %s', e)
         log.error("[Telegram] cmd_vincular erro: %s", e)
         enviar_mensagem(chat_id, "❌ Falha na autenticação do dispositivo. Tente novamente.")
 
@@ -297,10 +306,12 @@ def cmd_saldo(chat_id: str, uid: int) -> None:
             try:
                 conn.execute("SELECT saldo_atual FROM contas LIMIT 1")
             except Exception:
+                _log.warning('[telegram_bot] Erro silencioso em: conn.execute(SELECT saldo_atual FROM contas LIMIT ')
                 try:
                     conn.execute("ALTER TABLE contas ADD COLUMN saldo_atual INTEGER NOT NULL DEFAULT 0")
                     conn.commit()
                 except Exception as _e:
+                    _log.warning('[telegram_bot] Erro em conn.commit(): %s', _e)
                     log.warning('[telegram_bot] Erro silenciado (linha ~302): %s', _e)  # auto-logged
                     pass
                     
@@ -339,6 +350,7 @@ def cmd_saldo(chat_id: str, uid: int) -> None:
         linhas.append(f"\n💰 <b>Liquidez Imediata: {_brl_r(total)}</b>")
         enviar_mensagem(chat_id, "\n".join(linhas))
     except Exception as e:
+        _log.warning('[telegram_bot] Erro em enviar_mensagem(chat_id, n.join(linhas)): %s', e)
         log.error("[Telegram] cmd_saldo erro: %s", e)
         enviar_mensagem(chat_id, f"❌ Falha ao extrair saldos das instituições bancárias.")
 
@@ -390,6 +402,7 @@ def cmd_resumo(chat_id: str, uid: int, args: str = "") -> None:
 
         enviar_mensagem(chat_id, "\n".join(linhas))
     except Exception as e:
+        _log.warning('[telegram_bot] Erro em enviar_mensagem(chat_id, n.join(linhas)): %s', e)
         log.error("[Telegram] cmd_resumo erro: %s", e)
         enviar_mensagem(chat_id, "❌ Falha ao compilar o relatório executivo.")
 
@@ -456,6 +469,7 @@ def cmd_lancar(chat_id: str, uid: int, texto: str) -> None:
             ), reply_markup=teclado)
             
     except Exception as e:
+        _log.warning('[telegram_bot] Erro em ), reply_markup=teclado): %s', e)
         log.error("[Telegram] cmd_lancar: %s", e)
         enviar_mensagem(chat_id, "❌ Falha ao processar o motor de linguagem natural.")
 
@@ -483,6 +497,7 @@ def cmd_pendentes(chat_id: str, uid: int) -> None:
             
         enviar_mensagem(chat_id, "\n".join(linhas))
     except Exception:
+        _log.warning('[telegram_bot] Erro silencioso em: enviar_mensagem(chat_id, n.join(linhas))')
         enviar_mensagem(chat_id, "❌ Falha ao processar obrigações a pagar.")
 
 
@@ -508,6 +523,7 @@ def cmd_metas(chat_id: str, uid: int) -> None:
             
         enviar_mensagem(chat_id, "\n".join(linhas))
     except Exception:
+        _log.warning('[telegram_bot] Erro silencioso em: enviar_mensagem(chat_id, n.join(linhas))')
         enviar_mensagem(chat_id, "❌ Falha ao sincronizar painel de objetivos.")
 
 
@@ -541,6 +557,7 @@ def cmd_orcamento(chat_id: str, uid: int) -> None:
             
         enviar_mensagem(chat_id, "\n".join(linhas))
     except Exception:
+        _log.warning('[telegram_bot] Erro silencioso em: enviar_mensagem(chat_id, n.join(linhas))')
         enviar_mensagem(chat_id, f"❌ Falha ao consolidar parâmetros orçamentários.")
 
 
@@ -563,6 +580,7 @@ def cmd_alertas(chat_id: str, uid: int) -> None:
             "Para modificar suas preferências, acesse <b>Configurações → Integração Telegram</b> na plataforma web."
         ))
     except Exception:
+        _log.warning('[telegram_bot] Erro silencioso em: ))')
         enviar_mensagem(chat_id, "❌ Falha ao buscar parâmetros do sistema.")
 
 
@@ -587,6 +605,7 @@ def cmd_extrato(chat_id: str, uid: int, args: str = "") -> None:
             
         enviar_mensagem(chat_id, "\n".join(linhas))
     except Exception:
+        _log.warning('[telegram_bot] Erro silencioso em: enviar_mensagem(chat_id, n.join(linhas))')
         enviar_mensagem(chat_id, "❌ Falha de comunicação com a base de dados.")
 
 
@@ -619,6 +638,7 @@ def cmd_categorias(chat_id: str, uid: int) -> None:
                 
         enviar_mensagem(chat_id, "\n".join(linhas))
     except Exception:
+        _log.warning('[telegram_bot] Erro silencioso em: enviar_mensagem(chat_id, n.join(linhas))')
         enviar_mensagem(chat_id, "❌ Falha ao compilar análise de categorias.")
 
 
@@ -637,6 +657,7 @@ def _get_cfg_usuario(conn, uid: int) -> dict:
         from database import _ensure_user_config
         return _ensure_user_config(conn, uid)
     except Exception as _e:
+        _log.warning('[telegram_bot] Erro em return _ensure_user_config(conn, uid): %s', _e)
         log.warning('[telegram_bot] Erro silenciado (linha ~637): %s', _e)  # auto-logged
         return {}
 
@@ -670,6 +691,7 @@ def cmd_ia(chat_id: str, uid: int, pergunta: str) -> None:
         resposta = _html_para_texto(resultado["resposta"])
         enviar_mensagem(chat_id, resposta)
     except Exception as e:
+        _log.warning('[telegram_bot] Erro em enviar_mensagem(chat_id, resposta): %s', e)
         log.error("[Telegram] cmd_ia: %s", e)
         enviar_mensagem(chat_id, "❌ Falha no motor preditivo. Confirme se as chaves da API de Inteligência Artificial estão configuradas no servidor.")
 
@@ -724,6 +746,7 @@ def _processar_callback(cb: dict) -> None:
                 f"📅 Ref: {pendente['data']}"
             ))
         except Exception as e:
+            _log.warning('[telegram_bot] Erro em )): %s', e)
             log.error("[Telegram] confirm_lancar: %s", e)
             enviar_mensagem(chat_id, "❌ Falha ao consolidar transação na base oficial.")
 
@@ -734,6 +757,7 @@ def _processar_callback(cb: dict) -> None:
                 conn.execute("DELETE FROM telegram_pendentes WHERE id=?", (temp_id,))
                 conn.commit()
         except Exception as _e:
+            _log.warning('[telegram_bot] Erro em conn.commit(): %s', _e)
             log.warning('[telegram_bot] Erro silenciado (linha ~733): %s', _e)  # auto-logged
             pass
         enviar_mensagem(chat_id, "🛑 Operação abortada com sucesso.")
@@ -829,6 +853,7 @@ def _processar_documento(chat_id: str, uid: int, doc: dict) -> None:
             try:
                 os.unlink(tmp_path)
             except Exception as _e:
+                _log.warning('[telegram_bot] Erro em os.unlink(tmp_path): %s', _e)
                 log.warning('[telegram_bot] Erro silenciado (linha ~827): %s', _e)  # auto-logged
                 pass
 
@@ -850,6 +875,7 @@ def _processar_documento(chat_id: str, uid: int, doc: dict) -> None:
             enviar_mensagem(chat_id, f"❌ <b>Bloqueio no Motor de Processamento</b>\n\n{resultado.get('erro', 'Código de falha indeterminado')}")
 
     except Exception as e:
+        _log.warning('[telegram_bot] Erro em enviar_mensagem(chat_id, f❌ <b>Bloqueio no Motor d: %s', e)
         log.error("[Telegram] Erro a baixar documento: %s", e)
         enviar_mensagem(chat_id, f"❌ Ocorreu um curto-circuito na extração do lote de arquivos.")
 
@@ -874,6 +900,7 @@ def _importar_arquivo_via_telegram(tmp_path: str, ext: str, uid: int, nome_origi
         elif ext == ".pdf":
             return {"ok": False, "erro": "O leitor de matrizes PDF via chat será ativado em um patch futuro. Priorize os protocolos CSV/OFX."}
     except Exception as e:
+        _log.warning('[telegram_bot] Erro em return {ok: False, erro: O leitor de matrizes PDF : %s', e)
         return {"ok": False, "erro": f"Decodificação abortada: {e}"}
 
     if not rows_parsed:
@@ -893,6 +920,7 @@ def _importar_arquivo_via_telegram(tmp_path: str, ext: str, uid: int, nome_origi
                 )
             """)
         except Exception as _e:
+            _log.warning('[telegram_bot] Erro em ): %s', _e)
             log.warning('[telegram_bot] Erro silenciado (linha ~890): %s', _e)  # auto-logged
             pass
 
@@ -914,6 +942,7 @@ def _importar_arquivo_via_telegram(tmp_path: str, ext: str, uid: int, nome_origi
                 try:
                     valor_cent = int(round(float(str(valor_str).replace(".","").replace(",",".")) * 100))
                 except Exception:
+                    _log.warning('[telegram_bot] Erro silencioso em: valor_cent = int(round(float(str(valor_str).replac')
                     erros_parse += 1
                     continue
 
@@ -932,6 +961,7 @@ def _importar_arquivo_via_telegram(tmp_path: str, ext: str, uid: int, nome_origi
                     if sug and sug.get("id_categoria"):
                         cat_id = sug["id_categoria"]
                 except Exception as _e:
+                    _log.warning('[telegram_bot] Erro em cat_id = sug[id_categoria]: %s', _e)
                     log.warning('[telegram_bot] Erro silenciado (linha ~928): %s', _e)  # auto-logged
                     pass
 
@@ -943,6 +973,7 @@ def _importar_arquivo_via_telegram(tmp_path: str, ext: str, uid: int, nome_origi
                         (uid, importacao_id, data, descricao[:200], valor_cent, fp, cat_id)
                     )
                 except Exception:
+                    _log.warning('[telegram_bot] Erro silencioso em: )')
                     # Fallback caso seja um banco de dados antigo sem id_categoria no extrato
                     conn.execute(
                         "INSERT INTO extrato_itens (usuario_id, importacao_id, data, descricao, valor, fingerprint) "
@@ -952,6 +983,7 @@ def _importar_arquivo_via_telegram(tmp_path: str, ext: str, uid: int, nome_origi
                 novos += 1
 
             except Exception:
+                _log.warning('[telegram_bot] Erro silencioso em: novos += 1')
                 erros_parse += 1
 
         conn.commit()
@@ -1017,6 +1049,7 @@ def processar_update(update: dict) -> None:
         try:
             _processar_callback(cb)
         except Exception as e:
+            _log.warning('[telegram_bot] Erro em _processar_callback(cb): %s', e)
             log.error("[Telegram] callback_query error: %s", e)
         return
 
@@ -1049,6 +1082,7 @@ def processar_update(update: dict) -> None:
             conn.execute("UPDATE telegram_usuarios SET ultimo_comando=?, ultimo_comando_em=datetime('now') WHERE chat_id=?", (texto_raw[:100], chat_id))
             conn.commit()
     except Exception as _e:
+        _log.warning('[telegram_bot] Erro em conn.commit(): %s', _e)
         log.warning('[telegram_bot] Erro silenciado (linha ~1044): %s', _e)  # auto-logged
         pass
 
@@ -1093,6 +1127,7 @@ def processar_update(update: dict) -> None:
         try:
             handler()
         except Exception as e:
+            _log.warning('[telegram_bot] Erro em handler(): %s', e)
             log.error("[Telegram] Erro no handler %s: %s", cmd, e)
             enviar_mensagem(chat_id, "❌ Sobrecarga do motor interno. Repita o comando.")
     else:
@@ -1117,6 +1152,7 @@ def webhook():
         update = request.get_json(force=True, silent=True) or {}
         processar_update(update)
     except Exception as e:
+        _log.warning('[telegram_bot] Erro em processar_update(update): %s', e)
         log.error("[Telegram] Erro no webhook: %s", e)
 
     return jsonify({"ok": True})
@@ -1140,6 +1176,7 @@ def api_registrar_comandos():
         _registrar_comandos_bot()
         return jsonify({"ok": True, "message": "Comandos indexados nos servidores Cloud."})
     except Exception as e:
+        _log.warning('[telegram_bot] Erro em return jsonify({ok: True, message: Comandos indexa: %s', e)
         return jsonify({"ok": False, "error": str(e)}), 500
 
 
@@ -1158,6 +1195,7 @@ def api_status():
                 (uid,)
             ).fetchall()]
         except Exception as e:
+            _log.warning('[telegram_bot] Erro em ).fetchall()]: %s', e)
             log.error(f"[Telegram Status] Erro ao buscar chats do usuario: {e}")
             
         admin_users = []
@@ -1171,12 +1209,14 @@ def api_status():
                        WHERE t.ativo=1"""
                 ).fetchall()]
             except Exception as e:
+                _log.warning('[telegram_bot] Erro em ).fetchall()]: %s', e)
                 log.error(f"[Telegram Status] Erro admin_users: {e}")
                 
         bot_info = {}
         if bot_ok:
             try: bot_info = _api("getMe").get("result", {})
-            except Exception: pass
+            except Exception as _e:
+                _log.warning("[telegram_bot] getMe falhou: %s", _e)
                 
     return jsonify({"bot_ok": bot_ok, "bot_info": bot_info, "chats": chats, "admin_users": admin_users})
 
@@ -1209,6 +1249,7 @@ def api_gerar_codigo():
 
         return jsonify({"ok": True, "codigo": codigo, "deep_link": deep_link})
     except Exception as e:
+        _log.warning('[telegram_bot] Erro em return jsonify({ok: True, codigo: codigo, deep_lin: %s', e)
         return jsonify({"ok": False, "erro": str(e)}), 500
 
 
@@ -1282,6 +1323,7 @@ def notificar_vencimentos_telegram() -> None:
                     
                 enviar_mensagem(chat_id, "\n".join(linhas))
     except Exception as e:
+        _log.warning('[telegram_bot] Erro em enviar_mensagem(chat_id, n.join(linhas)): %s', e)
         log.error("[Telegram] notificar_vencimentos: %s", e)
 
 
@@ -1321,6 +1363,7 @@ def notificar_resumo_semanal_telegram() -> None:
                     "Envie /resumo para o Dossiê Mensal."
                 ))
     except Exception as e:
+        _log.warning('[telegram_bot] Erro em )): %s', e)
         log.error("[Telegram] notificar_resumo_semanal: %s", e)
 
 
@@ -1339,6 +1382,7 @@ def notificar_orcamento_telegram(usuario_id: int, categoria: str, pct: float) ->
                 "Para visualizar o status analítico, execute /orcamento."
             ))
     except Exception as e:
+        _log.warning('[telegram_bot] Erro em )): %s', e)
         log.error("[Telegram] notificar_orcamento: %s", e)
 
 

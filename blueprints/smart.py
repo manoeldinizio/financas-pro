@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import logging
+_log = logging.getLogger(__name__)
+
 import re
 import calendar
 from datetime import date, datetime, timedelta
@@ -68,6 +71,7 @@ def _extract_date(text: str) -> Tuple[Optional[str], str]:
             t = t.replace(m.group(0), " ")
             return dt, t
         except Exception:
+            _log.warning('[smart] Erro silencioso em: return dt, t')
             pass
 
     m = _DATE_PATTERNS[2].search(t)
@@ -82,6 +86,7 @@ def _extract_date(text: str) -> Tuple[Optional[str], str]:
             t = t.replace(m.group(0), " ")
             return dt, t
         except Exception:
+            _log.warning('[smart] Erro silencioso em: return dt, t')
             pass
 
     return None, t
@@ -207,6 +212,7 @@ def parse_entrada_rapida(conn, uid: int, texto: str, *, default_mes: Optional[st
             confianca = float(sug.get("confianca") or 0.0)
             fonte = "regra" if confianca >= 0.999 else "historico"
     except Exception:
+        _log.warning('[smart] Erro silencioso em: fonte = regra if confianca >= 0.999 else historico')
         pass
 
     if cat_id:
@@ -217,6 +223,7 @@ def parse_entrada_rapida(conn, uid: int, texto: str, *, default_mes: Optional[st
             if tipo and tipo["tipo"] == "Despesa" and valor > 0:
                 valor = -abs(int(valor))
         except Exception:
+            _log.warning('[smart] Erro silencioso em: valor = -abs(int(valor))')
             pass
 
     return {

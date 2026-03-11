@@ -7,6 +7,8 @@ Endpoints:
 """
 from __future__ import annotations
 
+_log = logging.getLogger(__name__)
+
 import logging
 import time
 from datetime import datetime
@@ -32,6 +34,7 @@ def _get_brapi_token() -> str:
         from settings import BRAPI_TOKEN
         return BRAPI_TOKEN or ""
     except ImportError:
+        _log.warning('[cotacoes] Erro silencioso em: return BRAPI_TOKEN or ')
         return ""
 
 
@@ -150,6 +153,7 @@ def cotacoes_batch():
                 if r:
                     results[t] = r
             except Exception as e:
+                _log.warning('[cotacoes] Erro em results[t] = r: %s', e)
                 log.warning(f"[Cotações] Erro no lote para ticker: {e}")
 
     return jsonify({"ok": True, "cotacoes": results})

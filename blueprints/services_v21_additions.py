@@ -3,6 +3,8 @@
 # Ele é importado pelo services.py e pelos blueprints.
 
 from __future__ import annotations
+
+_log = logging.getLogger(__name__)
 import statistics
 import re as _re
 import logging
@@ -206,6 +208,7 @@ def detectar_anomalias_recorrentes(conn, uid: int) -> list:
 
         return alertas
     except Exception as e:
+        _log.warning('[services_v21_additions] Erro em return alertas: %s', e)
         log.warning(f"[v21] detectar_anomalias_recorrentes: {e}")
         return []
 
@@ -240,6 +243,7 @@ def buscar_cotacao_ativo(ticker: str, token: str = "") -> dict:
                 "fonte": "brapi",
             }
     except Exception as _e:
+        _log.warning('[services_v21_additions] Erro em }: %s', _e)
         log.debug('[cotacoes] brapi fallback ticker=%s: %s', ticker, _e)
 
     # 2. Fallback: Yahoo Finance (Global - Não força mais o .SA, liberando Crypto e Ações Internacionais)
@@ -261,6 +265,7 @@ def buscar_cotacao_ativo(ticker: str, token: str = "") -> dict:
             "fonte": "yahoo",
         }
     except Exception as _e:
+        _log.warning('[services_v21_additions] Erro em }: %s', _e)
         log.warning('[services_v21_additions] Erro silenciado (linha ~263): %s', _e)  # auto-logged
         pass
 
@@ -297,6 +302,7 @@ def sugerir_categoria_alta_confianca(conn, uid: int, descricao: str,
                 "auto_aprovavel": True,
             }
     except Exception as _e:
+        _log.warning('[services_v21_additions] Erro em }: %s', _e)
         log.debug('[services_v21] sugerir_categoria_alta_confianca: %s', _e)
 
     # 2. Jaccard ponderado por frequência
@@ -350,6 +356,7 @@ def sugerir_categoria_alta_confianca(conn, uid: int, descricao: str,
                 "auto_aprovavel": melhor_score >= limiar,
             }
     except Exception as e:
+        _log.warning('[services_v21_additions] Erro em }: %s', e)
         log.warning(f"[v21] sugerir_categoria_alta_confianca: {e}")
 
     return {}

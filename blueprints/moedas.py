@@ -1,4 +1,7 @@
 from __future__ import annotations
+
+import logging
+_log = logging.getLogger(__name__)
 import time
 from flask import Blueprint, jsonify
 from flask_login import current_user, login_required

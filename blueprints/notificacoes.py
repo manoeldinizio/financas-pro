@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import logging
+_log = logging.getLogger(__name__)
+
 from flask import Blueprint, jsonify, render_template, request
 from flask_login import current_user, login_required
 from database import get_db_connection
@@ -27,6 +30,7 @@ def api_notificacoes():
     try:
         limit = max(1, min(50, int(request.args.get("limit", 10))))
     except (ValueError, TypeError):
+        _log.warning('[notificacoes] Erro silencioso em: limit = max(1, min(50, int(request.args.get(limit,')
         limit = 10
 
     with get_db_connection() as conn:

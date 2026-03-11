@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import logging
+_log = logging.getLogger(__name__)
+
 from datetime import datetime, date
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for

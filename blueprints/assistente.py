@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+_log = logging.getLogger(__name__)
+
 import json
 import logging
 from datetime import datetime
@@ -34,6 +36,7 @@ def assistente():
             _, _, modo_casa, casa_id = _visao_where(conn, uid)
             snapshot = build_ai_snapshot(conn, uid, mes, cfg, casa_id if modo_casa else None)
         except Exception:
+            _log.warning('[assistente] Erro silencioso em: snapshot = build_ai_snapshot(conn, uid, mes, cfg, ')
             snapshot = {"mes": mes, "kpis": {}}
 
     return render_template("assistente.html", mes=mes, q=q, snapshot=snapshot)
@@ -82,16 +85,19 @@ def api_cabe_no_bolso():
     try:
         valor = float(str(data.get("valor", 0)).replace(",", "."))
     except (ValueError, TypeError):
+        _log.warning('[assistente] Erro silencioso em: valor = float(str(data.get(valor, 0)).replace(,, .')
         valor = 0.0
 
     try:
         parcelas = max(1, int(data.get("parcelas", 1)))
     except (ValueError, TypeError):
+        _log.warning('[assistente] Erro silencioso em: parcelas = max(1, int(data.get(parcelas, 1)))')
         parcelas = 1
 
     try:
         juros_mes = float(str(data.get("juros_mes", 0)).replace(",", "."))
     except (ValueError, TypeError):
+        _log.warning('[assistente] Erro silencioso em: juros_mes = float(str(data.get(juros_mes, 0)).repl')
         juros_mes = 0.0
 
     mes = str(data.get("mes", datetime.now().strftime("%Y-%m"))).strip()

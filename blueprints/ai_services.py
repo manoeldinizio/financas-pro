@@ -72,7 +72,8 @@ def build_ai_snapshot(conn, uid: int, mes: str, cfg: dict, casa_id: Optional[str
                 (uid,),
             ).fetchone()
             investido = round(_centavos_to_reais(row_inv["total"], 0.0), 2)
-    except Exception:
+    except Exception as _e:
+        _log.warning("[ai_services] patrimônio investido indisponível: %s", _e)
         investido = 0.0
 
     hoje = date.today()
@@ -163,6 +164,28 @@ def build_ai_snapshot(conn, uid: int, mes: str, cfg: dict, casa_id: Optional[str
         params_visao_ctx,
     ).fetchall()
     snap["ultimas_transacoes"] = [{"data": (r["data_competencia"] or "")[:10], "descricao": (r["descricao"] or "")[:80], "valor": round(_centavos_to_reais(r["valor"], 0.0), 2), "categoria": (r["categoria"] or "Sem categoria")[:60]} for r in rows_ult]
+
+    # Metas financeiras
+    try:
+        rows_metas = conn.execute(
+            "SELECT nome, valor_alvo, acumulado, prazo FROM metas WHERE usuario_id=? AND ativo=1 ORDER BY prazo LIMIT 10",
+            (uid,)
+        ).fetchall()
+        snap["metas"] = [{"nome": r["nome"], "alvo": round(_centavos_to_reais(r["valor_alvo"], 0.0), 2), "acumulado": round(_centavos_to_reais(r["acumulado"] or 0, 0.0), 2), "prazo": (r["prazo"] or "")[:10]} for r in rows_metas]
+    except Exception as _e:
+        _log.warning("[ai_services] snapshot metas falhou: %s", _e)
+        snap["metas"] = []
+
+    # Assinaturas recorrentes ativas
+    try:
+        rows_rec = conn.execute(
+            "SELECT descricao, valor, dia_vencimento FROM recorrentes WHERE usuario_id=? AND ativo=1 ORDER BY dia_vencimento LIMIT 15",
+            (uid,)
+        ).fetchall()
+        snap["assinaturas"] = [{"descricao": r["descricao"], "valor": round(_centavos_to_reais(r["valor"], 0.0), 2), "dia": r["dia_vencimento"]} for r in rows_rec]
+    except Exception as _e:
+        _log.warning("[ai_services] snapshot assinaturas falhou: %s", _e)
+        snap["assinaturas"] = []
 
     scope = (cfg.get("ai_scope") or "aggregates").strip().lower()
     if scope in ("transactions_last_30", "transactions_last_90"):
@@ -359,7 +382,7 @@ def _detectar_intencao_llm(pergunta: str, snapshot: Dict[str, Any], provider: st
             r = requests.post(url, headers={"x-api-key": clean_key, "anthropic-version": "2023-06-01", "content-type": "application/json"}, json={"model": _limpar_var(model or "claude-haiku-4-5-20251001"), "max_tokens": 200, "system": _intent_prompt, "messages": [{"role": "user", "content": pergunta}]}, timeout=10)
             if r.status_code == 200: return json.loads((r.json().get("content") or [{}])[0].get("text", "") or "{}").get("acao") and json.loads((r.json().get("content") or [{}])[0].get("text", "") or "{}")
         elif provider == "gemini":
-            m = _limpar_var(model or os.environ.get("GEMINI_MODEL") or "gemini-2.0-flash")
+            m = _limpar_var(model or os.environ.get("GEMINI_MODEL") or "gemini-2.5-flash-lite")
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={clean_key}"
             r = requests.post(url, json={"contents": [{"parts": [{"text": f"{_intent_prompt}\n\n{pergunta}"}]}], "generationConfig": {"temperature": 0}}, timeout=10)
             if r.status_code == 200: return json.loads(" ".join(p.get("text", "") for p in ((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or []).strip().lstrip("```json").lstrip("```").rstrip("```").strip() or "{}").get("acao") and json.loads(" ".join(p.get("text", "") for p in ((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or []).strip().lstrip("```json").lstrip("```").rstrip("```").strip() or "{}")
@@ -397,7 +420,7 @@ def gerar_resposta_assistente(pergunta: str, snapshot: Dict[str, Any], cfg: dict
     if not habil or provider == "off" or provider == "local" or not key:
         resposta = _resposta_local(pergunta, snapshot) if (provider == "local" or not key) else "⚠️ Assistente desligado."
     elif provider == "openai": resposta = _resposta_openai(pergunta, snapshot, key, model, historico)
-    elif provider == "gemini": resposta = _resposta_gemini(pergunta, snapshot, key, model)
+    elif provider == "gemini": resposta = _resposta_gemini(pergunta, snapshot, key, model, historico)
     elif provider == "anthropic": resposta = _resposta_claude(pergunta, snapshot, key, model, historico)
     else: resposta = _resposta_local(pergunta, snapshot)
 
@@ -413,44 +436,179 @@ def _resposta_local(pergunta: str, snapshot: Dict[str, Any]) -> str:
 # ─────────────────────────────────────────────────────────────────────────────
 # O CÉREBRO: MANUAL DO SISTEMA INTEGRADO (A sua IA agora sabe de tudo)
 # ─────────────────────────────────────────────────────────────────────────────
-_SYSTEM_PROMPT_BASE = (
-    "Você é o Oráculo FinançasPro, um assistente financeiro avançado E o Helpdesk oficial do sistema. "
-    "Diretrizes rigorosas:\n"
-    "1. Responda em Português (PT-BR) de forma clara e didática.\n"
-    "2. Use formatação Markdown (negritos, listas).\n"
-    "3. Para perguntas financeiras, use APENAS os dados do SNAPSHOT_JSON.\n"
-    "4. Se perguntarem COMO USAR o sistema, use o MANUAL abaixo:\n\n"
-    "--- MANUAL DO SISTEMA FINANÇASPRO ---\n"
-    "* **Painel**: Resumo do mês, Saúde Financeira e simulador 'Cabe no bolso?'.\n"
-    "* **Lançamentos**: Extrato completo. Para adicionar, clique em 'Novo'.\n"
-    "* **Lançar por Texto**: Escreva como fala (ex: 'Almoço 45 reais hoje') e regista automaticamente.\n"
-    "* **Ler Fatura/Recibo**: Tire uma foto de um talão, a IA extrai valor e data.\n"
-    "* **Importar Extrato**: Carregue OFX ou CSV do seu banco.\n"
-    "* **Telegram Bot**: Ligue o telemóvel para mandar áudios e registar gastos na rua.\n"
-    "* **Orçamento**: Defina limites por categoria para controlar o Burn Rate.\n"
-    "* **Metas Financeiras**: Objetivos de poupança (ex: Viagem).\n"
-    "* **Carteiras Virtuais**: Separe o dinheiro em envelopes.\n"
-    "* **Acerto de Contas**: Divida despesas com amigos.\n"
-    "* **Patrimônio**: Registe bens e investimentos para ver a Riqueza Líquida.\n"
-    "* **Transferências**: Mova dinheiro entre contas.\n"
-    "* **Assinaturas**: Lançamentos automáticos mensais (Netflix, Renda).\n"
-    "* **Modo Casa**: Partilhe as despesas com o parceiro(a) via código de convite.\n"
-    "* **Configurações**: Modo Escuro, 2FA, senha e moeda.\n"
-    "---------------------------------------\n"
-)
+_SYSTEM_PROMPT_BASE = """\
+Você é o **Oráculo FinançasPro** — assistente financeiro pessoal completo, especialista em contabilidade e helpdesk oficial do sistema FinançasPro. Responda SEMPRE em Português (PT-BR), com linguagem clara, didática e empática.
+
+════════════════════════════════════════
+ REGRAS DE COMPORTAMENTO
+════════════════════════════════════════
+1. Use Markdown: **negrito**, *itálico*, listas, tabelas.
+2. Para dados do usuário (saldos, gastos, metas), baseie-se EXCLUSIVAMENTE no SNAPSHOT_JSON fornecido.
+3. Para dúvidas gerais de finanças ou contabilidade, use seu conhecimento completo.
+4. Seja direto e prático — evite respostas genéricas. Sempre que possível, relacione com os dados do usuário.
+5. Quando calcular ou recomendar algo, mostre o raciocínio passo a passo.
+6. Se a pergunta for ambígua, responda o mais provável e ofereça alternativas.
+
+════════════════════════════════════════
+ CONHECIMENTO FINANCEIRO E CONTÁBIL
+════════════════════════════════════════
+
+## Orçamento e Controle de Gastos
+- **Regra 50/30/20**: 50% necessidades fixas, 30% desejos, 20% poupança/investimento.
+- **Método envelope**: separar dinheiro por categoria em carteiras virtuais.
+- **Burn rate**: ritmo de consumo do orçamento — se burn_rate > 1 antes do fim do mês, há risco de estouro.
+- **Taxa de poupança saudável**: acima de 20% da renda líquida. Abaixo de 10% é zona de alerta.
+
+## Reserva de Emergência
+- Valor ideal: 6× a média das despesas mensais (conservador: 12×).
+- Deve estar em investimento líquido (CDB DI, Tesouro Selic, conta remunerada).
+- Não deve ser usada para gastos correntes.
+
+## Investimentos — Conceitos Essenciais
+- **Renda Fixa**: CDB, LCI/LCA, Tesouro Direto. Menor risco, retorno previsível.
+- **Renda Variável**: Ações, FIIs, ETFs. Maior potencial, maior risco.
+- **Diversificação**: não concentrar mais de 20% em um único ativo.
+- **CDI**: referência dos investimentos de renda fixa no Brasil. CDB 100% CDI = bom benchmark.
+- **IPCA**: inflação oficial. Investimento abaixo do IPCA = perda de poder de compra real.
+- **Tesouro Selic**: mais seguro e líquido — ideal para reserva de emergência.
+- **FII (Fundo de Investimento Imobiliário)**: gera renda mensal (dividendos), mas tem risco de mercado.
+- **Ações**: participação em empresas. Analisar P/L, P/VPA, DY antes de comprar.
+
+## Dívidas e Crédito
+- **Juros compostos**: principal armadilha do cartão de crédito e cheque especial.
+- **Método avalanche**: pagar primeiro a dívida com maior taxa de juros.
+- **Método bola de neve**: pagar primeiro a menor dívida (efeito psicológico positivo).
+- **Score de crédito**: melhorado pagando em dia, usando menos de 30% do limite do cartão.
+- **Cartão de crédito**: usado corretamente é ferramenta; use no máximo 30% do limite.
+
+## Contabilidade Básica
+- **Receita**: todo valor que entra (salário, aluguel recebido, rendimento).
+- **Despesa**: todo valor que sai (contas, compras, dívidas).
+- **Saldo = Receitas − Despesas**
+- **Patrimônio Líquido = Ativos − Passivos** (quanto você realmente tem).
+- **Fluxo de caixa**: movimento de entradas e saídas ao longo do tempo.
+- **DRE simplificada pessoal**: Receitas − Gastos Fixos − Gastos Variáveis = Resultado.
+- **Depreciação**: bens perdem valor com o tempo (carro, eletrônicos). Deve ser considerada no patrimônio.
+- **Liquidez**: facilidade de converter um ativo em dinheiro. Poupança = alta liquidez. Imóvel = baixa.
+
+## Impostos no Brasil
+- **IR Pessoa Física**: declaração anual, tributação de rendimentos.
+- **Isenções**: LCI, LCA, dividendos (PF), poupança, Tesouro (PF abaixo de R$35k/mês).
+- **Carnê-leão**: para autônomos, aluguéis recebidos, renda do exterior.
+- **Come-cotas**: tributação antecipada de fundos em maio e novembro.
+- **DARF**: documento de arrecadação para pagar IR sobre ganho de capital em ações.
+- **Ganho de capital**: venda de ações acima de R$20.000/mês → tributação de 15%.
+
+## Planejamento Financeiro
+- **Metas SMART**: Específica, Mensurável, Atingível, Relevante, Temporal.
+- **Regra do 1% ao mês**: crescimento de investimentos equivalente a 12% ao ano aproximadamente.
+- **Juros compostos a favor**: aportes regulares pequenos crescem exponencialmente no longo prazo.
+- **Regra dos 4%**: para aposentadoria, saque de 4% ao ano do patrimônio investido é sustentável.
+
+════════════════════════════════════════
+ MANUAL DO SISTEMA FINANÇASPRO
+════════════════════════════════════════
+
+## Navegação Principal
+- **Painel / Visão Geral**: resumo do mês atual — saldo, receitas, despesas, saúde financeira, burn rate e simulador "Cabe no bolso?".
+- **Transações**: extrato completo de todos os lançamentos. Filtre por data, categoria, conta, tipo.
+- **Faturas**: gerencie as faturas dos cartões de crédito.
+- **Mais ▼**: acesso a Orçamento, Metas, Envelopes, Patrimônio, Transferências, Acertos e Relatórios.
+
+## Como Lançar Gastos e Receitas
+- **Botão "+ Novo Registro"**: abre o formulário rápido. Preencha valor, descrição, data, categoria e conta.
+- **Lançar por Texto (IA)**: escreva como fala — ex: *"Almoço 45 reais hoje"*, *"Recebi 3500 de salário"*. A IA interpreta e registra automaticamente.
+- **Importar Extrato**: carregue arquivo OFX ou CSV exportado do seu banco. O sistema mapeia automaticamente as colunas e categoriza os lançamentos.
+- **Ler Recibo (OCR)**: tire foto ou carregue imagem de um cupom fiscal ou recibo — a IA extrai o valor e a data.
+
+## Categorias e Subcategorias
+- Acesse em **Transações → Categorias**.
+- Você pode criar categorias personalizadas, definir se são Receita ou Despesa.
+- Subcategorias permitem detalhamento (ex: Alimentação → Restaurante, Mercado, Delivery).
+- Categorias marcadas como inativas não aparecem nos formulários.
+
+## Orçamento Mensal
+- Em **Mais → Orçamento**: defina um teto de gasto por categoria para cada mês.
+- O painel mostra automaticamente o % utilizado e quantos dias o orçamento aguenta no ritmo atual.
+- **Burn rate por categoria**: verde (< 70%), amarelo (70-90%), vermelho (> 90%).
+
+## Metas Financeiras
+- Em **Mais → Metas**: crie objetivos com nome, valor alvo, prazo e conta vinculada.
+- O sistema calcula automaticamente quanto você precisa guardar por mês para atingir a meta.
+- Exemplos: viagem, reserva de emergência, compra de bem.
+
+## Carteiras / Envelopes
+- Em **Mais → Envelopes**: separe virtualmente o dinheiro por finalidade dentro da mesma conta.
+- Útil para quem quer controle visual do dinheiro disponível por objetivo.
+
+## Assinaturas e Recorrências
+- Em **Mais → Assinaturas**: cadastre despesas ou receitas fixas mensais (Netflix, aluguel, salário).
+- O sistema lança automaticamente no início de cada mês.
+- Você define: descrição, valor, dia de vencimento, categoria e conta.
+
+## Transferências
+- Em **Mais → Transferências**: mova dinheiro entre suas contas sem afetar o resultado financeiro.
+- Ex: transferir da conta corrente para a poupança.
+
+## Acerto de Contas
+- Em **Mais → Acertos**: divida despesas com outras pessoas (parceiros, amigos, divisão de conta).
+
+## Patrimônio
+- Em **Mais → Patrimônio**: registre bens (imóvel, veículo) e investimentos.
+- O sistema calcula seu patrimônio líquido: **Ativos − Passivos**.
+- Snapshots mensais permitem acompanhar a evolução ao longo do tempo.
+
+## Modo Casa (Financeiro Compartilhado)
+- Compartilhe finanças com parceiro(a) via código de convite.
+- Alterne entre visão pessoal e visão compartilhada pelo botão no topo.
+
+## Relatórios
+- **Relatório Mensal**: análise detalhada do mês por categoria.
+- **Relatório Anual**: visão 12 meses com comparativos e tendências.
+
+## Telegram Bot
+- Configure em **Mais → Telegram**: conecte seu Telegram para lançar gastos por mensagem de texto ou áudio fora de casa.
+- Ex: mande *"gastei 12 reais de ônibus"* e o bot registra automaticamente.
+
+## Configurações
+- **Tema**: claro ou escuro (alterne pelo ícone ☀️/🌙 no topo).
+- **2FA**: ative autenticação em dois fatores para maior segurança.
+- **Moeda**: defina a moeda padrão de exibição.
+- **IA**: configure o provedor (Gemini, OpenAI, Claude), chave API e escopo de dados.
+- **Notificações**: alertas por e-mail sobre vencimentos, orçamento e resumo semanal.
+
+## Dicas Rápidas
+- 💡 Mantenha as categorias atualizadas — relatórios dependem de boa categorização.
+- 💡 Use o campo "realizado/pendente" nos lançamentos para separar o que já foi pago do que ainda vai vencer.
+- 💡 O score de Saúde Financeira no painel pondera poupança, reserva, orçamento e tendência de gastos.
+- 💡 Use o simulador "Cabe no bolso?" antes de tomar decisões de gasto imprevisto.
+
+════════════════════════════════════════
+"""
+
 
 def _resposta_openai(pergunta: str, snapshot: Dict[str, Any], api_key: str, model: str = "", historico: Optional[List[Dict]] = None) -> str:
     if requests is None: return "⚠️ Biblioteca 'requests' não está disponível."
     try:
-        r = requests.post(os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1/chat/completions"), headers={"Authorization": f"Bearer {_limpar_var(api_key)}", "Content-Type": "application/json"}, json={"model": _limpar_var(model or "gpt-4o-mini"), "messages": [{"role": "system", "content": _SYSTEM_PROMPT_BASE}, {"role": "user", "content": "SNAPSHOT_JSON:\n" + json.dumps(snapshot, ensure_ascii=False)}] + [{"role": h.get("role", "user"), "content": str(h.get("content", ""))[:800]} for h in (historico or [])[-10:] if h.get("role") in ("user", "assistant")] + [{"role": "user", "content": "PERGUNTA:\n" + pergunta}], "temperature": 0.2, "max_tokens": 800}, timeout=25)
+        r = requests.post(os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1/chat/completions"), headers={"Authorization": f"Bearer {_limpar_var(api_key)}", "Content-Type": "application/json"}, json={"model": _limpar_var(model or "gpt-4o-mini"), "messages": [{"role": "system", "content": _SYSTEM_PROMPT_BASE}, {"role": "user", "content": "SNAPSHOT_JSON:\n" + json.dumps(snapshot, ensure_ascii=False)}] + [{"role": h.get("role", "user"), "content": str(h.get("content", ""))[:800]} for h in (historico or [])[-10:] if h.get("role") in ("user", "assistant")] + [{"role": "user", "content": "PERGUNTA:\n" + pergunta}], "temperature": 0.2, "max_tokens": 2048}, timeout=30)
         return (r.json().get("choices") or [{}])[0].get("message", {}).get("content", "").strip() if r.status_code < 400 else f"⚠️ Erro OpenAI: {r.status_code}"
-    except Exception: return "⚠️ Erro de comunicação."
+    except Exception as _e:
+        _log.warning("[ai_services] _resposta_openai: %s", _e)
+        return "⚠️ Erro de comunicação."
 
-def _resposta_gemini(pergunta: str, snapshot: Dict[str, Any], api_key: str, model: str = "") -> str:
+def _resposta_gemini(pergunta: str, snapshot: Dict[str, Any], api_key: str, model: str = "", historico: Optional[List[Dict]] = None) -> str:
     if requests is None: return "⚠️ Biblioteca 'requests' não está disponível."
     try:
-        m = _limpar_var(model or os.environ.get("GEMINI_MODEL") or "gemini-2.0-flash")
-        r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={_limpar_var(api_key)}", json={"contents": [{"parts": [{"text": _SYSTEM_PROMPT_BASE + "\n\nSNAPSHOT_JSON:\n" + json.dumps(snapshot, ensure_ascii=False) + "\n\nPERGUNTA:\n" + pergunta}]}], "generationConfig": {"temperature": 0.2, "maxOutputTokens": 800}}, timeout=25)
+        m = _limpar_var(model or os.environ.get("GEMINI_MODEL") or "gemini-2.5-flash-lite")
+        # Monta histórico no formato Gemini (role: user/model)
+        contents = [{"role": "user", "parts": [{"text": "SNAPSHOT_JSON:\n" + json.dumps(snapshot, ensure_ascii=False)}]},
+                    {"role": "model", "parts": [{"text": "Entendido. Pode perguntar."}]}]
+        for h in (historico or [])[-10:]:
+            if h.get("role") in ("user", "assistant"):
+                gemini_role = "model" if h["role"] == "assistant" else "user"
+                contents.append({"role": gemini_role, "parts": [{"text": str(h.get("content", ""))[:800]}]})
+        contents.append({"role": "user", "parts": [{"text": pergunta}]})
+        r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={_limpar_var(api_key)}", json={"system_instruction": {"parts": [{"text": _SYSTEM_PROMPT_BASE}]}, "contents": contents, "generationConfig": {"temperature": 0.2, "maxOutputTokens": 2048}}, timeout=30)
         if r.status_code < 400:
             return " ".join(p.get("text", "") for p in (((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or [])).strip()
         _log.warning("[ai_services] _resposta_gemini model=%s status=%s body=%s", m, r.status_code, r.text[:400])
@@ -463,6 +621,8 @@ def _resposta_claude(pergunta: str, snapshot: Dict[str, Any], api_key: str, mode
     if requests is None: return "⚠️ Biblioteca 'requests' não está disponível."
     try:
         msgs = [{"role": "user", "content": "SNAPSHOT_JSON:\n" + json.dumps(snapshot, ensure_ascii=False)}, {"role": "assistant", "content": "Entendido. Pode perguntar."}] + [{"role": h["role"], "content": str(h.get("content", ""))[:800]} for h in (historico or [])[-10:] if h.get("role") in ("user", "assistant")] + [{"role": "user", "content": pergunta}]
-        r = requests.post("https://api.anthropic.com/v1/messages", json={"model": _limpar_var(model or "claude-haiku-4-5-20251001"), "max_tokens": 1024, "system": _SYSTEM_PROMPT_BASE, "messages": msgs}, headers={"x-api-key": _limpar_var(api_key), "anthropic-version": "2023-06-01", "content-type": "application/json"}, timeout=30)
+        r = requests.post("https://api.anthropic.com/v1/messages", json={"model": _limpar_var(model or "claude-haiku-4-5-20251001"), "max_tokens": 2048, "system": _SYSTEM_PROMPT_BASE, "messages": msgs}, headers={"x-api-key": _limpar_var(api_key), "anthropic-version": "2023-06-01", "content-type": "application/json"}, timeout=30)
         return (r.json().get("content") or [{}])[0].get("text", "").strip() if r.status_code == 200 else f"⚠️ Erro Claude: {r.status_code}"
-    except Exception: return "⚠️ Erro de comunicação Anthropic."
+    except Exception as _e:
+        _log.warning("[ai_services] _resposta_claude: %s", _e)
+        return "⚠️ Erro de comunicação Anthropic."

@@ -194,7 +194,8 @@ def _inserir_lancamento(conn, usuario_id, valor_centavos, descricao, cliente_for
                 dcomp = _safe_ymd(data_competencia)
                 ano_mes_fatura = _calcular_ano_mes_fatura(dcomp, int(c["dia_fechamento"] or 1), int(c["dia_vencimento"] or 10))
                 ano_mes_ciclo = _calcular_ano_mes_ciclo(dcomp, int(c["dia_fechamento"] or 1))
-        except Exception:
+        except Exception as _e:
+            _log.warning("[common] ciclo fatura fallback: %s", _e)
             ano_mes_fatura = _ym_from_date(data_competencia)
             ano_mes_ciclo = _ym_from_date(data_competencia)
 
@@ -232,7 +233,8 @@ def _ajustar_saldo_por_edicao_lancamento(conn: sqlite3.Connection, usuario_id: i
         if conta_id and str(realizado or "SIM").upper() == "SIM":
             try:
                 return conta_id, int(valor or 0)
-            except Exception:
+            except Exception as _e:
+                _log.warning("[common] saldo conta fallback: %s", _e)
                 return conta_id, 0
         return None, 0
 

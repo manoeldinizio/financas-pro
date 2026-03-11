@@ -49,6 +49,7 @@ def _criar_lancamento_from_form(conn, uid: int) -> bool:
     try:
         parcelas = max(1, min(int(request.form.get("parcelas") or 1), 360))
     except (ValueError, TypeError):
+        _log.warning('[lancamentos] Erro silencioso em: parcelas = max(1, min(int(request.form.get(parcela')
         parcelas = 1  # BUG-001 FIX: input não-numérico não lança ValueError
     meio_pagamento = request.form.get("meio_pagamento")
     data_comp = _safe_ymd(request.form.get("data_competencia"))
@@ -235,6 +236,7 @@ def lancamentos():
         try:
             page = max(1, int(request.args.get("page", 1)))
         except (ValueError, TypeError):
+            _log.warning('[lancamentos] Erro silencioso em: page = max(1, int(request.args.get(page, 1)))')
             page = 1
         offset = (page - 1) * per_page
 
@@ -277,6 +279,7 @@ def lancamentos():
                     (int(cat_filtro_id), uid),
                 ).fetchall()]
             except Exception:
+                _log.warning('[lancamentos] Erro silencioso em: ).fetchall()]')
                 subs_filtro = []
 
         # BUGFIX UX: Separa as tags que estavam vindo aglutinadas por vírgula no banco
@@ -313,6 +316,7 @@ def lancamentos():
                 try:
                     d["mes_fatura"] = d.get("ano_mes_ciclo") or d.get("ano_mes_fatura") or _ym_from_date(d.get("data_competencia") or "")
                 except Exception:
+                    _log.warning('[lancamentos] Erro silencioso em: d[mes_fatura] = d.get(ano_mes_ciclo) or d.get(ano_')
                     d["mes_fatura"] = None
             else:
                 d["meio_tipo"] = ""
@@ -680,6 +684,7 @@ def pagar_pendentes_lote():
             try:
                 lid = int(id_str)
             except (ValueError, TypeError):
+                _log.warning('[lancamentos] Erro silencioso em: lid = int(id_str)')
                 continue
             lanc = conn.execute("SELECT * FROM lancamentos WHERE id = ? AND usuario_id = ?", (lid, uid)).fetchone()
             if not lanc:

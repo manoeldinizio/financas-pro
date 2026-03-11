@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+_log = logging.getLogger(__name__)
+
 import logging
 import os
 import sys
@@ -61,6 +63,7 @@ try:
     cache.init_app(app)
     app.extensions["fp_cache"] = cache
 except ImportError:
+    _log.warning('[app] Erro silencioso em: app.extensions[fp_cache] = cache')
     cache = None
 
 
@@ -70,6 +73,7 @@ def _fmt_brl(value):
             return "R$ 0,00"
         v = float(value)
     except Exception: 
+        _log.warning('[app] Erro silencioso em: v = float(value)')
         return "R$ 0,00"
         
     s = f"{abs(v):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
@@ -82,6 +86,7 @@ def _fmt_num(value, dec=2):
             return "0"
         v = float(value)
     except Exception: 
+        _log.warning('[app] Erro silencioso em: v = float(value)')
         return "0"
     return f"{v:,.{int(dec)}f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
@@ -92,6 +97,7 @@ def _fmt_pct(value, dec=1):
             return "—"
         v = float(value)
     except Exception: 
+        _log.warning('[app] Erro silencioso em: v = float(value)')
         return "—"
     return _fmt_num(v, dec) + "%"
 
@@ -103,6 +109,7 @@ app.jinja_env.filters["abs"] = lambda v: abs(float(v or 0))
 try: 
     max_mb = int(os.environ.get("MAX_UPLOAD_MB", "8"))
 except Exception: 
+    _log.warning('[app] Erro silencioso em: max_mb = int(os.environ.get(MAX_UPLOAD_MB, 8))')
     max_mb = 8
 
 app.config.update(
@@ -200,6 +207,7 @@ def inject_tema_cor():
                         tema = row["tema_cor"]
                 _session[cache_key] = tema
     except Exception as _e:
+        _log.warning('[app] Erro em _session[cache_key] = tema: %s', _e)
         import logging as _lg
         _lg.getLogger(__name__).debug("[app] Falha ao carregar tema do usuário: %s", _e)
         
