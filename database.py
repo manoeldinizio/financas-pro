@@ -1,6 +1,6 @@
-_log = logging.getLogger(__name__)
 
 import logging
+_log = logging.getLogger(__name__)
 import os
 import re
 import sqlite3
@@ -1025,9 +1025,9 @@ def iniciar_banco_automatico() -> None:
 
         try:
             conn.execute(
-                "UPDATE configuracoes SET ai_model = 'gemini-2.5-flash-lite' "
+                "UPDATE configuracoes SET ai_model = 'gemini-3.1-flash-lite-preview' "
                 "WHERE (ai_model IN ('gemini-1.5-flash', 'gemini-1.5-flash-latest', "
-                "'gemini-1.5-pro', 'gemini-pro', 'gemini-2.0-flash-lite', 'gemini-2.0-flash-lite-001', 'gemini-2.0-flash')) "
+                "'gemini-1.5-pro', 'gemini-pro', 'gemini-2.0-flash-lite', 'gemini-2.0-flash-lite-001', 'gemini-2.0-flash', 'gemini-2.5-flash-lite')) "
                 "AND ai_provider = 'gemini'"
             )
         except Exception as _e:

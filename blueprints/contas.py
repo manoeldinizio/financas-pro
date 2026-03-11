@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-_log = logging.getLogger(__name__)
 
 import calendar
 import logging
+_log = logging.getLogger(__name__)
 import sqlite3
 import uuid
 from datetime import datetime, date, timedelta

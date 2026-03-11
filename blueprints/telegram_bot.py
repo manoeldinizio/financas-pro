@@ -21,12 +21,12 @@ Notificações automáticas (via scheduler):
 """
 from __future__ import annotations
 
-_log = logging.getLogger(__name__)
 
 import hashlib
 import hmac
 import json
 import logging
+_log = logging.getLogger(__name__)
 import os
 import re
 import secrets

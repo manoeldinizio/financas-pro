@@ -382,7 +382,7 @@ def _detectar_intencao_llm(pergunta: str, snapshot: Dict[str, Any], provider: st
             r = requests.post(url, headers={"x-api-key": clean_key, "anthropic-version": "2023-06-01", "content-type": "application/json"}, json={"model": _limpar_var(model or "claude-haiku-4-5-20251001"), "max_tokens": 200, "system": _intent_prompt, "messages": [{"role": "user", "content": pergunta}]}, timeout=10)
             if r.status_code == 200: return json.loads((r.json().get("content") or [{}])[0].get("text", "") or "{}").get("acao") and json.loads((r.json().get("content") or [{}])[0].get("text", "") or "{}")
         elif provider == "gemini":
-            m = _limpar_var(model or os.environ.get("GEMINI_MODEL") or "gemini-2.5-flash-lite")
+            m = _limpar_var(model or os.environ.get("GEMINI_MODEL") or "gemini-3.1-flash-lite-preview")
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={clean_key}"
             r = requests.post(url, json={"contents": [{"parts": [{"text": f"{_intent_prompt}\n\n{pergunta}"}]}], "generationConfig": {"temperature": 0}}, timeout=10)
             if r.status_code == 200: return json.loads(" ".join(p.get("text", "") for p in ((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or []).strip().lstrip("```json").lstrip("```").rstrip("```").strip() or "{}").get("acao") and json.loads(" ".join(p.get("text", "") for p in ((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or []).strip().lstrip("```json").lstrip("```").rstrip("```").strip() or "{}")
@@ -599,7 +599,7 @@ def _resposta_openai(pergunta: str, snapshot: Dict[str, Any], api_key: str, mode
 def _resposta_gemini(pergunta: str, snapshot: Dict[str, Any], api_key: str, model: str = "", historico: Optional[List[Dict]] = None) -> str:
     if requests is None: return "⚠️ Biblioteca 'requests' não está disponível."
     try:
-        m = _limpar_var(model or os.environ.get("GEMINI_MODEL") or "gemini-2.5-flash-lite")
+        m = _limpar_var(model or os.environ.get("GEMINI_MODEL") or "gemini-3.1-flash-lite-preview")
         # Monta histórico no formato Gemini (role: user/model)
         contents = [{"role": "user", "parts": [{"text": "SNAPSHOT_JSON:\n" + json.dumps(snapshot, ensure_ascii=False)}]},
                     {"role": "model", "parts": [{"text": "Entendido. Pode perguntar."}]}]

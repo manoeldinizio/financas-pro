@@ -3,10 +3,10 @@ Fase 3 — UX e Retenção: notificações push nativas no PWA.
 """
 from __future__ import annotations
 
-_log = logging.getLogger(__name__)
 
 import json
 import logging
+_log = logging.getLogger(__name__)
 from datetime import date, timedelta
 
 from flask import Blueprint, jsonify, request

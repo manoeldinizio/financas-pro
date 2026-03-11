@@ -12,10 +12,10 @@ Ativação em app.py:
 """
 from __future__ import annotations
 
-_log = logging.getLogger(__name__)
 
 import gzip
 import logging
+_log = logging.getLogger(__name__)
 import os
 import shutil
 import sqlite3

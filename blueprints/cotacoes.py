@@ -7,9 +7,9 @@ Endpoints:
 """
 from __future__ import annotations
 
-_log = logging.getLogger(__name__)
 
 import logging
+_log = logging.getLogger(__name__)
 import time
 from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor, as_completed

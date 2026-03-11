@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-_log = logging.getLogger(__name__)
 
 import json
 import logging
+_log = logging.getLogger(__name__)
 from datetime import datetime
 
 from flask import Blueprint, jsonify, render_template, request

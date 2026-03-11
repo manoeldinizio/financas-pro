@@ -4,10 +4,10 @@
 
 from __future__ import annotations
 
-_log = logging.getLogger(__name__)
 import statistics
 import re as _re
 import logging
+_log = logging.getLogger(__name__)
 import calendar as _cal
 import urllib.request
 import json as _json
