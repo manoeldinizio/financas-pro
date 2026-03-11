@@ -745,9 +745,8 @@ def iniciar_banco_automatico() -> None:
         """)
         try:
             conn.execute("ALTER TABLE split_membros ADD COLUMN is_usuario_principal INTEGER DEFAULT 0;")
-        except Exception:
-            _log.warning('[database] Erro silencioso em: conn.execute(ALTER TABLE split_membros ADD COLUMN ')
-            pass
+        except Exception as _e:
+            _log.debug("[database] migration split_membros skip: %s", _e)
 
         conn.execute("""
             CREATE TABLE IF NOT EXISTS split_despesas (
@@ -1001,9 +1000,7 @@ def iniciar_banco_automatico() -> None:
             try:
                 conn.execute(_sql)
             except Exception as _e:
-                _log.warning('[database] Erro em conn.execute(_sql): %s', _e)
-                if "duplicate column name" not in str(_e).lower():
-                    _logger_db.warning("[Migração v34] %s: %s", _sql[:60], _e)
+                _log.debug("[database] migration v34 skip: %s", _e)
 
         try:
             admin_existe = conn.execute("SELECT 1 FROM usuarios WHERE is_admin = 1 LIMIT 1").fetchone()
@@ -1011,9 +1008,8 @@ def iniciar_banco_automatico() -> None:
                 primeiro = conn.execute("SELECT id FROM usuarios ORDER BY id ASC LIMIT 1").fetchone()
                 if primeiro:
                     conn.execute("UPDATE usuarios SET is_admin = 1 WHERE id = ?", (primeiro["id"],))
-        except Exception:
-            _log.warning('[database] Erro silencioso em: conn.execute(UPDATE usuarios SET is_admin = 1 WHER')
-            pass
+        except Exception as _e:
+            _log.debug("[database] migration admin set skip: %s", _e)
 
         conn.commit()
 

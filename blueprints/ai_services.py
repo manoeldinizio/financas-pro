@@ -168,7 +168,7 @@ def build_ai_snapshot(conn, uid: int, mes: str, cfg: dict, casa_id: Optional[str
     # Metas financeiras
     try:
         rows_metas = conn.execute(
-            "SELECT nome, valor_alvo, acumulado, prazo FROM metas WHERE usuario_id=? AND ativo=1 ORDER BY prazo LIMIT 10",
+            "SELECT nome, valor_alvo, COALESCE(valor_atual, 0) AS acumulado, data_prazo AS prazo FROM metas WHERE usuario_id=? AND ativa=1 ORDER BY data_prazo LIMIT 10",
             (uid,)
         ).fetchall()
         snap["metas"] = [{"nome": r["nome"], "alvo": round(_centavos_to_reais(r["valor_alvo"], 0.0), 2), "acumulado": round(_centavos_to_reais(r["acumulado"] or 0, 0.0), 2), "prazo": (r["prazo"] or "")[:10]} for r in rows_metas]
