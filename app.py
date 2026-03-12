@@ -106,6 +106,32 @@ app.jinja_env.filters["num"] = _fmt_num
 app.jinja_env.filters["pct"] = _fmt_pct
 app.jinja_env.filters["abs"] = lambda v: abs(float(v or 0))
 
+def _fmt_data_br(value):
+    """Converte YYYY-MM-DD → DD/MM/AAAA. Aceita None e strings parciais."""
+    if not value:
+        return "—"
+    s = str(value).strip()[:10]
+    try:
+        from datetime import datetime as _dt
+        return _dt.strptime(s, "%Y-%m-%d").strftime("%d/%m/%Y")
+    except Exception:
+        return s
+
+def _fmt_mes_br(value):
+    """Converte YYYY-MM → Mês/AAAA (ex: 2026-03 → Março/2026)."""
+    _MESES = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho",
+              "Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"]
+    if not value:
+        return "—"
+    try:
+        parts = str(value).strip()[:7].split("-")
+        return f"{_MESES[int(parts[1])-1]}/{parts[0]}"
+    except Exception:
+        return str(value)
+
+app.jinja_env.filters["dataBR"] = _fmt_data_br
+app.jinja_env.filters["mesBR"]  = _fmt_mes_br
+
 try: 
     max_mb = int(os.environ.get("MAX_UPLOAD_MB", "8"))
 except Exception: 
