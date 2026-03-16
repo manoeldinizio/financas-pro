@@ -501,7 +501,7 @@ async function abrirPreviewIA(mes) {
     if (WZ.passo === 1) {
       const rendaStr = document.getElementById('wz-renda').value.replace(/\./g,'').replace(',','.');
       WZ.renda = parseFloat(rendaStr) || 0;
-      if (WZ.renda < 100) { alert('Informe uma renda válida.'); return; }
+      if (WZ.renda < 100) { showToast('Informe uma renda válida para o orçamento.', 'warning'); return; } /* FIX-BUG-15 */
       // Regra 50/30/20: Necessidades=50%, Desejos=30%, Poupança=20%
       WZ.cats = [
         {id:null, nome:'🏠 Moradia (Aluguel/Financiamento)',    pct:0.30, valor: Math.round(WZ.renda*0.30*100)},
@@ -609,13 +609,41 @@ async function abrirPreviewIA(mes) {
     btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Aplicando...';
 
     let ok = 0;
+    // FIX-BUG-WZ-04: resolve IDs das categorias pelo nome quando id é null
+    const allInputs = document.querySelectorAll('[id^="orc-cat-input-"]');
+    const idByName = {};
+    allInputs.forEach(function(inp) {
+      const row = inp.closest('tr') || inp.closest('.row') || inp.closest('div');
+      const labelEl = row && (row.querySelector('.fw-bold') || row.querySelector('label'));
+      if (labelEl) {
+        const k = labelEl.textContent.trim().substring(0, 30).toLowerCase();
+        const catId = inp.id.replace('orc-cat-input-', '');
+        idByName[k] = catId;
+      }
+    });
     for (const c of WZ.cats) {
-      if (!c.valor || !c.id) continue;
+      if (!c.valor) continue;
+      let catId = c.id;
+      if (!catId) {
+        // Tenta resolver pelo nome
+        const nameKey = c.nome.replace(/[^\w\s]/g,'').trim().substring(0, 30).toLowerCase();
+        catId = idByName[nameKey] || null;
+        // Fallback: procura input pelo índice do nome via dataset
+        if (!catId) {
+          const match = [...allInputs].find(inp => {
+            const row = inp.closest('tr') || inp.closest('.row') || inp.closest('div');
+            const lbl = row && (row.querySelector('.fw-bold') || row.querySelector('label'));
+            return lbl && lbl.textContent.toLowerCase().includes(c.nome.substring(2, 8).toLowerCase());
+          });
+          if (match) catId = match.id.replace('orc-cat-input-', '');
+        }
+      }
+      if (!catId) continue;
       try {
         await fetch('/api/orcamento/definir', {
           method: 'POST',
           headers: {'Content-Type':'application/json','X-CSRFToken':CSRF},
-          body: JSON.stringify({mes: WZ.mes, id_categoria: c.id, valor_centavos: c.valor})
+          body: JSON.stringify({mes: WZ.mes, id_categoria: catId, valor_centavos: c.valor})
         });
         ok++;
       } catch(_) {}
@@ -626,7 +654,7 @@ async function abrirPreviewIA(mes) {
       showSpinner();
       location.reload();
     } else {
-      alert('Wizard: Os valores foram calculados mas as categorias precisam ser associadas manualmente. Use o Projetar com IA para aplicar diretamente.');
+      showToast('Nenhuma categoria foi associada automaticamente. Use Projetar com IA para aplicar os valores.', 'warning'); /* FIX-BUG-15 */
       btn.disabled = false;
       btn.innerHTML = '<i class="bi bi-check-lg me-2"></i>Aplicar Orçamento';
     }
@@ -662,23 +690,11 @@ function wzBack() {
 }
 
 function wzAtualizarIndicador() {
-  var ind = document.getElementById('wz-step-indicat');
+  var ind = document.getElementById('wz-step-indicator');
   if (ind) ind.textContent = 'Passo ' + _wzStep + ' de ' + _wzTotalSteps;
 }
 
-function wzAplicar() {
-  // Copia valores do wizard para o formulário principal
-  document.querySelectorAll('[data-wz-cat]').forEach(function(inp) {
-    var cat = inp.getAttribute('data-wz-cat');
-    var val = parseFloat(inp.value) || 0;
-    var target = document.querySelector('[data-orc-cat="' + cat + '"]');
-    if (target && val > 0) {
-      target.value = val.toFixed(2).replace('.', ',');
-    }
-  });
-  bootstrap.Modal.getInstance(document.getElementById('modalWizard')).hide();
-  showToast('Valores do wizard aplicados! Salve o formulário para confirmar.', 'success');
-}
+// FIX-BUG-WZ-03: função wzAplicar duplicada removida — a versão async (window.wzAplicar) no bloco IIFE acima é a correta.
 
 // Inicializa wizard ao abrir modal
 document.addEventListener('DOMContentLoaded', function() {

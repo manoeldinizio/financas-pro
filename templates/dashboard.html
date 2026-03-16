@@ -441,7 +441,7 @@
                     <span class="text-muted fw-normal" style="font-size:.85rem;">/ {{ orc_total_despesas|brl }}</span>
                 </div>
                 <div class="progress mt-2" style="height:10px;background:var(--surface-2);">
-                    <div class="progress-bar {% if orc_pct >= 100 %}bg-danger{% elif orc_pct >= 80 %}bg-warning{% else %}" style="background:var(--receita);{% endif %}width:{{ pct_capped|round(0) }}%;"></div>
+                    <div class="progress-bar {% if orc_pct >= 100 %}bg-danger{% elif orc_pct >= 80 %}bg-warning{% else %}bg-success{% endif %}" style="width:{{ pct_capped|round(0) }}%;{% if orc_pct < 80 %}background:var(--receita);{% endif %}"></div>
                 </div>
                 <div class="d-flex justify-content-between mt-2">
                     <span class="text-muted small">Alocado: <strong>{{ "%.0f"|format(orc_pct) }}%</strong></span>

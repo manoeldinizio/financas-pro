@@ -195,7 +195,7 @@ function _getSimInputs() {
 
 function simularFinanciamento() {
   var inp = _getSimInputs();
-  if (inp.vt <= 0 || inp.n <= 0) { alert('Preencha o valor total e o prazo.'); return; }
+  if (inp.vt <= 0 || inp.n <= 0) { showToast('Preencha o valor total e o prazo.', 'warning'); return; } /* FIX-BUG-13 */
   var box  = document.getElementById('simFinanciamento');
   var body = document.getElementById('simFinanciamentoBody');
   body.innerHTML = '<div class="text-muted text-center py-2"><span class="spinner-border spinner-border-sm me-2"></span>Calculando...</div>';
@@ -226,7 +226,7 @@ function simularFinanciamento() {
 /* NOVO-SAC-PRICE-001 (v50): Comparativo detalhado SAC vs Price */
 function verComparativo() {
   var inp = _getSimInputs();
-  if (inp.vt <= 0 || inp.n <= 0) { alert('Preencha o valor total e o prazo.'); return; }
+  if (inp.vt <= 0 || inp.n <= 0) { showToast('Preencha o valor total e o prazo.', 'warning'); return; } /* FIX-BUG-13 */
   var box  = document.getElementById('simComparativo');
   var body = document.getElementById('simComparativoBody');
   // Fecha tabela individual se aberta

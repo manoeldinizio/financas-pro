@@ -357,3 +357,47 @@ small, .small { font-size: var(--text-sm) !important; }
         padding-right: 1rem !important;
     }
 }
+/* ── FAB Lançamento Rápido (Mobile) ── */
+/* FIX-BUG-CSS-05: .fab-lancamento estava sem definição no CSS */
+.fab-lancamento {
+    position: fixed;
+    bottom: calc(var(--botnav-h) + 16px + env(safe-area-inset-bottom, 0px));
+    right: 20px;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: var(--brand);
+    color: #fff;
+    font-size: 22px;
+    border: none;
+    box-shadow: 0 6px 20px rgba(234,29,44,.50);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1010;
+    transition: transform .2s, box-shadow .2s;
+    -webkit-tap-highlight-color: transparent;
+}
+.fab-lancamento:hover { transform: scale(1.08); box-shadow: 0 8px 24px rgba(234,29,44,.60); }
+@media(min-width: 992px) { .fab-lancamento { display: none !important; } }
+
+/* FIX-BUG-CSS-06: .quick-launch-modal estava sem definição no CSS */
+.quick-launch-modal .modal-content {
+    border-radius: var(--r-2xl) !important;
+    border: none !important;
+    background: var(--surface) !important;
+}
+.quick-launch-modal .modal-header { border-bottom: 1px solid var(--border); }
+.quick-launch-modal textarea {
+    border-radius: var(--r-lg);
+    min-height: 90px;
+    border: 1.5px solid var(--border);
+    background: var(--surface-2);
+    resize: vertical;
+}
+.quick-launch-modal textarea:focus {
+    border-color: var(--brand);
+    box-shadow: 0 0 0 3px var(--brand-lt);
+    background: var(--surface);
+}

@@ -266,6 +266,7 @@
 
         try {
             const response = await fetch(`/api/subcategorias/${idCategoria}`);
+            if (!response.ok) throw new Error('Erro ao carregar subcategorias: ' + response.status); /* FIX-BUG-11 */
             const subcategorias = await response.json();
 
             if (!Array.isArray(subcategorias) || subcategorias.length === 0) {

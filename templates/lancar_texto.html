@@ -345,8 +345,8 @@ document.getElementById('btnSalvar').addEventListener('click', async () => {
     
     const valorCentavos = Math.round(valorFloat * 100) * (ehReceita ? 1 : -1);
 
-    if(!desc) { alert('Descrição é um campo obrigatório.'); return; }
-    if(valorCentavos === 0) { alert('Valor incorreto. O montante não pode ser zerado.'); return; }
+    if(!desc) { showToast('Descrição é obrigatória.', 'warning'); return; } /* FIX-BUG-14 */
+    if(valorCentavos === 0) { showToast('Valor incorreto. O montante não pode ser zerado.', 'warning'); return; } /* FIX-BUG-14 */
 
     const btn = document.getElementById('btnSalvar');
     btn.disabled = true;

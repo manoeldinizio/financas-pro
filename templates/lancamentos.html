@@ -281,7 +281,7 @@
 
 {% if not only_form %}
 <div class="card p-3 mb-4 shadow-sm" style="border-radius:var(--r-xl);border:1px solid var(--border);">
-    <form method="GET" action="{{ url_for('lancamentos.lancamentos') }}" class="row g-2 align-items-end form-loading">
+    <form method="GET" action="{{ url_for('lancamentos.lancamentos') }}" class="row g-2 align-items-end" data-no-spinner="true"><!-- FIX-BUG-08: GET forms não devem disparar spinner global -->
         <div class="col-12 col-md-2">
             <label class="form-label small">Referência</label>
             <select name="mes" class="form-select form-select-sm fw-bold">
@@ -753,7 +753,7 @@ document.getElementById('btn-parse-texto')?.addEventListener('click', async func
     });
     const analise = await rAnalise.json();
     if (!analise || !analise.valor) {
-      alert(analise.erro || 'O motor da IA não conseguiu interpretar sua frase. Seja mais detalhista na descrição do valor.');
+      showToast(analise.erro || 'A IA não interpretou a frase. Seja mais detalhado.', 'warning'); /* FIX-BUG-09 */
       return;
     }
     // 2) Salva o lançamento analisado
@@ -777,9 +777,9 @@ document.getElementById('btn-parse-texto')?.addEventListener('click', async func
       input.value = '';
       setTimeout(() => location.reload(), 1500);
     } else {
-      alert(d.erro || 'Erro ao salvar o lançamento.');
+      showToast(d.erro || 'Erro ao salvar o lançamento.', 'danger'); /* FIX-BUG-09 */
     }
-  } catch(e) { alert('Erro na comunicação com a API. Tente novamente.'); }
+  } catch(e) { showToast(e.message || 'Erro na comunicação com a API.', 'danger'); /* FIX-BUG-09 */ }
   finally {
     this.disabled = false;
     document.getElementById('btn-parse-icon').innerHTML = '<i class="bi bi-send-fill"></i>';
