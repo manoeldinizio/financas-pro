@@ -20,7 +20,7 @@ from common import (
 )
 from services import _safe_ymd, _ym_from_date, _add_months
 from services import _centavos_to_reais
-from services import _score_saude_financeira, _detectar_recorrentes_suspeitos
+from services import _score_saude_financeira, _detectar_recorrentes_suspeitos, calcular_fluxo_caixa_90dias
 from services_v21_additions import burn_rate_info, detectar_anomalias_recorrentes
 from services import (
     detectar_assinaturas_ativas, detectar_cobranças_duplicadas,
@@ -372,6 +372,22 @@ def dashboard():
             _log.warning("[dashboard] burn_rate uid=%s: %s", uid, _e)
             burn_rate = {"categorias": [], "dia_atual": 1, "dias_no_mes": 30, "dias_restantes": 15}
 
+        # NOVO-FLUXO-001 (v50): Gráfico de saldo projetado 30 dias (4 primeiras semanas)
+        try:
+            fluxo_raw = calcular_fluxo_caixa_90dias(conn, uid)
+            fluxo_30dias = json.dumps([
+                {
+                    "label": f"Sem. {s['semana']} ({s['inicio'][5:10]})",
+                    "saldo": round(s["saldo_projetado"], 2),
+                    "entradas": round(s["entradas"], 2),
+                    "saidas": round(s["saidas"], 2),
+                }
+                for s in fluxo_raw[:4]
+            ])
+        except Exception as _e:
+            _log.warning("[dashboard] fluxo_30dias uid=%s: %s", uid, _e)
+            fluxo_30dias = json.dumps([])
+
         return render_template(
             "dashboard.html",
             contas=contas,
@@ -414,6 +430,7 @@ def dashboard():
             burn_rate=burn_rate,
             disponivel_total=disponivel_total,
             investido_total=investido_total,
+            fluxo_30dias=fluxo_30dias,
         )
 
 

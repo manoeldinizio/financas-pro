@@ -49,7 +49,7 @@
                         {{ n.titulo }}
                         {% if not n.lida %}<span class="badge bg-brand ms-2 notif-badge-indicator" style="font-size:0.6rem;">NOVA</span>{% endif %}
                     </h6>
-                    <small class="text-muted" style="font-size:0.75rem;">{{ n.criado_em }}</small>
+                    <small class="text-muted" style="font-size:0.75rem;">{{ n.criado_em | dataBR }}</small>
                 </div>
                 <p class="text-muted mb-0 lh-sm">{{ n.mensagem }}</p>
             </div>

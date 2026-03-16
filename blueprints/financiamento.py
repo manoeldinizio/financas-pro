@@ -1,0 +1,343 @@
+"""
+blueprints/financiamento.py
+Controle de financiamentos SAC/Price — integração completa:
+  • Cadastrar financiamento → lança o valor financiado no patrimônio (passivo)
+  • Registrar pagamento     → cria lançamento de despesa + atualiza parcela paga
+  • Simulador em tempo real → /api/financiamento/tabela (GET por JS)
+"""
+from __future__ import annotations
+
+import logging
+_log = logging.getLogger(__name__)
+
+from datetime import date, datetime
+from typing import Any, Dict, List, Optional
+
+from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
+from flask_login import current_user, login_required
+
+from database import get_db_connection
+from settings import APP_VERSION
+from services import _parse_centavos, _centavos_to_reais
+
+bp = Blueprint("financiamento", __name__)
+
+
+# ── Schema ───────────────────────────────────────────────────────────────────
+
+def _ensure_table(conn) -> None:
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS financiamentos (
+            id              INTEGER PRIMARY KEY AUTOINCREMENT,
+            usuario_id      INTEGER NOT NULL,
+            nome            TEXT    NOT NULL,
+            pv              INTEGER NOT NULL DEFAULT 0,
+            taxa_mes        REAL    NOT NULL DEFAULT 0,
+            prazo           INTEGER NOT NULL DEFAULT 12,
+            sistema         TEXT    NOT NULL DEFAULT 'PRICE',
+            data_inicio     TEXT    NOT NULL,
+            id_categoria    INTEGER,
+            id_conta        INTEGER,
+            parcelas_pagas  INTEGER NOT NULL DEFAULT 0,
+            ativo           INTEGER NOT NULL DEFAULT 1,
+            created_at      TEXT    NOT NULL DEFAULT (datetime('now'))
+        )
+    """)
+    for col, typedef in [("id_conta", "INTEGER"), ("parcelas_pagas", "INTEGER NOT NULL DEFAULT 0")]:
+        try:
+            cols = [r[1] for r in conn.execute("PRAGMA table_info(financiamentos)").fetchall()]
+            if col not in cols:
+                conn.execute(f"ALTER TABLE financiamentos ADD COLUMN {col} {typedef}")
+        except Exception:
+            pass
+    conn.commit()
+
+
+# ── Cálculos ─────────────────────────────────────────────────────────────────
+
+def _tabela_price(pv: float, taxa_mes: float, n: int) -> List[Dict]:
+    if n <= 0: return []
+    if taxa_mes <= 0:
+        amort = pv / n; saldo = pv; rows = []
+        for i in range(1, n+1):
+            saldo = max(0.0, saldo - amort)
+            rows.append({"parcela":i,"prestacao":round(amort,2),"juros":0.0,"amortizacao":round(amort,2),"saldo":round(saldo,2)})
+        return rows
+    r = taxa_mes / 100.0
+    pmt = pv * (r*(1+r)**n) / ((1+r)**n - 1)
+    saldo = pv; rows = []
+    for i in range(1, n+1):
+        juros = saldo * r; amort = pmt - juros; saldo = max(0.0, saldo - amort)
+        rows.append({"parcela":i,"prestacao":round(pmt,2),"juros":round(juros,2),"amortizacao":round(amort,2),"saldo":round(saldo,2)})
+    return rows
+
+
+def _tabela_sac(pv: float, taxa_mes: float, n: int) -> List[Dict]:
+    if n <= 0: return []
+    amort = pv / n; r = taxa_mes / 100.0; saldo = pv; rows = []
+    for i in range(1, n+1):
+        juros = saldo * r; pmt = amort + juros; saldo = max(0.0, saldo - amort)
+        rows.append({"parcela":i,"prestacao":round(pmt,2),"juros":round(juros,2),"amortizacao":round(amort,2),"saldo":round(saldo,2)})
+    return rows
+
+
+def _parcelas_decorridas(data_inicio: str) -> int:
+    try:
+        inicio = datetime.strptime(data_inicio[:10], "%Y-%m-%d").date()
+        hoje   = date.today()
+        return max(0, (hoje.year - inicio.year)*12 + (hoje.month - inicio.month))
+    except Exception:
+        return 0
+
+
+def _enrich(row: Any) -> Dict:
+    d = dict(row)
+    pv      = _centavos_to_reais(d.get("pv"), 0.0)
+    taxa    = float(d.get("taxa_mes") or 0)
+    prazo   = int(d.get("prazo") or 1)
+    sistema = (d.get("sistema") or "PRICE").upper()
+    data_i  = d.get("data_inicio") or date.today().isoformat()
+    pagas   = int(d.get("parcelas_pagas") or 0)
+
+    tabela = _tabela_price(pv, taxa, prazo) if sistema == "PRICE" else _tabela_sac(pv, taxa, prazo)
+
+    # Usa parcelas_pagas (registradas pelo usuário) ou calcula pela data
+    parcela_atual  = max(pagas, min(_parcelas_decorridas(data_i), prazo))
+    total_pago     = sum(r["prestacao"] for r in tabela)
+    total_juros    = sum(r["juros"]     for r in tabela)
+    saldo_devedor  = tabela[parcela_atual]["saldo"]      if parcela_atual < len(tabela) else 0.0
+    prestacao_atual= tabela[parcela_atual]["prestacao"]  if parcela_atual < len(tabela) else 0.0
+
+    d["pv"]              = pv
+    d["taxa_mes"]        = taxa
+    d["parcela_atual"]   = parcela_atual
+    d["parcelas_total"]  = prazo
+    d["saldo_devedor"]   = saldo_devedor
+    d["prestacao_atual"] = prestacao_atual
+    d["total_pago"]      = total_pago
+    d["total_juros"]     = total_juros
+    return d
+
+
+# ── Rotas ─────────────────────────────────────────────────────────────────────
+
+@bp.route("/financiamentos", methods=["GET", "POST"])
+@login_required
+def financiamentos():
+    uid = int(current_user.id)
+    with get_db_connection() as conn:
+        _ensure_table(conn)
+
+        if request.method == "POST":
+            acao = request.form.get("acao", "add")
+
+            if acao == "add":
+                nome          = (request.form.get("nome") or "").strip()
+                valor_total   = _parse_centavos(request.form.get("valor_total",   "0"))
+                valor_entrada = _parse_centavos(request.form.get("valor_entrada", "0"))
+                taxa_mes      = float(request.form.get("taxa_juros_mes") or 0)
+                prazo         = int(request.form.get("prazo_meses") or 0)
+                sistema       = (request.form.get("sistema") or "PRICE").upper()
+                data_inicio   = request.form.get("data_inicio") or date.today().isoformat()
+                id_cat        = request.form.get("id_categoria") or None
+                id_conta_raw  = request.form.get("id_conta") or None
+                id_conta      = int(id_conta_raw) if id_conta_raw else None
+                pv            = max(0, valor_total - valor_entrada)
+
+                if not nome:
+                    flash("Informe uma descrição.", "danger")
+                elif pv <= 0:
+                    flash("O valor financiado precisa ser maior que zero.", "danger")
+                elif prazo < 1:
+                    flash("Prazo mínimo de 1 mês.", "danger")
+                else:
+                    # Lança entrada do bem adquirido no patrimônio (ativo)
+                    if valor_total > 0:
+                        meio = f"conta_{id_conta}" if id_conta else "financiamento"
+                        conn.execute(
+                            "INSERT INTO lancamentos (valor,descricao,data_competencia,id_categoria,meio_pagamento,ano_mes_ciclo,usuario_id,realizado) VALUES (?,?,?,?,?,?,?,?)",
+                            (valor_total, f"Bem financiado: {nome}", data_inicio, id_cat, meio, data_inicio[:7], uid, "SIM"),
+                        )
+                        # Lança saída da entrada paga
+                        if valor_entrada > 0:
+                            conn.execute(
+                                "INSERT INTO lancamentos (valor,descricao,data_competencia,id_categoria,meio_pagamento,ano_mes_ciclo,usuario_id,realizado) VALUES (?,?,?,?,?,?,?,?)",
+                                (-abs(valor_entrada), f"Entrada financiamento: {nome}", data_inicio, id_cat, meio, data_inicio[:7], uid, "SIM"),
+                            )
+                    conn.execute(
+                        "INSERT INTO financiamentos (usuario_id,nome,pv,taxa_mes,prazo,sistema,data_inicio,id_categoria,id_conta) VALUES (?,?,?,?,?,?,?,?,?)",
+                        (uid,nome,pv,taxa_mes,prazo,sistema,data_inicio,id_cat,id_conta),
+                    )
+                    conn.commit()
+                    flash(f'Financiamento "{nome}" cadastrado! 🏦', "success")
+
+            elif acao == "del":
+                fid = request.form.get("id")
+                conn.execute("UPDATE financiamentos SET ativo=0 WHERE id=? AND usuario_id=?", (fid, uid))
+                conn.commit()
+                flash("Financiamento arquivado.", "info")
+
+            elif acao == "pagar":
+                # Registra pagamento de 1 prestação e lança nos lançamentos
+                fid = request.form.get("id")
+                row = conn.execute("SELECT * FROM financiamentos WHERE id=? AND usuario_id=?", (fid, uid)).fetchone()
+                if row:
+                    pv_r    = _centavos_to_reais(row["pv"], 0.0)
+                    taxa    = float(row["taxa_mes"] or 0)
+                    prazo   = int(row["prazo"] or 1)
+                    sistema = (row["sistema"] or "PRICE").upper()
+                    pagas   = int(row["parcelas_pagas"] or 0)
+
+                    if pagas >= prazo:
+                        flash("Financiamento já quitado! 🎉", "success")
+                    else:
+                        tabela = _tabela_price(pv_r, taxa, prazo) if sistema=="PRICE" else _tabela_sac(pv_r, taxa, prazo)
+                        if pagas < len(tabela):
+                            prest_cents = int(round(tabela[pagas]["prestacao"] * 100))
+                        else:
+                            prest_cents = 0
+                        nova_pagas = pagas + 1
+                        conn.execute(
+                            "UPDATE financiamentos SET parcelas_pagas=? WHERE id=? AND usuario_id=?",
+                            (nova_pagas, fid, uid),
+                        )
+                        meio = f"conta_{row['id_conta']}" if row["id_conta"] else "pix"
+                        conn.execute(
+                            "INSERT INTO lancamentos (valor,descricao,data_competencia,id_categoria,meio_pagamento,ano_mes_ciclo,usuario_id,realizado) VALUES (?,?,?,?,?,?,?,?)",
+                            (-abs(prest_cents),
+                             f"Prestação {nova_pagas}/{prazo} — {row['nome']}",
+                             date.today().isoformat(),
+                             row["id_categoria"], meio,
+                             date.today().isoformat()[:7], uid, "SIM"),
+                        )
+                        conn.commit()
+                        flash(f"Pagamento {nova_pagas}/{prazo} registrado e lançado! ✅", "success")
+
+            return redirect(url_for("financiamento.financiamentos"))
+
+        rows = conn.execute(
+            "SELECT f.*, c.nome AS cat_nome FROM financiamentos f LEFT JOIN categorias c ON c.id=f.id_categoria WHERE f.usuario_id=? AND f.ativo=1 ORDER BY f.id DESC",
+            (uid,),
+        ).fetchall()
+        categorias = conn.execute(
+            "SELECT id, nome FROM categorias WHERE (usuario_id=? OR usuario_id IS NULL) AND ativo=1 ORDER BY nome",
+            (uid,),
+        ).fetchall()
+        contas = conn.execute("SELECT id, nome FROM contas WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall()
+
+    return render_template(
+        "financiamentos.html",
+        financiamentos=[_enrich(r) for r in rows],
+        categorias=categorias,
+        contas=contas,
+        hoje=date.today().isoformat(),
+        version=APP_VERSION,
+    )
+
+
+@bp.route("/api/financiamento/tabela", methods=["POST"])
+@login_required
+def api_tabela():
+    try:
+        data         = request.get_json(force=True) or {}
+        valor_total  = float(data.get("valor_total")  or 0)
+        valor_entrada= float(data.get("valor_entrada") or 0)
+        taxa_mes     = float(data.get("taxa_juros_mes") or 0)
+        prazo        = int(data.get("prazo_meses") or 0)
+        sistema      = str(data.get("sistema","PRICE")).upper()
+        pv           = max(0.0, valor_total - valor_entrada)
+
+        if pv <= 0 or prazo < 1:
+            return jsonify({"ok":False,"mensagem":"Preencha valor e prazo."})
+
+        tabela = _tabela_price(pv,taxa_mes,prazo) if sistema=="PRICE" else _tabela_sac(pv,taxa_mes,prazo)
+        return jsonify({
+            "ok":True,
+            "tabela":tabela,
+            "total_pago":round(sum(r["prestacao"] for r in tabela),2),
+            "total_juros":round(sum(r["juros"] for r in tabela),2),
+        })
+    except Exception as exc:
+        return jsonify({"ok":False,"mensagem":str(exc)}), 500
+
+
+@bp.route("/api/financiamento/comparativo", methods=["POST"])
+@login_required
+def api_comparativo():
+    """
+    NOVO-SAC-PRICE-001 (v50): Retorna comparativo lado a lado SAC vs Price.
+    Inclui tabela completa, totais, economia e gráfico de evolução de saldo devedor.
+    """
+    try:
+        data          = request.get_json(force=True) or {}
+        valor_total   = float(data.get("valor_total")  or 0)
+        valor_entrada = float(data.get("valor_entrada") or 0)
+        taxa_mes      = float(data.get("taxa_juros_mes") or 0)
+        prazo         = int(data.get("prazo_meses") or 0)
+        pv            = max(0.0, valor_total - valor_entrada)
+
+        if pv <= 0 or prazo < 1:
+            return jsonify({"ok": False, "mensagem": "Preencha valor financiado e prazo."})
+
+        tab_price = _tabela_price(pv, taxa_mes, prazo)
+        tab_sac   = _tabela_sac(pv, taxa_mes, prazo)
+
+        price_total_pago   = round(sum(r["prestacao"] for r in tab_price), 2)
+        price_total_juros  = round(sum(r["juros"]     for r in tab_price), 2)
+        sac_total_pago     = round(sum(r["prestacao"] for r in tab_sac),   2)
+        sac_total_juros    = round(sum(r["juros"]     for r in tab_sac),   2)
+
+        economia_juros = round(price_total_juros - sac_total_juros, 2)
+        economia_total = round(price_total_pago  - sac_total_pago,  2)
+
+        # Evolução do saldo devedor para gráfico (a cada 6 meses)
+        grafico_saldos = []
+        step = max(1, prazo // 24)  # máximo 24 pontos
+        for i in range(0, len(tab_price), step):
+            grafico_saldos.append({
+                "parcela":     tab_price[i]["parcela"],
+                "saldo_price": round(tab_price[i]["saldo"], 2),
+                "saldo_sac":   round(tab_sac[i]["saldo"]   if i < len(tab_sac) else 0, 2),
+                "juros_price": round(tab_price[i]["juros"], 2),
+                "juros_sac":   round(tab_sac[i]["juros"]   if i < len(tab_sac) else 0, 2),
+            })
+
+        # Comparativo parcela por parcela (limitado a 360)
+        comparativo = []
+        for i in range(min(len(tab_price), len(tab_sac), 360)):
+            comparativo.append({
+                "parcela":          tab_price[i]["parcela"],
+                "price_prestacao":  round(tab_price[i]["prestacao"],  2),
+                "price_juros":      round(tab_price[i]["juros"],      2),
+                "price_amort":      round(tab_price[i]["amortizacao"],2),
+                "price_saldo":      round(tab_price[i]["saldo"],      2),
+                "sac_prestacao":    round(tab_sac[i]["prestacao"],    2),
+                "sac_juros":        round(tab_sac[i]["juros"],        2),
+                "sac_amort":        round(tab_sac[i]["amortizacao"],  2),
+                "sac_saldo":        round(tab_sac[i]["saldo"],        2),
+            })
+
+        return jsonify({
+            "ok": True,
+            "pv": round(pv, 2),
+            "prazo": prazo,
+            "taxa_mes": taxa_mes,
+            "price": {
+                "prestacao_inicial": round(tab_price[0]["prestacao"], 2) if tab_price else 0,
+                "prestacao_final":   round(tab_price[-1]["prestacao"],2) if tab_price else 0,
+                "total_pago":        price_total_pago,
+                "total_juros":       price_total_juros,
+            },
+            "sac": {
+                "prestacao_inicial": round(tab_sac[0]["prestacao"], 2) if tab_sac else 0,
+                "prestacao_final":   round(tab_sac[-1]["prestacao"],2) if tab_sac else 0,
+                "total_pago":        sac_total_pago,
+                "total_juros":       sac_total_juros,
+            },
+            "economia_juros": economia_juros,
+            "economia_total":  economia_total,
+            "grafico_saldos":  grafico_saldos,
+            "comparativo":     comparativo,
+        })
+    except Exception as exc:
+        return jsonify({"ok": False, "mensagem": str(exc)}), 500

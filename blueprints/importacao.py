@@ -24,6 +24,82 @@ from services import _apply_regras, _fingerprint, _parse_centavos, _centavos_to_
 
 bp = Blueprint("importacao", __name__)
 
+BANCOS_ASSINATURAS = {
+    'nubank': {
+        'headers': ['Date', 'category', 'title', 'amount'],
+        'mapa': {'date': 'data', 'title': 'descricao', 'amount': 'valor'},
+        'logo': '💜 Nubank',
+    },
+    'inter': {
+        'headers': ['Data Lançamento', 'Histórico', 'Valor'],
+        'mapa': {'data lancamento': 'data', 'historico': 'descricao', 'valor': 'valor'},
+        'logo': '🟠 Inter',
+    },
+    'itau': {
+        'headers': ['Data', 'Descrição', 'Débito', 'Crédito'],
+        'mapa': {'data': 'data', 'descrição': 'descricao', 'debito': 'debito', 'débito': 'debito', 'credito': 'credito', 'crédito': 'credito'},
+        'logo': '🔵 Itaú',
+    },
+    # NOVO-BANCOS-001: Bradesco, Santander, C6 Bank e XP Investimentos (Alta Prioridade)
+    'bradesco': {
+        'headers': ['Data', 'Histórico', 'Docto.', 'Crédito (R$)', 'Débito (R$)', 'Saldo (R$)'],
+        'mapa': {'data': 'data', 'histórico': 'descricao', 'historico': 'descricao', 'crédito (r$)': 'credito', 'débito (r$)': 'debito'},
+        'logo': '🔴 Bradesco',
+    },
+    'bradesco_cc': {
+        'headers': ['Data', 'Descrição', 'Valor'],
+        'mapa': {'data': 'data', 'descrição': 'descricao', 'valor': 'valor'},
+        'logo': '🔴 Bradesco (CC)',
+    },
+    'santander': {
+        'headers': ['Data', 'Dependência Origem', 'Histórico', 'Data do Balancete', 'Número do documento', 'Valor'],
+        'mapa': {'data': 'data', 'histórico': 'descricao', 'historico': 'descricao', 'valor': 'valor'},
+        'logo': '🔴 Santander',
+    },
+    'santander_cc': {
+        'headers': ['Data', 'Descrição', 'Parcelas', 'Valor'],
+        'mapa': {'data': 'data', 'descrição': 'descricao', 'valor': 'valor'},
+        'logo': '🔴 Santander (CC)',
+    },
+    'c6': {
+        'headers': ['Data lançamento', 'Descrição', 'Valor'],
+        'mapa': {'data lançamento': 'data', 'data lancamento': 'data', 'descrição': 'descricao', 'descricao': 'descricao', 'valor': 'valor'},
+        'logo': '⚫ C6 Bank',
+    },
+    'c6_cc': {
+        'headers': ['Data Compra', 'Estabelecimento', 'Valor (R$)'],
+        'mapa': {'data compra': 'data', 'estabelecimento': 'descricao', 'valor (r$)': 'valor'},
+        'logo': '⚫ C6 Bank (CC)',
+    },
+    'xp': {
+        'headers': ['Data', 'Movimentação', 'Valor', 'Saldo'],
+        'mapa': {'data': 'data', 'movimentação': 'descricao', 'movimentacao': 'descricao', 'valor': 'valor'},
+        'logo': '🟤 XP Investimentos',
+    },
+    'xp_cc': {
+        'headers': ['Data da Transação', 'Descrição', 'Valor (R$)'],
+        'mapa': {'data da transação': 'data', 'data da transacao': 'data', 'descrição': 'descricao', 'valor (r$)': 'valor'},
+        'logo': '🟤 XP (CC)',
+    },
+}
+
+def _detectar_banco(headers: list) -> tuple[str, dict]:
+    # BUG-BANCO-001 FIX: Retornava o PRIMEIRO banco com >=75%, não o de MAIOR confiança.
+    # Agora coleta todos os candidatos e retorna o melhor match.
+    headers_lower = [str(h).strip().lower() for h in headers]
+    melhor = None
+    melhor_confianca = 0.0
+    for _, cfg in BANCOS_ASSINATURAS.items():
+        assinatura = [h.lower() for h in cfg['headers']]
+        match = sum(1 for h in assinatura if h in headers_lower)
+        confianca = (match / len(assinatura)) if assinatura else 0.0
+        if confianca >= 0.75 and confianca > melhor_confianca:
+            melhor_confianca = confianca
+            melhor = cfg
+    if melhor:
+        return (melhor['logo'], melhor['mapa'])
+    return ('❓ Banco não identificado', {})
+
 
 def _decode_upload(data: bytes) -> str:
     for enc in ("utf-8-sig", "utf-8", "latin1", "cp1252"):
@@ -123,20 +199,35 @@ def _read_csv_dataframe(text: str) -> pd.DataFrame:
 
 
 def _suggest_csv_mapping(df: pd.DataFrame) -> Dict[str, Optional[str]]:
+    banco, mapa = _detectar_banco(list(df.columns))
     cols_l = {str(c).lower(): str(c) for c in df.columns}
     def pick(*cands):
         for cand in cands:
             for k, orig in cols_l.items():
                 if cand in k: return orig
         return None
-    return {
-        "data": pick("data", "date", "dt"), 
-        "descricao": pick("descr", "hist", "memo", "desc", "lan", "name"), 
-        "valor": pick("valor", "amount", "vl", "value", "montante"), 
-        "credito": pick("cred", "credito", "entrada"), 
-        "debito": pick("deb", "debito", "saida"), 
-        "fornecedor": pick("fornec", "favore", "cliente", "benef", "payee", "pessoa")
+    sugestao = {
+        "data": pick("data", "date", "dt"),
+        "descricao": pick("descr", "hist", "memo", "desc", "lan", "name"),
+        "valor": pick("valor", "amount", "vl", "value", "montante"),
+        "credito": pick("cred", "credito", "entrada"),
+        "debito": pick("deb", "debito", "saida"),
+        "fornecedor": pick("fornec", "favore", "cliente", "benef", "payee", "pessoa"),
+        "banco_detectado": banco,
     }
+    for header, destino in mapa.items():
+        alvo = next((orig for k, orig in cols_l.items() if header in k), None)
+        if destino == 'data' and alvo and not sugestao.get('data'):
+            sugestao['data'] = alvo
+        elif destino == 'descricao' and alvo and not sugestao.get('descricao'):
+            sugestao['descricao'] = alvo
+        elif destino == 'valor' and alvo and not sugestao.get('valor'):
+            sugestao['valor'] = alvo
+        elif destino == 'credito' and alvo and not sugestao.get('credito'):
+            sugestao['credito'] = alvo
+        elif destino == 'debito' and alvo and not sugestao.get('debito'):
+            sugestao['debito'] = alvo
+    return sugestao
 
 
 def _coerce_money(x: Any) -> Optional[int]:
@@ -235,10 +326,22 @@ def importar():
                     session['import_map'] = mp
                     return redirect(url_for('importacao.importar_mapear', token=token))
 
+                # NOVO-PROG-001 (v50): Aviso de progressive loading para OFX > 5 MB
+                tamanho_bytes = len(data_bytes)
+                ofx_grande = tamanho_bytes > 5 * 1024 * 1024  # 5 MB
+
                 itens = _parse_ofx_upload(txt)
                 if not itens:
                     flash('Não foi possível ler as transações do arquivo. Verifique o formato e tente novamente.', 'danger')
                     return redirect(url_for('importacao.importar'))
+
+                if ofx_grande:
+                    flash(
+                        f'⚡ Arquivo grande detectado ({tamanho_bytes // (1024*1024):.1f} MB — {len(itens)} transações). '
+                        'O processamento pode levar alguns segundos. Aguarde a confirmação.',
+                        'warning'
+                    )
+
                 if request.form.get("importar_inverter_sinal"):
                     for it in itens: it['valor'] = -int(it.get('valor') or 0)
                 import_id = _criar_importacao_e_itens(conn, uid, filename, 'OFX', meio_pagamento, itens, 1 if request.form.get("aplicar_regras") else 0)

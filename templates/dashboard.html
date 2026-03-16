@@ -61,6 +61,49 @@
     .table-responsive-mobile { overflow-x: auto; -webkit-overflow-scrolling: touch; }
     .kpi-card .kpi-value { word-break: break-all; }
 }
+
+/* NOVO-SKELETON-001 (v50): Skeleton loading para KPI cards */
+.kpi-skeleton {
+    background: var(--surface-2);
+    border-radius: var(--r-md);
+    padding: 1.25rem;
+    min-height: 100px;
+    position: relative;
+    overflow: hidden;
+}
+.kpi-skeleton::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.4) 50%, transparent 100%);
+    background-size: 200% 100%;
+    animation: skeletonShimmer 1.4s ease-in-out infinite;
+}
+@keyframes skeletonShimmer {
+    0%   { background-position: -200% 0; }
+    100% { background-position:  200% 0; }
+}
+.kpi-skeleton-line {
+    height: 12px;
+    background: rgba(0,0,0,.1);
+    border-radius: 4px;
+    margin-bottom: 8px;
+}
+.kpi-skeleton-line.wide  { width: 80%; }
+.kpi-skeleton-line.mid   { width: 55%; }
+.kpi-skeleton-line.short { width: 35%; }
+
+/* NOVO-BENTO-001 (v50): Bento grid layout em telas grandes */
+@media (min-width: 1400px) {
+    .bento-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 1rem;
+    }
+    .bento-kpi-grid > * {
+        grid-column: span 1;
+    }
+}
 </style>
 {% endblock %}
 
@@ -70,7 +113,7 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2 dash-header-mobile">
     <div>
         <h1 class="section-title mb-1"><i class="bi bi-bar-chart-line-fill me-2" style="color:var(--brand);"></i>Visão Geral Consolidada</h1>
-        <p class="section-subtitle mb-0">Competência de <strong style="color:var(--brand);">{{ mes }}</strong></p>
+        <p class="section-subtitle mb-0">Competência de <strong style="color:var(--brand);">{{ mes | mesBR }}</strong></p>
     </div>
     <div class="d-flex gap-2 flex-wrap align-items-center">
         <form method="GET" action="{{ url_for('dashboard.dashboard') }}" class="d-flex gap-2 align-items-center form-loading">
@@ -101,7 +144,7 @@
 </div>
 {% endif %}
 
-<div class="row g-3 mb-4 kpi-row-mobile">
+<div class="row g-3 mb-4 kpi-row-mobile bento-kpi-grid" id="kpiRow">
     <div class="col-6 col-md-4 col-lg-2">
         <div class="kpi-card kpi-receita h-100">
             <span class="kpi-icon"><i class="bi bi-arrow-up-circle-fill"></i></span>
@@ -216,21 +259,48 @@
 <div class="row g-3 mb-4">
     <div class="col-12 col-md-4">
         <div class="card p-4 h-100" style="border-top:4px solid {{ saude.cor }};">
-            <div class="d-flex justify-content-between align-items-center mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
                 <div class="fw-bold small" style="color:{{ saude.cor }};text-transform:uppercase;letter-spacing:.06em;">
                     <i class="bi bi-heart-pulse me-1"></i>Índice de Saúde Financeira
                 </div>
                 <span class="badge fw-bold" style="background:{{ saude.cor }};color:#fff;font-size:.75rem;">{{ saude.nivel }}</span>
             </div>
-            <div class="d-flex align-items-center gap-3 mb-3">
-                <div class="health-score" style="color:{{ saude.cor }};">{{ saude.score }}</div>
-                <div class="flex-fill">
-                    <div class="progress" style="height:8px;background:var(--surface-2);">
-                        <div class="progress-bar" style="width:{{ saude.score }}%;background:{{ saude.cor }};"></div>
-                    </div>
-                    <div class="text-muted" style="font-size:.7rem;margin-top:3px;">Métrica de 0 a 100</div>
-                </div>
+
+            <!-- NOVO-GAUGE-001 (v50): Gauge SVG animado -->
+            <div class="text-center my-2">
+                {% set arc_total = 251.2 %}
+                {% set arc_val = (arc_total * saude.score / 100)|round(1) %}
+                {% set arc_offset = arc_total - arc_val %}
+                <svg viewBox="0 0 200 115" style="width:100%;max-width:200px;" role="img" aria-label="Score de saúde financeira: {{ saude.score }} de 100">
+                    <!-- Trilho de fundo -->
+                    <path d="M 16 104 A 84 84 0 0 1 184 104"
+                          fill="none" stroke="var(--surface-2)" stroke-width="18" stroke-linecap="round"/>
+                    <!-- Arco de valor animado -->
+                    <path id="gaugeArc" d="M 16 104 A 84 84 0 0 1 184 104"
+                          fill="none" stroke="{{ saude.cor }}" stroke-width="18" stroke-linecap="round"
+                          stroke-dasharray="{{ arc_total }}"
+                          stroke-dashoffset="{{ arc_total }}"
+                          style="transition: stroke-dashoffset 1.2s cubic-bezier(.4,0,.2,1);"
+                          data-target="{{ arc_offset }}"/>
+                    <!-- Score no centro -->
+                    <text x="100" y="90" text-anchor="middle"
+                          style="font-size:2.6rem;font-weight:900;fill:{{ saude.cor }};font-family:inherit;">{{ saude.score }}</text>
+                    <text x="100" y="108" text-anchor="middle"
+                          style="font-size:.65rem;fill:#8b949e;font-family:inherit;">de 100</text>
+                </svg>
             </div>
+            <script>
+                (function(){
+                    var arc = document.getElementById('gaugeArc');
+                    if(arc){
+                        var target = parseFloat(arc.dataset.target || 251.2);
+                        requestAnimationFrame(function(){
+                            setTimeout(function(){ arc.style.strokeDashoffset = target; }, 120);
+                        });
+                    }
+                })();
+            </script>
+
             {% if saude.dicas %}
                 {% for dica in saude.dicas[:2] %}
                     <div class="text-muted" style="font-size:.78rem;border-left:2px solid {{ saude.cor }};padding-left:8px;margin-bottom:5px;">{{ dica }}</div>
@@ -285,7 +355,12 @@
         <div class="d-flex justify-content-between align-items-center mb-3">
             <div>
             <span class="fw-bold small" style="color:var(--brand);text-transform:uppercase;letter-spacing:.06em;">
-                <i class="bi bi-thermometer-half me-1"></i>Ritmo de Consumo (Burn Rate)
+                <i class="bi bi-thermometer-half me-1"></i>Ritmo de Consumo (Burn Rate) <button type="button" onclick="fpExplicarBurnRate(this)" class="btn btn-link p-0 ms-1" style="font-size:.7rem;vertical-align:middle;" title="O que é Burn Rate?"><i class="bi bi-question-circle-fill" style="color:var(--brand);"></i></button>
+                <span tabindex="0" data-bs-toggle="tooltip" data-bs-placement="right"
+                      title="O Burn Rate mostra quanto de cada orçamento já foi consumido no mês. A cota diária indica o valor médio permitido por dia para não estourar o limite. Se o % consumido for maior que o % do mês passado, você está gastando rápido demais nessa categoria."
+                      style="cursor:help;font-size:0.75rem;opacity:0.6;margin-left:4px;">
+                  <i class="bi bi-question-circle-fill"></i>
+                </span>
             </span>
             <span class="text-muted small ms-2 d-none d-sm-inline">
                 Dia {{ burn_rate.dia_atual }} de {{ burn_rate.dias_no_mes }} (Restam {{ burn_rate.dias_restantes }})
@@ -444,7 +519,7 @@
                         <div>
                             <div class="fw-bold" style="font-size:.88rem;color:var(--text-1);">{{ p["descricao"] }}</div>
                             <div class="text-muted" style="font-size:.75rem;">
-                                <i class="bi bi-calendar-event me-1"></i>{{ p["vencimento"] or p["data_competencia"] }}
+                                <i class="bi bi-calendar-event me-1"></i>{{ p["vencimento"] or p["data_competencia"] | dataBR }}
                                 {% if p["cat_nome"] %} · {{ p["cat_nome"] }}{% endif %}
                             </div>
                         </div>
@@ -490,12 +565,35 @@
     </div>
 </div>
 
+<!-- NOVO-FLUXO-001 (v50): Gráfico de Saldo Projetado 30 dias -->
+<div class="row g-3 mb-4">
+    <div class="col-12">
+        <div class="card p-4" style="border-left:4px solid var(--brand);">
+            <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                <div>
+                    <h6 class="fw-bold mb-0" style="color:var(--text-1);">
+                        <i class="bi bi-calendar-week me-1" style="color:var(--brand);"></i>
+                        Projeção de Saldo — Próximas 4 Semanas
+                    </h6>
+                    <div class="text-muted" style="font-size:.75rem;">Baseado nas assinaturas e recorrentes ativos do sistema</div>
+                </div>
+                <a href="{{ url_for('patrimonio.recorrentes') }}" class="btn btn-sm btn-outline-secondary">
+                    <i class="bi bi-arrow-repeat me-1"></i>Gerenciar Recorrentes
+                </a>
+            </div>
+            <div class="chart-container" style="height:180px;">
+                <canvas id="chartFluxo30"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
 <div class="modal fade" id="drilldownModal" tabindex="-1" aria-labelledby="drilldownTitle" aria-hidden="true">
   <div class="modal-dialog modal-lg modal-dialog-scrollable">
     <div class="modal-content" style="background:var(--surface); border:1px solid var(--border);">
       <div class="modal-header border-bottom">
         <h5 class="modal-title fw-bold" id="drilldownTitle" style="color:var(--text-1);">Auditoria de Categoria</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
       </div>
       <div class="modal-body" id="drilldownBody" style="background:var(--surface);">
         <div class="text-center py-4"><div class="spinner-border" style="color:var(--brand);"></div></div>
@@ -620,6 +718,7 @@ async function _drillDownCategoria(catNome, mes) {
         let total = 0;
         
         const escH = s => String(s||'').replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+        const dataBR = s => { if(!s) return '—'; const p=String(s).slice(0,10).split('-'); return p.length===3?`${p[2]}/${p[1]}/${p[0]}`:s; };
         
         items.forEach(l => {
             const v = parseFloat(l.valor || 0);
@@ -629,7 +728,7 @@ async function _drillDownCategoria(catNome, mes) {
             const descFull = escH(l.descricao) + (l.cliente_fornecedor ? ` <br><span class="text-muted" style="font-size:0.7rem;">${escH(l.cliente_fornecedor)}</span>` : '');
             
             html += `<tr>
-                <td class="text-muted" style="font-size:0.8rem;white-space:nowrap;">${escH(l.data_competencia)}</td>
+                <td class="text-muted" style="font-size:0.8rem;white-space:nowrap;">${dataBR(l.data_competencia)}</td>
                 <td style="font-size:0.85rem;line-height:1.2;color:var(--text-1);">${descFull}</td>
                 <td class="text-end fw-bold" style="font-size:0.85rem;color:${cor};white-space:nowrap;">${vFmt}</td>
             </tr>`;
@@ -714,6 +813,147 @@ async function _drillDownCategoria(catNome, mes) {
       out.innerHTML = "<span class=\"text-danger fw-bold\"><i class=\"bi bi-x-circle-fill me-1\"></i>Falha de conexão à rede neural.</span>";
     } finally {
       btn.disabled = false;
+    }
+  });
+})();
+
+// ── FIX: Explicação Burn Rate ─────────────────────────────────────────────
+function fpExplicarBurnRate(btn) {
+  const msg = "📊 <strong>O que é Burn Rate?</strong><br><br>" +
+    "É o <strong>ritmo de consumo</strong> do seu orçamento mensal.<br><br>" +
+    "• <strong>Verde (≤ 75%)</strong>: Dentro do planejado ✅<br>" +
+    "• <strong>Amarelo (75-100%)</strong>: Atenção, gastando rápido ⚠️<br>" +
+    "• <strong>Vermelho (> 100%)</strong>: Orçamento estourado 🚨<br><br>" +
+    "A <strong>cota diária</strong> indica quanto você pode gastar por dia para não ultrapassar o limite definido no orçamento mensal.";
+  
+  // Remove tooltip anterior se existir
+  const existing = document.getElementById('burnRateTooltip');
+  if (existing) { existing.remove(); return; }
+  
+  const tooltip = document.createElement('div');
+  tooltip.id = 'burnRateTooltip';
+  tooltip.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px 24px;box-shadow:0 20px 40px rgba(0,0,0,.2);z-index:9999;max-width:340px;font-size:.875rem;line-height:1.6;';
+  tooltip.innerHTML = msg + '<br><br><button onclick="document.getElementById('burnRateTooltip').remove()" style="background:var(--brand);color:#fff;border:none;border-radius:8px;padding:6px 16px;cursor:pointer;font-weight:600;width:100%;">Entendi ✓</button>';
+  document.body.appendChild(tooltip);
+  
+  // Fechar ao clicar fora
+  setTimeout(() => {
+    document.addEventListener('click', function closeTooltip(e) {
+      if (!tooltip.contains(e.target) && e.target !== btn) {
+        tooltip.remove();
+        document.removeEventListener('click', closeTooltip);
+      }
+    });
+  }, 100);
+}
+
+// ── NOVO-SKELETON-001 (v50): Skeleton Loading para KPI cards ───────────────
+(function() {
+  // Gera skeletons antes da página ficar visível
+  const kpiRow = document.getElementById('kpiRow');
+  if (!kpiRow) return;
+
+  // Marca os cards como "carregados" com fade-in suave
+  const cards = kpiRow.querySelectorAll('.kpi-card');
+  cards.forEach(function(card) {
+    card.style.opacity = '0';
+    card.style.transform = 'translateY(8px)';
+    card.style.transition = 'opacity .4s ease, transform .4s ease';
+  });
+
+  // Revela os cards progressivamente quando o DOM está pronto
+  requestAnimationFrame(function() {
+    cards.forEach(function(card, i) {
+      setTimeout(function() {
+        card.style.opacity = '1';
+        card.style.transform = 'translateY(0)';
+      }, 60 * i);
+    });
+  });
+})();
+
+// ── NOVO-FLUXO-001 (v50): Gráfico de Saldo Projetado 30 dias ──────────────
+(function() {
+  var fluxo30Ctx = document.getElementById('chartFluxo30');
+  if (!fluxo30Ctx) return;
+  var rawData = {{ fluxo_30dias|safe }};
+  if (!rawData || rawData.length === 0) {
+    fluxo30Ctx.closest('.card').style.display = 'none';
+    return;
+  }
+  var labels   = rawData.map(function(d){ return d.label; });
+  var saldos   = rawData.map(function(d){ return d.saldo; });
+  var entradas = rawData.map(function(d){ return d.entradas; });
+  var saidas   = rawData.map(function(d){ return d.saidas; });
+
+  var brandColor = getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() || '#EA1D2C';
+  var recColor   = getComputedStyle(document.documentElement).getPropertyValue('--receita').trim() || '#22c55e';
+  var despColor  = getComputedStyle(document.documentElement).getPropertyValue('--despesa').trim() || '#ef4444';
+
+  new Chart(fluxo30Ctx, {
+    type: 'line',
+    data: {
+      labels: labels,
+      datasets: [
+        {
+          label: 'Saldo Projetado',
+          data: saldos,
+          borderColor: brandColor,
+          backgroundColor: brandColor + '22',
+          borderWidth: 2.5,
+          fill: true,
+          tension: 0.35,
+          pointRadius: 4,
+          pointHoverRadius: 6,
+          yAxisID: 'y',
+        },
+        {
+          label: 'Entradas',
+          data: entradas,
+          borderColor: recColor,
+          backgroundColor: 'transparent',
+          borderWidth: 1.5,
+          borderDash: [4,3],
+          tension: 0.3,
+          pointRadius: 3,
+          yAxisID: 'y',
+        },
+        {
+          label: 'Saídas',
+          data: saidas,
+          borderColor: despColor,
+          backgroundColor: 'transparent',
+          borderWidth: 1.5,
+          borderDash: [4,3],
+          tension: 0.3,
+          pointRadius: 3,
+          yAxisID: 'y',
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
+        tooltip: {
+          callbacks: {
+            label: function(ctx) {
+              var val = ctx.parsed.y;
+              return ' ' + ctx.dataset.label + ': R$ ' + val.toLocaleString('pt-BR', {minimumFractionDigits:2});
+            }
+          }
+        }
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 10 } } },
+        y: {
+          ticks: {
+            callback: function(v){ return 'R$' + v.toLocaleString('pt-BR', {maximumFractionDigits:0}); },
+            font: { size: 10 }
+          }
+        }
+      }
     }
   });
 })();

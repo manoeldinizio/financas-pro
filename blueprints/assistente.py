@@ -36,10 +36,23 @@ def assistente():
             _, _, modo_casa, casa_id = _visao_where(conn, uid)
             snapshot = build_ai_snapshot(conn, uid, mes, cfg, casa_id if modo_casa else None)
         except Exception:
-            _log.warning('[assistente] Erro silencioso em: snapshot = build_ai_snapshot(conn, uid, mes, cfg, ')
+            _log.warning('[assistente] snapshot falhou')
             snapshot = {"mes": mes, "kpis": {}}
 
-    return render_template("assistente.html", mes=mes, q=q, snapshot=snapshot)
+        try:
+            cartoes_rows = conn.execute(
+                """SELECT nome, dia_fechamento, dia_vencimento
+                   FROM   cartoes
+                   WHERE  usuario_id = ? AND COALESCE(ativo, 1) = 1
+                   ORDER  BY nome""",
+                (uid,),
+            ).fetchall()
+            cartoes_sim = [dict(c) for c in cartoes_rows]
+        except Exception as _e:
+            _log.warning("[assistente] cartoes_sim falhou: %s", _e)
+            cartoes_sim = []
+
+    return render_template("assistente.html", mes=mes, q=q, snapshot=snapshot, cartoes_sim=cartoes_sim)
 
 
 @bp.route("/api/assistente", methods=["POST"])

@@ -160,9 +160,15 @@ def recorrentes():
                 id_sub_raw = request.form.get("id_subcategoria")
                 id_categoria, id_subcategoria = _validar_categoria_subcategoria(conn, uid, id_cat_raw, id_sub_raw)
                 valor_centavos = _normalizar_valor_por_categoria(conn, id_categoria, _parse_centavos(request.form.get("valor")))
+                debito_auto = 1 if request.form.get("debito_automatico") == "1" else 0
+                frequencia = (request.form.get("frequencia") or "mensal").lower().strip()
+                dia_semana_raw = request.form.get("dia_semana")
+                mes_vencimento_raw = request.form.get("mes_vencimento")
+                dia_semana = int(dia_semana_raw) if dia_semana_raw and dia_semana_raw.isdigit() else None
+                mes_vencimento = int(mes_vencimento_raw) if mes_vencimento_raw and mes_vencimento_raw.isdigit() else None
                 conn.execute(
-                    "INSERT INTO recorrentes (usuario_id, descricao, valor, id_categoria, id_subcategoria, meio_pagamento, dia_vencimento, ativo) VALUES (?, ?, ?, ?, ?, ?, ?, 1)",
-                    (uid, request.form.get("descricao"), valor_centavos, id_categoria, id_subcategoria, request.form.get("meio_pagamento"), int(request.form.get("dia_vencimento") or 1))
+                    "INSERT INTO recorrentes (usuario_id, descricao, valor, id_categoria, id_subcategoria, meio_pagamento, dia_vencimento, debito_automatico, frequencia, dia_semana, mes_vencimento, ativo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)",
+                    (uid, request.form.get("descricao"), valor_centavos, id_categoria, id_subcategoria, request.form.get("meio_pagamento"), int(request.form.get("dia_vencimento") or 1), debito_auto, frequencia, dia_semana, mes_vencimento)
                 )
                 mes_atual = datetime.now().strftime("%Y-%m")
                 gerar_recorrentes_do_mes(conn, uid, mes_atual)

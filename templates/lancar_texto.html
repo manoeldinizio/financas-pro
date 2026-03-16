@@ -55,7 +55,7 @@
               {% endfor %}
             </div>
             <div class="input-group input-group-lg shadow-sm" style="border-radius:var(--r-lg);">
-              <input type="text" id="inputTexto" class="form-control fw-medium" placeholder="Digite seu lançamento aqui..." style="border-radius:var(--r-lg) 0 0 var(--r-lg);border-right:none;font-size:1rem;" autocomplete="off">
+              <input type="text" id="inputTexto" class="form-control fw-medium" placeholder="Digite seu lançamento aqui..." value="{{ shared_text or "" }}" style="border-radius:var(--r-lg) 0 0 var(--r-lg);border-right:none;font-size:1rem;" autocomplete="off">
               <button class="btn btn-brand" id="btnAnalisar" style="border-radius:0 var(--r-lg) var(--r-lg) 0;padding-left:1.5rem;padding-right:1.5rem;">
                 <i class="bi bi-send-fill fs-5"></i>
               </button>
@@ -77,7 +77,7 @@
               <li class="list-group-item d-flex justify-content-between align-items-center py-3 px-4 border-bottom">
                 <div>
                   <div class="fw-bold" style="font-size:0.9rem;">{{ h.descricao }}</div>
-                  <div class="text-muted" style="font-size:.75rem;"><i class="bi bi-calendar3 me-1"></i>{{ h.data_competencia }} {% if h.cat_nome %}<i class="bi bi-tag-fill ms-2 me-1"></i>{{ h.cat_nome }}{% endif %}</div>
+                  <div class="text-muted" style="font-size:.75rem;"><i class="bi bi-calendar3 me-1"></i>{{ h.data_competencia | dataBR }} {% if h.cat_nome %}<i class="bi bi-tag-fill ms-2 me-1"></i>{{ h.cat_nome }}{% endif %}</div>
                 </div>
                 <span class="fw-bold px-2 py-1 rounded" style="font-size:0.9rem; background:{% if h.valor < 0 %}var(--despesa-bg){% else %}var(--receita-bg){% endif %}; color:{% if h.valor < 0 %}var(--despesa){% else %}var(--receita){% endif %};">
                   {{ h.valor | brl }}
@@ -165,6 +165,7 @@
                     <label class="form-label fw-bold small text-muted mb-1">Conta de Compensação</label>
                     <select id="confMeio" class="form-select fw-bold">
                       <option value="dinheiro">Dinheiro (Espécie)</option>
+                      <option value="pix">Pix</option>
                       {% for c in contas %}<option value="conta_{{ c.id }}">🏦 Conta: {{ c.nome }}</option>{% endfor %}
                       {% for ca in cartoes %}<option value="cartao_{{ ca.id }}">💳 Cartão: {{ ca.nome }}</option>{% endfor %}
                     </select>
@@ -381,6 +382,7 @@ document.getElementById('btnSalvar').addEventListener('click', async () => {
 });
 
 document.getElementById('inputTexto').addEventListener('keypress', e => { if(e.key === 'Enter') analisarTexto(); });
+if ((document.getElementById('inputTexto')?.value || '').trim()) { setTimeout(() => analisarTexto(), 300); }
 document.getElementById('btnAnalisar').addEventListener('click', analisarTexto);
 </script>
 {% endblock %}

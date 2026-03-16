@@ -5,14 +5,31 @@
       "Adiantamento salarial",
       "13º salário",
       "Férias",
-      "PLR / Bônus"
+      "PLR / Bônus",
+      "Salário Fixo",
+      "13º Salário",
+      "Horas Extras",
+      "Participação nos Lucros (PLR)",
+      "Comissão de Vendas",
+      "Salário CLT",
+      "PLR / Participação nos lucros",
+      "Bônus",
+      "Hora extra"
     ],
     "Freelance / Autônomo": [
       "Consultoria",
       "Projetos pontuais",
       "Prestação de serviços",
       "Design / Criação",
-      "Aulas particulares"
+      "Aulas particulares",
+      "Design e Criação",
+      "Desenvolvimento de Software",
+      "Aulas Particulares",
+      "Redação e Copywriting",
+      "Fotografia / Vídeo",
+      "Projeto pontual",
+      "Nota fiscal de serviço",
+      "RPA"
     ],
     "Investimentos": [
       "Dividendos",
@@ -21,19 +38,38 @@
       "Rendimento poupança",
       "Rendimento fundos",
       "Venda de ativos",
-      "Juros sobre capital próprio"
+      "Juros sobre capital próprio",
+      "Rendimento CDB",
+      "Rendimento Poupança",
+      "Dividendos de Ações",
+      "Rendimento FII",
+      "Tesouro Direto",
+      "Rendimento LCI/LCA",
+      "Rendimento de poupança",
+      "Dividendos de ações",
+      "Rendimento de FIIs",
+      "Renda fixa (CDB/Tesouro)",
+      "Criptomoedas"
     ],
     "Aluguéis": [
       "Aluguel de imóvel",
       "Aluguel de temporada",
-      "Airbnb"
+      "Airbnb",
+      "Aluguel Residencial Recebido",
+      "Aluguel Comercial Recebido",
+      "Aluguel de Temporada (Airbnb)",
+      "Aluguel residencial",
+      "Aluguel comercial",
+      "Aluguel de temporada (Airbnb)"
     ],
     "Transferências Recebidas": [
       "PIX recebido",
       "TED / DOC recebido",
       "Reembolso",
       "Estorno",
-      "Presente / Doação recebida"
+      "Presente / Doação recebida",
+      "Transferência de familiar",
+      "Devolução / Estorno"
     ],
     "Benefícios": [
       "Vale alimentação",
@@ -42,21 +78,43 @@
       "Auxílio transporte",
       "Plano de saúde (reembolso)",
       "Seguro desemprego",
-      "Auxílio doença / INSS"
+      "Auxílio doença / INSS",
+      "Vale-Refeição / Alimentação",
+      "Vale-Transporte",
+      "Auxílio Home Office",
+      "Plano de Saúde Empresa",
+      "Auxílio Creche",
+      "Seguro de Vida",
+      "Vale-alimentação / refeição",
+      "Vale-transporte",
+      "Auxílio saúde / odonto",
+      "Bolsa de estudos"
     ],
     "Venda": [
       "Venda de produtos",
       "Venda de veículo",
       "Venda de imóvel",
       "Venda de eletrônicos",
-      "Marketplace (Mercado Livre, OLX)"
+      "Marketplace (Mercado Livre, OLX)",
+      "Venda de Imóvel",
+      "Venda de Veículo",
+      "Venda de Eletrônicos",
+      "Venda de bem / objeto",
+      "Marketplace (OLX / Mercado Livre)",
+      "Artesanato / Handmade"
     ],
     "Outras Receitas": [
       "Cashback",
       "Prêmios / Sorteios",
       "Herança",
       "Pensão recebida",
-      "Mesada recebida"
+      "Mesada recebida",
+      "Prêmio / Sorteio",
+      "Herança / Doação Recebida",
+      "Restituição Imposto de Renda",
+      "Pensão Recebida",
+      "Pensão alimentícia recebida",
+      "Restituição de IR"
     ]
   },
   "Despesa": {
@@ -86,7 +144,9 @@
       "iFood / Delivery",
       "Cafeteria",
       "Bebidas",
-      "Confeitaria / Doces"
+      "Confeitaria / Doces",
+      "Clube de vinho",
+      "Cesta básica"
     ],
     "Transporte": [
       "Combustível",
@@ -101,7 +161,16 @@
       "Licenciamento / DPVAT",
       "Financiamento de veículo",
       "Multa de trânsito",
-      "Troca de pneus / peças"
+      "Troca de pneus / peças",
+      "Uber / 99",
+      "Ônibus / Metrô",
+      "Seguro do Carro",
+      "Manutenção Veicular",
+      "Financiamento do Carro",
+      "Multa de Trânsito",
+      "CNH / DETRAN",
+      "Patinete / Bicicleta elétrica",
+      "Balsa / Ferry"
     ],
     "Saúde": [
       "Plano de saúde",
@@ -115,7 +184,16 @@
       "Nutricionista",
       "Oftalmologista / Óculos",
       "Academia / Personal trainer",
-      "Suplementos"
+      "Suplementos",
+      "Plano de Saúde",
+      "Consulta Médica",
+      "Farmácia",
+      "Exame Laboratorial",
+      "Academia / Personal",
+      "Óculos / Lentes",
+      "Vacina",
+      "Ótica / Lentes de contato",
+      "Cirurgia / Procedimento estético"
     ],
     "Educação": [
       "Mensalidade escolar",
@@ -126,7 +204,21 @@
       "Livros / E-books",
       "Assinatura educacional",
       "Cursinho / Preparatório",
-      "Certificações profissionais"
+      "Certificações profissionais",
+      "Faculdade / Pós-graduação",
+      "Curso Online",
+      "Escola Particular",
+      "Material Escolar",
+      "Livros",
+      "Curso de Idioma",
+      "Certificação Profissional",
+      "Intercâmbio",
+      "Faculdade / Universidade",
+      "Escola particular",
+      "Idiomas",
+      "Livros e apostilas",
+      "Pré-vestibular / Cursinho",
+      "MBA / Pós-graduação"
     ],
     "Lazer e Entretenimento": [
       "Cinema / Teatro / Shows",
@@ -139,7 +231,21 @@
       "Parque de diversão",
       "Hobbies e artesanato",
       "Livros / Revistas",
-      "Ingressos de eventos"
+      "Ingressos de eventos",
+      "Cinema / Teatro",
+      "Shows / Eventos",
+      "Parque / Passeio",
+      "Hobby / Colecionismo",
+      "Cinema",
+      "Teatro / Show",
+      "Parque de diversões",
+      "Clube / Academia de dança",
+      "Videogame / Console",
+      "Livros e revistas",
+      "Hobbies / Artesanato",
+      "Festas e comemorações",
+      "Bar / Balada",
+      "Ingresso / Evento esportivo"
     ],
     "Vestuário": [
       "Roupas",
@@ -159,7 +265,23 @@
       "Adobe Creative",
       "Antivírus / VPN",
       "Armazenamento em nuvem",
-      "ChatGPT / IA"
+      "ChatGPT / IA",
+      "Apple TV+",
+      "HBO Max / Max",
+      "Paramount+",
+      "Globoplay",
+      "Deezer",
+      "Canva Pro",
+      "GitHub Pro",
+      "Notion / Evernote",
+      "LastPass / 1Password",
+      "Duolingo Plus",
+      "LinkedIn Premium",
+      "Crunchyroll",
+      "Notion",
+      "Dropbox",
+      "Google One",
+      "GitHub"
     ],
     "Pets": [
       "Ração e petiscos",
@@ -168,7 +290,15 @@
       "Banho e tosa",
       "Hotel para pets",
       "Brinquedos e acessórios",
-      "Plano de saúde pet"
+      "Plano de saúde pet",
+      "Ração",
+      "Pet Shop / Banho e Tosa",
+      "Remédios Pet",
+      "Plano de Saúde Pet",
+      "Acessórios Pet",
+      "Remédios",
+      "Acessórios / Cama / Brinquedos",
+      "Seguro pet"
     ],
     "Filhos": [
       "Escola / Creche",
@@ -179,7 +309,16 @@
       "Mesada",
       "Babá / Cuidadora",
       "Fraldas e itens de bebê",
-      "Plano de saúde filho"
+      "Plano de saúde filho",
+      "Material Escolar",
+      "Fraldas / Higiene",
+      "Roupas Infantis",
+      "Curso Extracurricular",
+      "Pediatra",
+      "Babá / Cuidador",
+      "Roupas infantis",
+      "Curso extracurricular",
+      "Babá / Niñera"
     ],
     "Beleza e Cuidados Pessoais": [
       "Cabeleireiro / Barbearia",
@@ -187,7 +326,16 @@
       "Manicure / Pedicure",
       "Cosméticos e perfumes",
       "Farmácia (higiene pessoal)",
-      "Academia / Bem-estar"
+      "Academia / Bem-estar",
+      "Cabelereiro / Barbearia",
+      "Salão de Beleza",
+      "Produtos de Higiene",
+      "Cosméticos / Maquiagem",
+      "Perfumaria",
+      "Spa / Massagem",
+      "Salão de beleza / Cabeleireiro",
+      "Barbearia",
+      "Perfume"
     ],
     "Impostos e Taxas": [
       "Imposto de Renda (IRPF)",
@@ -197,7 +345,15 @@
       "Taxas bancárias",
       "Taxas cartório / documentos",
       "Contribuição INSS autônomo",
-      "Simples Nacional / MEI"
+      "Simples Nacional / MEI",
+      "Imposto de Renda",
+      "Tarifa Bancária",
+      "MEI / DAS",
+      "Contador / Contabilidade",
+      "DARF",
+      "Carnê-Leão",
+      "Taxa de serviços bancários",
+      "Taxa de administração de consórcio"
     ],
     "Dívidas e Financiamentos": [
       "Cartão de crédito (fatura)",
@@ -206,7 +362,13 @@
       "Financiamento de veículo",
       "Cheque especial",
       "Crédito consignado",
-      "Parcelamentos diversos"
+      "Parcelamentos diversos",
+      "Empréstimo Pessoal",
+      "Empréstimo Consignado",
+      "Cheque Especial",
+      "Cartão de Crédito Parcelado",
+      "Financiamento Imobiliário",
+      "Consórcio"
     ],
     "Investimentos e Poupança": [
       "Poupança",
@@ -216,7 +378,11 @@
       "Criptomoedas",
       "Previdência privada",
       "Fundo de investimento",
-      "COE"
+      "COE",
+      "Fundos de investimento",
+      "Ações / BDR",
+      "FIIs (Fundos Imobiliários)",
+      "Previdência privada (PGBL/VGBL)"
     ],
     "Casa e Manutenção": [
       "Reforma e obra",
@@ -226,7 +392,18 @@
       "Materiais de construção",
       "Ferramentas",
       "Jardinagem",
-      "Piscina / Churrasqueira"
+      "Piscina / Churrasqueira",
+      "Eletrodoméstico",
+      "Móveis e Decoração",
+      "Material de Construção",
+      "Pintura / Reforma",
+      "Dedetização",
+      "Porteiro / Zelador",
+      "Móveis / Decoração",
+      "Reforma e obras",
+      "Piscina",
+      "Pintura",
+      "Encanamento / Elétrica"
     ],
     "Eletrônicos e Tecnologia": [
       "Celular / Smartphone",
@@ -234,34 +411,72 @@
       "Tablet",
       "Acessórios (fone, carregador)",
       "Conserto de eletrônicos",
-      "Software / Licenças"
+      "Software / Licenças",
+      "Smartphone",
+      "Acessórios Tecnológicos",
+      "Software / Licença",
+      "Reparo de Eletrônicos",
+      "Smartphone / Tablet",
+      "Notebook / Computador",
+      "Acessórios eletrônicos",
+      "Câmera fotográfica",
+      "Smart TV"
     ],
     "Comunicação": [
       "Plano de celular",
       "Telefone fixo",
       "Internet",
-      "Pacote corporativo"
+      "Pacote corporativo",
+      "Plano de Celular",
+      "Internet Residencial",
+      "TV por Assinatura",
+      "Telefone Fixo"
     ],
     "Seguros": [
       "Seguro de vida",
       "Seguro residencial",
       "Seguro do veículo",
       "Seguro viagem",
-      "Previdência privada"
+      "Previdência privada",
+      "Seguro de Vida",
+      "Seguro Residencial",
+      "Seguro do Carro",
+      "Seguro Saúde",
+      "Seguro Viagem",
+      "Previdência Privada",
+      "Seguro veicular",
+      "Seguro saúde / Plano odonto",
+      "Seguro de equipamentos"
     ],
     "Doações e Presentes": [
       "Doação para ONG",
       "Doação religiosa / Dízimo",
       "Presentes (aniversário, casamento)",
       "Cestas básicas",
-      "Natal / Amigo secreto"
+      "Natal / Amigo secreto",
+      "Presente de Aniversário",
+      "Presente de Natal",
+      "Mesada / Ajuda Familiar",
+      "Chá de Bebê / Casamento",
+      "Presente de aniversário",
+      "Presente de casamento / chá",
+      "Doação para ONG / Igreja",
+      "Gorjeta"
     ],
     "Restaurantes e Alimentação Fora": [
       "Almoço executivo",
       "Jantar em restaurante",
       "Happy Hour / Bar",
       "Café da manhã fora",
-      "Delivery (iFood, Rappi, Uber Eats)"
+      "Delivery (iFood, Rappi, Uber Eats)",
+      "Almoço",
+      "Jantar",
+      "Happy hour",
+      "Churrascaria",
+      "Sushi / Japonês",
+      "Pizza",
+      "Hambúrguer",
+      "Comida árabe"
     ],
     "Viagem": [
       "Passagem aérea",
@@ -270,7 +485,20 @@
       "Passeios turísticos",
       "Alimentação na viagem",
       "Seguro viagem",
-      "Câmbio / Moeda estrangeira"
+      "Câmbio / Moeda estrangeira",
+      "Passagem Aérea",
+      "Passagem de Ônibus / Trem",
+      "Hotel / Pousada",
+      "Airbnb",
+      "Pacote de Viagem",
+      "Passeio Turístico",
+      "Aluguel de Carro",
+      "Seguro Viagem",
+      "Câmbio / Moeda",
+      "Hospedagem / Hotel",
+      "Pacote de viagem",
+      "Passeio turístico",
+      "Cruzeiro"
     ],
     "Outras Despesas": [
       "Taxas e multas diversas",

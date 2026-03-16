@@ -110,7 +110,7 @@
           <div class="bot-avatar" style="width:44px;height:44px;font-size:1.4rem;background:linear-gradient(135deg, var(--brand), var(--purple));color:white;"><i class="bi bi-stars"></i></div>
           <div>
               <div class="fw-bold fs-5 text-dark lh-1">Auditor Neural</div>
-              <div class="text-success small fw-bold mt-1" style="font-size:0.7rem;"><i class="bi bi-circle-fill me-1" style="font-size:0.4rem;"></i>Analisando competência: {{ mes }}</div>
+              <div class="text-success small fw-bold mt-1" style="font-size:0.7rem;"><i class="bi bi-circle-fill me-1" style="font-size:0.4rem;"></i>Analisando competência: {{ mes | mesBR }}</div>
           </div>
       </div>
         
@@ -118,7 +118,7 @@
         <div class="msg bot">
           <div class="bot-avatar"><i class="bi bi-robot"></i></div>
           <div class="bubble">
-            <p class="fw-bold mb-2 text-dark">Olá! O processamento dos dados de {{ mes }} foi concluído.</p>
+            <p class="fw-bold mb-2 text-dark">Olá! O processamento dos dados de {{ mes | mesBR }} foi concluído.</p>
             Posso gerar um relatório executivo do mês, identificar gargalos no seu orçamento ou fornecer diretrizes estratégicas para otimizar sua Saúde Financeira.
             <div class="mt-3 text-muted" style="font-size:0.8rem;border-top:1px solid var(--border);padding-top:10px;">
               <i class="bi bi-lightbulb-fill text-warning me-1"></i><strong>Dica:</strong> Precisa validar uma despesa não planejada? Utilize o simulador "Cabe no bolso?" ao lado.
@@ -240,6 +240,41 @@
   </div>
 </div>
 
+<!-- ═══ SIMULADOR: QUAL CARTÃO USAR? ═══════════════════════════════════════ -->
+<div class="row g-4 mt-1">
+  <div class="col-12">
+    <div class="card shadow-sm border-0" style="border-radius:var(--r-xl);overflow:hidden;border-top:5px solid var(--investido)!important;">
+      <div class="card-body p-4">
+        <div class="d-flex align-items-center gap-3 mb-4">
+          <div style="width:44px;height:44px;border-radius:12px;background:var(--investido-bg);color:var(--investido);display:flex;align-items:center;justify-content:center;font-size:1.3rem;">
+            <i class="bi bi-credit-card-2-front-fill"></i>
+          </div>
+          <div>
+            <h5 class="fw-bold mb-0" style="color:var(--text-1);">Qual cartão usar?</h5>
+            <div class="text-muted small">Descubra qual cartão dá mais prazo antes do vencimento</div>
+          </div>
+        </div>
+        <div class="row g-3 align-items-end">
+          <div class="col-12 col-md-4">
+            <label class="form-label text-muted small fw-bold">Data da compra</label>
+            <input type="date" id="qcDataCompra" class="form-control form-control-lg fw-bold">
+          </div>
+          <div class="col-12 col-md-4">
+            <label class="form-label text-muted small fw-bold">Valor da compra (R$)</label>
+            <input type="text" id="qcValor" class="form-control form-control-lg money-input" placeholder="0,00">
+          </div>
+          <div class="col-12 col-md-4">
+            <button class="btn btn-lg w-100 fw-bold" style="background:var(--investido);color:#fff;" onclick="calcQualCartao()">
+              <i class="bi bi-lightning-fill me-2"></i>Calcular Melhor Cartão
+            </button>
+          </div>
+        </div>
+        <div id="qcResultado" class="mt-4" style="display:none;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
 </div>
 {% endblock %}
 
@@ -326,6 +361,47 @@
         addMsg("bot", respostaReal);
         chatHistory.push({ role: "user", content: pergunta });
         chatHistory.push({ role: "assistant", content: respostaReal });
+        // F10: Mostra card de ação executada com preview visual
+        if (data.acao_executada && data.resultado_acao?.ok) {
+          const acao = data.resultado_acao;
+          const links = {
+            criar_lancamento: "/lancamentos",
+            criar_recorrente: "/recorrentes",
+            criar_cartao: "/configurar-contas",
+            criar_conta: "/configurar-contas",
+            criar_meta: "/metas",
+            criar_orcamento: "/orcamento",
+            criar_categoria: "/categorias",
+          };
+          const url = links[acao.acao] || null;
+          const banner = document.createElement("div");
+          banner.className = "mt-1";
+
+          // Card rico para criar_lancamento
+          if (acao.acao === "criar_lancamento" && acao.preview) {
+            const p = acao.preview;
+            const isEntrada = p.tipo === "entrada";
+            const valorFmt = "R$ " + Math.abs(p.valor_reais).toFixed(2).replace(".", ",");
+            const dataFmt = p.data ? p.data.split("-").reverse().join("/") : "—";
+            banner.innerHTML = `
+              <div class="p-3 rounded-3 d-flex align-items-center gap-3 flex-wrap" style="background:${isEntrada ? "var(--receita-bg)" : "var(--surface-2)"};border:1px solid var(--border);">
+                <span style="font-size:2rem;">${isEntrada ? "📈" : "📉"}</span>
+                <div class="flex-grow-1">
+                  <div class="fw-bold text-dark" style="font-size:.9rem;">${p.descricao}</div>
+                  <div class="text-muted small">${dataFmt}</div>
+                </div>
+                <div class="fw-black" style="font-size:1.3rem;color:${isEntrada ? "var(--receita)" : "var(--despesa)"};">${valorFmt}</div>
+                ${url ? `<a href="${url}" class="btn btn-sm fw-bold" style="background:var(--brand);color:#fff;border-radius:8px;white-space:nowrap;">Ver extrato →</a>` : ""}
+              </div>`;
+          } else {
+            // Banner genérico para outras ações
+            banner.innerHTML = `<div class="alert alert-success d-flex align-items-center gap-2 py-2" style="font-size:.82rem;border-radius:12px;border:none;background:var(--receita-bg);color:var(--receita);">
+              <i class="bi bi-check-circle-fill flex-shrink-0"></i><span>${acao.mensagem}</span>
+              ${url ? `<a href="${url}" class="ms-auto btn btn-sm fw-bold" style="background:var(--receita);color:#fff;white-space:nowrap;border-radius:8px;">Ver agora →</a>` : ""}
+            </div>`;
+          }
+          document.getElementById("chatMessages")?.appendChild(banner);
+        }
       }
     } catch(e) {
       addMsg("bot", '**Falha Crítica:** Não foi possível estabelecer conexão com a IA.');
@@ -511,5 +587,83 @@
     sendQuestion(initial);
   }
 })();
+
+// ── QUAL CARTÃO USAR? ──────────────────────────────────────────────────────
+function calcQualCartao() {
+  const cartoes = {{ cartoes_sim | tojson }};
+  const dataStr = document.getElementById('qcDataCompra').value;
+  const valorStr = document.getElementById('qcValor').value.replace(/\./g,'').replace(',','.');
+  const resultado = document.getElementById('qcResultado');
+
+  if (!dataStr) { resultado.style.display='block'; resultado.innerHTML='<div class="alert alert-warning">Informe a data da compra.</div>'; return; }
+  if (!cartoes || cartoes.length === 0) { resultado.style.display='block'; resultado.innerHTML='<div class="alert alert-info"><i class="bi bi-info-circle me-2"></i>Nenhum cartão de crédito cadastrado.</div>'; return; }
+
+  const dataCompra = new Date(dataStr + 'T12:00:00');
+  const valor = parseFloat(valorStr) || 0;
+  const brl = v => v.toLocaleString('pt-BR', {style:'currency',currency:'BRL'});
+
+  const calculos = cartoes.map(c => {
+    const diaF = c.dia_fechamento;
+    const diaV = c.dia_vencimento;
+    const ano = dataCompra.getFullYear();
+    const mes = dataCompra.getMonth() + 1; // 1-12
+    const diaC = dataCompra.getDate();
+
+    // Se compra ANTES do fechamento: vence no próximo ciclo
+    // Se compra APÓS ou NO fechamento: vai para a fatura do mês seguinte
+    let mesVenc, anoVenc;
+    if (diaC < diaF) {
+      // Compra antes do fechamento → vencimento é no mesmo mês (dia de vencimento)
+      mesVenc = mes; anoVenc = ano;
+    } else {
+      // Compra depois/no fechamento → vai para a próxima fatura
+      mesVenc = mes + 1; anoVenc = ano;
+      if (mesVenc > 12) { mesVenc = 1; anoVenc++; }
+    }
+    // O vencimento pode cair no mês seguinte ao fechamento
+    if (diaV <= diaF) {
+      mesVenc++; if (mesVenc > 12) { mesVenc = 1; anoVenc++; }
+    }
+    const dataVenc = new Date(anoVenc, mesVenc - 1, diaV);
+    const diasPrazo = Math.round((dataVenc - dataCompra) / 86400000);
+    return { ...c, dataVenc, diasPrazo };
+  });
+
+  calculos.sort((a, b) => b.diasPrazo - a.diasPrazo);
+  const melhor = calculos[0];
+
+  const rows = calculos.map((c, i) => `
+    <tr style="${i===0 ? 'background:var(--receita-bg);' : ''}">
+      <td class="ps-3 py-2">
+        <div class="d-flex align-items-center gap-2">
+          ${i===0 ? '<i class="bi bi-trophy-fill text-warning"></i>' : '<i class="bi bi-credit-card text-muted"></i>'}
+          <span class="fw-bold ${i===0 ? 'text-success' : 'text-dark'}">${c.nome}</span>
+        </div>
+      </td>
+      <td class="text-center py-2">Fecha dia <strong>${c.dia_fechamento}</strong></td>
+      <td class="text-center py-2">Vence dia <strong>${c.dia_vencimento}</strong></td>
+      <td class="text-center py-2 fw-bold ${i===0 ? 'text-success' : ''}">${c.diasPrazo} dias</td>
+      <td class="text-end pe-3 py-2">
+        ${c.dataVenc.toLocaleDateString('pt-BR')}
+      </td>
+    </tr>`).join('');
+
+  resultado.style.display = 'block';
+  resultado.innerHTML = `
+    <div class="alert" style="background:var(--receita-bg);border:1px solid var(--receita-b);border-radius:12px;">
+      <div class="fw-bold" style="color:var(--receita);font-size:1rem;"><i class="bi bi-trophy-fill me-2 text-warning"></i>Use o cartão <strong>${melhor.nome}</strong></div>
+      <div class="mt-1" style="color:var(--text-2);font-size:.88rem;">
+        Comprando em ${dataCompra.toLocaleDateString('pt-BR')}, você tem <strong>${melhor.diasPrazo} dias</strong> antes de pagar${valor > 0 ? ` <strong>${brl(valor)}</strong>` : ''} — vencimento em <strong>${melhor.dataVenc.toLocaleDateString('pt-BR')}</strong>.
+      </div>
+    </div>
+    <div class="table-responsive mt-2">
+      <table class="table table-sm align-middle" style="font-size:.85rem;">
+        <thead><tr class="text-muted" style="font-size:.7rem;text-transform:uppercase;">
+          <th class="ps-3">Cartão</th><th class="text-center">Fechamento</th><th class="text-center">Vencimento</th><th class="text-center">Prazo</th><th class="text-end pe-3">Data venc.</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+}
 </script>
 {% endblock %}

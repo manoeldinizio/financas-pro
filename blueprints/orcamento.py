@@ -241,3 +241,151 @@ def api_sugestao_preditiva():
         "valor_centavos": valor,
         "valor_reais": round(valor / 100, 2),
     })
+
+def _gerar_projecao_orcamento_ia(conn, uid: int, mes_alvo: str):
+    cfg = _ensure_user_config(conn, uid)
+    hoje = datetime.now()
+    meses = [_add_months(hoje.strftime("%Y-%m") + "-01", -i)[:7] for i in range(1, 4)]
+    rows = conn.execute(
+        """
+        SELECT c.id AS cat_id,
+               c.nome AS cat_nome,
+               COUNT(DISTINCT sub.ym) AS meses_com_dados,
+               AVG(sub.total_mes) AS media_mensal,
+               MAX(sub.total_mes) AS max_mes,
+               MIN(sub.total_mes) AS min_mes
+          FROM categorias c
+          JOIN (
+                SELECT id_categoria,
+                       strftime('%Y-%m', COALESCE(data_pagamento, data_competencia)) AS ym,
+                       SUM(ABS(valor)) AS total_mes
+                  FROM lancamentos
+                 WHERE usuario_id = ?
+                   AND strftime('%Y-%m', COALESCE(data_pagamento, data_competencia)) IN (?, ?, ?)
+                   AND valor < 0
+                 GROUP BY id_categoria, ym
+          ) sub ON sub.id_categoria = c.id
+         WHERE c.tipo = 'Despesa' AND (c.usuario_id = ? OR c.usuario_id IS NULL)
+         GROUP BY c.id, c.nome
+         ORDER BY media_mensal DESC
+        """,
+        (uid, meses[0], meses[1], meses[2], uid),
+    ).fetchall()
+
+    historico_rows = conn.execute(
+        """
+        SELECT id_categoria, strftime('%Y-%m', COALESCE(data_pagamento, data_competencia)) AS ym, SUM(ABS(valor)) AS total_mes
+          FROM lancamentos
+         WHERE usuario_id = ?
+           AND strftime('%Y-%m', COALESCE(data_pagamento, data_competencia)) IN (?, ?, ?)
+           AND valor < 0
+         GROUP BY id_categoria, ym
+        """,
+        (uid, meses[0], meses[1], meses[2]),
+    ).fetchall()
+    historico_map = {}
+    for r in historico_rows:
+        historico_map.setdefault(int(r['id_categoria']), {})[r['ym']] = round((r['total_mes'] or 0) / 100, 2)
+
+    sugestoes = []
+    total_sugerido = 0
+    for r in rows:
+        media_cents = int(r['media_mensal'] or 0)
+        valor_sug = int(round(media_cents * 1.05))
+        total_sugerido += valor_sug
+        hist = historico_map.get(int(r['cat_id']), {})
+        sugestoes.append({
+            'id_categoria': r['cat_id'],
+            'categoria': r['cat_nome'],
+            'nome': r['cat_nome'],
+            'media_3m_cents': media_cents,
+            'media_3m_reais': round(media_cents / 100, 2),
+            'sugestao_cents': valor_sug,
+            'sugestao_reais': round(valor_sug / 100, 2),
+            'confianca': min(100, int((r['meses_com_dados'] or 0) / 3 * 100)),
+            'variacao_cents': int((r['max_mes'] or 0) - (r['min_mes'] or 0)),
+            'historico_3m': [hist.get(m, 0.0) for m in meses],
+        })
+
+    analise_ia = ''
+    if cfg.get('ai_habilitada') and cfg.get('ai_provider') not in ('off', 'local', None):
+        try:
+            from blueprints.ai_services import build_ai_snapshot, gerar_resposta_assistente
+            snap = build_ai_snapshot(conn, uid, hoje.strftime('%Y-%m'), cfg)
+            snap['projecao_sugestoes'] = sugestoes[:10]
+            res = gerar_resposta_assistente(
+                f'Analise o padrão dos últimos 3 meses e projete o orçamento para {mes_alvo}. Sugira cortes específicos. Máximo 150 palavras em Markdown.',
+                snap, cfg, conn=conn, uid=uid
+            )
+            analise_ia = res.get('resposta', '')
+        except Exception as e:
+            _log.warning('[orcamento] projeção IA falhou: %s', e)
+
+    return {
+        'ok': True,
+        'mes_alvo': mes_alvo,
+        'sugestoes': sugestoes,
+        'total_sugerido_cents': total_sugerido,
+        'total_sugerido_reais': round(total_sugerido / 100, 2),
+        'analise_ia': analise_ia,
+    }
+
+
+@bp.route("/api/orcamento/projetar-ia", methods=["POST"])
+@login_required
+def api_projetar_orcamento_ia():
+    from flask import jsonify
+    uid = int(current_user.id)
+    data = request.get_json(silent=True) or {}
+    mes_alvo = (data.get('mes_alvo') or _add_months(datetime.now().strftime('%Y-%m') + '-01', 1)[:7]).strip()
+    # BUG-ORC-001 FIX: Validação do formato mes_alvo para evitar SQL injection e erros de _add_months
+    if not re.fullmatch(r"\d{4}-\d{2}", mes_alvo):
+        return jsonify({'ok': False, 'mensagem': 'Parâmetro mes_alvo inválido. Use o formato YYYY-MM.'}), 400
+    with get_db_connection() as conn:
+        return jsonify(_gerar_projecao_orcamento_ia(conn, uid, mes_alvo))
+
+
+@bp.route("/api/orcamento/preview_ia")
+@login_required
+def api_preview_orcamento_ia():
+    from flask import jsonify
+    uid = int(current_user.id)
+    mes = (request.args.get('mes') or datetime.now().strftime('%Y-%m')).strip()
+    # BUG-ORC-001 FIX: Validação do formato mes
+    if not re.fullmatch(r"\d{4}-\d{2}", mes):
+        return jsonify({'ok': False, 'mensagem': 'Parâmetro mes inválido. Use o formato YYYY-MM.'}), 400
+    with get_db_connection() as conn:
+        return jsonify(_gerar_projecao_orcamento_ia(conn, uid, mes))
+
+
+@bp.route("/api/orcamento/definir", methods=["POST"])
+@login_required
+def api_definir_orcamento():
+    from flask import jsonify
+    uid = int(current_user.id)
+    data = request.get_json(silent=True) or {}
+    mes = (data.get('mes') or datetime.now().strftime('%Y-%m')).strip()
+    id_categoria = int(data.get('id_categoria') or 0)
+    valor = int(data.get('valor_centavos') or 0)
+    if not id_categoria or not re.fullmatch(r"\d{4}-\d{2}", mes):
+        return jsonify({'ok': False, 'mensagem': 'Parâmetros inválidos.'}), 400
+    with get_db_connection() as conn:
+        valid = conn.execute("SELECT id FROM categorias WHERE id = ? AND (usuario_id = ? OR usuario_id IS NULL)", (id_categoria, uid)).fetchone()
+        if not valid:
+            return jsonify({'ok': False, 'mensagem': 'Categoria inválida.'}), 404
+        existing = conn.execute(
+            "SELECT id FROM orcamentos WHERE usuario_id=? AND ano_mes=? AND id_categoria=? AND id_subcategoria IS NULL",
+            (uid, mes, id_categoria),
+        ).fetchone()
+        if existing:
+            if valor <= 0:
+                conn.execute('DELETE FROM orcamentos WHERE id=?', (existing['id'],))
+            else:
+                conn.execute('UPDATE orcamentos SET valor=? WHERE id=?', (valor, existing['id']))
+        elif valor > 0:
+            conn.execute(
+                "INSERT INTO orcamentos (usuario_id, ano_mes, id_categoria, id_subcategoria, valor) VALUES (?, ?, ?, NULL, ?)",
+                (uid, mes, id_categoria, valor),
+            )
+        conn.commit()
+    return jsonify({'ok': True})

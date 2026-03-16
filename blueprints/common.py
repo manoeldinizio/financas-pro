@@ -287,26 +287,36 @@ def _card_cycle_info(ano_mes_fatura: str, dia_fechamento: int, dia_vencimento: i
     }
 
 def gerar_recorrentes_do_mes(conn: sqlite3.Connection, usuario_id: int, ano_mes: str) -> int:
+    """
+    Gera lançamentos recorrentes para o mês dado.
+    NOVO-RECORR-001 (v50): suporte completo a frequências mensal, semanal e anual.
+
+    Frequências:
+      - mensal (padrão): 1 lançamento por mês no dia_vencimento
+      - semanal: 1 lançamento por semana, no dia_semana (0=seg..6=dom)
+      - anual: 1 lançamento por ano, apenas no mês mes_vencimento, no dia_vencimento
+    """
     import logging as _logging
     _log = _logging.getLogger(__name__)
 
     recs = conn.execute("SELECT * FROM recorrentes WHERE usuario_id = ? AND ativo = 1", (usuario_id,)).fetchall()
     criados = 0
     hoje_str = date.today().strftime("%Y-%m-%d")
-    
-    for r in recs:
-        existe = conn.execute("SELECT 1 FROM recorrentes_execucoes WHERE recorrente_id = ? AND ano_mes = ? AND usuario_id = ?", (r["id"], ano_mes, usuario_id)).fetchone()
-        if existe: continue
+    y, m = (int(x) for x in ano_mes.split("-"))
 
-        y, m = (int(x) for x in ano_mes.split("-"))
-        dia_ok = max(1, min(int(r["dia_vencimento"]), calendar.monthrange(y, m)[1]))
-        data_comp = f"{y:04d}-{m:02d}-{dia_ok:02d}"
+    def _criar_lancamento_rec(r, data_comp: str, chave_uniq: str) -> bool:
+        """Cria um lançamento recorrente e registra em recorrentes_execucoes. Retorna True se criado."""
+        nonlocal criados
+        existe = conn.execute(
+            "SELECT 1 FROM recorrentes_execucoes WHERE recorrente_id = ? AND ano_mes = ? AND usuario_id = ?",
+            (r["id"], chave_uniq, usuario_id)
+        ).fetchone()
+        if existe:
+            return False
 
         valor = _normalizar_valor_por_categoria(conn, r["id_categoria"], int(r["valor"] or 0))
         meio = str(r["meio_pagamento"] or "")
-        
-        # BUGFIX: Lançamentos recorrentes do futuro (que ainda vão vencer) devem nascer pendentes.
-        # Assim eles não debitam artificialmente o saldo da conta antes da hora.
+
         if meio.startswith("conta_") and data_comp <= hoje_str:
             realizado, data_pag = "SIM", data_comp
         else:
@@ -322,27 +332,67 @@ def gerar_recorrentes_do_mes(conn: sqlite3.Connection, usuario_id: int, ano_mes:
         try:
             conn.execute(
                 "INSERT OR IGNORE INTO recorrentes_execucoes (recorrente_id, ano_mes, lancamento_id, usuario_id) VALUES (?, ?, ?, ?)",
-                (r["id"], ano_mes, lanc_id, usuario_id)
+                (r["id"], chave_uniq, lanc_id, usuario_id)
             )
             if conn.execute("SELECT changes() AS c").fetchone()["c"] == 0:
-                _log.warning("[Recorrentes] Colisão de concorrência para recorrente_id=%s, ano_mes=%s, uid=%s — revertendo.", r["id"], ano_mes, usuario_id)
+                _log.warning("[Recorrentes] Colisão para recorrente_id=%s chave=%s uid=%s — revertendo.", r["id"], chave_uniq, usuario_id)
                 if meio.startswith("conta_") and realizado == "SIM":
                     from services import _conta_id_from_meio, _ajustar_saldo_conta
                     cid = _conta_id_from_meio(meio)
                     if cid:
                         _ajustar_saldo_conta(conn, cid, -int(valor or 0), usuario_id)
                 conn.execute("DELETE FROM lancamentos WHERE id = ?", (lanc_id,))
-                continue
+                return False
         except sqlite3.IntegrityError:
-            _log.warning("[Recorrentes] IntegrityError (concorrência) para recorrente_id=%s, ano_mes=%s, uid=%s — revertendo.", r["id"], ano_mes, usuario_id)
+            _log.warning("[Recorrentes] IntegrityError para recorrente_id=%s chave=%s uid=%s — revertendo.", r["id"], chave_uniq, usuario_id)
             if meio.startswith("conta_") and realizado == "SIM":
                 from services import _conta_id_from_meio, _ajustar_saldo_conta
                 cid = _conta_id_from_meio(meio)
                 if cid:
                     _ajustar_saldo_conta(conn, cid, -int(valor or 0), usuario_id)
             conn.execute("DELETE FROM lancamentos WHERE id = ?", (lanc_id,))
-            continue
+            return False
         criados += 1
+        return True
+
+    for r in recs:
+        try:
+            frequencia = (r["frequencia"] if "frequencia" in r.keys() else None) or "mensal"
+            frequencia = frequencia.lower().strip()
+
+            if frequencia == "mensal":
+                # Comportamento original: 1 lançamento no dia_vencimento
+                dia_ok = max(1, min(int(r["dia_vencimento"] or 1), calendar.monthrange(y, m)[1]))
+                data_comp = f"{y:04d}-{m:02d}-{dia_ok:02d}"
+                _criar_lancamento_rec(r, data_comp, ano_mes)
+
+            elif frequencia == "anual":
+                # Apenas no mês especificado (mes_vencimento); usa dia_vencimento como dia
+                mes_alvo = int(r["mes_vencimento"] or 1) if "mes_vencimento" in r.keys() else 1
+                if m != mes_alvo:
+                    continue  # Não é o mês correto para esta recorrência anual
+                dia_ok = max(1, min(int(r["dia_vencimento"] or 1), calendar.monthrange(y, m)[1]))
+                data_comp = f"{y:04d}-{m:02d}-{dia_ok:02d}"
+                chave = f"{y}-{m:02d}"  # Chave única anual
+                _criar_lancamento_rec(r, data_comp, chave)
+
+            elif frequencia == "semanal":
+                # Gera 1 lançamento por ocorrência do dia_semana no mês
+                # dia_semana: 0=Segunda, 1=Terça, ..., 6=Domingo
+                dia_alvo = int(r["dia_semana"] if ("dia_semana" in r.keys() and r["dia_semana"] is not None) else 0)
+                dia_alvo = max(0, min(dia_alvo, 6))
+                dias_no_mes = calendar.monthrange(y, m)[1]
+                ocorrencia = 0
+                for d in range(1, dias_no_mes + 1):
+                    data_d = date(y, m, d)
+                    if data_d.weekday() == dia_alvo:
+                        data_comp = data_d.strftime("%Y-%m-%d")
+                        chave = f"{ano_mes}-W{ocorrencia}"  # Chave única por semana do mês
+                        _criar_lancamento_rec(r, data_comp, chave)
+                        ocorrencia += 1
+        except Exception as _e:
+            _log.error("[Recorrentes] Erro processando rec id=%s uid=%s: %s", r["id"], usuario_id, _e)
+
     return criados
 
 
@@ -478,3 +528,106 @@ def criar_notificacao(conn, usuario_id: int, tipo: str,
         )
     except Exception as _e:
         _log.warning("[common] criar_notificacao uid=%s tipo=%s: %s", usuario_id, tipo, _e)
+
+# ---------------------------------------------------------------------------
+# Mapeamento de ícones por categoria/subcategoria/meio de pagamento
+# ---------------------------------------------------------------------------
+
+_CAT_ICONS: dict = {
+    # Receitas
+    "salário": "💼", "freelance": "🖥️", "autônomo": "🖥️",
+    "investimentos": "📈", "aluguéis": "🏠", "aluguel": "🏠",
+    "benefícios": "🎁", "venda": "🏷️", "transferência": "🔄",
+    "outras receitas": "💰",
+    # Moradia
+    "moradia": "🏠", "condomínio": "🏢", "iptu": "📋",
+    "energia elétrica": "⚡", "água": "💧", "gás": "🔥",
+    "internet": "🌐", "faxina": "🧹", "diarista": "🧹",
+    "seguro residencial": "🔐", "manutenção": "🔧",
+    # Alimentação
+    "alimentação": "🛒", "supermercado": "🛒", "feira": "🥦",
+    "padaria": "🥖", "açougue": "🥩", "peixaria": "🐟",
+    "restaurante": "🍽️", "lanche": "🍔", "fast food": "🍔",
+    "ifood": "🛵", "delivery": "🛵", "cafeteria": "☕",
+    "bebidas": "🥤", "confeitaria": "🍰", "doces": "🍰",
+    "restaurantes e alimentação fora": "🍽️",
+    # Transporte
+    "transporte": "🚗", "combustível": "⛽", "uber": "🚕",
+    "99": "🚕", "ônibus": "🚌", "metrô": "🚇",
+    "ipva": "📋", "seguro do carro": "🚘", "estacionamento": "🅿️",
+    "pedágio": "🛣️", "multa": "🚨", "cnh": "🪪",
+    # Saúde
+    "saúde": "❤️", "plano de saúde": "❤️", "consulta médica": "👨‍⚕️",
+    "dentista": "🦷", "farmácia": "💊", "exame": "🔬",
+    "psicólogo": "🧠", "academia": "💪", "personal": "💪",
+    "fisioterapia": "🩺", "óculos": "👓", "suplementos": "💊",
+    # Educação
+    "educação": "🎓", "faculdade": "🏛️", "curso": "📚",
+    "escola": "🏫", "material escolar": "📏", "livros": "📖",
+    "idioma": "🌍", "certificação": "🏅", "intercâmbio": "✈️",
+    # Assinaturas
+    "assinaturas e serviços digitais": "📱", "assinatura": "📱",
+    "netflix": "🎬", "amazon prime": "📦", "disney+": "🏰",
+    "spotify": "🎵", "youtube premium": "▶️", "microsoft 365": "💼",
+    "adobe creative": "🎨", "apple tv+": "🍎", "hbo max": "📺",
+    "max": "📺", "globoplay": "📺", "deezer": "🎵",
+    "canva": "🎨", "github": "💻", "notion": "📝",
+    "chatgpt": "🤖", "antivírus": "🛡️", "vpn": "🛡️",
+    "duolingo": "🦜", "linkedin premium": "💼",
+    # Lazer
+    "lazer e entretenimento": "🎭", "cinema": "🎬", "teatro": "🎭",
+    "shows": "🎸", "eventos": "🎪", "jogos": "🎮", "games": "🎮",
+    "hobby": "🎯", "clube": "🏅",
+    # Vestuário
+    "vestuário": "👕", "roupas": "👔", "calçados": "👟", "acessórios": "👜",
+    # Pets
+    "pets": "🐾", "ração": "🦴", "veterinário": "🩺",
+    "pet shop": "🐕", "banho e tosa": "🛁",
+    # Filhos
+    "filhos": "👶", "creche": "🏫", "fraldas": "👼",
+    "brinquedos": "🧸", "babá": "👩‍🍼",
+    # Beleza
+    "beleza e cuidados pessoais": "💄", "cabelereiro": "✂️",
+    "barbearia": "💈", "salão": "💅", "cosméticos": "💄",
+    "perfumaria": "🌸", "spa": "💆",
+    # Tecnologia
+    "eletrônicos e tecnologia": "💻", "smartphone": "📱",
+    "computador": "🖥️", "notebook": "💻", "software": "⚙️",
+    # Impostos
+    "impostos e taxas": "📋", "imposto de renda": "📋",
+    "contador": "🧾", "mei": "🏢",
+    # Seguros
+    "seguros": "🛡️", "seguro de vida": "🛡️",
+    "previdência": "🏦",
+    # Dívidas
+    "dívidas e financiamentos": "💳", "empréstimo": "💳",
+    "consórcio": "🤝", "financiamento": "🏦",
+    # Viagem
+    "viagem": "✈️", "passagem aérea": "✈️", "hotel": "🏨",
+    "airbnb": "🏡", "passeio turístico": "🗺️", "câmbio": "💱",
+    # Casa
+    "casa e manutenção": "🔧", "eletrodoméstico": "🏠",
+    "móveis": "🛋️", "decoração": "🖼️", "reforma": "🔨",
+    # Comunicação
+    "comunicação": "📞", "plano de celular": "📱",
+    "internet residencial": "🌐", "tv por assinatura": "📺",
+    # Doações
+    "doações e presentes": "🎁", "presente": "🎁", "doação": "🤲",
+    "mesada": "👨‍👩‍👧",
+    # Outras
+    "outras despesas": "💸", "outros": "💸",
+    # Meios de pagamento
+    "pix": "🔑", "dinheiro": "💵", "conta_": "🏦", "cartao_": "💳",
+}
+
+def icone_categoria(nome: str) -> str:
+    """Retorna emoji para o nome da categoria/subcategoria (case-insensitive, busca parcial)."""
+    if not nome:
+        return "💸"
+    n = nome.lower().strip()
+    if n in _CAT_ICONS:
+        return _CAT_ICONS[n]
+    for key, icon in _CAT_ICONS.items():
+        if key in n or n in key:
+            return icon
+    return "💸"

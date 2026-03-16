@@ -209,7 +209,7 @@ _VALORES_EXTENSO: Dict[str, float] = {"um": 1, "dois": 2, "tres": 3, "três": 3,
 def _extrair_valor_reais(texto: str) -> Optional[float]:
     for m in _RE_VALOR.finditer(texto):
         try: return float(m.group(1).replace(".", "").replace(",", "."))
-        except: pass
+        except (ValueError, AttributeError): pass
     t = texto.lower()
     for palavra, valor in sorted(_VALORES_EXTENSO.items(), key=lambda x: -x[1]):
         if re.search(r"\b" + palavra + r"\b", t): return float(valor)
@@ -217,7 +217,7 @@ def _extrair_valor_reais(texto: str) -> Optional[float]:
 
 def _fmt_brl(v: Any) -> str:
     try: f = float(v or 0)
-    except: f = 0.0
+    except (ValueError, TypeError): f = 0.0
     return f"R$ {f:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 def _detectar_intencao(texto: str, snapshot: Dict[str, Any]) -> Optional[Dict[str, Any]]:
@@ -331,16 +331,54 @@ def executar_acao_ia(intencao: Dict[str, Any], conn, uid: int) -> Dict[str, Any]
             return {"ok": True, "mensagem": f"✅ Conta **{params.get('nome')}** criada.", "dados": {}}
 
         elif acao == "criar_cartao":
-            if not params.get("id_conta"): return {"ok": False, "mensagem": "⚠️ Precisa de criar uma conta bancária primeiro."}
-            conn.execute("INSERT INTO cartoes (nome, limite, dia_fechamento, dia_vencimento, id_conta, usuario_id) VALUES (?,?,?,?,?,?)", (params.get("nome", "Cartão"), int(round(float(params.get("limite") or 0) * 100)), max(1, min(int(params.get("dia_fechamento") or 5), 31)), max(1, min(int(params.get("dia_vencimento") or 12), 31)), params["id_conta"], uid))
+            id_conta = params.get("id_conta")
+            # Tenta resolver id_conta pelo nome se não veio
+            if not id_conta:
+                nome_conta = params.get("nome_conta") or ""
+                if nome_conta:
+                    row = conn.execute("SELECT id FROM contas WHERE usuario_id=? AND LOWER(nome) LIKE ? LIMIT 1", (uid, f"%{nome_conta.lower()}%")).fetchone()
+                    if row: id_conta = row["id"]
+            # Fallback: usa primeira conta disponível
+            if not id_conta:
+                row = conn.execute("SELECT id FROM contas WHERE usuario_id=? ORDER BY id LIMIT 1", (uid,)).fetchone()
+                if row: id_conta = row["id"]
+            if not id_conta:
+                return {"ok": False, "mensagem": "⚠️ Nenhuma conta bancária encontrada. Crie uma conta primeiro."}
+            conn.execute("INSERT INTO cartoes (nome, limite, dia_fechamento, dia_vencimento, id_conta, usuario_id) VALUES (?,?,?,?,?,?)", (params.get("nome", "Cartão"), int(round(float(params.get("limite") or 0) * 100)), max(1, min(int(params.get("dia_fechamento") or 5), 31)), max(1, min(int(params.get("dia_vencimento") or 12), 31)), id_conta, uid))
             conn.commit()
-            return {"ok": True, "mensagem": f"✅ Cartão **{params.get('nome')}** criado.", "dados": {}}
+            return {"ok": True, "mensagem": f"✅ Cartão **{params.get('nome')}** criado com sucesso!", "dados": {}}
 
         elif acao == "criar_lancamento":
             valor_reais = float(params.get("valor_reais") or 0)
-            conn.execute("INSERT INTO lancamentos (valor, descricao, data_competencia, meio_pagamento, usuario_id, realizado) VALUES (?,?,?,?,?,?)", (int(round(valor_reais * 100)), params.get("descricao", "Lançamento"), params.get("data", date.today().isoformat()), "dinheiro", uid, "SIM"))
+            data_lanc = params.get("data") or date.today().isoformat()
+            ano_mes = data_lanc[:7]
+            # Resolve id_categoria por nome se vier
+            id_cat = params.get("id_categoria")
+            if not id_cat and params.get("categoria"):
+                row = conn.execute("SELECT id FROM categorias WHERE (usuario_id=? OR usuario_id IS NULL) AND LOWER(nome) LIKE ? AND ativo=1 LIMIT 1", (uid, f"%{params['categoria'].lower()}%")).fetchone()
+                if row: id_cat = row["id"]
+            # Resolve meio_pagamento: usa conta principal se não informado
+            meio = params.get("meio_pagamento") or "dinheiro"
+            if meio == "dinheiro" and params.get("id_conta"):
+                meio = f"conta_{params['id_conta']}"
+            conn.execute(
+                "INSERT INTO lancamentos (valor, descricao, data_competencia, id_categoria, meio_pagamento, ano_mes_ciclo, usuario_id, realizado) VALUES (?,?,?,?,?,?,?,?)",
+                (int(round(valor_reais * 100)), params.get("descricao", "Lançamento"), data_lanc, id_cat, meio, ano_mes, uid, "SIM")
+            )
             conn.commit()
-            return {"ok": True, "mensagem": f"✅ Registrado: **{_fmt_brl(abs(valor_reais))}** — {params.get('descricao')}", "dados": {}}
+            tipo = "entrada" if valor_reais > 0 else "saída"
+            return {
+                "ok": True,
+                "mensagem": f"✅ Registrado: **{_fmt_brl(abs(valor_reais))}** — {params.get('descricao')} ({tipo})",
+                "dados": {},
+                "acao": "criar_lancamento",
+                "preview": {
+                    "descricao": params.get("descricao", "Lançamento"),
+                    "valor_reais": round(valor_reais, 2),
+                    "data": data_lanc,
+                    "tipo": tipo,
+                },
+            }
 
         elif acao == "criar_meta":
             conn.execute("INSERT INTO metas (usuario_id, nome, valor_alvo, valor_atual, data_prazo, ativa) VALUES (?,?,?,0,?,1)", (uid, params.get("nome", "Meta"), int(round(float(params.get("valor_alvo") or 0) * 100)), params.get("data_prazo")))
@@ -363,32 +401,91 @@ def executar_acao_ia(intencao: Dict[str, Any], conn, uid: int) -> Dict[str, Any]
         return {"ok": False, "mensagem": f"❌ Erro na ação: {e}"}
     return {"ok": False, "mensagem": "Ação desconhecida."}
 
+def _extrair_json_do_texto(texto: str) -> Optional[Dict]:
+    """Extrai o primeiro objeto JSON válido de uma string, ignorando markdown."""
+    if not texto:
+        return None
+    # Tenta extrair JSON de dentro de blocos ```json ... ``` ou ``` ... ```
+    for pat in [r"```json\s*(\{.*?\})\s*```", r"```\s*(\{.*?\})\s*```", r"(\{.*\})"]:
+        m = re.search(pat, texto, re.DOTALL)
+        if m:
+            try:
+                return json.loads(m.group(1).strip())
+            except (json.JSONDecodeError, ValueError):
+                continue
+    return None
+
 def _detectar_intencao_llm(pergunta: str, snapshot: Dict[str, Any], provider: str, api_key: str, model: str) -> Optional[Dict[str, Any]]:
     if requests is None: return None
     _intent_prompt = (
-        "Retorne APENAS um JSON válido. Tipos: criar_lancamento (valor_reais, descricao, data), "
-        "criar_recorrente, criar_meta, criar_orcamento, criar_conta, criar_cartao, criar_categoria, "
-        "marcar_pago, excluir_lancamento, editar_lancamento.\n"
-        f"Hoje: {date.today().isoformat()}\nJSON:"
+        "Você é um extrator de intenções financeiras. Analise o texto e retorne APENAS um objeto JSON.\n"
+        "Tipos de ação disponíveis:\n"
+        "  criar_lancamento: {acao, params: {valor_reais (float, negativo=despesa), descricao, data (YYYY-MM-DD)}}\n"
+        "  criar_recorrente: {acao, params: {valor_reais, descricao, dia (1-31), periodicidade (mensal/semanal/anual)}}\n"
+        "  criar_cartao:     {acao, params: {nome, limite (float), dia_fechamento (1-31), dia_vencimento (1-31)}}\n"
+        "  criar_conta:      {acao, params: {nome, tipo (corrente/poupança/digital), saldo_inicial (float)}}\n"
+        "  criar_meta:       {acao, params: {nome, valor_alvo (float), data_prazo (YYYY-MM-DD)}}\n"
+        "  criar_orcamento:  {acao, params: {cat_nome, valor (float)}}\n"
+        "  criar_categoria:  {acao, params: {nome, tipo (Despesa/Receita)}}\n"
+        "Se o texto NÃO for uma ação financeira clara, retorne: {\"acao\": null}\n"
+        f"Hoje: {date.today().isoformat()}\n"
+        "Retorne SOMENTE o JSON, sem explicações, sem markdown."
     )
     try:
         clean_key = _limpar_var(api_key)
+
+        def _parse_intent(raw_text: str) -> Optional[Dict]:
+            d = _extrair_json_do_texto(raw_text)
+            if d and d.get("acao"):
+                return d
+            return None
+
         if provider == "openai":
             url = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1/chat/completions")
-            r = requests.post(url, headers={"Authorization": f"Bearer {clean_key}", "Content-Type": "application/json"}, json={"model": _limpar_var(model or "gpt-4o-mini"), "messages": [{"role": "system", "content": _intent_prompt}, {"role": "user", "content": pergunta}], "temperature": 0, "response_format": {"type": "json_object"}}, timeout=10)
-            if r.status_code == 200: return json.loads((r.json().get("choices") or [{}])[0].get("message", {}).get("content", "") or "{}").get("acao") and json.loads((r.json().get("choices") or [{}])[0].get("message", {}).get("content", "") or "{}")
+            r = requests.post(url, headers={"Authorization": f"Bearer {clean_key}", "Content-Type": "application/json"},
+                json={"model": _limpar_var(model or "gpt-4o-mini"),
+                      "messages": [{"role": "system", "content": _intent_prompt}, {"role": "user", "content": pergunta}],
+                      "temperature": 0, "response_format": {"type": "json_object"}, "max_tokens": 200}, timeout=25)
+            if r.status_code == 200:
+                raw = (r.json().get("choices") or [{}])[0].get("message", {}).get("content", "") or ""
+                return _parse_intent(raw)
         elif provider == "anthropic":
-            url = "https://api.anthropic.com/v1/messages"
-            r = requests.post(url, headers={"x-api-key": clean_key, "anthropic-version": "2023-06-01", "content-type": "application/json"}, json={"model": _limpar_var(model or "claude-haiku-4-5-20251001"), "max_tokens": 200, "system": _intent_prompt, "messages": [{"role": "user", "content": pergunta}]}, timeout=10)
-            if r.status_code == 200: return json.loads((r.json().get("content") or [{}])[0].get("text", "") or "{}").get("acao") and json.loads((r.json().get("content") or [{}])[0].get("text", "") or "{}")
+            r = requests.post("https://api.anthropic.com/v1/messages",
+                headers={"x-api-key": clean_key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
+                json={# BUG-AI-001 FIX: fallback para modelo Claude com release date confirmada
+                      "model": _limpar_var(model) if model else "claude-3-5-haiku-20241022", "max_tokens": 200,
+                      "system": _intent_prompt, "messages": [{"role": "user", "content": pergunta}]}, timeout=25)
+            if r.status_code == 200:
+                raw = (r.json().get("content") or [{}])[0].get("text", "") or ""
+                return _parse_intent(raw)
         elif provider == "gemini":
             m = _limpar_var(model or os.environ.get("GEMINI_MODEL") or "gemini-3.1-flash-lite-preview")
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={clean_key}"
-            r = requests.post(url, json={"contents": [{"parts": [{"text": f"{_intent_prompt}\n\n{pergunta}"}]}], "generationConfig": {"temperature": 0}}, timeout=10)
-            if r.status_code == 200: return json.loads(" ".join(p.get("text", "") for p in ((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or []).strip().lstrip("```json").lstrip("```").rstrip("```").strip() or "{}").get("acao") and json.loads(" ".join(p.get("text", "") for p in ((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or []).strip().lstrip("```json").lstrip("```").rstrip("```").strip() or "{}")
-            _log.warning("[ai_services] _detectar_intencao_llm gemini model=%s status=%s body=%s", m, r.status_code, r.text[:300])
+            for tentativa, t_out in enumerate([25, 35], 1):
+                try:
+                    r = requests.post(url,
+                        json={"contents": [{"parts": [{"text": f"{_intent_prompt}\n\nTexto do usuário: {pergunta}"}]}],
+                              "generationConfig": {"temperature": 0, "maxOutputTokens": 200}},
+                        timeout=t_out)
+                    if r.status_code == 200:
+                        raw = " ".join(p.get("text", "") for p in
+                            ((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or [])
+                        result = _parse_intent(raw)
+                        if result:
+                            return result
+                        # JSON válido mas sem acao (ex: {"acao": null}) — não é ação
+                        return None
+                    if r.status_code == 429 and tentativa == 1:
+                        import time; time.sleep(2); continue
+                    _log.warning("[ai_services] _detect_intent gemini tentativa=%d status=%s", tentativa, r.status_code)
+                    break
+                except Exception as _e:
+                    _log.warning("[ai_services] _detect_intent gemini tentativa=%d: %s", tentativa, _e)
+                    if tentativa == 1:
+                        import time; time.sleep(1); continue
+                    break
     except Exception as _e:
-        _log.warning("[ai_services] _detect_intent provider=%s: %s", provider if 'provider' in dir() else '?', _e)
+        _log.warning("[ai_services] _detect_intent provider=%s: %s", provider, _e)
     return None
 
 def _log_interacao_ia(conn, uid: int, pergunta: str, resposta: str, acao_executada: bool, provider: str, ms: int) -> None:
@@ -410,7 +507,12 @@ def gerar_resposta_assistente(pergunta: str, snapshot: Dict[str, Any], cfg: dict
     _log.info("[ai_services] gerar_resposta uid=%s provider=%s model=%s habilitada=%s key_set=%s", uid, provider, model or "(default)", habil, bool(key))
 
     if conn is not None and uid:
-        intencao = _detectar_intencao_llm(pergunta, snapshot, provider, key, model) if (habil and provider not in ("off", "local") and key) else _detectar_intencao(pergunta, snapshot)
+        if habil and provider not in ("off", "local") and key:
+            intencao = _detectar_intencao_llm(pergunta, snapshot, provider, key, model)
+            if not intencao:  # Fallback: LLM não detectou ação, tenta regex local
+                intencao = _detectar_intencao(pergunta, snapshot)
+        else:
+            intencao = _detectar_intencao(pergunta, snapshot)
         if intencao:
             resultado = executar_acao_ia(intencao, conn, uid)
             if resultado.get("dados"): snapshot.update(resultado["dados"])
@@ -454,6 +556,12 @@ Você é o **Oráculo FinançasPro** — assistente financeiro pessoal completo,
 ════════════════════════════════════════
 
 ## Orçamento e Controle de Gastos
+- **Projeção do próximo mês**: use a média dos últimos 3 meses por categoria, com margem moderada de 5%, destacando categorias mais voláteis.
+
+## Projeção Orçamentária Inteligente
+- Palavras-chave: "projete meu orçamento", "planejar próximo mês", "prever gastos", "estimativa de despesas".
+- Quando houver dados suficientes, apresente tabela com categoria, média 3M, sugestão do mês seguinte e observações rápidas.
+
 - **Regra 50/30/20**: 50% necessidades fixas, 30% desejos, 20% poupança/investimento.
 - **Método envelope**: separar dinheiro por categoria em carteiras virtuais.
 - **Burn rate**: ritmo de consumo do orçamento — se burn_rate > 1 antes do fim do mês, há risco de estouro.
@@ -598,30 +706,41 @@ def _resposta_openai(pergunta: str, snapshot: Dict[str, Any], api_key: str, mode
 
 def _resposta_gemini(pergunta: str, snapshot: Dict[str, Any], api_key: str, model: str = "", historico: Optional[List[Dict]] = None) -> str:
     if requests is None: return "⚠️ Biblioteca 'requests' não está disponível."
-    try:
-        m = _limpar_var(model or os.environ.get("GEMINI_MODEL") or "gemini-3.1-flash-lite-preview")
-        # Monta histórico no formato Gemini (role: user/model)
-        contents = [{"role": "user", "parts": [{"text": "SNAPSHOT_JSON:\n" + json.dumps(snapshot, ensure_ascii=False)}]},
-                    {"role": "model", "parts": [{"text": "Entendido. Pode perguntar."}]}]
-        for h in (historico or [])[-10:]:
-            if h.get("role") in ("user", "assistant"):
-                gemini_role = "model" if h["role"] == "assistant" else "user"
-                contents.append({"role": gemini_role, "parts": [{"text": str(h.get("content", ""))[:800]}]})
-        contents.append({"role": "user", "parts": [{"text": pergunta}]})
-        r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={_limpar_var(api_key)}", json={"system_instruction": {"parts": [{"text": _SYSTEM_PROMPT_BASE}]}, "contents": contents, "generationConfig": {"temperature": 0.2, "maxOutputTokens": 2048}}, timeout=30)
-        if r.status_code < 400:
-            return " ".join(p.get("text", "") for p in (((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or [])).strip()
-        _log.warning("[ai_services] _resposta_gemini model=%s status=%s body=%s", m, r.status_code, r.text[:400])
-        return f"⚠️ Erro Gemini {r.status_code}: {(r.json().get('error') or {}).get('message', r.text[:120])}"
-    except Exception as e:
-        _log.warning("[ai_services] _resposta_gemini exception model=%s: %s", model, e)
-        return f"⚠️ Erro Gemini: {str(e)}"
+    m = _limpar_var(model or os.environ.get("GEMINI_MODEL") or "gemini-3.1-flash-lite-preview")
+    contents = [{"role": "user", "parts": [{"text": "SNAPSHOT_JSON:\n" + json.dumps(snapshot, ensure_ascii=False)}]},
+                {"role": "model", "parts": [{"text": "Entendido. Pode perguntar."}]}]
+    for h in (historico or [])[-10:]:
+        if h.get("role") in ("user", "assistant"):
+            gemini_role = "model" if h["role"] == "assistant" else "user"
+            contents.append({"role": gemini_role, "parts": [{"text": str(h.get("content", ""))[:800]}]})
+    contents.append({"role": "user", "parts": [{"text": pergunta}]})
+    payload = {"system_instruction": {"parts": [{"text": _SYSTEM_PROMPT_BASE}]}, "contents": contents, "generationConfig": {"temperature": 0.2, "maxOutputTokens": 2048}}
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={_limpar_var(api_key)}"
+    # Retry com backoff: 2 tentativas, timeout crescente (45s → 60s)
+    for tentativa, t_out in enumerate([45, 60], 1):
+        try:
+            r = requests.post(url, json=payload, timeout=t_out)
+            if r.status_code < 400:
+                return " ".join(p.get("text", "") for p in (((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or [])).strip()
+            _log.warning("[ai_services] _resposta_gemini tentativa=%d model=%s status=%s body=%s", tentativa, m, r.status_code, r.text[:400])
+            if r.status_code == 429:
+                import time; time.sleep(3)
+                continue
+            return f"⚠️ Erro Gemini {r.status_code}: {(r.json().get('error') or {}).get('message', r.text[:120])}"
+        except Exception as e:
+            _log.warning("[ai_services] _resposta_gemini tentativa=%d exception model=%s: %s", tentativa, m, e)
+            if tentativa == 1:
+                import time; time.sleep(2)
+                continue
+            return f"⚠️ Erro de conexão com Gemini. Tente novamente."
+    return "⚠️ Gemini não respondeu após 2 tentativas. Tente novamente."
 
 def _resposta_claude(pergunta: str, snapshot: Dict[str, Any], api_key: str, model: str = "", historico: Optional[List[Dict]] = None) -> str:
     if requests is None: return "⚠️ Biblioteca 'requests' não está disponível."
     try:
         msgs = [{"role": "user", "content": "SNAPSHOT_JSON:\n" + json.dumps(snapshot, ensure_ascii=False)}, {"role": "assistant", "content": "Entendido. Pode perguntar."}] + [{"role": h["role"], "content": str(h.get("content", ""))[:800]} for h in (historico or [])[-10:] if h.get("role") in ("user", "assistant")] + [{"role": "user", "content": pergunta}]
-        r = requests.post("https://api.anthropic.com/v1/messages", json={"model": _limpar_var(model or "claude-haiku-4-5-20251001"), "max_tokens": 2048, "system": _SYSTEM_PROMPT_BASE, "messages": msgs}, headers={"x-api-key": _limpar_var(api_key), "anthropic-version": "2023-06-01", "content-type": "application/json"}, timeout=30)
+        r = requests.post("https://api.anthropic.com/v1/messages", json={# BUG-AI-001 FIX: fallback para modelo Claude com release date confirmada
+                      "model": _limpar_var(model) if model else "claude-3-5-haiku-20241022", "max_tokens": 2048, "system": _SYSTEM_PROMPT_BASE, "messages": msgs}, headers={"x-api-key": _limpar_var(api_key), "anthropic-version": "2023-06-01", "content-type": "application/json"}, timeout=30)
         return (r.json().get("content") or [{}])[0].get("text", "").strip() if r.status_code == 200 else f"⚠️ Erro Claude: {r.status_code}"
     except Exception as _e:
         _log.warning("[ai_services] _resposta_claude: %s", _e)

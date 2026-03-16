@@ -124,7 +124,7 @@ def conta_cartao():
                 "fatura_pago_data": pf["data_pagamento"] if pf else None,
             })
 
-        return render_template("conta_cartao.html", mes=mes, contas=contas_view, cartoes=cartoes_view, app_version=APP_VERSION)
+        return render_template("conta_cartao.html", mes=mes, contas=contas_view, cartoes=cartoes_view, app_version=APP_VERSION, hoje_dia=date.today().day)
 
 
 @bp.route("/faturas", methods=["GET", "POST"])
@@ -508,3 +508,60 @@ def exportar_relatorio():
                 pass
     output.seek(0)
     return send_file(output, download_name="Extrato.xlsx", as_attachment=True)
+
+@bp.route("/api/qual-cartao", methods=["POST"])
+@login_required
+def qual_cartao():
+    """F1 - Simulador 'Qual cartão usar?': dado dia da compra, retorna melhor cartão."""
+    from flask import jsonify
+    uid = current_user.id
+    try:
+        data = request.get_json(silent=True) or {}
+        dia_compra = int(data.get("dia_compra") or 1)
+        with get_db_connection() as conn:
+            cartoes = conn.execute(
+                "SELECT id, nome, limite, dia_fechamento, dia_vencimento FROM cartoes WHERE usuario_id=? ORDER BY nome",
+                (uid,)
+            ).fetchall()
+        if not cartoes:
+            return jsonify({"ok": False, "mensagem": "Nenhum cartão cadastrado."})
+        from datetime import date, timedelta
+        import calendar
+        hoje = date.today()
+        ano, mes = hoje.year, hoje.month
+        # Calcula para cada cartão: dias até vencimento a partir do dia da compra
+        resultado = []
+        for c in cartoes:
+            df = int(c["dia_fechamento"])
+            dv = int(c["dia_vencimento"])
+            # Determina qual fatura pega a compra
+            if dia_compra <= df:
+                # Compra entra na fatura que fecha esse mês
+                mes_venc = mes if dv > df else (mes + 1 if mes < 12 else 1)
+                ano_venc = ano if mes_venc >= mes else ano + 1
+            else:
+                # Compra entra na fatura do mês seguinte
+                prox_mes = mes + 1 if mes < 12 else 1
+                prox_ano = ano if prox_mes > 1 else ano + 1
+                fecha_prox = min(df, calendar.monthrange(prox_ano, prox_mes)[1])
+                mes_venc = prox_mes if dv > fecha_prox else (prox_mes + 1 if prox_mes < 12 else 1)
+                ano_venc = prox_ano if mes_venc >= prox_mes else prox_ano + 1
+            max_day = calendar.monthrange(ano_venc, mes_venc)[1]
+            venc_date = date(ano_venc, mes_venc, min(dv, max_day))
+            compra_date = date(ano, mes, min(dia_compra, calendar.monthrange(ano, mes)[1]))
+            dias_prazo = (venc_date - compra_date).days
+            resultado.append({
+                "id": c["id"],
+                "nome": c["nome"],
+                "limite": round(c["limite"] / 100, 2) if c["limite"] else 0,
+                "dia_fechamento": df,
+                "dia_vencimento": dv,
+                "vencimento_data": venc_date.strftime("%d/%m/%Y"),
+                "dias_prazo": dias_prazo,
+            })
+        resultado.sort(key=lambda x: -x["dias_prazo"])
+        melhor = resultado[0] if resultado else None
+        return jsonify({"ok": True, "cartoes": resultado, "melhor": melhor})
+    except Exception as e:
+        _log.warning("[contas] qual_cartao error: %s", e)
+        return jsonify({"ok": False, "mensagem": str(e)})

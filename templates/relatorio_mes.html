@@ -110,9 +110,12 @@
               <tbody>
                 {% for r in receitas %}
                 <tr style="border-left:3px solid var(--receita);">
-                  <td class="ps-4 text-dark fw-bold" style="font-size:0.9rem;">{{ r.data_competencia }}</td>
+                  <td class="ps-4" style="font-size:0.9rem;">
+                    <span class="badge-receita" style="display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:99px;font-size:.65rem;font-weight:800;"><i class="bi bi-arrow-up-circle-fill"></i>ENT</span>
+                    <div class="text-muted mt-1" style="font-size:.78rem;">{{ r.data_competencia | dataBR }}</div>
+                  </td>
                   <td>
-                      <div class="fw-bold text-dark">{{ r.descricao }}</div>
+                      <div class="fw-bold text-dark">{% if r.descricao.startswith('[REC]') %}<span class="badge me-1" style="background:#e0f7ff;color:#0077aa;border:1px solid #b3e5fc;font-size:.6rem;font-weight:800;vertical-align:middle;">🔁 REC</span>{{ r.descricao[5:].strip() }}{% else %}{{ r.descricao }}{% endif %}</div>
                       {% if r.cliente_fornecedor %}<div class="text-muted small">{{ r.cliente_fornecedor }}</div>{% endif %}
                   </td>
                   <td><span class="badge bg-light text-dark border">{{ r.cat_nome or 'Não Classificado' }}</span></td>
@@ -157,7 +160,7 @@
               <tbody>
                 {% for r in despesas %}
                 <tr class="{% if r.realizado == 'NAO' %}opacity-75{% endif %}" style="border-left:3px solid var(--despesa);">
-                  <td class="ps-4 text-dark fw-bold" style="font-size:0.9rem;">{{ r.data_competencia }}</td>
+                  <td class="ps-4 text-dark fw-bold" style="font-size:0.9rem;">{{ r.data_competencia | dataBR }}</td>
                   <td>
                       <div class="fw-bold text-dark">{{ r.descricao }}</div>
                       {% if r.cliente_fornecedor %}<div class="text-primary fw-semibold small">{{ r.cliente_fornecedor }}</div>{% endif %}
@@ -225,8 +228,8 @@ document.addEventListener('DOMContentLoaded', function() {
       data: {
         labels: histData.map(h => h.mes),
         datasets: [
-          { label: 'Receitas (+)',  data: histData.map(h => h.receitas), backgroundColor: hexToRgba(THEME.green, 0.7), borderColor: THEME.green, borderWidth:1, borderRadius:4, barPercentage: 0.7 },
-          { label: 'Despesas (-)',  data: histData.map(h => h.despesas), backgroundColor: hexToRgba(THEME.red, 0.7), borderColor: THEME.red, borderWidth:1, borderRadius:4, barPercentage: 0.7 },
+          { label: 'Entradas (+)',  data: histData.map(h => h.receitas), backgroundColor: hexToRgba(THEME.green, 0.7), borderColor: THEME.green, borderWidth:1, borderRadius:4, barPercentage: 0.7 },
+          { label: 'Saídas (-)',  data: histData.map(h => h.despesas), backgroundColor: hexToRgba(THEME.red, 0.7), borderColor: THEME.red, borderWidth:1, borderRadius:4, barPercentage: 0.7 },
           { label: 'Margem Líquida', data: histData.map(h => +(h.receitas - h.despesas).toFixed(2)), type: 'line', borderColor: THEME.brand, backgroundColor: hexToRgba(THEME.brand, 0.1), borderWidth:3, tension:0.4, pointRadius:5, fill:true }
         ]
       },

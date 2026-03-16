@@ -45,7 +45,7 @@
             </div>
             <div>
                 <div class="fw-bold fs-5">Lançamento #{{ lanc['id'] }}</div>
-                <div class="text-muted small">Registrado inicialmente na competência de <span class="fw-bold">{{ lanc['data_competencia'] }}</span></div>
+                <div class="text-muted small">Registrado inicialmente na competência de <span class="fw-bold">{{ lanc['data_competencia'] | dataBR }}</span></div>
             </div>
         </div>
 
@@ -55,7 +55,7 @@
             <div class="col-12 col-md-4">
                 <label class="form-label text-muted fw-bold">Data Contábil</label>
                 <input type="date" class="form-control form-control-lg" name="data_competencia" id="data_principal"
-                       value="{{ lanc['data_competencia'] }}" required onchange="sincronizarDatas()">
+                       value="{{ lanc['data_competencia'] | dataBR }}" required onchange="sincronizarDatas()">
             </div>
 
             <div class="col-12 col-md-4">
@@ -90,6 +90,7 @@
                 <label class="form-label text-muted fw-bold">Origem / Destino</label>
                 <select class="form-select" name="meio_pagamento" id="meio_pagamento" required onchange="autoConfigurarEstado()">
                     <option value="dinheiro" {% if lanc['meio_pagamento'] == 'dinheiro' %}selected{% endif %}>💵 Dinheiro em Espécie</option>
+                    <option value="pix" {% if lanc['meio_pagamento'] == 'pix' %}selected{% endif %}>🔑 Pix</option>
                     <optgroup label="Contas Bancárias Ativas">
                         {% for conta in contas %}
                             <option value="conta_{{ conta['id'] }}" {% if lanc['meio_pagamento'] == 'conta_' ~ conta['id'] %}selected{% endif %}>

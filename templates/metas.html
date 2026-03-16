@@ -126,7 +126,7 @@
           <div class="mb-3 d-flex align-items-center gap-2" style="font-size:0.8rem;">
             <i class="bi bi-calendar-event text-muted"></i>
             <span class="text-muted">Deadline:</span>
-            <strong class="text-dark">{{ m.data_prazo }}</strong>
+            <strong class="text-dark">{{ m.data_prazo | dataBR }}</strong>
             {% if m.dias_restantes is not none %}
               {% if m.dias_restantes < 0 %}
                 <span class="badge bg-danger rounded-pill shadow-sm">Vencida ({{ m.dias_restantes|abs }}d)</span>

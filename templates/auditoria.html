@@ -51,7 +51,7 @@
           <tbody>
             {% for it in sem_cat %}
               <tr style="border-left:3px solid transparent;">
-                <td class="ps-4 text-muted small"><i class="bi bi-calendar-event me-1"></i>{{ it.data_competencia }}</td>
+                <td class="ps-4 text-muted small"><i class="bi bi-calendar-event me-1"></i>{{ it.data_competencia | dataBR }}</td>
                 <td>
                     <div class="fw-bold text-dark">{{ it.descricao }}</div>
                     <div class="text-muted" style="font-size:0.75rem;">{{ it.meio_nome or it.meio_pagamento }}</div>
@@ -96,7 +96,7 @@
           <tbody>
             {% for it in vencidos %}
               <tr style="border-left:3px solid var(--despesa);">
-                <td class="ps-4 text-danger fw-bold small"><i class="bi bi-exclamation-circle-fill me-1"></i>{{ it.vencimento or it.data_competencia }}</td>
+                <td class="ps-4 text-danger fw-bold small"><i class="bi bi-exclamation-circle-fill me-1"></i>{{ it.vencimento or it.data_competencia | dataBR }}</td>
                 <td>
                     <div class="fw-bold text-dark">{{ it.descricao }}</div>
                     <div class="text-muted" style="font-size:0.75rem;">{{ it.meio_nome or it.meio_pagamento }}</div>

@@ -67,10 +67,10 @@
                     </span>
                     <div class="text-muted mt-3 lh-sm" style="font-size:0.8rem;">
                         <div><i class="bi bi-arrow-left-right me-2 text-primary"></i>Período de Apuração: <strong class="text-dark">{{ fatura['periodo_inicio'] }}</strong> a <strong class="text-dark">{{ fatura['periodo_fim'] }}</strong></div>
-                        <div class="mt-1"><i class="bi bi-calendar-x me-2 text-danger"></i>Data Limite: <strong class="text-dark">{{ fatura['data_vencimento'] }}</strong></div>
+                        <div class="mt-1"><i class="bi bi-calendar-x me-2 text-danger"></i>Data Limite: <strong class="text-dark">{{ fatura['data_vencimento'] | dataBR }}</strong></div>
                     </div>
                 </div>
-                <span class="mes-badge-fatura">{{ fatura['mes_fatura'] }}</span>
+                <span class="mes-badge-fatura">{{ fatura['mes_fatura'] | mesBR }}</span>
             </div>
 
             <div class="text-center py-4 mb-4 rounded-4 shadow-sm" style="background:var(--surface-2);border:1px dashed var(--despesa);">
@@ -84,7 +84,7 @@
             <form method="POST" action="{{ url_for('contas.faturas', mes=mes) }}" class="mt-auto form-loading border-top pt-4">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <input type="hidden" name="id_cartao" value="{{ fatura['id'] }}">
-                <input type="hidden" name="mes_fatura" value="{{ fatura['mes_fatura'] }}">
+                <input type="hidden" name="mes_fatura" value="{{ fatura['mes_fatura'] | mesBR }}">
 
                 <div class="mb-3">
                     <label class="form-label text-muted small fw-bold">Origem do Pagamento:</label>
@@ -100,11 +100,11 @@
                 <div class="mb-4">
                     <label class="form-label text-muted small fw-bold">Data Efetiva de Liquidação</label>
                     <input type="date" class="form-control text-muted fw-bold" name="data_pagamento"
-                           id="pg_{{ fatura['id'] }}" value="{{ fatura['data_vencimento'] }}" required>
+                           id="pg_{{ fatura['id'] }}" value="{{ fatura['data_vencimento'] | dataBR }}" required>
                 </div>
 
                 <button type="submit" class="btn btn-brand w-100 fw-bold btn-lg shadow-sm rounded-pill"
-                    onclick="return confirm('Confirmar a liquidação integral da fatura referente a {{ fatura.mes_fatura }}?\nO saldo será deduzido automaticamente da conta de origem selecionada.');">
+                    onclick="return confirm('Confirmar a liquidação integral da fatura referente a {{ fatura.mes_fatura | mesBR }}?\nO saldo será deduzido automaticamente da conta de origem selecionada.');">
                     <i class="bi bi-check2-circle me-2"></i>Liquidar Fatura
                 </button>
             </form>
@@ -115,7 +115,7 @@
         <div class="card p-5 text-center shadow-sm border-0" style="border-radius:var(--r-xl);border-top:5px solid var(--receita)!important;">
             <i class="bi bi-emoji-sunglasses-fill" style="font-size:4rem;color:var(--receita);display:block;margin-bottom:1rem;"></i>
             <h3 class="fw-black text-dark mb-2">Tudo em dia!</h3>
-            <p class="text-muted mb-0 fs-5">Você não possui faturas de crédito em aberto para a competência de <strong>{{ mes }}</strong>.</p>
+            <p class="text-muted mb-0 fs-5">Você não possui faturas de crédito em aberto para a competência de <strong>{{ mes | mesBR }}</strong>.</p>
         </div>
     </div>
     {% endfor %}

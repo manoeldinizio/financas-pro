@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+{% block title %}Consórcios — FinançasPro{% endblock %}
+{% block page_key %}consorcios{% endblock %}
+
+{% block content %}
+<div class="py-3 py-lg-4">
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+  <div>
+    <h1 class="section-title mb-1"><i class="bi bi-people-fill me-2" style="color:var(--info,#0dcaf0);"></i>Consórcios</h1>
+    <p class="section-subtitle mb-0">Acompanhe parcelas, lances e contemplações dos seus consórcios.</p>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Formulário -->
+  <div class="col-12 col-xl-4">
+    <div class="card p-4 shadow-sm border-0" style="border-radius:var(--r-xl);border-top:5px solid var(--info,#0dcaf0)!important;">
+      <h5 class="fw-bold mb-4"><i class="bi bi-plus-circle-fill me-2" style="color:var(--info,#0dcaf0);"></i>Novo Consórcio</h5>
+      <form method="POST" class="form-loading row g-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="acao" value="add">
+
+        <div class="col-12">
+          <label class="form-label text-muted small fw-bold">Descrição</label>
+          <input type="text" class="form-control form-control-lg fw-bold" name="nome" placeholder="Ex: Consórcio de Carro Honda" required>
+        </div>
+        <div class="col-12 col-md-6">
+          <label class="form-label text-muted small fw-bold">Crédito Total (R$)</label>
+          <input type="text" inputmode="numeric" class="form-control fw-bold money-input" name="valor_credito" placeholder="0,00" required>
+        </div>
+        <div class="col-12 col-md-6">
+          <label class="form-label text-muted small fw-bold">Parcela Mensal (R$)</label>
+          <input type="text" inputmode="numeric" class="form-control fw-bold money-input" name="parcela_valor" placeholder="0,00" required>
+        </div>
+        <div class="col-12 col-md-6">
+          <label class="form-label text-muted small fw-bold">Total de Parcelas</label>
+          <input type="number" class="form-control fw-bold" name="total_parcelas" placeholder="Ex: 60" min="1" max="360" required>
+        </div>
+        <div class="col-12 col-md-6">
+          <label class="form-label text-muted small fw-bold">Taxa Adm. Total (%)</label>
+          <input type="number" step="0.01" class="form-control fw-bold" name="taxa_adm_pct" placeholder="Ex: 18" min="0">
+        </div>
+        <div class="col-12">
+          <label class="form-label text-muted small fw-bold">Data de Início</label>
+          <input type="date" class="form-control fw-bold" name="data_inicio" value="{{ hoje }}" required>
+        </div>
+        <div class="col-12">
+          <label class="form-label text-muted small fw-bold">Categoria (opcional)</label>
+          <select class="form-select" name="id_categoria">
+            <option value="">Sem categoria</option>
+            {% for cat in categorias %}
+            <option value="{{ cat['id'] }}">{{ cat['nome'] }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-12">
+          <label class="form-label text-muted small fw-bold">Conta para débito das parcelas</label>
+          <select class="form-select" name="id_conta">
+            <option value="">Selecionar conta (opcional)</option>
+            {% for conta in contas %}
+            <option value="{{ conta['id'] }}">{{ conta['nome'] }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-12">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="criar_recorrente" value="1" id="csRec" checked>
+            <label class="form-check-label small fw-bold" for="csRec">
+              <i class="bi bi-arrow-repeat me-1 text-success"></i>Criar recorrência mensal automática
+            </label>
+          </div>
+          <div class="text-muted" style="font-size:.72rem;">Lança a parcela automaticamente todo mês nas suas transações</div>
+        </div>
+        <div class="col-12 mt-2">
+          <button type="submit" class="btn w-100 fw-bold btn-lg text-white" style="background:var(--info,#0dcaf0);color:#000!important;">
+            <i class="bi bi-save2-fill me-2"></i>Cadastrar Consórcio
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Lista -->
+  <div class="col-12 col-xl-8">
+    {% if not consorcios %}
+    <div class="card p-5 text-center text-muted shadow-sm border-0" style="border-radius:var(--r-xl);">
+      <i class="bi bi-people-fill fs-1 d-block mb-3 opacity-25"></i>
+      <strong>Nenhum consórcio cadastrado.</strong><br>
+      <span class="small">Use o formulário ao lado para monitorar seu consórcio.</span>
+    </div>
+    {% else %}
+    <div class="d-flex flex-column gap-3">
+    {% for c in consorcios %}
+    <div class="card p-4 shadow-sm border-0" style="border-radius:var(--r-xl);border-left:5px solid {% if c.contemplado %}var(--receita){% else %}var(--info,#0dcaf0){% endif %};">
+
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+        <div>
+          <div class="fw-bold fs-6">
+            🤝 {{ c.nome }}
+            {% if c.contemplado %}
+              <span class="badge ms-2" style="background:var(--receita-bg);color:var(--receita);font-size:.7rem;"><i class="bi bi-trophy-fill me-1"></i>Contemplado</span>
+            {% endif %}
+          </div>
+          <div class="text-muted small">
+            Início {{ c.data_inicio | dataBR }} · {{ c.total_parcelas }} parcelas · Taxa adm. {{ '%.1f'|format(c.taxa_adm_pct) }}%
+            {% if c.cat_nome %} · {{ c.cat_nome }}{% endif %}
+          </div>
+        </div>
+        <form method="POST" class="form-loading" onsubmit="return confirm('Arquivar este consórcio?');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="acao" value="del">
+          <input type="hidden" name="id" value="{{ c.id }}">
+          <button class="btn btn-sm btn-outline-danger rounded-pill"><i class="bi bi-archive-fill me-1"></i>Arquivar</button>
+        </form>
+      </div>
+
+      <div class="row g-3 mb-3">
+        <div class="col-6 col-md-3 text-center">
+          <div class="text-muted small fw-bold">Crédito</div>
+          <div class="fw-black" style="font-size:1.05rem;color:var(--receita);">{{ c.valor_credito | brl }}</div>
+        </div>
+        <div class="col-6 col-md-3 text-center">
+          <div class="text-muted small fw-bold">Parcela</div>
+          <div class="fw-black" style="font-size:1.05rem;">{{ c.parcela_valor | brl }}/mês</div>
+        </div>
+        <div class="col-6 col-md-3 text-center">
+          <div class="text-muted small fw-bold">Progresso</div>
+          <div class="fw-black" style="font-size:1.05rem;">{{ c.parcela_atual }}/{{ c.total_parcelas }}</div>
+        </div>
+        <div class="col-6 col-md-3 text-center">
+          <div class="text-muted small fw-bold">Restante</div>
+          <div class="fw-bold text-warning" style="font-size:1rem;">{{ c.valor_restante | brl }}</div>
+        </div>
+      </div>
+
+      <!-- Barra de progresso -->
+      <div class="mb-1 d-flex justify-content-between" style="font-size:.75rem;">
+        <span class="text-muted">Parcelas pagas</span>
+        <span class="fw-bold">{{ c.progresso }}%</span>
+      </div>
+      <div class="progress mb-3" style="height:8px;border-radius:99px;">
+        <div class="progress-bar" style="width:{{ c.progresso }}%;background:{% if c.contemplado %}var(--receita){% else %}var(--info,#0dcaf0){% endif %};"></div>
+      </div>
+
+      <div class="d-flex flex-wrap gap-2">
+        <!-- Registrar parcela -->
+        {% if c.parcela_atual < c.total_parcelas %}
+        <form method="POST" class="form-loading">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="acao" value="parcela">
+          <input type="hidden" name="id" value="{{ c.id }}">
+          <button class="btn btn-sm btn-outline-secondary fw-bold rounded-pill">
+            <i class="bi bi-check-circle me-1"></i>Registrar Parcela
+          </button>
+        </form>
+        {% endif %}
+
+        <!-- Registrar contemplação -->
+        {% if not c.contemplado %}
+        <button class="btn btn-sm fw-bold rounded-pill text-white" style="background:var(--receita);"
+                data-bs-toggle="collapse" data-bs-target="#formContempl{{ c.id }}">
+          <i class="bi bi-trophy-fill me-1"></i>Registrar Contemplação
+        </button>
+        <div class="collapse col-12 mt-2" id="formContempl{{ c.id }}">
+          <form method="POST" class="form-loading p-3 rounded-3" style="background:var(--surface-2);border:1px solid var(--border);">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="acao" value="contemplar">
+            <input type="hidden" name="id" value="{{ c.id }}">
+            <div class="row g-2">
+              <div class="col-12 col-md-5">
+                <label class="form-label small fw-bold text-muted">Data da Contemplação</label>
+                <input type="date" class="form-control" name="data_contemplacao" value="{{ hoje }}">
+              </div>
+              <div class="col-12 col-md-5">
+                <label class="form-label small fw-bold text-muted">Valor do Lance (R$) — se houver</label>
+                <input type="text" inputmode="numeric" class="form-control money-input" name="lance_valor" placeholder="0,00">
+              </div>
+              <div class="col-12 col-md-2 d-flex align-items-end">
+                <button type="submit" class="btn btn-success w-100 fw-bold"><i class="bi bi-check2-all me-1"></i>Salvar</button>
+              </div>
+            </div>
+          </form>
+        </div>
+        {% else %}
+        <div class="text-muted small">
+          <i class="bi bi-calendar-check me-1"></i>Contemplado em {{ c.data_contemplacao | dataBR }}
+          {% if c.lance_valor > 0 %} · Lance: {{ c.lance_valor | brl }}{% endif %}
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="text-muted mt-2" style="font-size:.72rem;">
+        Total pago até agora: <strong>{{ c.pago_total | brl }}</strong> · Taxa adm. estimada: <strong>{{ c.taxa_total | brl }}</strong>
+      </div>
+    </div>
+    {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+</div>
+{% endblock %}

@@ -126,10 +126,10 @@
         <div class="col-12 mb-2">
             <div class="tipo-toggle">
                 <input type="radio" name="natureza_valor" id="t_despesa" value="despesa" checked onchange="sincronizarCorForm()">
-                <label for="t_despesa"><i class="bi bi-arrow-down-circle-fill me-2"></i>Registrar Saída (Despesa)</label>
+                <label for="t_despesa"><i class="bi bi-arrow-down-circle-fill me-2"></i>Registrar Saída</label>
                 
                 <input type="radio" name="natureza_valor" id="t_receita" value="receita" onchange="sincronizarCorForm()">
-                <label for="t_receita"><i class="bi bi-arrow-up-circle-fill me-2"></i>Registrar Entrada (Receita)</label>
+                <label for="t_receita"><i class="bi bi-arrow-up-circle-fill me-2"></i>Registrar Entrada</label>
             </div>
         </div>
 
@@ -163,19 +163,31 @@
         </div>
 
         <div class="col-12 col-md-4">
-            <label class="form-label">Origem do Saldo (Conta)</label>
+            <label class="form-label">Meio de Pagamento</label>
             <select class="form-select" name="meio_pagamento" id="meio_pagamento" required onchange="autoConfigurarEstado()">
-                <option value="">Selecione a fonte pagadora...</option>
-                <optgroup label="Contas Bancárias">
+                <option value="">Selecione o meio de pagamento...</option>
+                <optgroup label="💵 Pagamento em Espécie">
+                    <option value="dinheiro">💵 Dinheiro em Espécie</option>
+                </optgroup>
+                {% if contas %}
+                <optgroup label="🏦 Contas Bancárias (Débito / Pix)">
                     {% for conta in contas %}
                     <option value="conta_{{ conta['id'] }}">🏦 {{ conta['nome'] }}</option>
                     {% endfor %}
                 </optgroup>
-                <optgroup label="Cartões de Crédito">
+                <optgroup label="📲 Pix (por conta)">
+                    {% for conta in contas %}
+                    <option value="pix_{{ conta['id'] }}">📲 Pix — {{ conta['nome'] }}</option>
+                    {% endfor %}
+                </optgroup>
+                {% endif %}
+                {% if cartoes %}
+                <optgroup label="💳 Cartões de Crédito">
                     {% for cartao in cartoes %}
                     <option value="cartao_{{ cartao['id'] }}">💳 {{ cartao['nome'] }}</option>
                     {% endfor %}
                 </optgroup>
+                {% endif %}
             </select>
         </div>
 
@@ -184,6 +196,15 @@
             <input type="number" class="form-control text-center fw-bold" name="parcelas" id="inputParcelas" value="1" min="1" style="background:var(--surface-2);">
         </div>
         
+        <div class="col-12 col-md-2">
+            <label class="form-label">Recorrência</label>
+            <select class="form-select fw-bold" name="periodicidade_recorrencia" id="periodicidade_recorrencia">
+                <option value="">Lançamento avulso</option>
+                <option value="mensal">Mensal</option>
+            </select>
+            <div class="form-text small">Atalho mobile para criar cobrança recorrente.</div>
+        </div>
+
         <div class="col-12 col-md-2">
             <label class="form-label">Status</label>
             <select class="form-select fw-bold" name="realizado" id="selectRealizado" required onchange="toggleDataPagamento()">
@@ -200,10 +221,10 @@
             <select class="form-select" name="id_categoria" id="id_categoria" required onchange="carregarSubcategorias(this)">
                 <option value="">Aguardando sua seleção...</option>
                 <optgroup label="📈 ENTRADAS" id="opt_receitas">
-                    {% for cat in categorias if cat.tipo == 'Receita' %}<option value="{{ cat.id }}" data-tipo="Receita">{{ cat.nome }}</option>{% endfor %}
+                    {% for cat in categorias if cat.tipo == 'Receita' %}<option value="{{ cat.id }}" data-tipo="Receita">{{ cat.nome | icone }} {{ cat.nome }}</option>{% endfor %}
                 </optgroup>
                 <optgroup label="📉 SAÍDAS" id="opt_despesas">
-                    {% for cat in categorias if cat.tipo != 'Receita' %}<option value="{{ cat.id }}" data-tipo="Despesa">{{ cat.nome }}</option>{% endfor %}
+                    {% for cat in categorias if cat.tipo != 'Receita' %}<option value="{{ cat.id }}" data-tipo="Despesa">{{ cat.nome | icone }} {{ cat.nome }}</option>{% endfor %}
                 </optgroup>
             </select>
             <div id="cat-sugestao-badge" class="d-none mt-2 shadow-sm"></div>
@@ -345,7 +366,7 @@
             <thead>
                 <tr>
                     <th style="width:40px;padding-left:1.2rem;"><input type="checkbox" id="check-all" class="form-check-input border-secondary" title="Selecionar Todos"></th>
-                    <th class="tipo-col">TIPO</th>
+                    <th class="tipo-col">NATUREZA</th>
                     <th style="width:110px;">DATA</th>
                     <th>NATUREZA</th>
                     <th>ALOCAÇÃO</th>
@@ -368,17 +389,23 @@
                     </td>
                     <td>
                         <span class="{% if is_receita %}badge-receita{% else %}badge-despesa{% endif %}">
-                            <i class="bi {% if is_receita %}bi-arrow-up-circle-fill{% else %}bi-arrow-down-circle-fill{% endif %}"></i>{% if is_receita %}ENT{% else %}SAI{% endif %}
+                            <i class="bi {% if is_receita %}bi-arrow-up-circle-fill{% else %}bi-arrow-down-circle-fill{% endif %}"></i>{% if is_receita %}Entrada{% else %}Saída{% endif %}
                         </span>
                     </td>
                     <td>
-                        <div class="fw-bold text-dark">{{ item.data_competencia }}</div>
+                        <div class="fw-bold text-dark">{{ item.data_competencia | dataBR }}</div>
                         {% if item.vencimento and item.vencimento != item.data_competencia %}
-                            <div style="font-size:0.7rem;color:var(--pendente);font-weight:600;" title="Prazo fatal para liquidação"><i class="bi bi-clock-history me-1"></i>{{ item.vencimento }}</div>
+                            <div style="font-size:0.7rem;color:var(--pendente);font-weight:600;" title="Prazo fatal para liquidação"><i class="bi bi-clock-history me-1"></i>{{ item.vencimento | dataBR }}</div>
                         {% endif %}
                     </td>
                     <td>
-                        <div class="fw-bold" style="font-size:0.95rem;color:var(--text-1);">{{ item.descricao }}</div>
+                        <div class="fw-bold" style="font-size:0.95rem;color:var(--text-1);">
+                          {% if item.descricao.startswith('[REC]') %}
+                            <span class="badge me-1" style="background:var(--info-bg,#e0f7ff);color:#0077aa;border:1px solid #b3e5fc;font-size:.6rem;font-weight:800;vertical-align:middle;">🔁 REC</span>{{ item.descricao[5:].strip() }}
+                          {% else %}
+                            {{ item.descricao }}
+                          {% endif %}
+                        </div>
                         {% if item.notas %}
                             <div class="text-muted fst-italic" style="font-size:0.75rem;"><i class="bi bi-card-text me-1"></i>{{ item.notas[:50] }}{% if item.notas|length > 50 %}...{% endif %}</div>
                         {% endif %}
@@ -407,10 +434,12 @@
                         {% elif item.meio_tipo == 'Cartão' %}
                             <span class="badge rounded-pill" style="background:rgba(107,78,255,.08);color:var(--purple);border:1px solid rgba(107,78,255,.15);"><i class="bi bi-credit-card-2-front-fill me-1"></i>{{ item.meio_nome }}</span>
                             {% if item.mes_fatura %}
-                                <div class="mt-1 fw-bold" style="font-size:0.7rem;color:var(--pendente);">Fatura: {{ item.mes_fatura }}</div>
+                                <div class="mt-1 fw-bold" style="font-size:0.7rem;color:var(--pendente);">Fatura: {{ item.mes_fatura | mesBR }}</div>
                             {% endif %}
+                        {% elif item.meio_tipo == 'Pix' %}
+                            <span class="badge rounded-pill" style="background:rgba(0,191,166,.1);color:#00897b;border:1px solid rgba(0,191,166,.3);">🔑 Pix</span>
                         {% else %}
-                            <span class="text-muted small"><i class="bi bi-cash-coin me-1"></i>Numerário</span>
+                            <span class="text-muted small"><i class="bi bi-cash-coin me-1"></i>Dinheiro</span>
                         {% endif %}
                     </td>
                     <td>

@@ -52,6 +52,11 @@ def _criar_lancamento_from_form(conn, uid: int) -> bool:
         _log.warning('[lancamentos] Erro silencioso em: parcelas = max(1, min(int(request.form.get(parcela')
         parcelas = 1  # BUG-001 FIX: input não-numérico não lança ValueError
     meio_pagamento = request.form.get("meio_pagamento")
+    # FIX-PIX: Normalizar pix_X para conta_X (PIX é débito na conta)
+    # BUG-PIX-001 FIX: request.form é ImmutableMultiDict — a tentativa de cópia era dead code.
+    # O valor correto já está na variável local `meio_pagamento`. PIX = débito imediato (realizado=SIM por padrão).
+    if meio_pagamento and meio_pagamento.startswith("pix_"):
+        meio_pagamento = "conta_" + meio_pagamento[4:]
     data_comp = _safe_ymd(request.form.get("data_competencia"))
     if not data_comp:
         flash("Data de competência inválida ou ausente. O lançamento não foi salvo.", "warning")
@@ -64,6 +69,7 @@ def _criar_lancamento_from_form(conn, uid: int) -> bool:
     notas = (request.form.get("notas") or "").strip() or None
     tags = (request.form.get("tags") or "").strip() or None
 
+    periodicidade_recorrencia = (request.form.get("periodicidade_recorrencia") or "").strip().lower()
     compartilhar = 1 if request.form.get("compartilhada") else 0
     if compartilhar:
         casa_id_user = _get_user_casa_id(conn, uid)
@@ -108,6 +114,19 @@ def _criar_lancamento_from_form(conn, uid: int) -> bool:
             compartilhar, parcelas_total=1,
             notas=notas, tags=tags
         )
+
+    # BUG-PARC-001 FIX: Recorrência mensal não deve ser criada para lançamentos parcelados
+    # (cada parcela já tem sua própria data; criar um recorrente geraria duplicatas)
+    if periodicidade_recorrencia == "mensal" and parcelas == 1:
+        try:
+            dia_venc = int((data_comp or date.today().isoformat())[-2:])
+            conn.execute(
+                "INSERT INTO recorrentes (usuario_id, descricao, valor, id_categoria, id_subcategoria, meio_pagamento, dia_vencimento, ativo) VALUES (?, ?, ?, ?, ?, ?, ?, 1)",
+                (uid, descricao, int(valor_total), int(id_categoria) if id_categoria else None, sub_id, meio_pagamento, max(1, min(dia_venc, 28)))
+            )
+        except Exception as _e:
+            _log.warning("[lancamentos] recorrência mensal não criada uid=%s: %s", uid, _e)
+
     return True  # BUG-010 / BUG-002 / BUG-003 FIX: retorna True só após inserção real
 
 
@@ -318,9 +337,13 @@ def lancamentos():
                 except Exception:
                     _log.warning('[lancamentos] Erro silencioso em: d[mes_fatura] = d.get(ano_mes_ciclo) or d.get(ano_')
                     d["mes_fatura"] = None
+            elif mp == "pix":
+                d["meio_tipo"] = "Pix"
+                d["meio_nome"] = "Pix"
+                d["mes_fatura"] = None
             else:
-                d["meio_tipo"] = ""
-                d["meio_nome"] = mp
+                d["meio_tipo"] = "Dinheiro"
+                d["meio_nome"] = "Dinheiro"
                 d["mes_fatura"] = None
             extrato.append(d)
         saldo_periodo = total_receitas_periodo - total_despesas_periodo
@@ -454,9 +477,17 @@ def editar_lancamento(id: int):
 
             valor_novo = _normalizar_valor_por_categoria(conn, id_categoria, _parse_centavos(request.form.get("valor")))
             descricao_nova = (request.form.get("descricao") or "").strip()
+            # BUG-EDIT-001 FIX: Validações ausentes na edição (presentes na criação mas não na edição)
+            if not descricao_nova:
+                flash("A descrição do lançamento é obrigatória.", "warning")
+                return redirect(url_for("lancamentos.lancamentos"))
+            data_comp_nova_raw = _safe_ymd(request.form.get("data_competencia"))
+            if not data_comp_nova_raw:
+                flash("Data de competência inválida ou ausente.", "warning")
+                return redirect(url_for("lancamentos.lancamentos"))
             forn_novo = request.form.get("cliente_fornecedor")
             meio_novo = request.form.get("meio_pagamento")
-            data_comp_nova = _safe_ymd(request.form.get("data_competencia"))
+            data_comp_nova = data_comp_nova_raw  # BUG-EDIT-001 FIX: reutiliza valor já validado
             venc_novo = _safe_ymd(request.form.get("vencimento")) if request.form.get("vencimento") else None
             pag_novo = _safe_ymd(request.form.get("data_pagamento")) if request.form.get("data_pagamento") else None
             realizado_novo = request.form.get("realizado", "SIM")
@@ -561,12 +592,41 @@ def deletar_lancamento(id: int):
         meio = str(lanc["meio_pagamento"] or "")
         valor = int(lanc["valor"] or 0)
 
+        # FIX-REV-001: Estornar saldo em conta direta (lançamento já realizado)
         if meio.startswith("conta_") and str(lanc["realizado"] or "SIM").upper() == "SIM":
             try:
                 conta_id = int(meio.split("_")[1])
                 _ajustar_saldo_conta(conn, conta_id, -int(valor), uid)
             except Exception as _e:
                 _log.error("[lancamentos] Falha ao estornar saldo ao deletar lancamento id=%s conta=%s: %s", id, meio, _e)
+
+        # FIX-REV-002 (Alta Prioridade): Estornar saldo de conta quando fatura do cartão já foi PAGA.
+        # Ao deletar um lançamento de cartão pertencente a uma fatura paga, o valor já debitado
+        # da conta de pagamento deve ser estornado — caso contrário o saldo fica incorreto.
+        elif meio.startswith("cartao_"):
+            try:
+                cartao_id = int(meio.split("_")[1])
+                # Determina o mês-fatura deste lançamento
+                ano_mes_lanc = conn.execute(
+                    "SELECT COALESCE(ano_mes_ciclo, ano_mes_fatura, strftime(\'%Y-%m\', data_competencia)) AS ym "                    "FROM lancamentos WHERE id = ? AND usuario_id = ?",
+                    (id, uid)
+                ).fetchone()
+                if ano_mes_lanc and ano_mes_lanc["ym"]:
+                    pf = conn.execute(
+                        "SELECT conta_id FROM pagamentos_fatura "                        "WHERE cartao_id = ? AND ano_mes = ? AND usuario_id = ?",
+                        (cartao_id, ano_mes_lanc["ym"], uid)
+                    ).fetchone()
+                    if pf and pf["conta_id"]:
+                        # Estorna o valor deste lançamento da conta que pagou a fatura.
+                        # Se valor < 0 (despesa), -valor é positivo → devolve dinheiro à conta.
+                        # Se valor > 0 (reembolso), -valor é negativo → desconta da conta.
+                        _ajustar_saldo_conta(conn, int(pf["conta_id"]), -int(valor), uid)
+                        _log.info(
+                            "[lancamentos] FIX-REV-002: estorno de fatura paga — lanc_id=%s cartao=%s mes=%s conta=%s valor_centavos=%s",
+                            id, cartao_id, ano_mes_lanc["ym"], pf["conta_id"], valor
+                        )
+            except Exception as _e:
+                _log.error("[lancamentos] FIX-REV-002: falha ao estornar fatura paga lanc_id=%s: %s", id, _e)
 
         conn.execute("DELETE FROM lancamentos WHERE id = ? AND usuario_id = ?", (id, uid))
         conn.commit()

@@ -1,18 +1,116 @@
 /* ================================================================
-   SERVICE WORKER — FinançasPro v46 (Robusto e Confiável)
+   SERVICE WORKER — FinançasPro v48 (Robusto e Confiável)
    Estratégia Híbrida: 
      - Estáticos (CSS/JS/Imagens): Cache-First
      - Navegação (HTML/APIs): Network-First
    ================================================================ */
 
-const CACHE_NAME = 'financas-pro-v46-gold';
+const CACHE_NAME = 'financas-pro-v49-stable';
 const OFFLINE_URL = '/offline';
+
+const DB_NAME = 'financas-offline-queue';
+const STORE_NAME = 'pending-actions';
+const OFFLINE_POST_PATTERNS = ['/lancamentos', '/lancar', '/api/lancar-texto/salvar'];
+
+function shouldQueueRequest(request) {
+  if (!request || request.method !== 'POST') return false;
+  try {
+    const url = new URL(request.url);
+    if (url.origin !== self.location.origin) return false;
+    return OFFLINE_POST_PATTERNS.some(pattern => url.pathname.startsWith(pattern));
+  } catch (_) {
+    return false;
+  }
+}
+
+function openOfflineDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = e => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        db.createObjectStore(STORE_NAME, { keyPath: 'id', autoIncrement: true });
+      }
+    };
+    req.onsuccess = e => resolve(e.target.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function enqueueAction(action) {
+  const db = await openOfflineDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    tx.objectStore(STORE_NAME).add({ ...action, createdAt: Date.now() });
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function getQueuedActions() {
+  const db = await openOfflineDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readonly');
+    const req = tx.objectStore(STORE_NAME).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function deleteQueuedAction(id) {
+  const db = await openOfflineDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    tx.objectStore(STORE_NAME).delete(id);
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function syncOfflineQueue() {
+  // BUG-SW-001 FIX: Busca token CSRF fresco antes de fazer replay,
+  // evitando falhas 400 se o token da sessão tiver mudado desde o enqueue.
+  let freshCsrfToken = '';
+  try {
+    const tokenResp = await fetch('/api/csrf-token', { credentials: 'same-origin' });
+    if (tokenResp.ok) {
+      const tokenData = await tokenResp.json();
+      freshCsrfToken = tokenData.csrf_token || '';
+    }
+  } catch (_) { /* offline ainda — usa token salvo */ }
+
+  const jobs = await getQueuedActions();
+  for (const job of jobs) {
+    try {
+      const csrfToUse = freshCsrfToken || (job.headers && job.headers['X-CSRFToken']) || '';
+      const resp = await fetch(job.url, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': (job.headers && job.headers['Content-Type']) || 'application/json',
+          'X-CSRFToken': csrfToUse,
+        },
+        body: JSON.stringify(job.data || {})
+      });
+      if (resp.ok) await deleteQueuedAction(job.id);
+    } catch (_) {}
+  }
+}
 
 const PRECACHE_URLS = [
   '/offline',
   '/manifest.json',
   '/static/icons/icon-192.png',
   '/static/icons/icon-512.png',
+  '/static/icons/icon-192-maskable.png',
+];
+
+// FIX: Lista de rotas que devem ser acessíveis offline (cache-first após primeiro acesso)
+const OFFLINE_FALLBACK_ROUTES = [
+  '/dashboard',
+  '/lancamentos',
+  '/orcamento',
+  '/lancar',
 ];
 
 // ── Instalação Segura ───────────────────────────────────────────
@@ -53,9 +151,33 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // 1. API Calls e Formulários de Dinheiro (SEMPRE REDE, NUNCA CACHE)
+  // 1. API Calls e Formulários de Dinheiro
+  if (shouldQueueRequest(request)) {
+    event.respondWith((async () => {
+      try {
+        return await fetch(request.clone());
+      } catch (_) {
+        let body = {};
+        try { body = await request.clone().json(); } catch (_) {}
+        await enqueueAction({
+          url: request.url,
+          data: body,
+          headers: {
+            'Content-Type': request.headers.get('Content-Type') || 'application/json',
+            'X-CSRFToken': request.headers.get('X-CSRFToken') || ''
+          }
+        });
+        return new Response(JSON.stringify({ queued: true, message: 'Salvo offline. Sincronizando quando a conexão voltar.' }), {
+          status: 202,
+          headers: { 'Content-Type': 'application/json' }
+        });
+      }
+    })());
+    return;
+  }
+
   if (request.method !== 'GET' || url.pathname.startsWith('/api/') || url.pathname.includes('csrf')) {
-    return; // Passa direto para a internet real
+    return;
   }
 
   // 2. Navegação de Páginas HTML (Tenta Rede, se falhar vai para "Aviso de Sem Internet")
@@ -129,4 +251,38 @@ self.addEventListener('notificationclick', event => {
       if (clients.openWindow) return clients.openWindow(targetUrl);
     })
   );
+});
+
+// ── FIX: Periodic Sync para manter o app ativo após reiniciar ────────────
+self.addEventListener('periodicsync', event => {
+  if (event.tag === 'fp-keep-alive') {
+    event.waitUntil(
+      self.clients.matchAll().then(clients => {
+        if (clients.length === 0) {
+          // App não está aberto — garante que o SW ainda está registrado
+          return caches.open(CACHE_NAME);
+        }
+      })
+    );
+  }
+});
+
+// ── FIX: Message handler para forçar update do SW ────────────────────────
+self.addEventListener('message', event => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+  if (event.data && event.data.type === 'KEEP_ALIVE') {
+    event.ports[0] && event.ports[0].postMessage({ status: 'alive', version: CACHE_NAME });
+  }
+  if (event.data && event.data.type === 'SYNC_OFFLINE_QUEUE') {
+    event.waitUntil(syncOfflineQueue());
+  }
+});
+
+
+self.addEventListener('sync', event => {
+  if (event.tag === 'financas-sync-pending') {
+    event.waitUntil(syncOfflineQueue());
+  }
 });

@@ -41,6 +41,8 @@ from blueprints.notificacoes import bp as notificacoes_bp
 from blueprints.relatorio_anual import bp as relatorio_anual_bp
 from blueprints.moedas import bp as moedas_bp
 from blueprints.ocr_recibo import bp as ocr_recibo_bp
+from blueprints.financiamento import bp as financiamento_bp
+from blueprints.consorcio import bp as consorcio_bp
 from blueprints.split import bp as split_bp
 from blueprints.envelopes import bp as envelopes_bp
 from blueprints.lancar_texto import bp as lancar_texto_bp
@@ -105,6 +107,35 @@ app.jinja_env.filters["brl"] = _fmt_brl
 app.jinja_env.filters["num"] = _fmt_num
 app.jinja_env.filters["pct"] = _fmt_pct
 app.jinja_env.filters["abs"] = lambda v: abs(float(v or 0))
+
+def _fmt_data_br(value):
+    """Converte YYYY-MM-DD → DD/MM/AAAA. Aceita None e strings parciais."""
+    if not value:
+        return "—"
+    s = str(value).strip()[:10]
+    try:
+        from datetime import datetime as _dt
+        return _dt.strptime(s, "%Y-%m-%d").strftime("%d/%m/%Y")
+    except Exception:
+        return s
+
+def _fmt_mes_br(value):
+    """Converte YYYY-MM → Mês/AAAA (ex: 2026-03 → Março/2026)."""
+    _MESES = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho",
+              "Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"]
+    if not value:
+        return "—"
+    try:
+        parts = str(value).strip()[:7].split("-")
+        return f"{_MESES[int(parts[1])-1]}/{parts[0]}"
+    except Exception:
+        return str(value)
+
+app.jinja_env.filters["dataBR"] = _fmt_data_br
+app.jinja_env.filters["mesBR"]  = _fmt_mes_br
+
+from blueprints.common import icone_categoria as _icone_cat
+app.jinja_env.filters["icone"] = _icone_cat
 
 try: 
     max_mb = int(os.environ.get("MAX_UPLOAD_MB", "8"))
@@ -176,7 +207,9 @@ def _csrf_protect():
         session["_csrf_token"] = secrets.token_hex(16)
         
     if request.method == "POST":
-        if request.path == "/telegram/webhook": 
+        # BUG-CSRF-001 FIX: Caminhos sem CSRF (protegidos por autenticação ou mecanismo próprio)
+        _CSRF_EXEMPT_PATHS = {"/telegram/webhook", "/lancar-texto"}
+        if request.path in _CSRF_EXEMPT_PATHS:
             return
             
         import hmac as _hmac
@@ -244,33 +277,9 @@ def manifest():
 
 @app.route('/offline')
 def offline():
-    from flask import render_template_string
-    return render_template_string("""
-    <!DOCTYPE html><html lang="pt-BR">
-    <head>
-      <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-      <title>Sem conexão — Finanças Pro</title>
-      <style>
-        *{box-sizing:border-box}
-        body{font-family:-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#F7F7F7;margin:0;padding:1rem;}
-        .box{text-align:center;padding:2rem 1.5rem;background:#fff;border-radius:16px;box-shadow:0 4px 16px rgba(0,0,0,.10);max-width:360px;width:100%;}
-        .icon{font-size:3rem;margin-bottom:1rem;}
-        h2{color:#FF385C;margin:0 0 .5rem;font-size:1.4rem;}
-        p{color:#717171;margin:0 0 1.5rem;font-size:.95rem;line-height:1.5;}
-        button{padding:.7rem 1.8rem;background:#FF385C;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:1rem;font-weight:600;}
-        button:hover{background:#E31C5F;}
-      </style>
-    </head>
-    <body>
-      <div class="box">
-        <div class="icon">📡</div>
-        <h2>Sem conexão</h2>
-        <p>Você está offline. Verifique sua conexão e tente novamente.</p>
-        <button onclick="location.reload()">Tentar novamente</button>
-      </div>
-    </body>
-    </html>
-    """)
+    # BUG-OFFLINE-001 FIX: Usa template dedicado para facilitar manutenção e theming
+    from flask import render_template
+    return render_template('offline.html')
 
 
 app.register_blueprint(auth_bp)
@@ -296,26 +305,40 @@ app.register_blueprint(telegram_bp)
 app.register_blueprint(relatorio_anual_bp)
 app.register_blueprint(moedas_bp)
 app.register_blueprint(ocr_recibo_bp)
+app.register_blueprint(financiamento_bp)
+app.register_blueprint(consorcio_bp)
 
 with app.app_context():
     iniciar_banco_automatico()
     _ensure_telegram_schema()  # v37-patch: garante schema telegram
 
-if os.environ.get("RUN_SCHEDULER", "0") == "1" and os.environ.get("DISABLE_SCHEDULER", "0") != "1":
-    try:
-        from blueprints.backup_scheduler import init_scheduler
-        init_scheduler(app)
-    except Exception as _e:
-        logging.getLogger(__name__).warning("[v33] Scheduler não iniciado: %s", _e)
-elif os.environ.get("FLASK_DEBUG", "0") == "1" and os.environ.get("DISABLE_SCHEDULER", "0") != "1":
-    if os.environ.get("WERKZEUG_RUN_MAIN") == "true":
+if os.environ.get("DISABLE_SCHEDULER", "0") != "1":
+    _run_prod  = os.environ.get("RUN_SCHEDULER", "0") == "1"
+    _run_dev   = (os.environ.get("FLASK_DEBUG", "0") == "1"
+                  and os.environ.get("WERKZEUG_RUN_MAIN") == "true")
+    if _run_prod or _run_dev:
         try:
-            from blueprints.backup_scheduler import init_scheduler
+            from blueprints.backup_scheduler import init_scheduler  # import único
             init_scheduler(app)
         except Exception as _e:
-            logging.getLogger(__name__).warning("[v33] Scheduler não iniciado (dev): %s", _e)
+            logging.getLogger(__name__).warning("[v33] Scheduler não iniciado: %s", _e)
 
 from settings import APP_VERSION as _APP_VERSION
+
+@app.route('/favicon.ico')
+def favicon():
+    from flask import send_from_directory
+    return send_from_directory(app.static_folder, 'favicon.ico', mimetype='image/vnd.microsoft.icon')
+
+@app.route('/api/csrf-token')
+def api_csrf_token():
+    """Endpoint leve para o Service Worker obter um CSRF token fresco antes de sincronizar a fila offline."""
+    from flask import jsonify, session as _session
+    import secrets as _secrets
+    if '_csrf_token' not in _session:
+        _session['_csrf_token'] = _secrets.token_hex(16)
+    return jsonify({'csrf_token': _session.get('_csrf_token', '')})
+
 
 @app.route('/health')
 def health_check():

@@ -176,19 +176,45 @@ def _extrair_categoria_id(texto: str, conn, uid: int) -> Optional[int]:
     return int(row["id"]) if row else None
 
 
-def _extrair_meio_pagamento(texto: str, conn, uid: int) -> str:
+def _extrair_meio_pagamento(texto: str, conn, uid: int, cartoes_disponiveis=None, contas_disponiveis=None) -> str:
+    """Extrai meio de pagamento do texto natural, buscando nome do cartão/conta quando mencionado."""
     texto_lower = texto.lower()
-    
+
+    # FIX-2: Tenta encontrar cartão pelo nome mencionado no texto
+    if cartoes_disponiveis:
+        for c in cartoes_disponiveis:
+            if c.get("nome", "").lower() in texto_lower:
+                return f"cartao_{c['id']}"
+
     if any(p in texto_lower for p in MEIOS_SINONIMOS["credito"]):
-        cartao = conn.execute("SELECT id FROM cartoes WHERE usuario_id=? LIMIT 1", (uid,)).fetchone()
-        if cartao: return f"cartao_{cartao['id']}"
+        # Busca primeiro cartão ativo
+        cartao = conn.execute(
+            "SELECT id FROM cartoes WHERE usuario_id=? AND COALESCE(ativo,1)=1 ORDER BY id LIMIT 1",
+            (uid,)
+        ).fetchone()
+        if cartao:
+            return f"cartao_{cartao['id']}"
+
+    # FIX-2: Tenta encontrar conta pelo nome mencionado no texto
+    if contas_disponiveis:
+        for c in contas_disponiveis:
+            if c.get("nome", "").lower() in texto_lower:
+                return f"conta_{c['id']}"
 
     if any(p in texto_lower for p in MEIOS_SINONIMOS["pix"]) or any(p in texto_lower for p in MEIOS_SINONIMOS["debito"]):
-        conta = conn.execute("SELECT id FROM contas WHERE usuario_id=? LIMIT 1", (uid,)).fetchone()
-        if conta: return f"conta_{conta['id']}"
+        conta = conn.execute(
+            "SELECT id FROM contas WHERE usuario_id=? ORDER BY id LIMIT 1",
+            (uid,)
+        ).fetchone()
+        if conta:
+            return f"conta_{conta['id']}"
 
-    conta = conn.execute("SELECT id FROM contas WHERE usuario_id=? LIMIT 1", (uid,)).fetchone()
-    if conta: return f"conta_{conta['id']}"
+    conta = conn.execute(
+        "SELECT id FROM contas WHERE usuario_id=? ORDER BY id LIMIT 1",
+        (uid,)
+    ).fetchone()
+    if conta:
+        return f"conta_{conta['id']}"
 
     return "dinheiro"
 
@@ -285,10 +311,14 @@ def _parse_linguagem_natural(texto: str, conn, uid: int) -> Dict[str, Any]:
 # ─────────────────────────────────────────────────────────────────────────────
 # Rotas
 # ─────────────────────────────────────────────────────────────────────────────
-@bp.route("/lancar-texto", methods=["GET"])
+@bp.route("/lancar-texto", methods=["GET", "POST"])
 @login_required
 def lancar_texto():
     uid = int(current_user.id)
+    if request.method == "POST":
+        shared_text = (request.form.get("text") or request.form.get("title") or request.form.get("url") or "").strip()
+    else:
+        shared_text = (request.args.get("texto") or "").strip()
     with get_db_connection() as conn:
         historico = [dict(r) for r in conn.execute(
             """SELECT l.id, l.descricao, l.valor, l.data_competencia,
@@ -310,7 +340,7 @@ def lancar_texto():
         contas = [dict(c) for c in conn.execute("SELECT id, nome FROM contas WHERE usuario_id=?", (uid,)).fetchall()]
         cartoes = [dict(c) for c in conn.execute("SELECT id, nome FROM cartoes WHERE usuario_id=?", (uid,)).fetchall()]
 
-    return render_template("lancar_texto.html", historico=historico, categorias=categorias, contas=contas, cartoes=cartoes, app_version=APP_VERSION)
+    return render_template("lancar_texto.html", historico=historico, categorias=categorias, contas=contas, cartoes=cartoes, app_version=APP_VERSION, shared_text=shared_text)
 
 
 @bp.route("/api/lancar-texto/analisar", methods=["POST"])

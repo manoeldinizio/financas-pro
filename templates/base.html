@@ -22,7 +22,7 @@
     
     <script>
         try {
-            var _t = localStorage.getItem('fp-theme') || (window.matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+            var _t = localStorage.getItem('fp-theme') || localStorage.getItem('tema-preferido') || (window.matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
             document.documentElement.setAttribute('data-theme', _t);
             document.documentElement.setAttribute('data-bs-theme', _t);
             document.documentElement.style.colorScheme = _t;
@@ -69,7 +69,7 @@
     <div class="mt-3 fw-bold" style="color:var(--brand);">Processando...</div>
 </div>
 
-<div id="toast-container" style="position:fixed;bottom:100px;right:20px;z-index:1060;display:flex;flex-direction:column;gap:10px;"></div>
+<div id="toast-container" role="status" aria-live="polite" aria-atomic="true" style="position:fixed;bottom:100px;right:20px;z-index:1060;display:flex;flex-direction:column;gap:10px;"></div>
 
 {% if current_user.is_authenticated %}
 <nav class="navbar-custom">
@@ -110,6 +110,8 @@
           <li><a class="dropdown-item" href="{{ url_for('config.index_contas') }}"><i class="bi bi-pencil-square me-2" style="color:var(--investido);"></i>Configurar Contas</a></li>
           <li><a class="dropdown-item" href="{{ url_for('contas.transferencias') }}"><i class="bi bi-arrow-left-right me-2" style="color:var(--receita);"></i>Transferências Internas</a></li>
           <li><a class="dropdown-item" href="{{ url_for('patrimonio.recorrentes') }}"><i class="bi bi-arrow-repeat me-2"></i>Gestão de Assinaturas</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('financiamento.financiamentos') }}"><i class="bi bi-bank me-2" style="color:var(--brand);"></i>Financiamentos</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('consorcio.consorcios') }}"><i class="bi bi-people-fill me-2" style="color:var(--investido);"></i>Consórcios</a></li>
           <li><hr class="dropdown-divider"></li>
           <li><h6 class="dropdown-header">Inteligência & Ferramentas</h6></li>
           <li><a class="dropdown-item" href="{{ url_for('assistente.assistente') }}"><i class="bi bi-robot me-2" style="color:var(--brand);"></i>Assistente Virtual (IA)</a></li>
@@ -247,20 +249,45 @@
 </main>
 
 {% if current_user.is_authenticated %}
+<button class="fab-lancamento d-lg-none" type="button" onclick="abrirModalLancamentoRapido()" aria-label="Lançamento rápido" title="Lançar transação rapidamente">⚡</button>
+
+<div class="modal fade quick-launch-modal" id="modalLancamentoRapido" tabindex="-1" aria-labelledby="modalLancamentoRapidoLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content" style="border-radius:20px;border:none;">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title fw-bold" id="modalLancamentoRapidoLabel"><i class="bi bi-lightning-charge-fill me-2" style="color:var(--brand);"></i>Lançamento rápido</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-muted small mb-3">Descreva a transação em linguagem natural. Ex.: <em>Paguei 48 reais no mercado hoje no cartão</em>.</p>
+        <textarea id="quickLaunchText" class="form-control" placeholder="Digite aqui sua transação..."></textarea>
+        <div id="quickLaunchStatus" class="small mt-3 text-muted"></div>
+      </div>
+      <div class="modal-footer border-0">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn btn-brand fw-bold" id="btnQuickLaunchSubmit" onclick="processarLancamentoRapido()">Processar</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+
+{% if current_user.is_authenticated %}
 <nav class="mobile-nav d-lg-none" aria-label="Navegação principal">
   <div class="mobile-nav-items">
     <a href="{{ url_for('dashboard.dashboard') }}" class="nav-tab {% if request.endpoint == 'dashboard.dashboard' %}active{% endif %}">
       <span class="tab-ico"><i class="bi bi-grid-1x2{% if request.endpoint == 'dashboard.dashboard' %}-fill{% endif %}"></i></span>Início
     </a>
-    <a href="{{ url_for('lancamentos.lancamentos') }}" class="nav-tab {% if request.endpoint and 'lancamentos' in request.endpoint and request.endpoint != 'lancamentos.lancar' %}active{% endif %}">
-      <span class="tab-ico"><i class="bi bi-journal-text"></i></span>Extrato
+    <a href="{{ url_for('lancamentos.lancamentos') }}" class="nav-tab {% if request.endpoint and ('lancamentos' in request.endpoint or 'extrato' in request.endpoint) and request.endpoint != 'lancamentos.lancar' %}active{% endif %}">
+      <span class="tab-ico"><i class="bi bi-journal{% if request.endpoint and 'lancamentos' in request.endpoint and request.endpoint != 'lancamentos.lancar' %}-text{% endif %}"></i></span>Transações
     </a>
     <div class="nav-tab-fab">
-      <a href="{{ url_for('lancamentos.lancar') }}" class="fab-btn" aria-label="Novo lançamento"><i class="bi bi-plus-lg"></i></a>
+      <a href="{{ url_for('lancamentos.lancar') }}" class="fab-btn {% if request.endpoint == 'lancamentos.lancar' %}fab-active{% endif %}" aria-label="Novo lançamento"><i class="bi bi-plus-lg"></i></a>
       <span class="fab-label">Registrar</span>
     </div>
-    <a href="{{ url_for('orcamento.orcamento') }}" class="nav-tab {% if request.endpoint == 'orcamento.orcamento' %}active{% endif %}">
-      <span class="tab-ico"><i class="bi bi-bullseye"></i></span>Orçamento
+    <a href="{{ url_for('orcamento.orcamento') }}" class="nav-tab {% if request.endpoint and 'orcamento' in request.endpoint %}active{% endif %}">
+      <span class="tab-ico"><i class="bi bi-bullseye{% if request.endpoint and 'orcamento' in request.endpoint %} text-brand{% endif %}"></i></span>Orçamento
     </a>
     <button class="nav-tab" type="button" data-bs-toggle="offcanvas" data-bs-target="#offcanvasMenu">
       <span class="tab-ico"><i class="bi bi-list"></i></span>Menu
@@ -274,7 +301,7 @@
         <img src="{{ url_for('static', filename='icons/icon-512.png') }}" width="30" height="30" style="border-radius:7px;" alt="">
         <span class="fw-bold">FinançasPro</span>
     </div>
-    <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fechar menu"></button>
   </div>
   <div class="offcanvas-body pb-5">
     
@@ -307,32 +334,48 @@
       </button>
     </div>
     
-    <div style="font-size:.65rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);padding:12px 16px 4px;">Acesso Rápido</div>
+    <!-- Lançamento rápido destacado -->
+    <a onclick="_menuIr(event,this)" href="{{ url_for('lancamentos.lancar') }}" class="menu-item {% if request.endpoint == 'lancamentos.lancar' %}active{% endif %}" style="margin:8px;border-radius:14px;background:var(--brand);color:#fff;">
+      <span class="menu-icon" style="background:rgba(255,255,255,.2);color:#fff;"><i class="bi bi-plus-lg"></i></span>
+      <span style="color:#fff;">Registrar Lançamento</span>
+    </a>
+
+    <!-- Recentes (preenchido por JS via localStorage) -->
+    <div id="menu-recentes-section" style="display:none;">
+      <div style="font-size:.65rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);padding:12px 16px 4px;">⚡ Visitados Recentemente</div>
+      <div id="menu-recentes-items"></div>
+      <div style="height:1px;background:var(--border);margin:4px 0;"></div>
+    </div>
+
+    <div style="font-size:.65rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);padding:12px 16px 4px;">Início</div>
     <a onclick="_menuIr(event,this)" href="{{ url_for('dashboard.dashboard') }}" class="menu-item {% if request.endpoint == 'dashboard.dashboard' %}active{% endif %}"><span class="menu-icon" style="background:var(--brand-lt);color:var(--brand);"><i class="bi bi-grid-1x2-fill"></i></span>Visão Geral</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('lancamentos.lancamentos') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-journal-text"></i></span>Transações do Mês</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('contas.faturas') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-credit-card"></i></span>Faturas de Cartões</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('orcamento.orcamento') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-bullseye"></i></span>Orçamentos</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('lancamentos.lancamentos') }}" class="menu-item {% if request.endpoint and 'lancamentos' in request.endpoint %}active{% endif %}"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-journal-text"></i></span>Transações</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('contas.faturas') }}" class="menu-item {% if request.endpoint == 'contas.faturas' %}active{% endif %}"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-credit-card"></i></span>Faturas de Cartões</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('orcamento.orcamento') }}" class="menu-item {% if request.endpoint and 'orcamento' in request.endpoint %}active{% endif %}"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-bullseye"></i></span>Orçamentos</a>
     
     <div style="height:1px;background:var(--border);margin:4px 0;"></div>
     
     <div style="font-size:.65rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);padding:12px 16px 4px;">Planejamento Estratégico</div>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('metas.metas') }}" class="menu-item"><span class="menu-icon" style="background:var(--pendente-bg);color:var(--pendente);"><i class="bi bi-star-fill"></i></span>Objetivos & Metas</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('metas.metas') }}" class="menu-item {% if request.endpoint == 'metas.metas' %}active{% endif %}"><span class="menu-icon" style="background:var(--pendente-bg);color:var(--pendente);"><i class="bi bi-star-fill"></i></span>Objetivos & Metas</a>
     <a onclick="_menuIr(event,this)" href="{{ url_for('envelopes.envelopes') }}" class="menu-item"><span class="menu-icon" style="background:var(--brand-lt);color:var(--brand);"><i class="bi bi-envelope-fill"></i></span>Envelopes Virtuais</a>
     <a onclick="_menuIr(event,this)" href="{{ url_for('split.acertos') }}" class="menu-item"><span class="menu-icon" style="background:var(--purple-bg);color:var(--purple);"><i class="bi bi-people-fill"></i></span>Divisão de Despesas</a>
     <a onclick="_menuIr(event,this)" href="{{ url_for('patrimonio.patrimonio_ultimate') }}" class="menu-item"><span class="menu-icon" style="background:var(--receita-bg);color:var(--receita);"><i class="bi bi-box-seam-fill"></i></span>Posição Patrimonial</a>
     
     <div style="height:1px;background:var(--border);margin:4px 0;"></div>
     
-    <div style="font-size:.65rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);padding:12px 16px 4px;">Gestão de Caixa</div>
+    <div style="font-size:.65rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);padding:12px 16px 4px;">Contas & Pagamentos</div>
     <a onclick="_menuIr(event,this)" href="{{ url_for('contas.conta_cartao') }}" class="menu-item"><span class="menu-icon" style="background:var(--investido-bg);color:var(--investido);"><i class="bi bi-bank2"></i></span>Contas e Cartões</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('contas.conta_cartao') }}#simDataCompra" class="menu-item"><span class="menu-icon" style="background:var(--purple-bg);color:var(--purple);"><i class="bi bi-calculator-fill"></i></span>Qual cartão usar?</a>
     <a onclick="_menuIr(event,this)" href="{{ url_for('config.index_contas') }}" class="menu-item"><span class="menu-icon" style="background:var(--investido-bg);color:var(--investido);"><i class="bi bi-pencil-square"></i></span>Configurar Contas</a>
     <a onclick="_menuIr(event,this)" href="{{ url_for('contas.transferencias') }}" class="menu-item"><span class="menu-icon" style="background:var(--receita-bg);color:var(--receita);"><i class="bi bi-arrow-left-right"></i></span>Transferências Internas</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('patrimonio.recorrentes') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-arrow-repeat"></i></span>Gestão de Assinaturas</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('patrimonio.recorrentes') }}" class="menu-item {% if request.endpoint == 'patrimonio.recorrentes' %}active{% endif %}"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-arrow-repeat"></i></span>Gestão de Assinaturas</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('financiamento.financiamentos') }}" class="menu-item {% if request.endpoint == 'financiamento.financiamentos' %}active{% endif %}"><span class="menu-icon" style="background:var(--brand-lt);color:var(--brand);"><i class="bi bi-bank"></i></span>Financiamentos</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('consorcio.consorcios') }}" class="menu-item {% if request.endpoint == 'consorcio.consorcios' %}active{% endif %}"><span class="menu-icon" style="background:var(--investido-bg,#ede9fe);color:var(--investido,#6366f1);"><i class="bi bi-people-fill"></i></span>Consórcios</a>
     
     <div style="height:1px;background:var(--border);margin:4px 0;"></div>
     
     <div style="font-size:.65rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);padding:12px 16px 4px;">Inteligência & Ferramentas</div>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('assistente.assistente') }}" class="menu-item"><span class="menu-icon" style="background:var(--brand-lt);color:var(--brand);"><i class="bi bi-robot"></i></span>Assistente Virtual (IA)</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('assistente.assistente') }}" class="menu-item {% if request.endpoint == 'assistente.assistente' %}active{% endif %}"><span class="menu-icon" style="background:var(--brand-lt);color:var(--brand);"><i class="bi bi-robot"></i></span>Assistente Virtual (IA)</a>
     <a onclick="_menuIr(event,this)" href="{{ url_for('lancar_texto.lancar_texto') }}" class="menu-item"><span class="menu-icon" style="background:var(--receita-bg);color:var(--receita);"><i class="bi bi-chat-dots-fill"></i></span>Registro Inteligente</a>
     <a onclick="_menuIr(event,this)" href="{{ url_for('ocr_recibo.analisar') }}" class="menu-item"><span class="menu-icon" style="background:var(--purple-bg);color:var(--purple);"><i class="bi bi-receipt"></i></span>Análise de Faturas (OCR)</a>
     <a onclick="_menuIr(event,this)" href="{{ url_for('importacao.importar') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-cloud-download"></i></span>Importação de Dados</a>
@@ -363,7 +406,7 @@
     <div class="modal-content" style="border-radius:20px;border:none;">
       <div class="modal-header border-0 pb-0">
         <h5 class="modal-title fw-bold"><i class="bi bi-house-heart-fill me-2 text-warning"></i>Ambiente Compartilhado (Modo Casa)</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
       </div>
       <div class="modal-body pt-2">
         <p class="text-muted small mb-3">Sincronize registros financeiros com o seu parceiro(a) ou familiares num ambiente de gestão unificado. Os registros privados continuam invisíveis.</p>
@@ -408,6 +451,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="{{ url_for('static', filename='dicas.js') }}" defer></script>
+<script src="{{ url_for('static', filename='icones.js') }}" defer></script>
 <script>
 document.querySelectorAll('form.form-loading').forEach(function(form) {
     form.addEventListener('submit', function() {
@@ -420,6 +464,18 @@ document.querySelectorAll('form.form-loading').forEach(function(form) {
 function _menuIr(e, el) {
   e.preventDefault();
   var href = el.getAttribute('href');
+  // Registra no histórico de recentes (exceto Registrar Lançamento que está sempre visível)
+  if (href && !href.includes('/lancar')) {
+    try {
+      var label = el.textContent.trim().replace(/\s+/g,' ').substring(0, 40);
+      var icon  = el.querySelector('.menu-icon') ? el.querySelector('.menu-icon').innerHTML : '';
+      var recentes = JSON.parse(localStorage.getItem('fpro_menu_recentes') || '[]');
+      recentes = recentes.filter(function(r){ return r.url !== href; });
+      recentes.unshift({ url: href, label: label, icon: icon });
+      recentes = recentes.slice(0, 4);
+      localStorage.setItem('fpro_menu_recentes', JSON.stringify(recentes));
+    } catch(_){}
+  }
   var oc = document.getElementById('offcanvasMenu');
   var inst = oc && bootstrap.Offcanvas.getInstance(oc);
   if (inst) {
@@ -434,6 +490,27 @@ function _menuIr(e, el) {
     window.location.href = href;
   }
 }
+
+// Renderiza seção "Recentes" no menu ao abrir
+(function(){
+  var oc = document.getElementById('offcanvasMenu');
+  if (!oc) return;
+  oc.addEventListener('show.bs.offcanvas', function(){
+    try {
+      var recentes = JSON.parse(localStorage.getItem('fpro_menu_recentes') || '[]');
+      var container = document.getElementById('menu-recentes-items');
+      var section = document.getElementById('menu-recentes-section');
+      if (!container || !section) return;
+      if (recentes.length === 0) { section.style.display = 'none'; return; }
+      section.style.display = '';
+      container.innerHTML = recentes.map(function(r){
+        return '<a onclick="_menuIr(event,this)" href="' + r.url + '" class="menu-item">'
+          + '<span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);">' + r.icon + '</span>'
+          + r.label + '</a>';
+      }).join('');
+    } catch(_){}
+  });
+})();
 
 (function(){
   function updateLabel(){
@@ -453,6 +530,7 @@ function _menuIr(e, el) {
           document.documentElement.setAttribute('data-bs-theme', next);
           document.body.setAttribute('data-theme', next);
           localStorage.setItem('fp-theme', next);
+          localStorage.setItem('tema-preferido', next);
           document.documentElement.style.colorScheme = next;
           
           var _bc2 = getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() || '{{ brand_color|default("#EA1D2C") }}';
@@ -502,6 +580,60 @@ if(btnS && sBar){
     });
 }
 
+async function atualizarBadge(count){
+    try {
+      if ('setAppBadge' in navigator) {
+        if (count > 0) await navigator.setAppBadge(count);
+        else if ('clearAppBadge' in navigator) await navigator.clearAppBadge();
+      }
+    } catch(_) {}
+}
+
+function abrirModalLancamentoRapido(){
+    var modalEl = document.getElementById('modalLancamentoRapido');
+    if(!modalEl) { window.location.href = '/lancar-texto'; return; }
+    new bootstrap.Modal(modalEl).show();
+    setTimeout(function(){ document.getElementById('quickLaunchText')?.focus(); }, 250);
+}
+
+async function processarLancamentoRapido(){
+    var input = document.getElementById('quickLaunchText');
+    var status = document.getElementById('quickLaunchStatus');
+    var btn = document.getElementById('btnQuickLaunchSubmit');
+    var texto = (input && input.value || '').trim();
+    if(!texto) { showToast('Descreva a transação antes de continuar.', 'warning'); return; }
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Processando';
+    if(status) status.textContent = 'Analisando a descrição...';
+    try {
+      var r1 = await fetch('/api/lancar-texto/analisar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
+        body: JSON.stringify({ texto: texto })
+      });
+      var a = await r1.json();
+      if(!r1.ok || a.erro) throw new Error(a.erro || 'Não foi possível interpretar a transação.');
+      if(status) status.textContent = 'Salvando lançamento...';
+      var r2 = await fetch('/api/lancar-texto/salvar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
+        body: JSON.stringify({ descricao: a.descricao, valor: a.valor, data: a.data, id_categoria: a.id_categoria, meio_pagamento: a.meio_pagamento, parcelas: a.parcelas || 1 })
+      });
+      var s = await r2.json();
+      if(!r2.ok || s.erro) throw new Error(s.erro || 'Falha ao salvar lançamento.');
+      showToast('Lançamento rápido salvo com sucesso!', 'success');
+      bootstrap.Modal.getInstance(document.getElementById('modalLancamentoRapido'))?.hide();
+      if(input) input.value = '';
+      setTimeout(function(){ window.location.reload(); }, 700);
+    } catch(e) {
+      if(status) status.textContent = e.message || 'Erro ao processar transação.';
+      showToast(e.message || 'Erro ao processar transação.', 'danger');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = 'Processar';
+    }
+}
+
 function showToast(msg, type){
     type = type || 'info';
     var c = document.getElementById('toast-container');
@@ -511,6 +643,8 @@ function showToast(msg, type){
     var icons = { success: 'bi-check-circle-fill', danger: 'bi-exclamation-circle-fill', warning: 'bi-exclamation-triangle-fill', info: 'bi-info-circle-fill' };
     
     var d = document.createElement('div');
+    d.setAttribute('role','status');
+    d.setAttribute('aria-live','polite');
     d.style.cssText = 'background:'+(colors[type]||colors.info)+';color:#fff;padding:12px 18px;border-radius:16px;font-size:.9rem;font-weight:600;box-shadow:0 10px 15px rgba(0,0,0,.15);animation:toastIn .3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;display:flex;align-items:center;gap:10px;';
     d.innerHTML = '<i class="bi '+(icons[type]||icons.info)+'" style="font-size:1.1rem;"></i> ' + msg;
     
@@ -603,10 +737,32 @@ document.addEventListener('DOMContentLoaded', async function(){
         var nl = (d.notificacoes || []).filter(function(n){ return !n.lida; }).length + (d.total_nao_lidas || 0);
         var badge = document.getElementById('notif-badge');
         if(badge && nl > 0){ badge.textContent = nl > 9 ? '9+' : nl; badge.classList.remove('d-none'); }
+        atualizarBadge(nl);
     } catch(e) {}
 });
 
-if('serviceWorker' in navigator) { navigator.serviceWorker.register('/sw.js', {scope: '/'}).catch(function(){}); }
+if('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js', {scope: '/', updateViaCache: 'none'})
+    .then(function(reg) {
+      window._fpServiceWorkerReg = reg;
+      // FIX: Registra Periodic Sync para manter app vivo após reiniciar celular
+      if ('periodicSync' in reg) {
+        reg.periodicSync.register('fp-keep-alive', {minInterval: 24 * 60 * 60 * 1000})
+          .catch(function() {}); // Falha silenciosa se não permitido
+      }
+      // FIX: Verifica atualizações ao retomar o app
+      document.addEventListener('visibilitychange', function() {
+        if (document.visibilityState === 'visible') { reg.update(); }
+      });
+      window.addEventListener('online', function(){
+        try {
+          if (reg.sync && reg.sync.register) reg.sync.register('financas-sync-pending').catch(function(){});
+          if (reg.active) reg.active.postMessage({ type: 'SYNC_OFFLINE_QUEUE' });
+        } catch(_) {}
+      });
+    })
+    .catch(function(){});
+}
 </script>
 
 {% block scripts %}{% endblock %}

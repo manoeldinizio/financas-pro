@@ -995,6 +995,7 @@ def iniciar_banco_automatico() -> None:
         _v34_cols = [
             "ALTER TABLE usuarios ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE usuarios ADD COLUMN ativo INTEGER NOT NULL DEFAULT 1",
+            "ALTER TABLE recorrentes ADD COLUMN debito_automatico INTEGER NOT NULL DEFAULT 0",
         ]
         for _sql in _v34_cols:
             try:
@@ -1046,6 +1047,16 @@ def iniciar_banco_automatico() -> None:
         for _sql in _v42_cols:
             try: conn.execute(_sql)
             except Exception as _e: _log.debug("[database] v42 col skip: %s", _e)
+
+        # NOVO-RECORR-001 (v50): Suporte a recorrências semanal e anual
+        _v50_cols = [
+            "ALTER TABLE recorrentes ADD COLUMN frequencia TEXT NOT NULL DEFAULT 'mensal'",
+            "ALTER TABLE recorrentes ADD COLUMN mes_vencimento INTEGER DEFAULT NULL",
+            "ALTER TABLE recorrentes ADD COLUMN dia_semana INTEGER DEFAULT NULL",
+        ]
+        for _sql in _v50_cols:
+            try: conn.execute(_sql)
+            except Exception as _e: _log.debug("[database] v50 recorrentes col skip: %s", _e)
 
         conn.commit()
 

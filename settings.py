@@ -36,7 +36,7 @@ else:
                 f"A aplicação irá gerar uma nova a cada reinicialização. Defina a variável de ambiente SECRET_KEY."
             )
 
-APP_VERSION = "v36-final"  # BUG-020 FIX: versão unificada
+APP_VERSION = "v50-patch"  # versão unificada
 
 # ── Cache ──────────────────────────────────────────────────────────────────
 CACHE_TYPE = os.environ.get("CACHE_TYPE", "SimpleCache")

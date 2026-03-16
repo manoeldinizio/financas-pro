@@ -62,7 +62,7 @@
   <div class="row g-4 mb-5">
     <div class="col-12 col-xl-5">
       <div class="card p-4 shadow-sm border-0 h-100" style="border-radius:var(--r-xl);">
-        <h6 class="fw-bold mb-4 text-dark"><i class="bi bi-pie-chart-fill text-warning me-2"></i>Concentração de Despesas (Top 5)</h6>
+        <h6 class="fw-bold mb-4 text-dark"><i class="bi bi-pie-chart-fill text-warning me-2"></i>Concentração de Saídas (Top 5)</h6>
         
         <div class="d-flex flex-column gap-3">
             {% set total_todas_cats = top_cats | sum(attribute='total') %}
@@ -137,14 +137,14 @@ document.addEventListener('DOMContentLoaded', function() {
         labels: meses.map(m => m.mes_nome),
         datasets: [
           { 
-              label: 'Receitas (+)', 
+              label: 'Entradas (+)', 
               data: meses.map(m => m.receitas), 
               backgroundColor: corRec, 
               borderRadius: 6,
               barPercentage: 0.6
           },
           { 
-              label: 'Despesas (-)', 
+              label: 'Saídas (-)', 
               data: meses.map(m => m.despesas), 
               backgroundColor: corDesp, 
               borderRadius: 6,

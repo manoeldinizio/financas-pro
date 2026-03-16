@@ -136,7 +136,7 @@
               <div>
                 <div class="fw-bold text-dark fs-6">{{ d.descricao }}</div>
                 <div class="text-muted small mt-1">
-                  <span class="badge bg-light border text-dark me-1"><i class="bi bi-calendar-event me-1"></i>{{ d.data_competencia }}</span>
+                  <span class="badge bg-light border text-dark me-1"><i class="bi bi-calendar-event me-1"></i>{{ d.data_competencia | dataBR }}</span>
                   {% if d.cat_nome %}<span class="badge" style="background:var(--brand-lt);color:var(--brand);">{{ d.cat_nome }}</span>{% endif %}
                   <div class="mt-2"><i class="bi bi-person-check-fill me-1 text-success"></i>Liquidação original por: <strong class="text-dark">{{ d.pago_por_nome }}</strong></div>
                 </div>
@@ -172,7 +172,7 @@
                       </button>
                     </form>
                     {% else %}
-                    <i class="bi bi-check-circle-fill text-success ms-1" title="Liquidado em {{ div.data_pagamento }}"></i>
+                    <i class="bi bi-check-circle-fill text-success ms-1" title="Liquidado em {{ div.data_pagamento | dataBR }}"></i>
                     {% endif %}
                   </div>
                   {% endfor %}
@@ -186,7 +186,7 @@
         <div class="card-body text-center text-muted py-5 bg-light h-100 d-flex flex-column align-items-center justify-content-center">
           <i class="bi bi-receipt fs-1 d-block mb-3 opacity-25"></i>
           <span class="fw-bold text-dark fs-5 mb-2">Nenhuma Pendência</span>
-          <p class="small mb-4">Nenhuma despesa compartilhada foi registrada na competência de {{ mes }}.</p>
+          <p class="small mb-4">Nenhuma despesa compartilhada foi registrada na competência de {{ mes | mesBR }}.</p>
           <button class="btn btn-brand fw-bold rounded-pill shadow-sm px-4" data-bs-toggle="modal" data-bs-target="#modalNovaDespesa"><i class="bi bi-plus-lg me-2"></i>Ratear Nova Despesa</button>
         </div>
         {% endif %}

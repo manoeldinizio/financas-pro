@@ -279,7 +279,7 @@
               <tbody>
                 {% for s in snaps %}
                 <tr>
-                  <td class="ps-3 fw-bold text-dark"><i class="bi bi-calendar-event me-2 text-muted"></i>{{ s['ano_mes'] }}</td>
+                  <td class="ps-3 fw-bold text-dark"><i class="bi bi-calendar-event me-2 text-muted"></i>{{ s['ano_mes'] | mesBR }}</td>
                   <td class="text-end fw-black text-success">{{ s['patrimonio_liquido']|brl }}</td>
                   <td class="text-end pe-3">
                       <span class="badge rounded-pill" style="background:var(--purple-bg);color:var(--purple);">{{ "%.0f"|format(s['pct_variavel']) }}% Var</span>

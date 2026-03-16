@@ -222,7 +222,7 @@
               <tr>
                 <td class="ps-4 fw-bold text-dark">{{ ev.nome or 'Sistema Interno' }}</td>
                 <td class="text-center"><span class="badge bg-light text-dark border shadow-sm px-3 py-2" style="font-family:monospace;font-size:0.7rem;">{{ ev.acao|upper }}</span></td>
-                <td class="text-muted fw-bold small text-center"><i class="bi bi-calendar-event me-1"></i>{{ (ev.criado_em or '')[:16] }}</td>
+                <td class="text-muted fw-bold small text-center"><i class="bi bi-calendar-event me-1"></i>{{ ev.criado_em | dataBR }}</td>
                 <td class="pe-4 text-muted small fw-bold font-monospace text-end">{{ ev.ip or 'localhost' }}</td>
               </tr>
               {% else %}

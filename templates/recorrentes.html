@@ -8,7 +8,7 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
     <div>
         <h1 class="section-title mb-1"><i class="bi bi-arrow-repeat me-2 text-info"></i>Assinaturas e Recorrências</h1>
-        <p class="section-subtitle mb-0">Automatize o lançamento de despesas e receitas fixas mensais.</p>
+        <p class="section-subtitle mb-0">Automatize o lançamento de despesas e receitas com frequências mensal, semanal e anual.</p>
     </div>
 </div>
 
@@ -30,15 +30,63 @@
                     <input type="text" inputmode="numeric" class="form-control form-control-lg border-info fw-black text-info money-input" name="valor" placeholder="0,00" required>
                 </div>
 
+                <!-- NOVO-RECORR-001 (v50): Selector de frequência -->
                 <div class="col-12 col-md-6">
-                    <label class="form-label text-muted small fw-bold">Dia de Execução (Mês)</label>
-                    <input type="number" class="form-control form-control-lg text-center fw-bold" name="dia_vencimento" min="1" max="31" placeholder="Ex: 5" required>
+                    <label class="form-label text-muted small fw-bold"><i class="bi bi-calendar3 me-1"></i>Frequência</label>
+                    <select class="form-select fw-bold" name="frequencia" id="sel_frequencia" onchange="toggleFrequenciaOpts()" required>
+                        <option value="mensal" selected>📅 Mensal</option>
+                        <option value="semanal">📆 Semanal</option>
+                        <option value="anual">🗓️ Anual</option>
+                    </select>
+                </div>
+
+                <!-- Opções para frequência MENSAL ou ANUAL: Dia do mês -->
+                <div class="col-12 col-md-6" id="bloco_dia_mes">
+                    <label class="form-label text-muted small fw-bold" id="label_dia_mes">Dia de Execução (Mês)</label>
+                    <input type="number" class="form-control form-control-lg text-center fw-bold" name="dia_vencimento" id="dia_vencimento" min="1" max="31" placeholder="Ex: 5" value="1">
+                </div>
+
+                <!-- Opções para frequência SEMANAL: Dia da semana -->
+                <div class="col-12 col-md-6" id="bloco_dia_semana" style="display:none;">
+                    <label class="form-label text-muted small fw-bold">Dia da Semana</label>
+                    <select class="form-select fw-bold" name="dia_semana" id="dia_semana">
+                        <option value="0">Segunda-feira</option>
+                        <option value="1">Terça-feira</option>
+                        <option value="2">Quarta-feira</option>
+                        <option value="3">Quinta-feira</option>
+                        <option value="4">Sexta-feira</option>
+                        <option value="5">Sábado</option>
+                        <option value="6">Domingo</option>
+                    </select>
+                </div>
+
+                <!-- Opções para frequência ANUAL: Mês de vencimento -->
+                <div class="col-12 col-md-6" id="bloco_mes_anual" style="display:none;">
+                    <label class="form-label text-muted small fw-bold">Mês de Vencimento</label>
+                    <select class="form-select fw-bold" name="mes_vencimento" id="mes_vencimento">
+                        <option value="1">Janeiro</option>
+                        <option value="2">Fevereiro</option>
+                        <option value="3">Março</option>
+                        <option value="4">Abril</option>
+                        <option value="5">Maio</option>
+                        <option value="6">Junho</option>
+                        <option value="7">Julho</option>
+                        <option value="8">Agosto</option>
+                        <option value="9">Setembro</option>
+                        <option value="10">Outubro</option>
+                        <option value="11">Novembro</option>
+                        <option value="12">Dezembro</option>
+                    </select>
                 </div>
 
                 <div class="col-12">
                     <label class="form-label text-muted small fw-bold">Conta de Liquidação (Origem/Destino)</label>
                     <select class="form-select fw-bold" name="meio_pagamento" required>
                         <option value="">Selecionar Método...</option>
+                        <optgroup label="Pagamento Direto">
+                            <option value="dinheiro">💵 Dinheiro em Espécie</option>
+                            <option value="pix">🔑 Pix</option>
+                        </optgroup>
                         <optgroup label="Contas Bancárias">
                             {% for conta in contas %}<option value="conta_{{ conta['id'] }}">🏦 {{ conta['nome'] }}</option>{% endfor %}
                         </optgroup>
@@ -48,6 +96,16 @@
                     </select>
                 </div>
 
+                <div class="col-12">
+                    <div class="form-check form-switch ps-0 d-flex align-items-center gap-2 p-3 rounded" style="background:var(--surface-2);border:1px solid var(--border);">
+                        <input class="form-check-input ms-0" type="checkbox" name="debito_automatico" id="debito_automatico" value="1" role="switch" style="width:2.5em;height:1.4em;cursor:pointer;">
+                        <label class="form-check-label fw-bold small" for="debito_automatico" style="cursor:pointer;">
+                            <i class="bi bi-bank me-1 text-info"></i>Débito Automático
+                            <span class="text-muted fw-normal d-block" style="font-size:.75rem;">O banco desconta automaticamente sem precisar confirmar</span>
+                        </label>
+                    </div>
+                </div>
+
                 <div class="col-12 mt-4 pt-3 border-top">
                     <label class="form-label text-muted small fw-bold"><i class="bi bi-tag-fill me-1 text-brand"></i>Categoria Principal</label>
                     <select class="form-select" name="id_categoria" id="id_categoria" required onchange="carregarSubcategorias()">
@@ -55,13 +113,13 @@
                         {% set receitas = categorias | selectattr('tipo', 'equalto', 'Receita') | list %}
                         {% set despesas = categorias | selectattr('tipo', 'ne', 'Receita') | list %}
                         {% if receitas %}
-                        <optgroup label="📈 ENTRADAS (Receitas)">
-                            {% for cat in receitas %}<option value="{{ cat['id'] }}" data-tipo="Receita">{{ cat['nome'] }}</option>{% endfor %}
+                        <optgroup label="📈 Entradas">
+                            {% for cat in receitas %}<option value="{{ cat['id'] }}" data-tipo="Receita">{{ cat['nome'] | icone }} {{ cat['nome'] }}</option>{% endfor %}
                         </optgroup>
                         {% endif %}
                         {% if despesas %}
-                        <optgroup label="📉 SAÍDAS (Despesas)">
-                            {% for cat in despesas %}<option value="{{ cat['id'] }}" data-tipo="Despesa">{{ cat['nome'] }}</option>{% endfor %}
+                        <optgroup label="📉 Saídas">
+                            {% for cat in despesas %}<option value="{{ cat['id'] }}" data-tipo="Despesa">{{ cat['nome'] | icone }} {{ cat['nome'] }}</option>{% endfor %}
                         </optgroup>
                         {% endif %}
                     </select>
@@ -92,7 +150,7 @@
                 <table class="table table-hover align-middle mb-0 bg-white" style="min-width: 800px;">
                     <thead style="background:var(--surface-2); position:sticky; top:0; z-index:2;">
                         <tr>
-                            <th class="ps-4 py-3 text-muted small fw-bold" style="width:100px;">DATA</th>
+                            <th class="ps-4 py-3 text-muted small fw-bold" style="width:110px;">EXECUÇÃO</th>
                             <th class="py-3 text-muted small fw-bold">SERVIÇO / CONTRATO</th>
                             <th class="py-3 text-muted small fw-bold">CLASSIFICAÇÃO</th>
                             <th class="py-3 text-muted small fw-bold text-end">VALOR FIXO</th>
@@ -103,12 +161,27 @@
                         {% for rec in recorrentes %}
                         <tr style="border-left:4px solid {% if rec.get('cat_tipo') == 'Receita' %}var(--receita){% else %}var(--despesa){% endif %};">
                             <td class="ps-4">
-                                <span class="badge rounded-pill fw-bold" style="background:var(--surface-3);color:var(--text-1);font-size:0.85rem;border:1px solid var(--border);">
-                                    <i class="bi bi-calendar-event text-muted me-1"></i>Dia {{ rec['dia_vencimento'] }}
-                                </span>
+                                {% set freq = rec.get('frequencia') or 'mensal' %}
+                                {% if freq == 'semanal' %}
+                                    {% set dias_semana = ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'] %}
+                                    {% set ds = rec.get('dia_semana') or 0 %}
+                                    <span class="badge rounded-pill fw-bold" style="background:#e0f4ff;color:#0369a1;font-size:0.78rem;border:1px solid #bae6fd;">
+                                        <i class="bi bi-calendar-week me-1"></i>Toda {{ dias_semana[ds] }}
+                                    </span>
+                                {% elif freq == 'anual' %}
+                                    {% set meses_nomes = ['','Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'] %}
+                                    {% set mv = rec.get('mes_vencimento') or 1 %}
+                                    <span class="badge rounded-pill fw-bold" style="background:#fef9c3;color:#854d0e;font-size:0.78rem;border:1px solid #fde68a;">
+                                        <i class="bi bi-calendar-year me-1"></i>{{ meses_nomes[mv] }}/{{ rec['dia_vencimento'] }}
+                                    </span>
+                                {% else %}
+                                    <span class="badge rounded-pill fw-bold" style="background:var(--surface-3);color:var(--text-1);font-size:0.85rem;border:1px solid var(--border);">
+                                        <i class="bi bi-calendar-event text-muted me-1"></i>Dia {{ rec['dia_vencimento'] }}
+                                    </span>
+                                {% endif %}
                             </td>
                             <td>
-                                <div class="fw-bold text-dark" style="font-size:0.95rem;">{{ rec['descricao'] }}</div>
+                                <div class="fw-bold text-dark" style="font-size:0.95rem;">{{ rec['descricao'] }}{% if rec.get('debito_automatico') %} <span class="badge ms-1" style="background:#e0f0ff;color:#1a6fc4;font-size:0.6rem;vertical-align:middle;"><i class="bi bi-bank me-1"></i>Déb. Auto</span>{% endif %}</div>
                                 <div class="text-muted small mt-1">
                                     <i class="bi {% if rec['meio_tipo'] == 'Conta Bancária' %}bi-bank text-primary{% else %}bi-credit-card-2-front text-purple{% endif %} me-1"></i>{{ rec['meio_tipo'] }}
                                 </div>
@@ -116,9 +189,9 @@
                             <td>
                                 <div class="d-flex flex-column gap-1 align-items-start">
                                     {% if rec.get('cat_tipo') == 'Receita' %}
-                                        <span class="badge" style="background:var(--receita-bg);color:var(--receita);font-size:0.65rem;">📈 RECEITA</span>
+                                        <span class="badge" style="background:var(--receita-bg);color:var(--receita);font-size:0.65rem;">📈 ENTRADA</span>
                                     {% else %}
-                                        <span class="badge" style="background:var(--despesa-bg);color:var(--despesa);font-size:0.65rem;">📉 DESPESA</span>
+                                        <span class="badge" style="background:var(--despesa-bg);color:var(--despesa);font-size:0.65rem;">📉 SAÍDA</span>
                                     {% endif %}
                                     <span class="text-muted fw-bold" style="font-size:0.75rem;">
                                         {{ rec['cat_nome'] or '—' }}
@@ -150,6 +223,35 @@
 
 {% block scripts %}
 <script>
+    /* NOVO-RECORR-001 (v50): Toggle de opções por frequência */
+    function toggleFrequenciaOpts() {
+        const freq = document.getElementById('sel_frequencia').value;
+        const blocoMes    = document.getElementById('bloco_dia_mes');
+        const blocoSem    = document.getElementById('bloco_dia_semana');
+        const blocoAnual  = document.getElementById('bloco_mes_anual');
+        const labelDia    = document.getElementById('label_dia_mes');
+        const inputDia    = document.getElementById('dia_vencimento');
+
+        if (freq === 'mensal') {
+            blocoMes.style.display   = '';
+            blocoSem.style.display   = 'none';
+            blocoAnual.style.display = 'none';
+            labelDia.textContent     = 'Dia de Execução (Mês)';
+            inputDia.required        = true;
+        } else if (freq === 'semanal') {
+            blocoMes.style.display   = 'none';
+            blocoSem.style.display   = '';
+            blocoAnual.style.display = 'none';
+            inputDia.required        = false;
+        } else if (freq === 'anual') {
+            blocoMes.style.display   = '';
+            blocoSem.style.display   = 'none';
+            blocoAnual.style.display = '';
+            labelDia.textContent     = 'Dia do Vencimento Anual';
+            inputDia.required        = true;
+        }
+    }
+
     async function carregarSubcategorias() {
         const idCategoria = document.getElementById('id_categoria').value;
         const selectSub = document.getElementById('id_subcategoria');

@@ -1,0 +1,191 @@
+"""
+blueprints/consorcio.py
+Controle de consórcios — integração completa:
+  • Pagamento de parcela → lança despesa automaticamente nos lançamentos
+  • Contemplação         → lança entrada de patrimônio / bem adquirido
+  • Lance (bid)          → lança saída imediata nos lançamentos
+  • Recorrência          → cria recorrente mensal ao cadastrar
+"""
+from __future__ import annotations
+
+import logging
+_log = logging.getLogger(__name__)
+
+from datetime import date
+from typing import Any, Dict, Optional
+
+from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask_login import current_user, login_required
+
+from database import get_db_connection
+from settings import APP_VERSION
+from services import _parse_centavos, _centavos_to_reais
+
+bp = Blueprint("consorcio", __name__)
+
+
+def _ensure_table(conn) -> None:
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS consorcios (
+            id                INTEGER PRIMARY KEY AUTOINCREMENT,
+            usuario_id        INTEGER NOT NULL,
+            nome              TEXT    NOT NULL,
+            valor_credito     INTEGER NOT NULL DEFAULT 0,
+            parcela_valor     INTEGER NOT NULL DEFAULT 0,
+            total_parcelas    INTEGER NOT NULL DEFAULT 1,
+            taxa_adm_pct      REAL    NOT NULL DEFAULT 0,
+            data_inicio       TEXT    NOT NULL,
+            id_categoria      INTEGER,
+            id_conta          INTEGER,
+            parcela_atual     INTEGER NOT NULL DEFAULT 0,
+            contemplado       INTEGER NOT NULL DEFAULT 0,
+            data_contemplacao TEXT,
+            lance_valor       INTEGER NOT NULL DEFAULT 0,
+            id_recorrente     INTEGER,
+            ativo             INTEGER NOT NULL DEFAULT 1,
+            created_at        TEXT    NOT NULL DEFAULT (datetime('now'))
+        )
+    """)
+    for col, typedef in [("id_conta", "INTEGER"), ("id_recorrente", "INTEGER")]:
+        try:
+            cols = [r[1] for r in conn.execute(f"PRAGMA table_info(consorcios)").fetchall()]
+            if col not in cols:
+                conn.execute(f"ALTER TABLE consorcios ADD COLUMN {col} {typedef}")
+        except Exception:
+            pass
+    conn.commit()
+
+
+def _enrich(row: Any) -> Dict:
+    d = dict(row)
+    credito     = _centavos_to_reais(d.get("valor_credito"), 0.0)
+    parcela_val = _centavos_to_reais(d.get("parcela_valor"), 0.0)
+    total_p     = int(d.get("total_parcelas") or 1)
+    pago        = int(d.get("parcela_atual")  or 0)
+    taxa_pct    = float(d.get("taxa_adm_pct") or 0)
+    lance       = _centavos_to_reais(d.get("lance_valor"), 0.0)
+    d["valor_credito"]   = credito
+    d["parcela_valor"]   = parcela_val
+    d["pago_total"]      = round(parcela_val * pago, 2)
+    d["taxa_total"]      = round(credito * taxa_pct / 100, 2)
+    d["valor_restante"]  = round(parcela_val * max(0, total_p - pago), 2)
+    d["progresso"]       = round((pago / total_p) * 100, 1) if total_p > 0 else 0.0
+    d["lance_valor"]     = lance
+    return d
+
+
+def _lancar(conn, uid: int, valor_cents: int, descricao: str,
+            data: str, id_cat: Optional[int], meio: str) -> None:
+    conn.execute(
+        "INSERT INTO lancamentos (valor,descricao,data_competencia,id_categoria,meio_pagamento,ano_mes_ciclo,usuario_id,realizado) VALUES (?,?,?,?,?,?,?,?)",
+        (valor_cents, descricao, data, id_cat, meio, data[:7], uid, "SIM"),
+    )
+
+
+@bp.route("/consorcios", methods=["GET", "POST"])
+@login_required
+def consorcios():
+    uid = int(current_user.id)
+    with get_db_connection() as conn:
+        _ensure_table(conn)
+
+        if request.method == "POST":
+            acao = request.form.get("acao", "add")
+
+            if acao == "add":
+                nome           = (request.form.get("nome") or "").strip()
+                valor_credito  = _parse_centavos(request.form.get("valor_credito",  "0"))
+                parcela_valor  = _parse_centavos(request.form.get("parcela_valor",  "0"))
+                total_parcelas = int(request.form.get("total_parcelas") or 1)
+                taxa_adm_pct   = float(request.form.get("taxa_adm_pct") or 0)
+                data_inicio    = request.form.get("data_inicio") or date.today().isoformat()
+                id_cat         = request.form.get("id_categoria") or None
+                id_conta_raw   = request.form.get("id_conta") or None
+                id_conta       = int(id_conta_raw) if id_conta_raw else None
+                criar_rec      = request.form.get("criar_recorrente") == "1"
+
+                if not nome:
+                    flash("Informe uma descrição.", "danger")
+                elif valor_credito <= 0 or parcela_valor <= 0:
+                    flash("Informe valores válidos.", "danger")
+                else:
+                    meio = f"conta_{id_conta}" if id_conta else "pix"
+                    id_rec = None
+                    if criar_rec:
+                        try:
+                            dia = int(data_inicio[8:10])
+                        except Exception:
+                            dia = 10
+                        cur = conn.execute(
+                            "INSERT INTO recorrentes (descricao,valor,dia_vencimento,meio_pagamento,id_categoria,usuario_id,ativo) VALUES (?,?,?,?,?,?,1)",
+                            (f"Parcela consórcio: {nome}", -abs(parcela_valor), min(max(1,dia),28), meio, id_cat, uid),
+                        )
+                        id_rec = cur.lastrowid
+                    conn.execute(
+                        "INSERT INTO consorcios (usuario_id,nome,valor_credito,parcela_valor,total_parcelas,taxa_adm_pct,data_inicio,id_categoria,id_conta,id_recorrente) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                        (uid,nome,valor_credito,parcela_valor,total_parcelas,taxa_adm_pct,data_inicio,id_cat,id_conta,id_rec),
+                    )
+                    conn.commit()
+                    flash(f'Consórcio "{nome}" cadastrado' + (" + recorrência criada" if id_rec else "") + "! 🤝", "success")
+
+            elif acao == "del":
+                cid = request.form.get("id")
+                row = conn.execute("SELECT id_recorrente FROM consorcios WHERE id=? AND usuario_id=?", (cid, uid)).fetchone()
+                if row and row["id_recorrente"]:
+                    conn.execute("UPDATE recorrentes SET ativo=0 WHERE id=? AND usuario_id=?", (row["id_recorrente"], uid))
+                conn.execute("UPDATE consorcios SET ativo=0 WHERE id=? AND usuario_id=?", (cid, uid))
+                conn.commit()
+                flash("Consórcio arquivado.", "info")
+
+            elif acao == "parcela":
+                cid = request.form.get("id")
+                row = conn.execute("SELECT * FROM consorcios WHERE id=? AND usuario_id=?", (cid, uid)).fetchone()
+                if row and row["parcela_atual"] < row["total_parcelas"]:
+                    proxima = row["parcela_atual"] + 1
+                    conn.execute("UPDATE consorcios SET parcela_atual=? WHERE id=? AND usuario_id=?", (proxima, cid, uid))
+                    meio = f"conta_{row['id_conta']}" if row["id_conta"] else "pix"
+                    _lancar(conn, uid, -abs(row["parcela_valor"]),
+                            f"Parcela {proxima}/{row['total_parcelas']} — {row['nome']}",
+                            date.today().isoformat(), row["id_categoria"], meio)
+                    conn.commit()
+                    flash(f"Parcela {proxima}/{row['total_parcelas']} registrada e lançada! ✅", "success")
+                else:
+                    flash("Todas as parcelas já foram registradas.", "warning")
+
+            elif acao == "contemplar":
+                cid               = request.form.get("id")
+                data_contemplacao = request.form.get("data_contemplacao") or date.today().isoformat()
+                lance_valor       = _parse_centavos(request.form.get("lance_valor", "0"))
+                row = conn.execute("SELECT * FROM consorcios WHERE id=? AND usuario_id=?", (cid, uid)).fetchone()
+                if row:
+                    meio = f"conta_{row['id_conta']}" if row["id_conta"] else "pix"
+                    if lance_valor > 0:
+                        _lancar(conn, uid, -abs(lance_valor),
+                                f"Lance contemplação — {row['nome']}",
+                                data_contemplacao, row["id_categoria"], meio)
+                    conn.execute(
+                        "UPDATE consorcios SET contemplado=1,data_contemplacao=?,lance_valor=? WHERE id=? AND usuario_id=?",
+                        (data_contemplacao, lance_valor, cid, uid))
+                    conn.commit()
+                    flash("Contemplação registrada! 🏆", "success")
+
+            return redirect(url_for("consorcio.consorcios"))
+
+        rows = conn.execute(
+            "SELECT c.*, cat.nome AS cat_nome FROM consorcios c LEFT JOIN categorias cat ON cat.id=c.id_categoria WHERE c.usuario_id=? AND c.ativo=1 ORDER BY c.id DESC",
+            (uid,),
+        ).fetchall()
+        categorias = conn.execute(
+            "SELECT id, nome FROM categorias WHERE (usuario_id=? OR usuario_id IS NULL) AND ativo=1 ORDER BY nome",
+            (uid,),
+        ).fetchall()
+        contas = conn.execute("SELECT id, nome FROM contas WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall()
+
+    return render_template(
+        "consorcios.html",
+        consorcios=[_enrich(r) for r in rows],
+        categorias=categorias,
+        contas=contas,
+        hoje=date.today().isoformat(),
+        version=APP_VERSION,
+    )
