@@ -1068,6 +1068,152 @@ def iniciar_banco_automatico() -> None:
 
         conn.commit()
 
+
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS implantacao_inicial (
+                usuario_id INTEGER PRIMARY KEY,
+                data_base TEXT,
+                conta_principal_id INTEGER,
+                etapa_contas_concluida INTEGER NOT NULL DEFAULT 0,
+                etapa_cartoes_concluida INTEGER NOT NULL DEFAULT 0,
+                etapa_recorrencias_concluida INTEGER NOT NULL DEFAULT 0,
+                etapa_contratos_concluida INTEGER NOT NULL DEFAULT 0,
+                etapa_patrimonio_concluida INTEGER NOT NULL DEFAULT 0,
+                revisao_concluida INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+                FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS implantacao_contas_snapshot (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                usuario_id INTEGER NOT NULL,
+                conta_id INTEGER NOT NULL,
+                conta_nome TEXT NOT NULL,
+                data_base TEXT NOT NULL,
+                saldo_inicial INTEGER NOT NULL DEFAULT 0,
+                saldo_disponivel INTEGER NOT NULL DEFAULT 0,
+                is_principal INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                UNIQUE(usuario_id, conta_id),
+                FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS implantacao_cartoes_snapshot (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                usuario_id INTEGER NOT NULL,
+                cartao_id INTEGER NOT NULL,
+                cartao_nome TEXT NOT NULL,
+                conta_id INTEGER,
+                conta_nome TEXT,
+                data_base TEXT NOT NULL,
+                mes_fatura_aberta TEXT,
+                limite_total INTEGER NOT NULL DEFAULT 0,
+                limite_utilizado INTEGER NOT NULL DEFAULT 0,
+                fatura_aberta INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                UNIQUE(usuario_id, cartao_id),
+                FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS implantacao_recorrentes_snapshot (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                usuario_id INTEGER NOT NULL,
+                recorrente_id INTEGER NOT NULL,
+                descricao TEXT NOT NULL,
+                valor INTEGER NOT NULL DEFAULT 0,
+                natureza TEXT,
+                frequencia TEXT,
+                proxima_execucao TEXT,
+                meio_pagamento TEXT,
+                meio_label TEXT,
+                categoria_nome TEXT,
+                subcategoria_nome TEXT,
+                status_mes TEXT,
+                data_base TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                UNIQUE(usuario_id, recorrente_id),
+                FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS implantacao_financiamentos_snapshot (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                usuario_id INTEGER NOT NULL,
+                financiamento_id INTEGER NOT NULL,
+                nome TEXT NOT NULL,
+                data_base TEXT NOT NULL,
+                parcela_atual INTEGER NOT NULL DEFAULT 0,
+                parcelas_total INTEGER NOT NULL DEFAULT 0,
+                saldo_devedor_snapshot INTEGER NOT NULL DEFAULT 0,
+                status TEXT,
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                UNIQUE(usuario_id, financiamento_id),
+                FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS implantacao_consorcios_snapshot (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                usuario_id INTEGER NOT NULL,
+                consorcio_id INTEGER NOT NULL,
+                nome TEXT NOT NULL,
+                data_base TEXT NOT NULL,
+                parcela_atual INTEGER NOT NULL DEFAULT 0,
+                total_parcelas INTEGER NOT NULL DEFAULT 0,
+                valor_credito INTEGER NOT NULL DEFAULT 0,
+                contemplado INTEGER NOT NULL DEFAULT 0,
+                status TEXT,
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                UNIQUE(usuario_id, consorcio_id),
+                FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS implantacao_dividas_snapshot (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                usuario_id INTEGER NOT NULL,
+                patrimonio_id INTEGER NOT NULL,
+                descricao TEXT NOT NULL,
+                instituicao TEXT,
+                saldo_devedor INTEGER NOT NULL DEFAULT 0,
+                status TEXT,
+                data_base TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                UNIQUE(usuario_id, patrimonio_id),
+                FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS implantacao_patrimonio_snapshot (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                usuario_id INTEGER NOT NULL,
+                patrimonio_id INTEGER NOT NULL,
+                tipo TEXT NOT NULL,
+                descricao TEXT NOT NULL,
+                instituicao TEXT,
+                valor_referencia INTEGER NOT NULL DEFAULT 0,
+                acumulado INTEGER NOT NULL DEFAULT 0,
+                ano_alvo INTEGER,
+                data_base TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                UNIQUE(usuario_id, patrimonio_id),
+                FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+            )
+        """)
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_impl_contas_uid ON implantacao_contas_snapshot(usuario_id)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_impl_cartoes_uid ON implantacao_cartoes_snapshot(usuario_id)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_impl_rec_uid ON implantacao_recorrentes_snapshot(usuario_id)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_impl_fin_uid ON implantacao_financiamentos_snapshot(usuario_id)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_impl_con_uid ON implantacao_consorcios_snapshot(usuario_id)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_impl_div_uid ON implantacao_dividas_snapshot(usuario_id)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_impl_pat_uid ON implantacao_patrimonio_snapshot(usuario_id)")
+
+        conn.commit()
+
 # ── v37-patch: Garantir colunas críticas de telegram_usuarios ─────────────────
 # Usuários que instalaram antes da v27 podem não ter as colunas de notificações.
 def _ensure_telegram_schema():

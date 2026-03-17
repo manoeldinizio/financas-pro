@@ -12,8 +12,11 @@ from flask_login import current_user, login_required
 
 from database import get_db_connection, _ensure_user_config
 from settings import APP_VERSION
-from common import _visao_where, _fetch_categorias_com_subs, _validar_categoria_subcategoria
-from services import _parse_centavos, _centavos_to_reais, _add_months, _apply_regras, _sugerir_categoria_por_historico
+from common import _visao_where, _fetch_categorias_com_subs, _validar_categoria_subcategoria, gerar_recorrentes_do_mes
+from services import _parse_centavos, _centavos_to_reais, _add_months, _apply_regras, _sugerir_categoria_por_historico, _safe_ymd, _normalizar_valor_por_categoria
+from flow_utils import criar_recorrencia, dia_referencia_para_recorrencia, resumo_meio_pagamento
+from financiamento import _ensure_table as _ensure_financiamentos_table, _upsert_patrimonio_financiamento, _label_status as _label_status_financiamento
+from consorcio import _ensure_table as _ensure_consorcios_table, _upsert_patrimonio_consorcio, _label_status as _label_status_consorcio
 
 bp = Blueprint("config", __name__)
 
@@ -128,6 +131,648 @@ def index_contas():
             ca["limite"] = _centavos_to_reais(ca.get("limite"), 0.0)
 
         return render_template("index.html", contas=contas, cartoes=cartoes)
+
+
+
+
+def _ensure_implantacao_schema(conn) -> None:
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS implantacao_inicial (
+            usuario_id INTEGER PRIMARY KEY,
+            data_base TEXT,
+            conta_principal_id INTEGER,
+            etapa_contas_concluida INTEGER NOT NULL DEFAULT 0,
+            etapa_cartoes_concluida INTEGER NOT NULL DEFAULT 0,
+            etapa_recorrencias_concluida INTEGER NOT NULL DEFAULT 0,
+            etapa_contratos_concluida INTEGER NOT NULL DEFAULT 0,
+            etapa_patrimonio_concluida INTEGER NOT NULL DEFAULT 0,
+            revisao_concluida INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+            FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS implantacao_contas_snapshot (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            usuario_id INTEGER NOT NULL,
+            conta_id INTEGER NOT NULL,
+            conta_nome TEXT NOT NULL,
+            data_base TEXT NOT NULL,
+            saldo_inicial INTEGER NOT NULL DEFAULT 0,
+            saldo_disponivel INTEGER NOT NULL DEFAULT 0,
+            is_principal INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            UNIQUE(usuario_id, conta_id),
+            FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS implantacao_cartoes_snapshot (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            usuario_id INTEGER NOT NULL,
+            cartao_id INTEGER NOT NULL,
+            cartao_nome TEXT NOT NULL,
+            conta_id INTEGER,
+            conta_nome TEXT,
+            data_base TEXT NOT NULL,
+            mes_fatura_aberta TEXT,
+            limite_total INTEGER NOT NULL DEFAULT 0,
+            limite_utilizado INTEGER NOT NULL DEFAULT 0,
+            fatura_aberta INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            UNIQUE(usuario_id, cartao_id),
+            FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS implantacao_recorrentes_snapshot (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            usuario_id INTEGER NOT NULL,
+            recorrente_id INTEGER NOT NULL,
+            descricao TEXT NOT NULL,
+            valor INTEGER NOT NULL DEFAULT 0,
+            natureza TEXT,
+            frequencia TEXT,
+            proxima_execucao TEXT,
+            meio_pagamento TEXT,
+            meio_label TEXT,
+            categoria_nome TEXT,
+            subcategoria_nome TEXT,
+            status_mes TEXT,
+            data_base TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            UNIQUE(usuario_id, recorrente_id),
+            FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS implantacao_financiamentos_snapshot (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            usuario_id INTEGER NOT NULL,
+            financiamento_id INTEGER NOT NULL,
+            nome TEXT NOT NULL,
+            data_base TEXT NOT NULL,
+            parcela_atual INTEGER NOT NULL DEFAULT 0,
+            parcelas_total INTEGER NOT NULL DEFAULT 0,
+            saldo_devedor_snapshot INTEGER NOT NULL DEFAULT 0,
+            status TEXT,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            UNIQUE(usuario_id, financiamento_id),
+            FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS implantacao_consorcios_snapshot (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            usuario_id INTEGER NOT NULL,
+            consorcio_id INTEGER NOT NULL,
+            nome TEXT NOT NULL,
+            data_base TEXT NOT NULL,
+            parcela_atual INTEGER NOT NULL DEFAULT 0,
+            total_parcelas INTEGER NOT NULL DEFAULT 0,
+            valor_credito INTEGER NOT NULL DEFAULT 0,
+            contemplado INTEGER NOT NULL DEFAULT 0,
+            status TEXT,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            UNIQUE(usuario_id, consorcio_id),
+            FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS implantacao_dividas_snapshot (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            usuario_id INTEGER NOT NULL,
+            patrimonio_id INTEGER NOT NULL,
+            descricao TEXT NOT NULL,
+            instituicao TEXT,
+            saldo_devedor INTEGER NOT NULL DEFAULT 0,
+            status TEXT,
+            data_base TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            UNIQUE(usuario_id, patrimonio_id),
+            FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS implantacao_patrimonio_snapshot (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            usuario_id INTEGER NOT NULL,
+            patrimonio_id INTEGER NOT NULL,
+            tipo TEXT NOT NULL,
+            descricao TEXT NOT NULL,
+            instituicao TEXT,
+            valor_referencia INTEGER NOT NULL DEFAULT 0,
+            acumulado INTEGER NOT NULL DEFAULT 0,
+            ano_alvo INTEGER,
+            data_base TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            UNIQUE(usuario_id, patrimonio_id),
+            FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+        )
+    """)
+    for idx_sql in [
+        "CREATE INDEX IF NOT EXISTS idx_impl_contas_uid ON implantacao_contas_snapshot(usuario_id)",
+        "CREATE INDEX IF NOT EXISTS idx_impl_cartoes_uid ON implantacao_cartoes_snapshot(usuario_id)",
+        "CREATE INDEX IF NOT EXISTS idx_impl_rec_uid ON implantacao_recorrentes_snapshot(usuario_id)",
+        "CREATE INDEX IF NOT EXISTS idx_impl_fin_uid ON implantacao_financiamentos_snapshot(usuario_id)",
+        "CREATE INDEX IF NOT EXISTS idx_impl_con_uid ON implantacao_consorcios_snapshot(usuario_id)",
+        "CREATE INDEX IF NOT EXISTS idx_impl_div_uid ON implantacao_dividas_snapshot(usuario_id)",
+        "CREATE INDEX IF NOT EXISTS idx_impl_pat_uid ON implantacao_patrimonio_snapshot(usuario_id)",
+    ]:
+        conn.execute(idx_sql)
+
+
+def _upsert_implantacao_base(conn, uid: int) -> dict:
+    _ensure_implantacao_schema(conn)
+    row = conn.execute("SELECT * FROM implantacao_inicial WHERE usuario_id = ?", (uid,)).fetchone()
+    if not row:
+        conn.execute("INSERT INTO implantacao_inicial (usuario_id, data_base) VALUES (?, ?)", (uid, date.today().isoformat()))
+        row = conn.execute("SELECT * FROM implantacao_inicial WHERE usuario_id = ?", (uid,)).fetchone()
+    return dict(row)
+
+
+def _proxima_execucao_implantacao(data_base: str, frequencia: str, dia_vencimento: int, dia_semana: int | None = None, mes_vencimento: int | None = None) -> str | None:
+    try:
+        base = datetime.strptime((_safe_ymd(data_base) or date.today().isoformat())[:10], "%Y-%m-%d").date()
+        freq = (frequencia or 'mensal').strip().lower()
+        if freq == 'semanal':
+            alvo = int(dia_semana or 0)
+            delta = (alvo - base.weekday()) % 7
+            return (base if delta == 0 else base + timedelta(days=delta)).isoformat()
+        if freq == 'anual':
+            mv = max(1, min(int(mes_vencimento or base.month), 12))
+            ano = base.year
+            dmax = __import__('calendar').monthrange(ano, mv)[1]
+            prox = date(ano, mv, min(max(1, int(dia_vencimento or 1)), dmax))
+            if prox < base:
+                ano += 1
+                dmax = __import__('calendar').monthrange(ano, mv)[1]
+                prox = date(ano, mv, min(max(1, int(dia_vencimento or 1)), dmax))
+            return prox.isoformat()
+        dmax = __import__('calendar').monthrange(base.year, base.month)[1]
+        prox = date(base.year, base.month, min(max(1, int(dia_vencimento or 1)), dmax))
+        if prox < base:
+            if base.month == 12:
+                ano, mes = base.year + 1, 1
+            else:
+                ano, mes = base.year, base.month + 1
+            dmax = __import__('calendar').monthrange(ano, mes)[1]
+            prox = date(ano, mes, min(max(1, int(dia_vencimento or 1)), dmax))
+        return prox.isoformat()
+    except Exception:
+        return None
+
+
+def _tipo_label_patrimonio(tipo: str | None) -> str:
+    mapa = {
+        'bem': 'Bem',
+        'investimento': 'Investimento',
+        'reserva': 'Reserva',
+        'projeto': 'Projeto',
+        'divida': 'Dívida',
+    }
+    return mapa.get(str(tipo or '').lower(), 'Patrimônio')
+
+
+@bp.route("/implantacao-inicial", methods=["GET", "POST"])
+@login_required
+def implantacao_inicial():
+    uid = int(current_user.id)
+    with get_db_connection() as conn:
+        _ensure_implantacao_schema(conn)
+        _ensure_financiamentos_table(conn)
+        _ensure_consorcios_table(conn)
+        resumo_base = _upsert_implantacao_base(conn, uid)
+        data_base_atual = _safe_ymd(resumo_base.get('data_base')) or date.today().isoformat()
+        if request.method == 'POST':
+            acao = (request.form.get('acao') or '').strip()
+            data_base = _safe_ymd(request.form.get('data_base') or data_base_atual) or date.today().isoformat()
+            if acao == 'salvar_data_base':
+                conn.execute("UPDATE implantacao_inicial SET data_base=?, updated_at=datetime('now') WHERE usuario_id=?", (data_base, uid))
+                flash('Data-base da implantação salva.', 'success')
+            elif acao == 'salvar_conta_inicial':
+                conta_id = _safe_int(request.form.get('conta_id') or 0, 0)
+                nome_nova = (request.form.get('nome_nova_conta') or '').strip()
+                saldo = _parse_centavos(request.form.get('saldo_atual'))
+                if conta_id > 0:
+                    row = conn.execute("SELECT id, nome FROM contas WHERE id=? AND usuario_id=?", (conta_id, uid)).fetchone()
+                    if not row:
+                        flash('Conta selecionada é inválida.', 'warning')
+                        return redirect(url_for('config.implantacao_inicial'))
+                    conta_id = int(row['id'])
+                    conta_nome = row['nome']
+                    conn.execute("UPDATE contas SET saldo_inicial=?, saldo_atual=? WHERE id=? AND usuario_id=?", (saldo, saldo, conta_id, uid))
+                else:
+                    if not nome_nova:
+                        flash('Informe a conta existente ou o nome de uma nova conta.', 'warning')
+                        return redirect(url_for('config.implantacao_inicial'))
+                    cur = conn.execute("INSERT INTO contas (nome, saldo_inicial, saldo_atual, usuario_id) VALUES (?, ?, ?, ?)", (nome_nova, saldo, saldo, uid))
+                    conta_id = int(cur.lastrowid)
+                    conta_nome = nome_nova
+                is_principal = 1 if request.form.get('conta_principal') == '1' or request.form.get('conta_principal') == 'on' else 0
+                conn.execute(
+                    "INSERT INTO implantacao_contas_snapshot (usuario_id, conta_id, conta_nome, data_base, saldo_inicial, saldo_disponivel, is_principal) VALUES (?, ?, ?, ?, ?, ?, ?) "
+                    "ON CONFLICT(usuario_id, conta_id) DO UPDATE SET conta_nome=excluded.conta_nome, data_base=excluded.data_base, saldo_inicial=excluded.saldo_inicial, saldo_disponivel=excluded.saldo_disponivel, is_principal=excluded.is_principal, created_at=datetime('now')",
+                    (uid, conta_id, conta_nome, data_base, saldo, saldo, is_principal),
+                )
+                if is_principal:
+                    conn.execute("UPDATE implantacao_contas_snapshot SET is_principal=CASE WHEN conta_id=? THEN 1 ELSE 0 END WHERE usuario_id=?", (conta_id, uid))
+                    conn.execute("UPDATE implantacao_inicial SET conta_principal_id=?, etapa_contas_concluida=1, updated_at=datetime('now') WHERE usuario_id=?", (conta_id, uid))
+                else:
+                    conn.execute("UPDATE implantacao_inicial SET etapa_contas_concluida=1, updated_at=datetime('now') WHERE usuario_id=?", (uid,))
+                flash('Conta sincronizada na implantação.', 'success')
+            elif acao == 'salvar_cartao_inicial':
+                cartao_id = _safe_int(request.form.get('cartao_id') or 0, 0)
+                nome_cartao = (request.form.get('nome_novo_cartao') or '').strip()
+                id_conta = _safe_int(request.form.get('id_conta_pagamento') or 0, 0)
+                if id_conta <= 0:
+                    flash('Selecione a conta de pagamento da fatura.', 'warning')
+                    return redirect(url_for('config.implantacao_inicial'))
+                conta = conn.execute("SELECT id, nome FROM contas WHERE id=? AND usuario_id=?", (id_conta, uid)).fetchone()
+                if not conta:
+                    flash('Conta de pagamento inválida.', 'warning')
+                    return redirect(url_for('config.implantacao_inicial'))
+                limite_total = max(0, _parse_centavos(request.form.get('limite_total')))
+                limite_utilizado = max(0, _parse_centavos(request.form.get('limite_utilizado')))
+                fatura_aberta = max(0, _parse_centavos(request.form.get('fatura_aberta')))
+                dia_fechamento = _safe_int(request.form.get('dia_fechamento') or 1, 1, min_value=1, max_value=28)
+                dia_vencimento = _safe_int(request.form.get('dia_vencimento') or 10, 10, min_value=1, max_value=28)
+                mes_fatura_aberta = (request.form.get('mes_fatura_aberta') or data_base[:7]).strip()[:7]
+                if cartao_id > 0:
+                    row = conn.execute("SELECT id, nome FROM cartoes WHERE id=? AND usuario_id=?", (cartao_id, uid)).fetchone()
+                    if not row:
+                        flash('Cartão selecionado é inválido.', 'warning')
+                        return redirect(url_for('config.implantacao_inicial'))
+                    cartao_id = int(row['id'])
+                    cartao_nome = row['nome']
+                    conn.execute("UPDATE cartoes SET limite=?, dia_fechamento=?, dia_vencimento=?, id_conta=? WHERE id=? AND usuario_id=?", (limite_total, dia_fechamento, dia_vencimento, id_conta, cartao_id, uid))
+                else:
+                    if not nome_cartao:
+                        flash('Informe o cartão existente ou o nome de um novo cartão.', 'warning')
+                        return redirect(url_for('config.implantacao_inicial'))
+                    cur = conn.execute("INSERT INTO cartoes (nome, limite, dia_fechamento, dia_vencimento, id_conta, usuario_id) VALUES (?, ?, ?, ?, ?, ?)", (nome_cartao, limite_total, dia_fechamento, dia_vencimento, id_conta, uid))
+                    cartao_id = int(cur.lastrowid)
+                    cartao_nome = nome_cartao
+                conn.execute(
+                    "INSERT INTO implantacao_cartoes_snapshot (usuario_id, cartao_id, cartao_nome, conta_id, conta_nome, data_base, mes_fatura_aberta, limite_total, limite_utilizado, fatura_aberta) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                    "ON CONFLICT(usuario_id, cartao_id) DO UPDATE SET cartao_nome=excluded.cartao_nome, conta_id=excluded.conta_id, conta_nome=excluded.conta_nome, data_base=excluded.data_base, mes_fatura_aberta=excluded.mes_fatura_aberta, limite_total=excluded.limite_total, limite_utilizado=excluded.limite_utilizado, fatura_aberta=excluded.fatura_aberta, created_at=datetime('now')",
+                    (uid, cartao_id, cartao_nome, id_conta, conta['nome'], data_base, mes_fatura_aberta, limite_total, limite_utilizado, fatura_aberta),
+                )
+                conn.execute("UPDATE implantacao_inicial SET etapa_cartoes_concluida=1, updated_at=datetime('now') WHERE usuario_id=?", (uid,))
+                flash('Cartão sincronizado na implantação.', 'success')
+            elif acao == 'salvar_recorrente_inicial':
+                recorrente_id = _safe_int(request.form.get('recorrente_id') or 0, 0)
+                descricao = (request.form.get('descricao_recorrente') or '').strip()
+                id_categoria, id_subcategoria = _validar_categoria_subcategoria(conn, uid, request.form.get('id_categoria'), request.form.get('id_subcategoria'))
+                valor = _normalizar_valor_por_categoria(conn, id_categoria, _parse_centavos(request.form.get('valor_recorrente')))
+                if not descricao and recorrente_id <= 0:
+                    flash('Informe a descrição da recorrência.', 'warning')
+                    return redirect(url_for('config.implantacao_inicial'))
+                meio = (request.form.get('meio_pagamento_recorrente') or '').strip()
+                if not meio:
+                    flash('Selecione a origem financeira da recorrência.', 'warning')
+                    return redirect(url_for('config.implantacao_inicial'))
+                frequencia = (request.form.get('frequencia') or 'mensal').strip().lower()
+                status_mes = (request.form.get('status_mes') or 'pendente').strip().lower()
+                competencia = (request.form.get('competencia_ym') or data_base[:7]).strip()[:7]
+                dia_vencimento = _safe_int(request.form.get('dia_vencimento_recorrente') or 1, 1, min_value=1, max_value=31)
+                dia_semana = request.form.get('dia_semana')
+                mes_vencimento = request.form.get('mes_vencimento')
+                debito_automatico = 1 if request.form.get('debito_automatico') else 0
+                if recorrente_id > 0:
+                    row = conn.execute("SELECT id, descricao FROM recorrentes WHERE id=? AND usuario_id=?", (recorrente_id, uid)).fetchone()
+                    if not row:
+                        flash('Recorrência selecionada é inválida.', 'warning')
+                        return redirect(url_for('config.implantacao_inicial'))
+                    recorrente_id = int(row['id'])
+                    descricao_final = descricao or row['descricao']
+                    ativo = 0 if status_mes == 'pausado' else 1
+                    conn.execute(
+                        "UPDATE recorrentes SET descricao=?, valor=?, id_categoria=?, id_subcategoria=?, meio_pagamento=?, dia_vencimento=?, debito_automatico=?, frequencia=?, dia_semana=?, mes_vencimento=?, ativo=? WHERE id=? AND usuario_id=?",
+                        (descricao_final, valor, id_categoria, id_subcategoria, meio, dia_vencimento, debito_automatico, frequencia, _safe_int(dia_semana, 0) if dia_semana not in (None, '') else None, _safe_int(mes_vencimento, 0) if mes_vencimento not in (None, '') else None, ativo, recorrente_id, uid),
+                    )
+                else:
+                    recorrente_id = criar_recorrencia(conn, uid, descricao, valor, id_categoria, id_subcategoria, meio, dia_vencimento, frequencia=frequencia, debito_automatico=debito_automatico, dia_semana=_safe_int(dia_semana, 0) if dia_semana not in (None, '') else None, mes_vencimento=_safe_int(mes_vencimento, 0) if mes_vencimento not in (None, '') else None)
+                    descricao_final = descricao
+                    if status_mes == 'pausado':
+                        conn.execute("UPDATE recorrentes SET ativo=0 WHERE id=? AND usuario_id=?", (recorrente_id, uid))
+                try:
+                    gerar_recorrentes_do_mes(conn, uid, competencia)
+                except Exception as e:
+                    _log.warning('[implantacao] gerar recorrentes %s/%s: %s', uid, recorrente_id, e)
+                if status_mes == 'pago':
+                    lancs = conn.execute(
+                        "SELECT l.id FROM lancamentos l JOIN recorrentes_execucoes e ON e.lancamento_id=l.id WHERE e.recorrente_id=? AND e.usuario_id=? AND (e.ano_mes=? OR e.ano_mes LIKE ?) ORDER BY l.id DESC",
+                        (recorrente_id, uid, competencia, f'{competencia}%'),
+                    ).fetchall()
+                    for l in lancs:
+                        conn.execute("UPDATE lancamentos SET realizado='SIM', data_pagamento=COALESCE(data_pagamento, COALESCE(vencimento, data_competencia)) WHERE id=? AND usuario_id=?", (int(l['id']), uid))
+                elif status_mes == 'pausado':
+                    lancs = conn.execute(
+                        "SELECT l.id, e.id AS exec_id FROM lancamentos l JOIN recorrentes_execucoes e ON e.lancamento_id=l.id WHERE e.recorrente_id=? AND e.usuario_id=? AND (e.ano_mes=? OR e.ano_mes LIKE ?)",
+                        (recorrente_id, uid, competencia, f'{competencia}%'),
+                    ).fetchall()
+                    for l in lancs:
+                        conn.execute("DELETE FROM recorrentes_execucoes WHERE id=?", (int(l['exec_id']),))
+                        conn.execute("DELETE FROM lancamentos WHERE id=? AND usuario_id=?", (int(l['id']), uid))
+                cat_nome = None
+                sub_nome = None
+                if id_categoria:
+                    row_cat = conn.execute("SELECT nome FROM categorias WHERE id=?", (id_categoria,)).fetchone()
+                    cat_nome = row_cat['nome'] if row_cat else None
+                if id_subcategoria:
+                    row_sub = conn.execute("SELECT nome FROM subcategorias WHERE id=?", (id_subcategoria,)).fetchone()
+                    sub_nome = row_sub['nome'] if row_sub else None
+                meio_tipo, meio_nome = resumo_meio_pagamento(conn, meio)
+                proxima = _proxima_execucao_implantacao(data_base, frequencia, dia_vencimento, _safe_int(dia_semana, 0) if dia_semana not in (None, '') else None, _safe_int(mes_vencimento, 0) if mes_vencimento not in (None, '') else None)
+                natureza = 'Entrada' if valor > 0 else 'Saída'
+                conn.execute(
+                    "INSERT INTO implantacao_recorrentes_snapshot (usuario_id, recorrente_id, descricao, valor, natureza, frequencia, proxima_execucao, meio_pagamento, meio_label, categoria_nome, subcategoria_nome, status_mes, data_base) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                    "ON CONFLICT(usuario_id, recorrente_id) DO UPDATE SET descricao=excluded.descricao, valor=excluded.valor, natureza=excluded.natureza, frequencia=excluded.frequencia, proxima_execucao=excluded.proxima_execucao, meio_pagamento=excluded.meio_pagamento, meio_label=excluded.meio_label, categoria_nome=excluded.categoria_nome, subcategoria_nome=excluded.subcategoria_nome, status_mes=excluded.status_mes, data_base=excluded.data_base, created_at=datetime('now')",
+                    (uid, recorrente_id, descricao_final, valor, natureza, frequencia, proxima, meio, f'{meio_tipo} — {meio_nome}', cat_nome, sub_nome, status_mes, data_base),
+                )
+                conn.execute("UPDATE implantacao_inicial SET etapa_recorrencias_concluida=1, updated_at=datetime('now') WHERE usuario_id=?", (uid,))
+                flash('Recorrência sincronizada na implantação.', 'success')
+            elif acao == 'salvar_financiamento_inicial':
+                financiamento_id = _safe_int(request.form.get('financiamento_id') or 0, 0)
+                nome = (request.form.get('nome_financiamento') or '').strip()
+                if not nome and financiamento_id <= 0:
+                    flash('Informe a descrição do financiamento.', 'warning')
+                    return redirect(url_for('config.implantacao_inicial'))
+                valor_total = max(0, _parse_centavos(request.form.get('valor_total_financiamento')))
+                valor_entrada = max(0, _parse_centavos(request.form.get('valor_entrada_financiamento')))
+                saldo_devedor = max(0, _parse_centavos(request.form.get('saldo_devedor_financiamento')))
+                taxa_mes = float((request.form.get('taxa_juros_mes') or '0').replace(',', '.')) if (request.form.get('taxa_juros_mes') or '').strip() else 0.0
+                prazo = _safe_int(request.form.get('prazo_meses_financiamento') or 12, 12, min_value=1)
+                parcelas_pagas = _safe_int(request.form.get('parcelas_pagas_financiamento') or 0, 0, min_value=0)
+                sistema = (request.form.get('sistema_financiamento') or 'PRICE').strip().upper()
+                status = (request.form.get('status_financiamento') or 'EM_ANDAMENTO').strip().upper()
+                data_inicio = _safe_ymd(request.form.get('data_inicio_financiamento') or data_base) or data_base
+                id_conta = _safe_int(request.form.get('id_conta_financiamento') or 0, 0)
+                id_categoria = _safe_int(request.form.get('id_categoria_financiamento') or 0, 0) or None
+                pv = max(0, valor_total - valor_entrada) or saldo_devedor
+                if financiamento_id > 0:
+                    row = conn.execute("SELECT id, nome, id_patrimonio_bem, id_patrimonio_divida FROM financiamentos WHERE id=? AND usuario_id=?", (financiamento_id, uid)).fetchone()
+                    if not row:
+                        flash('Financiamento selecionado é inválido.', 'warning')
+                        return redirect(url_for('config.implantacao_inicial'))
+                    bem_id = row['id_patrimonio_bem'] if 'id_patrimonio_bem' in row.keys() else None
+                    divida_id = row['id_patrimonio_divida'] if 'id_patrimonio_divida' in row.keys() else None
+                    conn.execute("UPDATE financiamentos SET nome=?, pv=?, valor_total=?, valor_entrada=?, taxa_mes=?, prazo=?, sistema=?, data_inicio=?, id_categoria=?, id_conta=?, parcelas_pagas=?, status=?, ativo=? WHERE id=? AND usuario_id=?", (nome or row['nome'], pv, valor_total, valor_entrada, taxa_mes, prazo, sistema, data_inicio, id_categoria, id_conta or None, parcelas_pagas, status, 0 if status == 'PAUSADO' else 1, financiamento_id, uid))
+                else:
+                    cur = conn.execute("INSERT INTO financiamentos (usuario_id, nome, pv, valor_total, valor_entrada, taxa_mes, prazo, sistema, data_inicio, id_categoria, id_conta, parcelas_pagas, ativo, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (uid, nome, pv, valor_total, valor_entrada, taxa_mes, prazo, sistema, data_inicio, id_categoria, id_conta or None, parcelas_pagas, 0 if status == 'PAUSADO' else 1, status))
+                    financiamento_id = int(cur.lastrowid)
+                    bem_id = None
+                    divida_id = None
+                bem_id, divida_id = _upsert_patrimonio_financiamento(conn, uid, nome, valor_total, saldo_devedor, bem_id, divida_id)
+                conn.execute("UPDATE financiamentos SET id_patrimonio_bem=?, id_patrimonio_divida=? WHERE id=? AND usuario_id=?", (bem_id, divida_id, financiamento_id, uid))
+                conn.execute(
+                    "INSERT INTO implantacao_financiamentos_snapshot (usuario_id, financiamento_id, nome, data_base, parcela_atual, parcelas_total, saldo_devedor_snapshot, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+                    "ON CONFLICT(usuario_id, financiamento_id) DO UPDATE SET nome=excluded.nome, data_base=excluded.data_base, parcela_atual=excluded.parcela_atual, parcelas_total=excluded.parcelas_total, saldo_devedor_snapshot=excluded.saldo_devedor_snapshot, status=excluded.status, created_at=datetime('now')",
+                    (uid, financiamento_id, nome, data_base, parcelas_pagas, prazo, saldo_devedor, status),
+                )
+                conn.execute("UPDATE implantacao_inicial SET etapa_contratos_concluida=1, updated_at=datetime('now') WHERE usuario_id=?", (uid,))
+                flash('Financiamento sincronizado na implantação.', 'success')
+            elif acao == 'salvar_consorcio_inicial':
+                consorcio_id = _safe_int(request.form.get('consorcio_id') or 0, 0)
+                nome = (request.form.get('nome_consorcio') or '').strip()
+                if not nome and consorcio_id <= 0:
+                    flash('Informe a descrição do consórcio.', 'warning')
+                    return redirect(url_for('config.implantacao_inicial'))
+                valor_credito = max(0, _parse_centavos(request.form.get('valor_credito_consorcio')))
+                parcela_atual = _safe_int(request.form.get('parcela_atual_consorcio') or 0, 0, min_value=0)
+                total_parcelas = _safe_int(request.form.get('total_parcelas_consorcio') or 1, 1, min_value=1)
+                parcela_valor = max(0, _parse_centavos(request.form.get('parcela_valor_consorcio')))
+                taxa_adm = float((request.form.get('taxa_adm_pct_consorcio') or '0').replace(',', '.')) if (request.form.get('taxa_adm_pct_consorcio') or '').strip() else 0.0
+                contemplado = 1 if request.form.get('contemplado_consorcio') else 0
+                status = (request.form.get('status_consorcio') or 'EM_ANDAMENTO').strip().upper()
+                data_inicio = _safe_ymd(request.form.get('data_inicio_consorcio') or data_base) or data_base
+                id_conta = _safe_int(request.form.get('id_conta_consorcio') or 0, 0) or None
+                id_categoria = _safe_int(request.form.get('id_categoria_consorcio') or 0, 0) or None
+                acumulado = parcela_atual * parcela_valor
+                if consorcio_id > 0:
+                    row = conn.execute("SELECT id, nome, id_patrimonio_projeto, id_patrimonio_bem FROM consorcios WHERE id=? AND usuario_id=?", (consorcio_id, uid)).fetchone()
+                    if not row:
+                        flash('Consórcio selecionado é inválido.', 'warning')
+                        return redirect(url_for('config.implantacao_inicial'))
+                    projeto_id = row['id_patrimonio_projeto'] if 'id_patrimonio_projeto' in row.keys() else None
+                    bem_id = row['id_patrimonio_bem'] if 'id_patrimonio_bem' in row.keys() else None
+                    conn.execute("UPDATE consorcios SET nome=?, valor_credito=?, parcela_valor=?, total_parcelas=?, taxa_adm_pct=?, data_inicio=?, id_categoria=?, id_conta=?, parcela_atual=?, contemplado=?, status=?, ativo=? WHERE id=? AND usuario_id=?", (nome or row['nome'], valor_credito, parcela_valor, total_parcelas, taxa_adm, data_inicio, id_categoria, id_conta, parcela_atual, contemplado, status, 0 if status == 'PAUSADO' else 1, consorcio_id, uid))
+                else:
+                    cur = conn.execute("INSERT INTO consorcios (usuario_id, nome, valor_credito, parcela_valor, total_parcelas, taxa_adm_pct, data_inicio, id_categoria, id_conta, parcela_atual, contemplado, lance_valor, ativo, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)", (uid, nome, valor_credito, parcela_valor, total_parcelas, taxa_adm, data_inicio, id_categoria, id_conta, parcela_atual, contemplado, 0 if status == 'PAUSADO' else 1, status))
+                    consorcio_id = int(cur.lastrowid)
+                    projeto_id = None
+                    bem_id = None
+                projeto_id, bem_id = _upsert_patrimonio_consorcio(conn, uid, nome, valor_credito, acumulado, projeto_id, bem_id, bool(contemplado))
+                conn.execute("UPDATE consorcios SET id_patrimonio_projeto=?, id_patrimonio_bem=? WHERE id=? AND usuario_id=?", (projeto_id, bem_id, consorcio_id, uid))
+                conn.execute(
+                    "INSERT INTO implantacao_consorcios_snapshot (usuario_id, consorcio_id, nome, data_base, parcela_atual, total_parcelas, valor_credito, contemplado, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                    "ON CONFLICT(usuario_id, consorcio_id) DO UPDATE SET nome=excluded.nome, data_base=excluded.data_base, parcela_atual=excluded.parcela_atual, total_parcelas=excluded.total_parcelas, valor_credito=excluded.valor_credito, contemplado=excluded.contemplado, status=excluded.status, created_at=datetime('now')",
+                    (uid, consorcio_id, nome, data_base, parcela_atual, total_parcelas, valor_credito, contemplado, status),
+                )
+                conn.execute("UPDATE implantacao_inicial SET etapa_contratos_concluida=1, updated_at=datetime('now') WHERE usuario_id=?", (uid,))
+                flash('Consórcio sincronizado na implantação.', 'success')
+            elif acao == 'salvar_divida_inicial':
+                patrimonio_id = _safe_int(request.form.get('divida_patrimonio_id') or 0, 0)
+                descricao = (request.form.get('descricao_divida') or '').strip()
+                if not descricao and patrimonio_id <= 0:
+                    flash('Informe a descrição da dívida.', 'warning')
+                    return redirect(url_for('config.implantacao_inicial'))
+                credor = (request.form.get('credor_divida') or '').strip()
+                saldo_devedor = max(0, _parse_centavos(request.form.get('saldo_devedor_divida')))
+                parcela_ref = max(0, _parse_centavos(request.form.get('parcela_referencia_divida')))
+                status = (request.form.get('status_divida') or 'EM_ANDAMENTO').strip().upper()
+                if patrimonio_id > 0:
+                    row = conn.execute("SELECT id, descricao FROM patrimonio WHERE id=? AND usuario_id=?", (patrimonio_id, uid)).fetchone()
+                    if not row:
+                        flash('Dívida selecionada é inválida.', 'warning')
+                        return redirect(url_for('config.implantacao_inicial'))
+                    conn.execute("UPDATE patrimonio SET tipo='divida', descricao=?, instituicao=?, saldo_devedor=?, valor=?, data_atualizacao=? WHERE id=? AND usuario_id=?", (descricao or row['descricao'], credor, saldo_devedor, parcela_ref, data_base, patrimonio_id, uid))
+                else:
+                    cur = conn.execute("INSERT INTO patrimonio (tipo, descricao, instituicao, valor, acumulado, classe_investimento, saldo_devedor, data_atualizacao, prazo_projeto, ano_alvo, usuario_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)", ('divida', descricao, credor, parcela_ref, 0, None, saldo_devedor, data_base, None, None, uid))
+                    patrimonio_id = int(cur.lastrowid)
+                conn.execute(
+                    "INSERT INTO implantacao_dividas_snapshot (usuario_id, patrimonio_id, descricao, instituicao, saldo_devedor, status, data_base) VALUES (?, ?, ?, ?, ?, ?, ?) "
+                    "ON CONFLICT(usuario_id, patrimonio_id) DO UPDATE SET descricao=excluded.descricao, instituicao=excluded.instituicao, saldo_devedor=excluded.saldo_devedor, status=excluded.status, data_base=excluded.data_base, created_at=datetime('now')",
+                    (uid, patrimonio_id, descricao, credor, saldo_devedor, status, data_base),
+                )
+                conn.execute("UPDATE implantacao_inicial SET etapa_contratos_concluida=1, updated_at=datetime('now') WHERE usuario_id=?", (uid,))
+                flash('Dívida sincronizada na implantação.', 'success')
+            elif acao == 'marcar_sem_contratos':
+                conn.execute("UPDATE implantacao_inicial SET etapa_contratos_concluida=1, updated_at=datetime('now') WHERE usuario_id=?", (uid,))
+                flash('Etapa de contratos marcada como concluída.', 'success')
+            elif acao == 'salvar_patrimonio_inicial':
+                patrimonio_id = _safe_int(request.form.get('patrimonio_id') or 0, 0)
+                tipo = (request.form.get('tipo_patrimonio') or 'bem').strip().lower()
+                descricao = (request.form.get('descricao_patrimonio') or '').strip()
+                if not descricao and patrimonio_id <= 0:
+                    flash('Informe a descrição do item patrimonial.', 'warning')
+                    return redirect(url_for('config.implantacao_inicial'))
+                instituicao = (request.form.get('instituicao_patrimonio') or '').strip()
+                valor_ref = max(0, _parse_centavos(request.form.get('valor_referencia_patrimonio')))
+                acumulado = max(0, _parse_centavos(request.form.get('acumulado_patrimonio')))
+                classe = (request.form.get('classe_investimento') or '').strip() or None
+                prazo_proj = (request.form.get('prazo_projeto') or '').strip() or None
+                ano_alvo = _safe_int(request.form.get('ano_alvo') or 0, 0, min_value=0) or None
+                if patrimonio_id > 0:
+                    row = conn.execute("SELECT id, descricao FROM patrimonio WHERE id=? AND usuario_id=?", (patrimonio_id, uid)).fetchone()
+                    if not row:
+                        flash('Item patrimonial selecionado é inválido.', 'warning')
+                        return redirect(url_for('config.implantacao_inicial'))
+                    conn.execute("UPDATE patrimonio SET tipo=?, descricao=?, instituicao=?, valor=?, acumulado=?, classe_investimento=?, data_atualizacao=?, prazo_projeto=?, ano_alvo=? WHERE id=? AND usuario_id=?", (tipo, descricao or row['descricao'], instituicao, valor_ref, acumulado, classe, data_base, prazo_proj, ano_alvo, patrimonio_id, uid))
+                else:
+                    cur = conn.execute("INSERT INTO patrimonio (tipo, descricao, instituicao, valor, acumulado, classe_investimento, saldo_devedor, data_atualizacao, prazo_projeto, ano_alvo, usuario_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)", (tipo, descricao, instituicao, valor_ref, acumulado, classe, 0, data_base, prazo_proj, ano_alvo, uid))
+                    patrimonio_id = int(cur.lastrowid)
+                conn.execute(
+                    "INSERT INTO implantacao_patrimonio_snapshot (usuario_id, patrimonio_id, tipo, descricao, instituicao, valor_referencia, acumulado, ano_alvo, data_base) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                    "ON CONFLICT(usuario_id, patrimonio_id) DO UPDATE SET tipo=excluded.tipo, descricao=excluded.descricao, instituicao=excluded.instituicao, valor_referencia=excluded.valor_referencia, acumulado=excluded.acumulado, ano_alvo=excluded.ano_alvo, data_base=excluded.data_base, created_at=datetime('now')",
+                    (uid, patrimonio_id, tipo, descricao, instituicao, valor_ref, acumulado, ano_alvo, data_base),
+                )
+                conn.execute("UPDATE implantacao_inicial SET etapa_patrimonio_concluida=1, updated_at=datetime('now') WHERE usuario_id=?", (uid,))
+                flash('Patrimônio sincronizado na implantação.', 'success')
+            elif acao == 'marcar_sem_patrimonio':
+                conn.execute("UPDATE implantacao_inicial SET etapa_patrimonio_concluida=1, updated_at=datetime('now') WHERE usuario_id=?", (uid,))
+                flash('Etapa patrimonial marcada como concluída.', 'success')
+            elif acao == 'concluir_revisao_implantacao':
+                conn.execute("UPDATE implantacao_inicial SET revisao_concluida=1, updated_at=datetime('now') WHERE usuario_id=?", (uid,))
+                flash('Revisão da implantação concluída.', 'success')
+            conn.commit()
+            return redirect(url_for('config.implantacao_inicial'))
+
+        resumo_row = dict(conn.execute("SELECT * FROM implantacao_inicial WHERE usuario_id=?", (uid,)).fetchone())
+        resumo = {
+            'data_base': _safe_ymd(resumo_row.get('data_base')) or date.today().isoformat(),
+            'conta_principal_id': int(resumo_row.get('conta_principal_id') or 0) or None,
+            'etapa_contas_concluida': int(resumo_row.get('etapa_contas_concluida') or 0) == 1,
+            'etapa_cartoes_concluida': int(resumo_row.get('etapa_cartoes_concluida') or 0) == 1,
+            'etapa_recorrencias_concluida': int(resumo_row.get('etapa_recorrencias_concluida') or 0) == 1,
+            'etapa_contratos_concluida': int(resumo_row.get('etapa_contratos_concluida') or 0) == 1,
+            'etapa_patrimonio_concluida': int(resumo_row.get('etapa_patrimonio_concluida') or 0) == 1,
+            'revisao_concluida': int(resumo_row.get('revisao_concluida') or 0) == 1,
+        }
+        contas_rows = [dict(r) for r in conn.execute("SELECT id, nome, saldo_atual FROM contas WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall()]
+        for r in contas_rows:
+            r['saldo_atual'] = _centavos_to_reais(r.get('saldo_atual'), 0.0)
+        cartoes_rows = [dict(r) for r in conn.execute("SELECT c.*, co.nome AS conta_nome FROM cartoes c LEFT JOIN contas co ON co.id=c.id_conta AND co.usuario_id=c.usuario_id WHERE c.usuario_id=? ORDER BY c.nome", (uid,)).fetchall()]
+        for r in cartoes_rows:
+            r['limite'] = _centavos_to_reais(r.get('limite'), 0.0)
+        snapshots = [dict(r) for r in conn.execute("SELECT * FROM implantacao_contas_snapshot WHERE usuario_id=? ORDER BY is_principal DESC, conta_nome", (uid,)).fetchall()]
+        saldo_total_c = 0
+        for r in snapshots:
+            saldo_total_c += int(r.get('saldo_disponivel') or 0)
+            r['saldo_inicial'] = _centavos_to_reais(r.get('saldo_inicial'), 0.0)
+            r['saldo_disponivel'] = _centavos_to_reais(r.get('saldo_disponivel'), 0.0)
+        cartao_snapshots = [dict(r) for r in conn.execute("SELECT * FROM implantacao_cartoes_snapshot WHERE usuario_id=? ORDER BY cartao_nome", (uid,)).fetchall()]
+        limite_utilizado_total = 0
+        fatura_aberta_total = 0
+        for r in cartao_snapshots:
+            lt = int(r.get('limite_total') or 0)
+            lu = int(r.get('limite_utilizado') or 0)
+            fa = int(r.get('fatura_aberta') or 0)
+            limite_utilizado_total += lu
+            fatura_aberta_total += fa
+            r['limite_utilizado'] = _centavos_to_reais(lu, 0.0)
+            r['limite_disponivel'] = _centavos_to_reais(max(0, lt - lu), 0.0)
+            r['fatura_aberta'] = _centavos_to_reais(fa, 0.0)
+            r['pct_uso'] = round((lu / lt) * 100, 1) if lt > 0 else 0.0
+        recorrentes_existentes = [dict(r) for r in conn.execute("SELECT id, descricao, valor FROM recorrentes WHERE usuario_id=? ORDER BY descricao", (uid,)).fetchall()]
+        for r in recorrentes_existentes:
+            r['valor'] = _centavos_to_reais(r.get('valor'), 0.0)
+        recorrente_snapshots = [dict(r) for r in conn.execute("SELECT * FROM implantacao_recorrentes_snapshot WHERE usuario_id=? ORDER BY descricao", (uid,)).fetchall()]
+        for r in recorrente_snapshots:
+            r['valor'] = _centavos_to_reais(r.get('valor'), 0.0)
+            r['frequencia_label'] = {'mensal': 'Mensal', 'semanal': 'Semanal', 'anual': 'Anual'}.get((r.get('frequencia') or 'mensal').lower(), 'Mensal')
+            r['meio_label'] = r.get('meio_label') or 'Dinheiro'
+        financiamentos_existentes = []
+        for r in conn.execute("SELECT id, nome, valor_total FROM financiamentos WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall():
+            d = dict(r)
+            d['valor_total'] = _centavos_to_reais(d.get('valor_total'), 0.0)
+            financiamentos_existentes.append(d)
+        financiamento_snapshots = [dict(r) for r in conn.execute("SELECT * FROM implantacao_financiamentos_snapshot WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall()]
+        saldo_devedor_total_c = 0
+        for r in financiamento_snapshots:
+            saldo_devedor_total_c += int(r.get('saldo_devedor_snapshot') or 0)
+            r['saldo_devedor_snapshot'] = _centavos_to_reais(r.get('saldo_devedor_snapshot'), 0.0)
+            r['status_label'] = _label_status_financiamento(r.get('status') or 'EM_ANDAMENTO')
+        consorcios_existentes = []
+        for r in conn.execute("SELECT id, nome, valor_credito FROM consorcios WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall():
+            d = dict(r)
+            d['valor_credito'] = _centavos_to_reais(d.get('valor_credito'), 0.0)
+            consorcios_existentes.append(d)
+        consorcio_snapshots = [dict(r) for r in conn.execute("SELECT * FROM implantacao_consorcios_snapshot WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall()]
+        for r in consorcio_snapshots:
+            r['valor_credito'] = _centavos_to_reais(r.get('valor_credito'), 0.0)
+            r['status_label'] = _label_status_consorcio(r.get('status') or 'EM_ANDAMENTO')
+        dividas_existentes = []
+        for r in conn.execute("SELECT id, descricao, saldo_devedor FROM patrimonio WHERE usuario_id=? AND lower(tipo)='divida' ORDER BY descricao", (uid,)).fetchall():
+            d = dict(r)
+            d['saldo_devedor'] = _centavos_to_reais(d.get('saldo_devedor'), 0.0)
+            dividas_existentes.append(d)
+        divida_snapshots = [dict(r) for r in conn.execute("SELECT * FROM implantacao_dividas_snapshot WHERE usuario_id=? ORDER BY descricao", (uid,)).fetchall()]
+        for r in divida_snapshots:
+            saldo_devedor_total_c += int(r.get('saldo_devedor') or 0)
+            r['saldo_devedor'] = _centavos_to_reais(r.get('saldo_devedor'), 0.0)
+            r['status_label'] = _label_status_financiamento(r.get('status') or 'EM_ANDAMENTO')
+        patrimonio_rows = [dict(r) for r in conn.execute("SELECT id, tipo, descricao, instituicao, valor, acumulado, ano_alvo FROM patrimonio WHERE usuario_id=? AND lower(tipo) IN ('bem','investimento','reserva','projeto') ORDER BY descricao", (uid,)).fetchall()]
+        patrimonio_existentes = []
+        for d in patrimonio_rows:
+            d['valor'] = _centavos_to_reais(d.get('valor'), 0.0)
+            patrimonio_existentes.append(d)
+        patrimonio_snapshots = [dict(r) for r in conn.execute("SELECT * FROM implantacao_patrimonio_snapshot WHERE usuario_id=? ORDER BY descricao", (uid,)).fetchall()]
+        ativos_iniciais_c = 0
+        for r in patrimonio_snapshots:
+            ativos_iniciais_c += int(r.get('valor_referencia') or 0) + int(r.get('acumulado') or 0)
+            r['valor_referencia'] = _centavos_to_reais(r.get('valor_referencia'), 0.0)
+            r['acumulado'] = _centavos_to_reais(r.get('acumulado'), 0.0)
+            r['tipo_label'] = _tipo_label_patrimonio(r.get('tipo'))
+        resumo.update({
+            'contas_sincronizadas': len(snapshots),
+            'saldo_total': _centavos_to_reais(saldo_total_c, 0.0),
+            'cartoes_sincronizados': len(cartao_snapshots),
+            'limite_utilizado': _centavos_to_reais(limite_utilizado_total, 0.0),
+            'fatura_aberta_total': _centavos_to_reais(fatura_aberta_total, 0.0),
+            'recorrencias_sincronizadas': len(recorrente_snapshots),
+            'financiamentos_sincronizados': len(financiamento_snapshots),
+            'consorcios_sincronizados': len(consorcio_snapshots),
+            'dividas_sincronizadas': len(divida_snapshots),
+            'patrimonio_sincronizado': len(patrimonio_snapshots),
+            'ativos_iniciais': _centavos_to_reais(ativos_iniciais_c, 0.0),
+            'saldo_devedor_total': _centavos_to_reais(saldo_devedor_total_c, 0.0),
+            'patrimonio_liquido_inicial': _centavos_to_reais(ativos_iniciais_c - saldo_devedor_total_c - fatura_aberta_total, 0.0),
+        })
+        competencia_implantacao = resumo['data_base'][:7]
+        alertas = []
+        if not snapshots:
+            alertas.append('Sincronize ao menos a conta principal e o saldo real da data-base.')
+        if not cartao_snapshots:
+            alertas.append('Se você já usa cartão, traga limite utilizado e fatura em aberto para o sistema não começar do zero.')
+        if not recorrente_snapshots:
+            alertas.append('Assinaturas e débitos automáticos em andamento devem ser implantados para projeção e alertas funcionarem direito.')
+        categorias = _fetch_categorias_com_subs(conn, uid)
+        conn.commit()
+        return render_template(
+            'implantacao_inicial.html',
+            resumo=resumo,
+            alertas=alertas,
+            contas=contas_rows,
+            cartoes=cartoes_rows,
+            categorias=categorias,
+            snapshots=snapshots,
+            cartao_snapshots=cartao_snapshots,
+            recorrentes_existentes=recorrentes_existentes,
+            recorrente_snapshots=recorrente_snapshots,
+            financiamentos_existentes=financiamentos_existentes,
+            financiamento_snapshots=financiamento_snapshots,
+            consorcios_existentes=consorcios_existentes,
+            consorcio_snapshots=consorcio_snapshots,
+            dividas_existentes=dividas_existentes,
+            divida_snapshots=divida_snapshots,
+            patrimonio_existentes=patrimonio_existentes,
+            patrimonio_snapshots=patrimonio_snapshots,
+            competencia_implantacao=competencia_implantacao,
+            app_version=APP_VERSION,
+        )
 
 
 @bp.route("/categorias", methods=["GET", "POST"])
