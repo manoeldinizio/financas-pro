@@ -17,12 +17,16 @@ import os
 import time
 import re
 import tempfile
+import threading
+import sys
 from collections import deque
 from logging.handlers import TimedRotatingFileHandler
 from pathlib import Path
 from typing import Optional
 
 from flask import Flask, g, jsonify, request
+from flask.signals import got_request_exception
+from werkzeug.exceptions import HTTPException
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Configurações
@@ -98,6 +102,31 @@ def init_logging(app: Flask) -> None:
 
     for lib in ("werkzeug", "urllib3", "apscheduler.executors", "apscheduler.scheduler"):
         logging.getLogger(lib).setLevel(logging.WARNING)
+
+    prev_sys_hook = sys.excepthook
+    def _log_sys_exception(exc_type, exc_value, exc_tb):
+        logging.getLogger("fatal").critical("Exceção fora do ciclo Flask", exc_info=(exc_type, exc_value, exc_tb))
+        if prev_sys_hook and prev_sys_hook is not _log_sys_exception:
+            prev_sys_hook(exc_type, exc_value, exc_tb)
+    sys.excepthook = _log_sys_exception
+
+    if hasattr(threading, 'excepthook'):
+        prev_thread_hook = threading.excepthook
+        def _log_thread_exception(args):
+            logging.getLogger("fatal.thread").critical(
+                "Exceção em thread %s", getattr(args.thread, 'name', 'desconhecida'),
+                exc_info=(args.exc_type, args.exc_value, args.exc_traceback),
+            )
+            if prev_thread_hook and prev_thread_hook is not _log_thread_exception:
+                prev_thread_hook(args)
+        threading.excepthook = _log_thread_exception
+
+    @got_request_exception.connect_via(app)
+    def _capture_request_exception(sender, exception, **extra):
+        logging.getLogger("request.exception").exception(
+            "Exceção capturada pelo sinal global: %s %s | uid=%s | %s",
+            request.method, request.path, getattr(g, '_log_uid', '—'), exception,
+        )
 
     @app.before_request
     def _log_request_start() -> None:
@@ -188,6 +217,17 @@ def init_logging(app: Flask) -> None:
             return _rt("429.html"), 429
         except Exception:
             return jsonify({"erro": "Muitas requisições. Tente mais tarde."}), 429
+
+    @app.errorhandler(Exception)
+    def _handle_any_exception(e):
+        if isinstance(e, HTTPException):
+            return e
+        logging.getLogger("fatal.http").exception("Falha global não tratada: %s %s | %s", request.method, request.path, e)
+        from flask import render_template as _rt
+        try:
+            return _rt("500.html"), 500
+        except Exception:
+            return jsonify({"erro": "Erro interno. Verifique os logs."}), 500
 
     app.logger.info("[Logger] Sistema de logs iniciado → %s (nível: %s)", _cfg["log_file"], _LOG_LEVEL_STR)
 

@@ -20,6 +20,7 @@ from database import get_db_connection
 from settings import APP_VERSION
 from common import _visao_where, _card_cycle_info, _balance_conta_ate, sanitize_excel_dataframe
 from services import _ajustar_saldo_conta, _conta_id_from_meio, _cartao_id_from_meio, _parse_centavos, _centavos_to_reais, _safe_ymd, _calcular_ano_mes_fatura
+from flow_utils import calcular_melhor_cartao
 
 bp = Blueprint("contas", __name__)
 
@@ -28,8 +29,9 @@ bp = Blueprint("contas", __name__)
 @login_required
 def conta_cartao():
     uid = int(current_user.id)
-    mes_raw = (request.args.get("mes") or "").strip()
     import re as _re
+
+    mes_raw = (request.args.get("mes") or "").strip()
     if not _re.fullmatch(r"\d{4}-\d{2}", mes_raw):
         mes_raw = datetime.now().strftime("%Y-%m")
     mes = mes_raw
@@ -46,11 +48,18 @@ def conta_cartao():
             c["saldo_inicial"] = _centavos_to_reais(c.get("saldo_inicial"), 0.0)
             c["saldo_atual"] = _centavos_to_reais(c.get("saldo_atual"), 0.0)
 
-        cartoes = [dict(c) for c in conn.execute("SELECT c.*, ct.nome as conta_nome FROM cartoes c JOIN contas ct ON ct.id = c.id_conta WHERE c.usuario_id = ? ORDER BY c.nome", (uid,)).fetchall()]
+        cartoes = [dict(c) for c in conn.execute(
+            "SELECT c.*, ct.nome as conta_nome FROM cartoes c LEFT JOIN contas ct ON ct.id = c.id_conta WHERE c.usuario_id = ? ORDER BY c.nome",
+            (uid,),
+        ).fetchall()]
         for ca in cartoes:
             ca["limite"] = _centavos_to_reais(ca.get("limite"), 0.0)
 
         contas_view = []
+        total_entradas_contas = 0.0
+        total_saidas_contas = 0.0
+        total_saldo_fim = 0.0
+        total_saldo_atual = 0.0
         for c in contas:
             cid = int(c["id"])
             if casa_id_view:
@@ -60,7 +69,7 @@ def conta_cartao():
                     "FROM lancamentos WHERE (usuario_id = ? OR (compartilhada = 1 AND casa_id = ?)) "
                     "AND meio_pagamento = ? AND COALESCE(realizado,'SIM') = 'SIM' "
                     "AND strftime('%Y-%m', COALESCE(data_pagamento, data_competencia)) = ?",
-                    (uid, casa_id_view, f"conta_{cid}", mes)
+                    (uid, casa_id_view, f"conta_{cid}", mes),
                 ).fetchone()
             else:
                 row_mov = conn.execute(
@@ -69,78 +78,146 @@ def conta_cartao():
                     "FROM lancamentos WHERE usuario_id = ? "
                     "AND meio_pagamento = ? AND COALESCE(realizado,'SIM') = 'SIM' "
                     "AND strftime('%Y-%m', COALESCE(data_pagamento, data_competencia)) = ?",
-                    (uid, f"conta_{cid}", mes)
+                    (uid, f"conta_{cid}", mes),
                 ).fetchone()
 
-            # BUG-022 FIX: query única para transferências de entrada/saída
             trf_row = conn.execute(
-                "SELECT "
-                "COALESCE(SUM(CASE WHEN conta_destino=? THEN valor ELSE 0 END),0) AS trf_entrada, "
+                "SELECT COALESCE(SUM(CASE WHEN conta_destino=? THEN valor ELSE 0 END),0) AS trf_entrada, "
                 "COALESCE(SUM(CASE WHEN conta_origem=? THEN valor ELSE 0 END),0) AS trf_saida "
                 "FROM transferencias WHERE usuario_id=? AND strftime('%Y-%m', data_competencia)=?",
-                (cid, cid, uid, mes)
+                (cid, cid, uid, mes),
             ).fetchone()
             pag_row = conn.execute(
-                "SELECT COALESCE(SUM(valor),0) AS total FROM pagamentos_fatura "
-                "WHERE usuario_id=? AND conta_id=? AND strftime('%Y-%m', data_pagamento)=?",
-                (uid, cid, mes)
+                "SELECT COALESCE(SUM(valor),0) AS total FROM pagamentos_fatura WHERE usuario_id=? AND conta_id=? AND strftime('%Y-%m', data_pagamento)=?",
+                (uid, cid, mes),
             ).fetchone()
             entradas = _centavos_to_reais(row_mov["entradas"], 0.0) + _centavos_to_reais(trf_row["trf_entrada"], 0.0)
             saidas = abs(_centavos_to_reais(row_mov["saidas"], 0.0)) + _centavos_to_reais(trf_row["trf_saida"], 0.0) + _centavos_to_reais(pag_row["total"], 0.0)
-
+            saldo_fim = _centavos_to_reais(_balance_conta_ate(conn, uid, cid, dt_fim, casa_id_view), 0.0)
+            saldo_ini = _centavos_to_reais(_balance_conta_ate(conn, uid, cid, dt_ini_prev, casa_id_view), 0.0)
+            saldo_atual = float(c["saldo_atual"] or 0.0)
             contas_view.append({
-                "id": cid, "nome": c["nome"], "saldo_ini": _centavos_to_reais(_balance_conta_ate(conn, uid, cid, dt_ini_prev, casa_id_view), 0.0),
-                "entradas": entradas, "saidas": saidas, "saldo_fim": _centavos_to_reais(_balance_conta_ate(conn, uid, cid, dt_fim, casa_id_view), 0.0),
-                "saldo_atual": float(c["saldo_atual"] or 0.0), "compartilhada": int(c.get("compartilhada") or 0),
+                "id": cid,
+                "nome": c["nome"],
+                "saldo_ini": saldo_ini,
+                "entradas": entradas,
+                "saidas": saidas,
+                "saldo_fim": saldo_fim,
+                "saldo_atual": saldo_atual,
+                "compartilhada": int(c.get("compartilhada") or 0),
             })
+            total_entradas_contas += entradas
+            total_saidas_contas += saidas
+            total_saldo_fim += saldo_fim
+            total_saldo_atual += saldo_atual
 
         cartoes_view = []
+        total_limite = 0.0
+        total_disponivel = 0.0
+        total_fatura_ciclo = 0.0
+        total_pendente_cartoes = 0.0
+        alertas_cartoes = 0
         for ca in cartoes:
             meio = f"cartao_{ca['id']}"
             ciclo_expr = "COALESCE(ano_mes_ciclo, ano_mes_fatura, strftime('%Y-%m', data_competencia))"
-            
-            # Total do ciclo atual
-            total_ciclo_cent = abs(int(conn.execute(f"SELECT COALESCE(SUM(valor),0) AS total FROM lancamentos WHERE usuario_id = ? AND meio_pagamento = ? AND {ciclo_expr} = ?", (uid, meio, mes)).fetchone()["total"] or 0))
-            pendente_ciclo_cent = abs(int(conn.execute(f"SELECT COALESCE(SUM(valor),0) AS total FROM lancamentos WHERE usuario_id = ? AND meio_pagamento = ? AND {ciclo_expr} = ? AND COALESCE(realizado,'SIM') = 'NAO'", (uid, meio, mes)).fetchone()["total"] or 0))
-            
-            # BUGFIX: Limite disponível deve descontar o pendente GLOBAL (todos os meses em aberto) e não apenas o do mês atual.
-            pendente_global_cent = abs(int(conn.execute(
-                f"SELECT COALESCE(SUM(valor),0) AS total FROM lancamentos "
-                f"WHERE usuario_id = ? AND meio_pagamento = ? AND COALESCE(realizado,'SIM') = 'NAO'",
-                (uid, meio)
+            total_ciclo_cent = abs(int(conn.execute(
+                f"SELECT COALESCE(SUM(valor),0) AS total FROM lancamentos WHERE usuario_id = ? AND meio_pagamento = ? AND {ciclo_expr} = ?",
+                (uid, meio, mes),
             ).fetchone()["total"] or 0))
+            pendente_ciclo_cent = abs(int(conn.execute(
+                f"SELECT COALESCE(SUM(valor),0) AS total FROM lancamentos WHERE usuario_id = ? AND meio_pagamento = ? AND {ciclo_expr} = ? AND COALESCE(realizado,'SIM') = 'NAO'",
+                (uid, meio, mes),
+            ).fetchone()["total"] or 0))
+            pendente_global_cent = abs(int(conn.execute(
+                f"SELECT COALESCE(SUM(valor),0) AS total FROM lancamentos WHERE usuario_id = ? AND meio_pagamento = ? AND COALESCE(realizado,'SIM') = 'NAO'",
+                (uid, meio),
+            ).fetchone()["total"] or 0))
+            total_lancamentos = int(conn.execute(
+                f"SELECT COUNT(*) AS total FROM lancamentos WHERE usuario_id = ? AND meio_pagamento = ? AND {ciclo_expr} = ?",
+                (uid, meio, mes),
+            ).fetchone()["total"] or 0)
 
+            limite = float(ca["limite"] or 0.0)
             total_ciclo = _centavos_to_reais(total_ciclo_cent, 0.0)
             pendente_ciclo = _centavos_to_reais(pendente_ciclo_cent, 0.0)
             pendente_global = _centavos_to_reais(pendente_global_cent, 0.0)
-            
-            pf = conn.execute("SELECT valor, data_pagamento FROM pagamentos_fatura WHERE usuario_id = ? AND cartao_id = ? AND ano_mes = ?", (uid, ca["id"], mes)).fetchone()
-
+            disponivel = max(0.0, limite - pendente_global)
+            pct_uso = round((total_ciclo / limite * 100.0), 1) if limite > 0 else 0.0
+            pf = conn.execute(
+                "SELECT valor, data_pagamento FROM pagamentos_fatura WHERE usuario_id = ? AND cartao_id = ? AND ano_mes = ?",
+                (uid, ca["id"], mes),
+            ).fetchone()
+            status = "Liquidada" if pf else ("Atenção" if pct_uso >= 85 or pendente_ciclo > 0 else "Livre")
+            if pct_uso >= 85 or pendente_ciclo > 0:
+                alertas_cartoes += 1
             cartoes_view.append({
-                "id": ca["id"], "nome": ca["nome"], "conta_nome": ca["conta_nome"], "limite": float(ca["limite"] or 0.0),
-                "total_ciclo": total_ciclo, "pendente": pendente_ciclo, "pago": max(0.0, total_ciclo - pendente_ciclo),
-                "disponivel": max(0.0, float(ca["limite"] or 0.0) - pendente_global), "fechamento": int(ca["dia_fechamento"] or 1),
-                "vencimento": int(ca["dia_vencimento"] or 10), "fatura_paga": bool(pf), "fatura_pago_valor": _centavos_to_reais(pf["valor"], 0.0) if pf else 0.0,
+                "id": ca["id"],
+                "nome": ca["nome"],
+                "conta_nome": ca.get("conta_nome") or "Sem conta vinculada",
+                "limite": limite,
+                "total_ciclo": total_ciclo,
+                "pendente": pendente_ciclo,
+                "pago": max(0.0, total_ciclo - pendente_ciclo),
+                "disponivel": disponivel,
+                "fechamento": int(ca["dia_fechamento"] or 1),
+                "vencimento": int(ca["dia_vencimento"] or 10),
+                "fatura_paga": bool(pf),
+                "fatura_pago_valor": _centavos_to_reais(pf["valor"], 0.0) if pf else 0.0,
                 "fatura_pago_data": pf["data_pagamento"] if pf else None,
+                "pct_uso": pct_uso,
+                "total_lancamentos": total_lancamentos,
+                "status": status,
             })
+            total_limite += limite
+            total_disponivel += disponivel
+            total_fatura_ciclo += total_ciclo
+            total_pendente_cartoes += pendente_ciclo
 
-        return render_template("conta_cartao.html", mes=mes, contas=contas_view, cartoes=cartoes_view, app_version=APP_VERSION, hoje_dia=date.today().day)
+        resumo = {
+            "qtd_contas": len(contas_view),
+            "qtd_cartoes": len(cartoes_view),
+            "saldo_total": round(total_saldo_atual, 2),
+            "saldo_mes": round(total_saldo_fim, 2),
+            "entradas": round(total_entradas_contas, 2),
+            "saidas": round(total_saidas_contas, 2),
+            "limite_total": round(total_limite, 2),
+            "disponivel_cartoes": round(total_disponivel, 2),
+            "fatura_ciclo": round(total_fatura_ciclo, 2),
+            "pendente_cartoes": round(total_pendente_cartoes, 2),
+            "alertas_cartoes": alertas_cartoes,
+        }
+
+        return render_template(
+            "conta_cartao.html",
+            mes=mes,
+            contas=contas_view,
+            cartoes=cartoes_view,
+            resumo=resumo,
+            app_version=APP_VERSION,
+            hoje_dia=date.today().day,
+        )
 
 
 @bp.route("/faturas", methods=["GET", "POST"])
 @login_required
 def faturas():
     uid = int(current_user.id)
-    mes = request.args.get("mes") or datetime.now().strftime("%Y-%m")
+    import re as _re
+
+    mes = (request.args.get("mes") or datetime.now().strftime("%Y-%m")).strip()
+    if not _re.fullmatch(r"\d{4}-\d{2}", mes):
+        mes = datetime.now().strftime("%Y-%m")
+
     with get_db_connection() as conn:
         if request.method == "POST":
-            cartao_id  = int(request.form.get("id_cartao"))
-            conta_id   = int(request.form.get("id_conta"))
-            mes_fatura = request.form.get("mes_fatura") or mes
-            data_pag   = _safe_ymd(request.form.get("data_pagamento"))
-            meio       = f"cartao_{cartao_id}"
+            cartao_id = int(request.form.get("id_cartao"))
+            conta_id = int(request.form.get("id_conta"))
+            mes_fatura = (request.form.get("mes_fatura") or mes).strip()
+            if not _re.fullmatch(r"\d{4}-\d{2}", mes_fatura):
+                mes_fatura = mes
+            data_pag = _safe_ymd(request.form.get("data_pagamento")) or date.today().isoformat()
+            meio = f"cartao_{cartao_id}"
 
-            # BUGFIX SEC: Verifica ownership de cartão e conta antes de prosseguir.
             if not conn.execute("SELECT id FROM cartoes WHERE id = ? AND usuario_id = ?", (cartao_id, uid)).fetchone():
                 flash("Cartão inválido.", "warning")
                 return redirect(url_for("contas.faturas", mes=mes))
@@ -149,24 +226,13 @@ def faturas():
                 return redirect(url_for("contas.faturas", mes=mes))
 
             ciclo_expr = "COALESCE(ano_mes_ciclo, ano_mes_fatura, strftime('%Y-%m', data_competencia))"
-            
-            # BUGFIX: Removido o abs() para lidar corretamente com faturas que possuem saldo líquido positivo (reembolsos maiores que despesas).
-            total_real = int(
-                conn.execute(
-                    f"SELECT COALESCE(SUM(valor), 0) AS total "
-                    f"FROM lancamentos "
-                    f"WHERE usuario_id = ? "
-                    f"  AND meio_pagamento = ? "
-                    f"  AND {ciclo_expr} = ? "
-                    f"  AND COALESCE(realizado,'SIM') = 'NAO'",
-                    (uid, meio, mes_fatura)
-                ).fetchone()["total"] or 0
-            )
-
+            total_real = int(conn.execute(
+                f"SELECT COALESCE(SUM(valor), 0) AS total FROM lancamentos WHERE usuario_id = ? AND meio_pagamento = ? AND {ciclo_expr} = ? AND COALESCE(realizado,'SIM') = 'NAO'",
+                (uid, meio, mes_fatura),
+            ).fetchone()["total"] or 0)
             ja_pago = conn.execute(
-                "SELECT 1 FROM pagamentos_fatura "
-                "WHERE cartao_id = ? AND ano_mes = ? AND usuario_id = ?",
-                (cartao_id, mes_fatura, uid)
+                "SELECT 1 FROM pagamentos_fatura WHERE cartao_id = ? AND ano_mes = ? AND usuario_id = ?",
+                (cartao_id, mes_fatura, uid),
             ).fetchone()
 
             if ja_pago:
@@ -175,47 +241,91 @@ def faturas():
                 flash("Nenhum lançamento pendente encontrado para este ciclo.", "info")
             else:
                 try:
-                    # Se total_real for negativo (despesa normal), ele reduzirá o saldo da conta.
-                    # Se for positivo (reembolso), aumentará o saldo da conta.
                     _ajustar_saldo_conta(conn, conta_id, total_real, uid)
-                    
                     conn.execute(
-                        f"UPDATE lancamentos "
-                        f"SET realizado = 'SIM', data_pagamento = ? "
-                        f"WHERE usuario_id = ? "
-                        f"  AND meio_pagamento = ? "
-                        f"  AND {ciclo_expr} = ? "
-                        f"  AND COALESCE(realizado,'SIM') = 'NAO'",
-                        (data_pag, uid, meio, mes_fatura)
+                        f"UPDATE lancamentos SET realizado = 'SIM', data_pagamento = ? WHERE usuario_id = ? AND meio_pagamento = ? AND {ciclo_expr} = ? AND COALESCE(realizado,'SIM') = 'NAO'",
+                        (data_pag, uid, meio, mes_fatura),
                     )
                     conn.execute(
-                        "INSERT INTO pagamentos_fatura "
-                        "(cartao_id, ano_mes, conta_id, valor, data_pagamento, tag, usuario_id) "
-                        "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                        (cartao_id, mes_fatura, conta_id, abs(total_real),
-                         data_pag, f"FAT-{uuid.uuid4().hex[:10]}", uid)
+                        "INSERT INTO pagamentos_fatura (cartao_id, ano_mes, conta_id, valor, data_pagamento, tag, usuario_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        (cartao_id, mes_fatura, conta_id, abs(total_real), data_pag, f"FAT-{uuid.uuid4().hex[:10]}", uid),
                     )
                     conn.commit()
                     flash("Fatura paga com sucesso! Saldo da conta atualizado.", "success")
                 except Exception as _e:
-                    _log.warning('[contas] Erro em flash(Fatura paga com sucesso! Saldo da conta atua: %s', _e)
+                    _log.warning('[contas] Erro ao pagar fatura uid=%s: %s', uid, _e)
                     conn.rollback()
                     log.exception("Erro ao registrar pagamento")
                     flash("Erro ao registrar pagamento. Tente novamente.", "danger")
             return redirect(url_for("contas.faturas", mes=mes))
-        
-        faturas_calc = []
-        ciclo_expr = "COALESCE(ano_mes_ciclo, ano_mes_fatura, strftime('%Y-%m', data_competencia))"
-        for c in conn.execute("SELECT * FROM cartoes WHERE usuario_id = ?", (uid,)).fetchall():
-            pendente = abs(_centavos_to_reais(conn.execute(f"SELECT COALESCE(SUM(valor), 0) AS total FROM lancamentos WHERE usuario_id = ? AND meio_pagamento = ? AND {ciclo_expr} = ? AND COALESCE(realizado,'SIM') = 'NAO'", (uid, f"cartao_{c['id']}", mes)).fetchone()["total"], 0.0))
-            if pendente > 0:
-                cd = dict(c); cd.update({"mes_fatura": mes, "total_pendente": pendente, "id_conta_pagamento": c["id_conta"]}); cd.update(_card_cycle_info(mes, int(c["dia_fechamento"] or 1), int(c["dia_vencimento"] or 10)))
-                faturas_calc.append(cd)
 
-        contas = [dict(c) for c in conn.execute("SELECT * FROM contas WHERE usuario_id = ?", (uid,)).fetchall()]
+        contas = [dict(c) for c in conn.execute("SELECT * FROM contas WHERE usuario_id = ? ORDER BY nome", (uid,)).fetchall()]
+        contas_map = {}
         for c in contas:
-            c["saldo_atual"] = _centavos_to_reais(c.get("saldo_atual"), 0.0)
-        return render_template("faturas.html", faturas=faturas_calc, contas=contas, mes=mes)
+            saldo = _centavos_to_reais(c.get("saldo_atual"), 0.0)
+            c["saldo_atual"] = saldo
+            contas_map[int(c["id"])] = {"nome": c["nome"], "saldo_atual": saldo}
+
+        faturas_calc = []
+        total_pendente_mes = 0.0
+        qtd_faturas = 0
+        ciclo_expr = "COALESCE(ano_mes_ciclo, ano_mes_fatura, strftime('%Y-%m', data_competencia))"
+        for c in conn.execute("SELECT * FROM cartoes WHERE usuario_id = ? ORDER BY nome", (uid,)).fetchall():
+            meio = f"cartao_{c['id']}"
+            pendente_cent = int(conn.execute(
+                f"SELECT COALESCE(SUM(valor), 0) AS total FROM lancamentos WHERE usuario_id = ? AND meio_pagamento = ? AND {ciclo_expr} = ? AND COALESCE(realizado,'SIM') = 'NAO'",
+                (uid, meio, mes),
+            ).fetchone()["total"] or 0)
+            pendente = abs(_centavos_to_reais(pendente_cent, 0.0))
+            if pendente <= 0:
+                continue
+            qtd_pendentes = int(conn.execute(
+                f"SELECT COUNT(*) AS total FROM lancamentos WHERE usuario_id = ? AND meio_pagamento = ? AND {ciclo_expr} = ? AND COALESCE(realizado,'SIM') = 'NAO'",
+                (uid, meio, mes),
+            ).fetchone()["total"] or 0)
+            cd = dict(c)
+            ciclo = _card_cycle_info(mes, int(c["dia_fechamento"] or 1), int(c["dia_vencimento"] or 10))
+            conta_info = contas_map.get(int(c["id_conta"] or 0), {"nome": "Sem conta vinculada", "saldo_atual": 0.0})
+            cd.update({
+                "mes_fatura": mes,
+                "total_pendente": pendente,
+                "id_conta_pagamento": c["id_conta"],
+                "conta_nome": conta_info["nome"],
+                "saldo_conta_pagamento": conta_info["saldo_atual"],
+                "saldo_suficiente": conta_info["saldo_atual"] >= pendente,
+                "qtd_pendentes": qtd_pendentes,
+            })
+            cd.update(ciclo)
+            faturas_calc.append(cd)
+            total_pendente_mes += pendente
+            qtd_faturas += 1
+
+        faturas_calc.sort(key=lambda item: (item.get("data_vencimento") or "", -float(item.get("total_pendente") or 0)))
+
+        pagamentos_recentes = []
+        rows_pag = conn.execute(
+            "SELECT pf.*, c.nome AS cartao_nome, ct.nome AS conta_nome FROM pagamentos_fatura pf LEFT JOIN cartoes c ON c.id = pf.cartao_id LEFT JOIN contas ct ON ct.id = pf.conta_id WHERE pf.usuario_id = ? ORDER BY pf.data_pagamento DESC, pf.id DESC LIMIT 8",
+            (uid,),
+        ).fetchall()
+        for r in rows_pag:
+            d = dict(r)
+            d["valor"] = _centavos_to_reais(d.get("valor"), 0.0)
+            pagamentos_recentes.append(d)
+
+        resumo = {
+            "qtd_faturas": qtd_faturas,
+            "total_pendente": round(total_pendente_mes, 2),
+            "contas_disponiveis": len(contas),
+            "saldo_contas": round(sum(c["saldo_atual"] for c in contas), 2),
+        }
+        return render_template(
+            "faturas.html",
+            faturas=faturas_calc,
+            contas=contas,
+            mes=mes,
+            pagamentos_recentes=pagamentos_recentes,
+            resumo=resumo,
+        )
 
 
 # =============================================================================
@@ -512,56 +622,23 @@ def exportar_relatorio():
 @bp.route("/api/qual-cartao", methods=["POST"])
 @login_required
 def qual_cartao():
-    """F1 - Simulador 'Qual cartão usar?': dado dia da compra, retorna melhor cartão."""
+    """Sugere o melhor cartão considerando data da compra, prazo e limite disponível."""
     from flask import jsonify
-    uid = current_user.id
+    uid = int(current_user.id)
     try:
         data = request.get_json(silent=True) or {}
-        dia_compra = int(data.get("dia_compra") or 1)
+        data_compra = _safe_ymd(data.get("data_compra"))
+        if not data_compra:
+            dia_compra = int(data.get("dia_compra") or date.today().day)
+            hoje = date.today()
+            data_compra = f"{hoje.year:04d}-{hoje.month:02d}-{max(1, min(dia_compra, 31)):02d}"
+        valor_compra_cent = abs(_parse_centavos(data.get("valor_compra") or data.get("valor") or 0))
         with get_db_connection() as conn:
-            cartoes = conn.execute(
-                "SELECT id, nome, limite, dia_fechamento, dia_vencimento FROM cartoes WHERE usuario_id=? ORDER BY nome",
-                (uid,)
-            ).fetchall()
-        if not cartoes:
+            resultado = calcular_melhor_cartao(conn, uid, data_compra, valor_compra_cent)
+        if not resultado:
             return jsonify({"ok": False, "mensagem": "Nenhum cartão cadastrado."})
-        from datetime import date, timedelta
-        import calendar
-        hoje = date.today()
-        ano, mes = hoje.year, hoje.month
-        # Calcula para cada cartão: dias até vencimento a partir do dia da compra
-        resultado = []
-        for c in cartoes:
-            df = int(c["dia_fechamento"])
-            dv = int(c["dia_vencimento"])
-            # Determina qual fatura pega a compra
-            if dia_compra <= df:
-                # Compra entra na fatura que fecha esse mês
-                mes_venc = mes if dv > df else (mes + 1 if mes < 12 else 1)
-                ano_venc = ano if mes_venc >= mes else ano + 1
-            else:
-                # Compra entra na fatura do mês seguinte
-                prox_mes = mes + 1 if mes < 12 else 1
-                prox_ano = ano if prox_mes > 1 else ano + 1
-                fecha_prox = min(df, calendar.monthrange(prox_ano, prox_mes)[1])
-                mes_venc = prox_mes if dv > fecha_prox else (prox_mes + 1 if prox_mes < 12 else 1)
-                ano_venc = prox_ano if mes_venc >= prox_mes else prox_ano + 1
-            max_day = calendar.monthrange(ano_venc, mes_venc)[1]
-            venc_date = date(ano_venc, mes_venc, min(dv, max_day))
-            compra_date = date(ano, mes, min(dia_compra, calendar.monthrange(ano, mes)[1]))
-            dias_prazo = (venc_date - compra_date).days
-            resultado.append({
-                "id": c["id"],
-                "nome": c["nome"],
-                "limite": round(c["limite"] / 100, 2) if c["limite"] else 0,
-                "dia_fechamento": df,
-                "dia_vencimento": dv,
-                "vencimento_data": venc_date.strftime("%d/%m/%Y"),
-                "dias_prazo": dias_prazo,
-            })
-        resultado.sort(key=lambda x: -x["dias_prazo"])
-        melhor = resultado[0] if resultado else None
-        return jsonify({"ok": True, "cartoes": resultado, "melhor": melhor})
+        melhor = resultado[0]
+        return jsonify({"ok": True, "cartoes": resultado, "melhor": melhor, "data_compra": data_compra})
     except Exception as e:
         _log.warning("[contas] qual_cartao error: %s", e)
         return jsonify({"ok": False, "mensagem": str(e)})

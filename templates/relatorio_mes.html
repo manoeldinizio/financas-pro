@@ -1,24 +1,32 @@
 {% extends "base.html" %}
-{% block title %}DRE Mensal — FinançasPro {% endblock %}
+{% block title %}Relatório mensal — FinançasPro {% endblock %}
 {% block page_key %}relatorio_mes{% endblock %}
 
+
+{% block head %}
+<style>
+.relatorio-table td, .relatorio-table th { vertical-align: middle; }
+.relatorio-table thead th { white-space: nowrap; }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="py-3 py-lg-4">
+<div class="page-shell">
 
   <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
     <div>
-      <h1 class="section-title mb-1"><i class="bi bi-file-earmark-text-fill text-brand me-2"></i>Fechamento de {{ mes }}</h1>
-      <p class="section-subtitle mb-0">Auditoria detalhada e Demonstração do Resultado do Exercício (DRE) para o período.</p>
+      <h1 class="section-title mb-1"><i class="bi bi-file-earmark-text-fill text-brand me-2"></i>Relatório mensal — {{ mes | mesBR }}</h1>
+      <p class="section-subtitle mb-0">Livro razão analítico do período, com plano de contas, origem financeira e status de cada lançamento.</p>
     </div>
     <div class="d-flex flex-wrap gap-2 align-items-center">
       <form method="GET" class="d-flex align-items-center gap-2 form-loading m-0">
         <input type="month" name="mes" value="{{ mes }}" class="form-control form-control-sm fw-bold shadow-sm" style="width:160px;" onchange="this.form.submit()">
       </form>
       <a class="btn btn-sm btn-outline-danger fw-bold rounded-pill px-3 shadow-sm bg-white" href="{{ url_for('relatorio.relatorio_mes', mes=mes, export='pdf') }}">
-          <i class="bi bi-filetype-pdf me-1"></i>Exportar DRE (PDF)
+          <i class="bi bi-filetype-pdf me-1"></i>Exportar PDF
       </a>
       <a class="btn btn-sm btn-outline-success fw-bold rounded-pill px-3 shadow-sm bg-white" href="{{ url_for('relatorio.relatorio_mes', mes=mes, export='xlsx') }}">
-          <i class="bi bi-file-earmark-excel-fill me-1"></i>Download Dados (Excel)
+          <i class="bi bi-file-earmark-excel-fill me-1"></i>Exportar Excel
       </a>
     </div>
   </div>
@@ -80,7 +88,7 @@
     </div>
   </div>
 
-  <h4 class="fw-bold text-dark mb-3"><i class="bi bi-hdd-rack-fill text-muted me-2"></i>Livro Razão Analítico</h4>
+  <h4 class="fw-bold text-dark mb-3"><i class="bi bi-hdd-rack-fill text-muted me-2"></i>Movimentações do Período</h4>
   
   <div class="accordion accordion-flush shadow-sm border" id="accordionLancamentos" style="border-radius:var(--r-xl);overflow:hidden;background:var(--surface);">
     
@@ -88,7 +96,7 @@
       <h2 class="accordion-header">
         <button class="accordion-button fw-bold py-4" type="button" data-bs-toggle="collapse" data-bs-target="#collapseReceitas" style="font-size:1.1rem;background:var(--surface);">
           <div class="d-flex align-items-center w-100 justify-content-between pe-3">
-              <div class="text-success"><i class="bi bi-arrow-up-circle-fill me-2"></i>Receitas & Entradas <span class="badge bg-success rounded-pill ms-2" style="font-size:0.7rem;">{{ receitas|length }} Registros</span></div>
+              <div class="text-success"><i class="bi bi-arrow-up-circle-fill me-2"></i>Entradas <span class="badge bg-success rounded-pill ms-2" style="font-size:0.7rem;">{{ receitas|length }} registros</span></div>
               <div class="fs-5 text-success">{{ total_receitas | brl }}</div>
           </div>
         </button>
@@ -97,29 +105,29 @@
         <div class="accordion-body p-0">
           {% if receitas %}
           <div class="table-responsive bg-light">
-            <table class="table table-hover align-middle mb-0" style="min-width:700px;">
+            <table class="table table-hover align-middle mb-0 relatorio-table" style="min-width:760px;">
               <thead style="background:var(--surface-2);">
                 <tr>
-                  <th class="ps-4 py-3 text-muted small fw-bold">DATA EFETIVA</th>
-                  <th class="py-3 text-muted small fw-bold">NATUREZA DO CRÉDITO</th>
+                  <th class="ps-4 py-3 text-muted small fw-bold">DATA</th>
+                  <th class="py-3 text-muted small fw-bold">DESCRIÇÃO</th>
                   <th class="py-3 text-muted small fw-bold">PLANO DE CONTAS</th>
-                  <th class="py-3 text-muted small fw-bold">CONTA DE DESTINO</th>
-                  <th class="pe-4 text-end py-3 text-muted small fw-bold">MONTANTE</th>
+                  <th class="py-3 text-muted small fw-bold">CONTA / CARTÃO</th>
+                  <th class="pe-4 text-end py-3 text-muted small fw-bold">VALOR</th>
                 </tr>
               </thead>
               <tbody>
                 {% for r in receitas %}
                 <tr style="border-left:3px solid var(--receita);">
                   <td class="ps-4" style="font-size:0.9rem;">
-                    <span class="badge-receita" style="display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:99px;font-size:.65rem;font-weight:800;"><i class="bi bi-arrow-up-circle-fill"></i>ENT</span>
+                    <span class="natureza-chip natureza-chip-entrada"><i class="bi bi-arrow-up-circle-fill"></i>Entrada</span>
                     <div class="text-muted mt-1" style="font-size:.78rem;">{{ r.data_competencia | dataBR }}</div>
                   </td>
                   <td>
-                      <div class="fw-bold text-dark">{% if r.descricao.startswith('[REC]') %}<span class="badge me-1" style="background:#e0f7ff;color:#0077aa;border:1px solid #b3e5fc;font-size:.6rem;font-weight:800;vertical-align:middle;">🔁 REC</span>{{ r.descricao[5:].strip() }}{% else %}{{ r.descricao }}{% endif %}</div>
+                      <div class="fw-bold text-dark">{% if r.descricao.startswith('[REC]') %}<span class="rec-chip me-1">🔁 Recorrente</span>{{ r.descricao[5:].strip() }}{% else %}{{ r.descricao }}{% endif %}</div>
                       {% if r.cliente_fornecedor %}<div class="text-muted small">{{ r.cliente_fornecedor }}</div>{% endif %}
                   </td>
-                  <td><span class="badge bg-light text-dark border">{{ r.cat_nome or 'Não Classificado' }}</span></td>
-                  <td class="text-muted small"><i class="bi bi-wallet2 me-1"></i>{{ r.meio_pagamento }}</td>
+                  <td><div class="d-flex flex-wrap gap-1"><span class="plano-chip">{{ r.cat_nome or 'Sem categoria' }}</span>{% if r.sub_nome %}<span class="subplano-chip">{{ r.sub_nome }}</span>{% endif %}</div></td>
+                  <td>{% if r.meio_tipo == 'Conta' %}<span class="fonte-chip fonte-chip-conta"><i class="bi bi-bank"></i>{{ r.meio_nome }}</span>{% elif r.meio_tipo == 'Cartão' %}<span class="fonte-chip fonte-chip-cartao"><i class="bi bi-credit-card-2-front-fill"></i>{{ r.meio_nome }}</span>{% elif r.meio_tipo == 'Pix' %}<div class="source-stack"><span class="fonte-chip fonte-chip-pix"><i class="bi bi-lightning-charge-fill"></i>Pix</span>{% if r.meio_nome and r.meio_nome != 'Pix' %}<div class="source-note">Conta vinculada: <strong>{{ r.meio_nome }}</strong></div>{% endif %}</div>{% else %}<span class="fonte-chip fonte-chip-dinheiro"><i class="bi bi-cash-coin"></i>{{ r.meio_nome }}</span>{% endif %}</td>
                   <td class="pe-4 text-end fw-black text-success">{{ r.valor | brl }}</td>
                 </tr>
                 {% endfor %}
@@ -137,7 +145,7 @@
       <h2 class="accordion-header">
         <button class="accordion-button collapsed fw-bold py-4" type="button" data-bs-toggle="collapse" data-bs-target="#collapseDespesas" style="font-size:1.1rem;background:var(--surface);">
           <div class="d-flex align-items-center w-100 justify-content-between pe-3">
-              <div class="text-danger"><i class="bi bi-arrow-down-circle-fill me-2"></i>Despesas & Saídas <span class="badge bg-danger rounded-pill ms-2" style="font-size:0.7rem;">{{ despesas|length }} Registros</span></div>
+              <div class="text-danger"><i class="bi bi-arrow-down-circle-fill me-2"></i>Saídas <span class="badge bg-danger rounded-pill ms-2" style="font-size:0.7rem;">{{ despesas|length }} registros</span></div>
               <div class="fs-5 text-danger">{{ total_despesas | brl }}</div>
           </div>
         </button>
@@ -146,15 +154,15 @@
         <div class="accordion-body p-0">
           {% if despesas %}
           <div class="table-responsive bg-light">
-            <table class="table table-hover align-middle mb-0" style="min-width:900px;">
+            <table class="table table-hover align-middle mb-0 relatorio-table" style="min-width:980px;">
               <thead style="background:var(--surface-2);">
                 <tr>
-                  <th class="ps-4 py-3 text-muted small fw-bold">DATA CONTÁBIL</th>
-                  <th class="py-3 text-muted small fw-bold">ESTABELECIMENTO / BENEFICIÁRIO</th>
+                  <th class="ps-4 py-3 text-muted small fw-bold">DATA</th>
+                  <th class="py-3 text-muted small fw-bold">DESCRIÇÃO</th>
                   <th class="py-3 text-muted small fw-bold">PLANO DE CONTAS</th>
-                  <th class="py-3 text-muted small fw-bold">FONTE CUSTEADORA</th>
+                  <th class="py-3 text-muted small fw-bold">CONTA / CARTÃO</th>
                   <th class="py-3 text-center text-muted small fw-bold">STATUS</th>
-                  <th class="pe-4 text-end py-3 text-muted small fw-bold">VALOR DEBITADO</th>
+                  <th class="pe-4 text-end py-3 text-muted small fw-bold">VALOR</th>
                 </tr>
               </thead>
               <tbody>
@@ -166,15 +174,14 @@
                       {% if r.cliente_fornecedor %}<div class="text-primary fw-semibold small">{{ r.cliente_fornecedor }}</div>{% endif %}
                   </td>
                   <td>
-                      <span class="badge" style="background:var(--brand-lt);color:var(--brand);">{{ r.cat_nome or 'Geral' }}</span>
-                      {% if r.sub_nome %}<span class="text-muted small ms-1">› {{ r.sub_nome }}</span>{% endif %}
+                      <div class="d-flex flex-wrap gap-1"><span class="plano-chip">{{ r.cat_nome or 'Sem categoria' }}</span>{% if r.sub_nome %}<span class="subplano-chip">{{ r.sub_nome }}</span>{% endif %}</div>
                   </td>
-                  <td class="text-muted small"><i class="bi bi-credit-card-2-front me-1"></i>{{ r.meio_pagamento }}</td>
+                  <td>{% if r.meio_tipo == 'Conta' %}<span class="fonte-chip fonte-chip-conta"><i class="bi bi-bank"></i>{{ r.meio_nome }}</span>{% elif r.meio_tipo == 'Cartão' %}<div class="info-stack"><span class="fonte-chip fonte-chip-cartao"><i class="bi bi-credit-card-2-front-fill"></i>{{ r.meio_nome }}</span></div>{% elif r.meio_tipo == 'Pix' %}<div class="source-stack"><span class="fonte-chip fonte-chip-pix"><i class="bi bi-lightning-charge-fill"></i>Pix</span>{% if r.meio_nome and r.meio_nome != 'Pix' %}<div class="source-note">Conta vinculada: <strong>{{ r.meio_nome }}</strong></div>{% endif %}</div>{% else %}<span class="fonte-chip fonte-chip-dinheiro"><i class="bi bi-cash-coin"></i>{{ r.meio_nome }}</span>{% endif %}</td>
                   <td class="text-center">
                     {% if r.realizado == 'SIM' %}
-                    <span class="badge rounded-pill px-3" style="background:var(--receita-bg);color:var(--receita);border:1px solid var(--receita-b);">LIQUIDADO</span>
+                    <span class="status-chip status-chip-liquidado"><i class="bi bi-check-circle-fill"></i>Liquidado</span>
                     {% else %}
-                    <span class="badge rounded-pill px-3" style="background:var(--pendente-bg);color:var(--pendente);border:1px solid rgba(224,123,0,.22);">A PAGAR</span>
+                    <span class="status-chip status-chip-pendente"><i class="bi bi-hourglass-split"></i>Pendente</span>
                     {% endif %}
                   </td>
                   <td class="pe-4 text-end fw-black text-danger">{{ r.valor | brl }}</td>

@@ -8,7 +8,7 @@ _log = logging.getLogger(__name__)
 
 from datetime import datetime, date, timedelta
 
-from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, flash, jsonify, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required
 
 from database import get_db_connection
@@ -19,6 +19,7 @@ from common import (
     _validar_categoria_subcategoria,
     _inserir_lancamento,
     _ajustar_saldo_por_edicao_lancamento,
+    registrar_auditoria,
 )
 from services import (
     _parse_centavos,
@@ -32,15 +33,154 @@ from services import (
     _calcular_ano_mes_ciclo,
     _ajustar_saldo_conta,
 )
+from flow_utils import normalizar_meio_pagamento, criar_recorrencia, dia_referencia_para_recorrencia
 
 bp = Blueprint("lancamentos", __name__)
+
+
+def _list_redirect_args() -> dict:
+    return {
+        "mes": request.args.get("mes", ""),
+        "ano": request.args.get("ano", ""),
+        "categoria": request.args.get("categoria", ""),
+        "sub": request.args.get("sub", ""),
+        "estado": request.args.get("estado", ""),
+        "tag": request.args.get("tag", ""),
+        "scope": request.args.get("scope", ""),
+        "busca": request.args.get("busca", ""),
+        "natureza": request.args.get("natureza", ""),
+        "meio": request.args.get("meio", ""),
+        "recorrencia": request.args.get("recorrencia", ""),
+        "debito_auto": request.args.get("debito_auto", ""),
+        "sem_categoria": request.args.get("sem_categoria", ""),
+        "pendentes_vencidos": request.args.get("pendentes_vencidos", ""),
+        "per_page": request.args.get("per_page", ""),
+    }
+
+
+def _store_undo(action: str, label: str, payload: dict) -> None:
+    session["undo_last_action"] = {
+        "action": action,
+        "label": label,
+        "payload": payload or {},
+        "created_at": datetime.utcnow().isoformat(),
+    }
+    session.modified = True
+
+
+def _serialize_lancamento(row) -> dict | None:
+    if not row:
+        return None
+    return {k: row[k] for k in row.keys()}
+
+
+def _detectar_lancamento_duplicado(conn, uid: int, valor_centavos: int, descricao: str, meio_pagamento: str, data_comp: str):
+    try:
+        return conn.execute(
+            """SELECT id, descricao, data_competencia
+               FROM lancamentos
+               WHERE usuario_id = ?
+                 AND valor = ?
+                 AND COALESCE(meio_pagamento,'') = ?
+                 AND COALESCE(data_competencia,'') = ?
+                 AND LOWER(TRIM(COALESCE(descricao,''))) = LOWER(TRIM(?))
+               ORDER BY id DESC
+               LIMIT 1""",
+            (uid, int(valor_centavos or 0), meio_pagamento or "", data_comp or "", descricao or ""),
+        ).fetchone()
+    except Exception as _e:
+        _log.warning("[lancamentos] detectar duplicado uid=%s: %s", uid, _e)
+        return None
+
+
+def _estornar_efeito_exclusao(conn, uid: int, lanc) -> None:
+    meio = str(lanc["meio_pagamento"] or "")
+    valor = int(lanc["valor"] or 0)
+
+    if meio.startswith("conta_") and str(lanc["realizado"] or "SIM").upper() == "SIM":
+        try:
+            conta_id = int(meio.split("_")[1])
+            _ajustar_saldo_conta(conn, conta_id, -int(valor), uid)
+        except Exception as _e:
+            _log.error("[lancamentos] Falha ao estornar saldo ao excluir lancamento conta=%s: %s", meio, _e)
+    elif meio.startswith("cartao_"):
+        try:
+            cartao_id = int(meio.split("_")[1])
+            ano_mes_lanc = conn.execute(
+                "SELECT COALESCE(ano_mes_ciclo, ano_mes_fatura, strftime('%Y-%m', data_competencia)) AS ym FROM lancamentos WHERE id = ? AND usuario_id = ?",
+                (int(lanc["id"]), uid),
+            ).fetchone()
+            if ano_mes_lanc and ano_mes_lanc["ym"]:
+                pf = conn.execute(
+                    "SELECT conta_id FROM pagamentos_fatura WHERE cartao_id = ? AND ano_mes = ? AND usuario_id = ?",
+                    (cartao_id, ano_mes_lanc["ym"], uid),
+                ).fetchone()
+                if pf and pf["conta_id"]:
+                    _ajustar_saldo_conta(conn, int(pf["conta_id"]), -int(valor), uid)
+        except Exception as _e:
+            _log.error("[lancamentos] Falha ao estornar fatura paga ao excluir: %s", _e)
+
+
+def _reaplicar_efeito_restauracao(conn, uid: int, data: dict) -> None:
+    meio = str(data.get("meio_pagamento") or "")
+    valor = int(data.get("valor") or 0)
+    if meio.startswith("conta_") and str(data.get("realizado") or "SIM").upper() == "SIM":
+        try:
+            conta_id = int(meio.split("_")[1])
+            _ajustar_saldo_conta(conn, conta_id, int(valor), uid)
+        except Exception as _e:
+            _log.error("[lancamentos] Falha ao reaplicar saldo ao restaurar: %s", _e)
+    elif meio.startswith("cartao_"):
+        try:
+            cartao_id = int(meio.split("_")[1])
+            ym = data.get("ano_mes_ciclo") or data.get("ano_mes_fatura") or (str(data.get("data_competencia") or "")[:7])
+            if ym:
+                pf = conn.execute(
+                    "SELECT conta_id FROM pagamentos_fatura WHERE cartao_id = ? AND ano_mes = ? AND usuario_id = ?",
+                    (cartao_id, ym, uid),
+                ).fetchone()
+                if pf and pf["conta_id"]:
+                    _ajustar_saldo_conta(conn, int(pf["conta_id"]), int(valor), uid)
+        except Exception as _e:
+            _log.error("[lancamentos] Falha ao reaplicar fatura paga restaurada: %s", _e)
+
+
+def _restaurar_lancamento(conn, uid: int, data: dict) -> int | None:
+    if not data:
+        return None
+    cols_db = {r["name"] for r in conn.execute("PRAGMA table_info(lancamentos)").fetchall()}
+    dados = {k: v for k, v in dict(data).items() if k in cols_db}
+    if not dados:
+        return None
+
+    cols = list(dados.keys())
+    try:
+        placeholders = ",".join(["?"] * len(cols))
+        conn.execute(
+            f"INSERT INTO lancamentos ({','.join(cols)}) VALUES ({placeholders})",
+            [dados[c] for c in cols],
+        )
+    except Exception:
+        if "id" in dados:
+            cols = [c for c in cols if c != "id"]
+            placeholders = ",".join(["?"] * len(cols))
+            conn.execute(
+                f"INSERT INTO lancamentos ({','.join(cols)}) VALUES ({placeholders})",
+                [dados[c] for c in cols],
+            )
+    _reaplicar_efeito_restauracao(conn, uid, dados)
+    row = conn.execute(
+        "SELECT id FROM lancamentos WHERE usuario_id = ? ORDER BY id DESC LIMIT 1",
+        (uid,),
+    ).fetchone()
+    return int(row["id"]) if row else None
 
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Helper: cria lançamento a partir do form (reutilizado em /lancamentos e /lancar)
 # ─────────────────────────────────────────────────────────────────────────────
 
-def _criar_lancamento_from_form(conn, uid: int) -> bool:
+def _criar_lancamento_from_form(conn, uid: int) -> dict:
     id_categoria_raw = request.form.get("id_categoria") or None
     sub_id_raw = request.form.get("id_subcategoria") or None
     id_categoria, sub_id = _validar_categoria_subcategoria(conn, uid, id_categoria_raw, sub_id_raw)
@@ -50,26 +190,24 @@ def _criar_lancamento_from_form(conn, uid: int) -> bool:
         parcelas = max(1, min(int(request.form.get("parcelas") or 1), 360))
     except (ValueError, TypeError):
         _log.warning('[lancamentos] Erro silencioso em: parcelas = max(1, min(int(request.form.get(parcela')
-        parcelas = 1  # BUG-001 FIX: input não-numérico não lança ValueError
-    meio_pagamento = request.form.get("meio_pagamento")
-    # FIX-PIX: Normalizar pix_X para conta_X (PIX é débito na conta)
-    # BUG-PIX-001 FIX: request.form é ImmutableMultiDict — a tentativa de cópia era dead code.
-    # O valor correto já está na variável local `meio_pagamento`. PIX = débito imediato (realizado=SIM por padrão).
-    if meio_pagamento and meio_pagamento.startswith("pix_"):
-        meio_pagamento = "conta_" + meio_pagamento[4:]
+        parcelas = 1
+    meio_pagamento = normalizar_meio_pagamento(request.form.get("meio_pagamento"))
     data_comp = _safe_ymd(request.form.get("data_competencia"))
     if not data_comp:
         flash("Data de competência inválida ou ausente. O lançamento não foi salvo.", "warning")
-        return  # BUG-002 FIX: evita IntegrityError por NOT NULL
+        return {"ok": False}
+
     descricao = (request.form.get("descricao") or "").strip()
     if not descricao:
         flash("A descrição do lançamento é obrigatória.", "warning")
-        return  # BUG-003 FIX: evita lançamentos sem nome
+        return {"ok": False}
+
     forn = request.form.get("cliente_fornecedor")
     notas = (request.form.get("notas") or "").strip() or None
     tags = (request.form.get("tags") or "").strip() or None
 
     periodicidade_recorrencia = (request.form.get("periodicidade_recorrencia") or "").strip().lower()
+    debito_automatico = 1 if request.form.get("debito_automatico") else 0
     compartilhar = 1 if request.form.get("compartilhada") else 0
     if compartilhar:
         casa_id_user = _get_user_casa_id(conn, uid)
@@ -81,6 +219,14 @@ def _criar_lancamento_from_form(conn, uid: int) -> bool:
         flash("Parcelamento disponível apenas para cartões de crédito. Lançamento criado como única parcela.", "warning")
         parcelas = 1
 
+    if parcelas == 1 and not request.form.get("ignorar_duplicidade"):
+        duplicado = _detectar_lancamento_duplicado(conn, uid, int(valor_total or 0), descricao, meio_pagamento, data_comp)
+        if duplicado:
+            flash("Possível duplicidade detectada. Revise o lançamento já existente antes de criar outro igual.", "warning")
+            return {"ok": False, "duplicate_id": int(duplicado["id"])}
+
+    created_ids = []
+    ultimo_lanc_id = None
     if parcelas > 1 and str(meio_pagamento).startswith("cartao_"):
         grupo = f"PARC-{uuid.uuid4().hex[:10].upper()}"
         total_abs = abs(int(valor_total))
@@ -93,18 +239,18 @@ def _criar_lancamento_from_form(conn, uid: int) -> bool:
             desc_parcela = f"{descricao} ({i}/{parcelas})"
             valor_parcela = sinal * int(base + resto if i == parcelas else base)
 
-            _inserir_lancamento(
+            ultimo_lanc_id = _inserir_lancamento(
                 conn, uid, int(valor_parcela), desc_parcela, forn,
                 int(id_categoria) if id_categoria else None, sub_id,
-                meio_pagamento, dt, None, None, "NAO",  # BUG-011 FIX: vencimento não é competência
+                meio_pagamento, dt, None, None, "NAO",
                 compartilhar,
                 grupo_parcelas=grupo, parcela_atual=i, parcelas_total=parcelas,
                 notas=notas, tags=tags
             )
+            created_ids.append(int(ultimo_lanc_id))
     else:
-        # Lançamentos de cartão de crédito SEMPRE iniciam como pendentes (NAO).
         realizado_val = "NAO" if str(meio_pagamento).startswith("cartao_") else request.form.get("realizado", "SIM")
-        _inserir_lancamento(
+        ultimo_lanc_id = _inserir_lancamento(
             conn, uid, int(valor_total), descricao, forn,
             int(id_categoria) if id_categoria else None, sub_id,
             meio_pagamento, data_comp,
@@ -114,20 +260,44 @@ def _criar_lancamento_from_form(conn, uid: int) -> bool:
             compartilhar, parcelas_total=1,
             notas=notas, tags=tags
         )
+        created_ids.append(int(ultimo_lanc_id))
 
-    # BUG-PARC-001 FIX: Recorrência mensal não deve ser criada para lançamentos parcelados
-    # (cada parcela já tem sua própria data; criar um recorrente geraria duplicatas)
-    if periodicidade_recorrencia == "mensal" and parcelas == 1:
+    rec_id = None
+    if ultimo_lanc_id and periodicidade_recorrencia in {"mensal", "semanal", "anual"} and parcelas == 1:
         try:
-            dia_venc = int((data_comp or date.today().isoformat())[-2:])
-            conn.execute(
-                "INSERT INTO recorrentes (usuario_id, descricao, valor, id_categoria, id_subcategoria, meio_pagamento, dia_vencimento, ativo) VALUES (?, ?, ?, ?, ?, ?, ?, 1)",
-                (uid, descricao, int(valor_total), int(id_categoria) if id_categoria else None, sub_id, meio_pagamento, max(1, min(dia_venc, 28)))
+            dia_venc, dia_semana, mes_vencimento = dia_referencia_para_recorrencia(data_comp, periodicidade_recorrencia)
+            rec_id = criar_recorrencia(
+                conn,
+                uid,
+                descricao=descricao,
+                valor_centavos=int(valor_total),
+                id_categoria=int(id_categoria) if id_categoria else None,
+                id_subcategoria=sub_id,
+                meio_pagamento=meio_pagamento,
+                dia_vencimento=dia_venc,
+                frequencia=periodicidade_recorrencia,
+                debito_automatico=debito_automatico,
+                dia_semana=dia_semana,
+                mes_vencimento=mes_vencimento,
             )
+            conn.execute(
+                "UPDATE lancamentos SET recorrente=1, periodicidade=? WHERE id=? AND usuario_id=?",
+                (periodicidade_recorrencia, ultimo_lanc_id, uid),
+            )
+            if debito_automatico and not str(meio_pagamento).startswith("cartao_"):
+                conn.execute(
+                    "UPDATE lancamentos SET tags=TRIM(COALESCE(tags,'') || CASE WHEN COALESCE(tags,'')='' THEN 'débito automático' ELSE ', débito automático' END, ', ') WHERE id=? AND usuario_id=?",
+                    (ultimo_lanc_id, uid),
+                )
         except Exception as _e:
-            _log.warning("[lancamentos] recorrência mensal não criada uid=%s: %s", uid, _e)
+            _log.warning("[lancamentos] recorrência não criada uid=%s: %s", uid, _e)
 
-    return True  # BUG-010 / BUG-002 / BUG-003 FIX: retorna True só após inserção real
+    return {
+        "ok": True,
+        "created_ids": created_ids,
+        "last_id": int(ultimo_lanc_id) if ultimo_lanc_id else None,
+        "recorrencia_id": int(rec_id) if rec_id else None,
+    }
 
 
 @bp.route("/lancamentos", methods=["GET", "POST"])
@@ -136,11 +306,24 @@ def lancamentos():
     uid = int(current_user.id)
     with get_db_connection() as conn:
         if request.method == "POST":
-            ok = _criar_lancamento_from_form(conn, uid)
+            result = _criar_lancamento_from_form(conn, uid)
             conn.commit()
-            if ok:
-                flash("Lançamento registrado com sucesso!", "success")  # BUG-008 FIX
-            return redirect(url_for('lancamentos.lancamentos', mes=request.args.get('mes', ''), ano=request.args.get('ano', '')))
+            if result.get("ok"):
+                ids = [int(i) for i in result.get("created_ids") or []]
+                if ids:
+                    _store_undo("create_lancamentos", "Inclusão concluída. Você pode desfazer esta criação.", {"ids": ids})
+                    registrar_auditoria(conn, uid, "lancamentos_criados", "lancamentos", ids[-1], f"qtd={len(ids)}", request=request)
+                    conn.commit()
+                flash("Lançamento registrado com sucesso!", "success")
+                args = _list_redirect_args()
+                if result.get("last_id"):
+                    args["highlight"] = str(result.get("last_id"))
+                return redirect(url_for('lancamentos.lancamentos', **args))
+            if result.get("duplicate_id"):
+                args = _list_redirect_args()
+                args.update({"scope": "ALL", "highlight": str(result["duplicate_id"])})
+                return redirect(url_for('lancamentos.lancamentos', **args))
+            return redirect(url_for('lancamentos.lancamentos', **_list_redirect_args()))
 
         # =========================
         # LISTAGEM (GET)
@@ -203,15 +386,27 @@ def lancamentos():
                 mes_ym = f"{int(ano_raw)}-{int(mes_raw):02d}"
 
         where_sql, params, modo_casa, casa_id = _visao_where(conn, uid, alias="l")
+        join_meio = (
+            " LEFT JOIN contas ct ON ((l.meio_pagamento LIKE 'conta_%' OR l.meio_pagamento LIKE 'pix_%') "
+            " AND CAST(substr(l.meio_pagamento, instr(l.meio_pagamento, '_') + 1) AS INTEGER) = ct.id) "
+            " LEFT JOIN cartoes cr ON (l.meio_pagamento LIKE 'cartao_%' "
+            " AND CAST(substr(l.meio_pagamento, instr(l.meio_pagamento, '_') + 1) AS INTEGER) = cr.id) "
+        )
         query = (
-            "SELECT l.*, c.nome AS cat_nome, c.tipo AS cat_tipo, s.nome AS sub_nome "
+            "SELECT l.*, c.nome AS cat_nome, c.tipo AS cat_tipo, s.nome AS sub_nome, ct.nome AS conta_nome_busca, cr.nome AS cartao_nome_busca "
             "FROM lancamentos l "
             "LEFT JOIN categorias c ON l.id_categoria = c.id "
             "LEFT JOIN subcategorias s ON l.id_subcategoria = s.id "
+            + join_meio +
             f"WHERE {where_sql}"
         )
 
         scope = (request.args.get("scope") or "").strip().upper()
+        busca_txt = (request.args.get("busca") or "").strip()
+        natureza_filtro = (request.args.get("natureza") or "").strip().lower()
+        meio_filtro = (request.args.get("meio") or "").strip()
+        recorrencia_filtro = (request.args.get("recorrencia") or "").strip().upper()
+        debito_auto_filtro = (request.args.get("debito_auto") or "").strip()
 
         if scope != "ALL":
             if periodo_tipo == "ANO":
@@ -221,10 +416,28 @@ def lancamentos():
                 query += " AND strftime('%Y-%m', l.data_competencia) = ?"
                 params.append(str(mes_ym))
 
-        if request.args.get("busca"):
-            query += " AND (l.descricao LIKE ? OR l.cliente_fornecedor LIKE ? OR l.notas LIKE ? OR l.tags LIKE ?)"
-            busca_like = f"%{request.args.get('busca')}%"
-            params.extend([busca_like, busca_like, busca_like, busca_like])
+        if busca_txt:
+            busca_like = f"%{busca_txt}%"
+            busca_clauses = [
+                "l.descricao LIKE ?",
+                "l.cliente_fornecedor LIKE ?",
+                "l.notas LIKE ?",
+                "l.tags LIKE ?",
+                "COALESCE(c.nome,'') LIKE ?",
+                "COALESCE(s.nome,'') LIKE ?",
+                "COALESCE(ct.nome,'') LIKE ?",
+                "COALESCE(cr.nome,'') LIKE ?",
+            ]
+            busca_params = [busca_like, busca_like, busca_like, busca_like, busca_like, busca_like, busca_like, busca_like]
+            try:
+                busca_cent = _parse_centavos(busca_txt)
+                if busca_cent:
+                    busca_clauses.append("ABS(COALESCE(l.valor,0)) = ?")
+                    busca_params.append(abs(int(busca_cent)))
+            except Exception:
+                pass
+            query += " AND (" + " OR ".join(busca_clauses) + ")"
+            params.extend(busca_params)
 
         if request.args.get("categoria"):
             query += " AND l.id_categoria = ?"
@@ -233,6 +446,33 @@ def lancamentos():
         if request.args.get("sub"):
             query += " AND l.id_subcategoria = ?"
             params.append(request.args.get("sub"))
+
+        if natureza_filtro == "entrada":
+            query += " AND l.valor > 0"
+        elif natureza_filtro == "saida":
+            query += " AND l.valor < 0"
+
+        if meio_filtro:
+            if meio_filtro in {"conta", "cartao", "pix", "dinheiro"}:
+                if meio_filtro == "conta":
+                    query += " AND l.meio_pagamento LIKE 'conta_%'"
+                elif meio_filtro == "cartao":
+                    query += " AND l.meio_pagamento LIKE 'cartao_%'"
+                elif meio_filtro == "pix":
+                    query += " AND (l.meio_pagamento LIKE 'pix_%' OR l.meio_pagamento = 'pix')"
+                elif meio_filtro == "dinheiro":
+                    query += " AND COALESCE(l.meio_pagamento,'') = 'dinheiro'"
+            else:
+                query += " AND COALESCE(l.meio_pagamento,'') = ?"
+                params.append(meio_filtro)
+
+        if recorrencia_filtro == "SIM":
+            query += " AND COALESCE(l.recorrente,0) = 1"
+        elif recorrencia_filtro == "NAO":
+            query += " AND COALESCE(l.recorrente,0) = 0"
+
+        if debito_auto_filtro == "1":
+            query += " AND (LOWER(COALESCE(l.tags,'')) LIKE '%débito automático%' OR LOWER(COALESCE(l.tags,'')) LIKE '%debito automatico%')"
 
         if request.args.get("sem_categoria"):
             query += " AND l.id_categoria IS NULL"
@@ -251,7 +491,12 @@ def lancamentos():
 
         query += " ORDER BY l.data_competencia DESC, l.id DESC"
 
-        per_page = 100
+        try:
+            per_page = int(request.args.get("per_page", 100))
+        except (ValueError, TypeError):
+            per_page = 100
+        if per_page not in (50, 100, 200, 500):
+            per_page = 100
         try:
             page = max(1, int(request.args.get("page", 1)))
         except (ValueError, TypeError):
@@ -264,11 +509,15 @@ def lancamentos():
             "FROM lancamentos l "
             "LEFT JOIN categorias c ON l.id_categoria = c.id "
             "LEFT JOIN subcategorias s ON l.id_subcategoria = s.id "
+            + join_meio
         )
         where_part = query.split(" ORDER BY ")[0].split("WHERE ", 1)[1]
         total_rows_row = conn.execute(count_base + "WHERE " + where_part, params).fetchone()
         total_rows = int(total_rows_row["total"] if total_rows_row else 0)
         total_pages = max(1, (total_rows + per_page - 1) // per_page)
+        if page > total_pages:
+            page = total_pages
+            offset = (page - 1) * per_page
 
         query += f" LIMIT {per_page} OFFSET {offset}"
 
@@ -287,6 +536,7 @@ def lancamentos():
             ca["limite"] = _centavos_to_reais(ca.get("limite"), 0.0)
 
         contas_map = {f"conta_{c['id']}": c.get("nome") for c in contas}
+        pix_map = {f"pix_{c['id']}": c.get("nome") for c in contas}
         cartoes_map = {f"cartao_{c['id']}": c.get("nome") for c in cartoes}
 
         cat_filtro_id = request.args.get("categoria", "")
@@ -314,6 +564,48 @@ def lancamentos():
                     tags_set.add(ts)
         tags_disponiveis = sorted(list(tags_set))[:50]
 
+        ultimos_modelos = []
+        try:
+            rows_modelos = conn.execute(
+                """SELECT l.descricao, l.valor, l.meio_pagamento, l.id_categoria, c.nome AS cat_nome, MAX(l.id) AS max_id
+                   FROM lancamentos l
+                   LEFT JOIN categorias c ON c.id = l.id_categoria
+                   WHERE l.usuario_id = ?
+                   GROUP BY l.descricao, l.valor, l.meio_pagamento, l.id_categoria, c.nome
+                   ORDER BY max_id DESC
+                   LIMIT 6""",
+                (uid,),
+            ).fetchall()
+            for r in rows_modelos:
+                meio = str(r["meio_pagamento"] or "")
+                if meio.startswith("conta_"):
+                    meio_label = contas_map.get(meio, "Conta")
+                elif meio.startswith("cartao_"):
+                    meio_label = cartoes_map.get(meio, "Cartão")
+                elif meio.startswith("pix_"):
+                    meio_label = f"Pix — {pix_map.get(meio, 'Conta')}"
+                else:
+                    meio_label = "Dinheiro"
+                ultimos_modelos.append({
+                    "descricao": r["descricao"],
+                    "valor": abs(_centavos_to_reais(r["valor"], 0.0)),
+                    "meio_pagamento": meio,
+                    "id_categoria": r["id_categoria"],
+                    "cat_nome": r["cat_nome"],
+                    "meio_label": meio_label,
+                })
+        except Exception as _e:
+            _log.warning("[lancamentos] ultimos modelos uid=%s: %s", uid, _e)
+
+        audit_recente = []
+        try:
+            audit_recente = [dict(r) for r in conn.execute(
+                "SELECT acao, detalhes, criado_em FROM audit_log WHERE usuario_id = ? ORDER BY id DESC LIMIT 6",
+                (uid,),
+            ).fetchall()]
+        except Exception as _e:
+            _log.warning("[lancamentos] audit recente uid=%s: %s", uid, _e)
+
         extrato = []
         total_receitas_periodo = 0.0
         total_despesas_periodo = 0.0
@@ -337,6 +629,10 @@ def lancamentos():
                 except Exception:
                     _log.warning('[lancamentos] Erro silencioso em: d[mes_fatura] = d.get(ano_mes_ciclo) or d.get(ano_')
                     d["mes_fatura"] = None
+            elif mp.startswith("pix_"):
+                d["meio_tipo"] = "Pix"
+                d["meio_nome"] = pix_map.get(mp, "Pix")
+                d["mes_fatura"] = None
             elif mp == "pix":
                 d["meio_tipo"] = "Pix"
                 d["meio_nome"] = "Pix"
@@ -347,6 +643,11 @@ def lancamentos():
                 d["mes_fatura"] = None
             extrato.append(d)
         saldo_periodo = total_receitas_periodo - total_despesas_periodo
+
+        pagination_args = dict(request.args)
+        pagination_args.pop("page", None)
+        pagination_args["per_page"] = str(per_page)
+        pagination_base_qs = urlencode([(k, v) for k, v in pagination_args.items() if str(v or "").strip() != ""])
 
         return render_template(
             "lancamentos.html",
@@ -364,6 +665,13 @@ def lancamentos():
             estado_filtro=request.args.get("estado", ""),
             busca_filtro=request.args.get("busca", ""),
             tag_filtro=request.args.get("tag", ""),
+            natureza_filtro=natureza_filtro,
+            meio_filtro=meio_filtro,
+            recorrencia_filtro=recorrencia_filtro,
+            debito_auto_filtro=debito_auto_filtro,
+            scope_filtro=scope,
+            ultimos_modelos=ultimos_modelos,
+            audit_recente=audit_recente,
             total_receitas_periodo=total_receitas_periodo,
             total_despesas_periodo=total_despesas_periodo,
             saldo_periodo=saldo_periodo,
@@ -371,6 +679,7 @@ def lancamentos():
             total_pages=total_pages,
             total_rows=total_rows,
             per_page=per_page,
+            pagination_base_qs=pagination_base_qs,
             subs_filtro=subs_filtro,
             tags_disponiveis=tags_disponiveis,
             app_version=APP_VERSION,
@@ -384,10 +693,19 @@ def lancar():
     uid = int(current_user.id)
     with get_db_connection() as conn:
         if request.method == "POST":
-            ok = _criar_lancamento_from_form(conn, uid)
+            result = _criar_lancamento_from_form(conn, uid)
             conn.commit()
-            if ok:
+            if result.get("ok"):
+                ids = [int(i) for i in result.get("created_ids") or []]
+                if ids:
+                    _store_undo("create_lancamentos", "Inclusão concluída. Você pode desfazer esta criação.", {"ids": ids})
+                    registrar_auditoria(conn, uid, "lancamentos_criados", "lancamentos", ids[-1], f"qtd={len(ids)}", request=request)
+                    conn.commit()
                 flash("Lançamento salvo!", "success")
+                return redirect(url_for('lancamentos.lancar', highlight=str(result.get('last_id') or '')))
+            if result.get("duplicate_id"):
+                flash("O sistema encontrou um lançamento idêntico e abriu a listagem para conferência.", "warning")
+                return redirect(url_for('lancamentos.lancamentos', scope='ALL', highlight=str(result['duplicate_id'])))
             return redirect(url_for('lancamentos.lancar'))
 
         categorias = conn.execute(
@@ -417,6 +735,51 @@ def lancar():
                     tags_set.add(ts)
         tags_disponiveis = sorted(list(tags_set))[:50]
 
+        contas_map = {f"conta_{c['id']}": c.get("nome") for c in contas}
+        pix_map = {f"pix_{c['id']}": c.get("nome") for c in contas}
+        cartoes_map = {f"cartao_{c['id']}": c.get("nome") for c in cartoes}
+        ultimos_modelos = []
+        try:
+            rows_modelos = conn.execute(
+                """SELECT l.descricao, l.valor, l.meio_pagamento, l.id_categoria, c.nome AS cat_nome, MAX(l.id) AS max_id
+                   FROM lancamentos l
+                   LEFT JOIN categorias c ON c.id = l.id_categoria
+                   WHERE l.usuario_id = ?
+                   GROUP BY l.descricao, l.valor, l.meio_pagamento, l.id_categoria, c.nome
+                   ORDER BY max_id DESC
+                   LIMIT 6""",
+                (uid,),
+            ).fetchall()
+            for r in rows_modelos:
+                meio = str(r["meio_pagamento"] or "")
+                if meio.startswith("conta_"):
+                    meio_label = contas_map.get(meio, "Conta")
+                elif meio.startswith("cartao_"):
+                    meio_label = cartoes_map.get(meio, "Cartão")
+                elif meio.startswith("pix_"):
+                    meio_label = f"Pix — {pix_map.get(meio, 'Conta')}"
+                else:
+                    meio_label = "Dinheiro"
+                ultimos_modelos.append({
+                    "descricao": r["descricao"],
+                    "valor": abs(_centavos_to_reais(r["valor"], 0.0)),
+                    "meio_pagamento": meio,
+                    "id_categoria": r["id_categoria"],
+                    "cat_nome": r["cat_nome"],
+                    "meio_label": meio_label,
+                })
+        except Exception as _e:
+            _log.warning("[lancamentos] ultimos modelos lancar uid=%s: %s", uid, _e)
+
+        audit_recente = []
+        try:
+            audit_recente = [dict(r) for r in conn.execute(
+                "SELECT acao, detalhes, criado_em FROM audit_log WHERE usuario_id = ? ORDER BY id DESC LIMIT 6",
+                (uid,),
+            ).fetchall()]
+        except Exception as _e:
+            _log.warning("[lancamentos] audit recente lancar uid=%s: %s", uid, _e)
+
         hoje = datetime.now()
         ano_raw = hoje.strftime("%Y")
         mes_select = hoje.strftime("%m")
@@ -438,6 +801,13 @@ def lancar():
             estado_filtro="",
             busca_filtro="",
             tag_filtro="",
+            natureza_filtro="",
+            meio_filtro="",
+            recorrencia_filtro="",
+            debito_auto_filtro="",
+            scope_filtro="",
+            ultimos_modelos=ultimos_modelos,
+            audit_recente=audit_recente,
             total_receitas_periodo=0.0,
             total_despesas_periodo=0.0,
             saldo_periodo=0.0,
@@ -551,9 +921,11 @@ def editar_lancamento(id: int):
                     int(id), uid
                 )
             )
+            _store_undo("edit_lancamento", "Alteração salva. Você pode desfazer esta edição.", {"before": _serialize_lancamento(lanc)})
+            registrar_auditoria(conn, uid, "lancamento_editado", "lancamentos", int(id), descricao_nova[:120], request=request)
             conn.commit()
             flash("Lançamento atualizado.", "success")
-            return redirect(url_for("lancamentos.lancamentos"))
+            return redirect(url_for("lancamentos.lancamentos", highlight=str(id), **_list_redirect_args()))
 
         categorias = conn.execute("SELECT * FROM categorias WHERE (usuario_id = ? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1", (uid,)).fetchall()
         contas = [dict(c) for c in conn.execute("SELECT * FROM contas WHERE usuario_id = ?", (uid,)).fetchall()]
@@ -587,61 +959,171 @@ def deletar_lancamento(id: int):
         lanc = conn.execute("SELECT * FROM lancamentos WHERE id = ? AND usuario_id = ?", (id, uid)).fetchone()
         if not lanc:
             flash("Lançamento não encontrado.", "warning")
-            return redirect(url_for("lancamentos.lancamentos"))
+            return redirect(url_for("lancamentos.lancamentos", **_list_redirect_args()))
 
-        meio = str(lanc["meio_pagamento"] or "")
-        valor = int(lanc["valor"] or 0)
-
-        # FIX-REV-001: Estornar saldo em conta direta (lançamento já realizado)
-        if meio.startswith("conta_") and str(lanc["realizado"] or "SIM").upper() == "SIM":
-            try:
-                conta_id = int(meio.split("_")[1])
-                _ajustar_saldo_conta(conn, conta_id, -int(valor), uid)
-            except Exception as _e:
-                _log.error("[lancamentos] Falha ao estornar saldo ao deletar lancamento id=%s conta=%s: %s", id, meio, _e)
-
-        # FIX-REV-002 (Alta Prioridade): Estornar saldo de conta quando fatura do cartão já foi PAGA.
-        # Ao deletar um lançamento de cartão pertencente a uma fatura paga, o valor já debitado
-        # da conta de pagamento deve ser estornado — caso contrário o saldo fica incorreto.
-        elif meio.startswith("cartao_"):
-            try:
-                cartao_id = int(meio.split("_")[1])
-                # Determina o mês-fatura deste lançamento
-                ano_mes_lanc = conn.execute(
-                    "SELECT COALESCE(ano_mes_ciclo, ano_mes_fatura, strftime(\'%Y-%m\', data_competencia)) AS ym "                    "FROM lancamentos WHERE id = ? AND usuario_id = ?",
-                    (id, uid)
-                ).fetchone()
-                if ano_mes_lanc and ano_mes_lanc["ym"]:
-                    pf = conn.execute(
-                        "SELECT conta_id FROM pagamentos_fatura "                        "WHERE cartao_id = ? AND ano_mes = ? AND usuario_id = ?",
-                        (cartao_id, ano_mes_lanc["ym"], uid)
-                    ).fetchone()
-                    if pf and pf["conta_id"]:
-                        # Estorna o valor deste lançamento da conta que pagou a fatura.
-                        # Se valor < 0 (despesa), -valor é positivo → devolve dinheiro à conta.
-                        # Se valor > 0 (reembolso), -valor é negativo → desconta da conta.
-                        _ajustar_saldo_conta(conn, int(pf["conta_id"]), -int(valor), uid)
-                        _log.info(
-                            "[lancamentos] FIX-REV-002: estorno de fatura paga — lanc_id=%s cartao=%s mes=%s conta=%s valor_centavos=%s",
-                            id, cartao_id, ano_mes_lanc["ym"], pf["conta_id"], valor
-                        )
-            except Exception as _e:
-                _log.error("[lancamentos] FIX-REV-002: falha ao estornar fatura paga lanc_id=%s: %s", id, _e)
-
+        _store_undo("delete_lancamento", "Registro removido. Você pode desfazer a exclusão.", {"items": [_serialize_lancamento(lanc)]})
+        _estornar_efeito_exclusao(conn, uid, lanc)
         conn.execute("DELETE FROM lancamentos WHERE id = ? AND usuario_id = ?", (id, uid))
+        registrar_auditoria(conn, uid, "lancamento_excluido", "lancamentos", int(id), str(lanc["descricao"] or "")[:120], request=request)
         conn.commit()
         flash("Lançamento excluído com sucesso.", "success")
 
-    return redirect(url_for(
-        "lancamentos.lancamentos",
-        mes=request.args.get("mes", ""),
-        ano=request.args.get("ano", ""),
-        categoria=request.args.get("categoria", ""),
-        sub=request.args.get("sub", ""),
-        estado=request.args.get("estado", ""),
-        sem_categoria=request.args.get("sem_categoria", ""),
-        pendentes_vencidos=request.args.get("pendentes_vencidos", ""),
-    ))
+    return redirect(url_for("lancamentos.lancamentos", **_list_redirect_args()))
+
+
+@bp.route("/desfazer_ultima_acao", methods=["POST"])
+@login_required
+def desfazer_ultima_acao():
+    uid = int(current_user.id)
+    undo = session.pop("undo_last_action", None)
+    if not undo:
+        flash("Nenhuma ação recente disponível para desfazer.", "info")
+        return redirect(request.form.get("next") or url_for("lancamentos.lancamentos"))
+
+    payload = undo.get("payload") or {}
+    action = undo.get("action") or ""
+    restored_id = None
+    with get_db_connection() as conn:
+        if action == "create_lancamentos":
+            ids = [int(i) for i in payload.get("ids") or []]
+            for lid in ids:
+                row = conn.execute("SELECT * FROM lancamentos WHERE id = ? AND usuario_id = ?", (lid, uid)).fetchone()
+                if row:
+                    _estornar_efeito_exclusao(conn, uid, row)
+                    conn.execute("DELETE FROM lancamentos WHERE id = ? AND usuario_id = ?", (lid, uid))
+            registrar_auditoria(conn, uid, "undo_create_lancamentos", "lancamentos", ids[-1] if ids else None, f"qtd={len(ids)}", request=request)
+            flash("Inclusão desfeita com sucesso.", "success")
+        elif action == "delete_lancamento":
+            items = payload.get("items") or []
+            for item in items:
+                restored_id = _restaurar_lancamento(conn, uid, item) or restored_id
+            registrar_auditoria(conn, uid, "undo_delete_lancamento", "lancamentos", restored_id, f"qtd={len(items)}", request=request)
+            flash("Exclusão desfeita com sucesso.", "success")
+        elif action == "edit_lancamento":
+            before = payload.get("before") or {}
+            lid = int(before.get("id") or 0)
+            current = conn.execute("SELECT * FROM lancamentos WHERE id = ? AND usuario_id = ?", (lid, uid)).fetchone()
+            if current:
+                _ajustar_saldo_por_edicao_lancamento(conn, uid, current, before.get("meio_pagamento"), int(before.get("valor") or 0), before.get("realizado") or "SIM")
+                conn.execute(
+                    """
+                    UPDATE lancamentos
+                       SET valor = ?, descricao = ?, cliente_fornecedor = ?, id_categoria = ?, id_subcategoria = ?,
+                           meio_pagamento = ?, ano_mes_fatura = ?, ano_mes_ciclo = ?, data_competencia = ?,
+                           vencimento = ?, data_pagamento = ?, realizado = ?, compartilhada = ?, casa_id = ?,
+                           notas = ?, tags = ?
+                     WHERE id = ? AND usuario_id = ?
+                    """,
+                    (
+                        int(before.get("valor") or 0), before.get("descricao"), before.get("cliente_fornecedor"),
+                        before.get("id_categoria"), before.get("id_subcategoria"), before.get("meio_pagamento"),
+                        before.get("ano_mes_fatura"), before.get("ano_mes_ciclo"), before.get("data_competencia"),
+                        before.get("vencimento"), before.get("data_pagamento"), before.get("realizado"),
+                        int(before.get("compartilhada") or 0), before.get("casa_id"), before.get("notas"), before.get("tags"),
+                        lid, uid,
+                    ),
+                )
+                restored_id = lid
+            registrar_auditoria(conn, uid, "undo_edit_lancamento", "lancamentos", restored_id, None, request=request)
+            flash("Alteração desfeita com sucesso.", "success")
+        elif action == "pay_lancamentos":
+            items = payload.get("items") or []
+            for item in items:
+                lid = int(item.get("id") or 0)
+                row = conn.execute("SELECT * FROM lancamentos WHERE id = ? AND usuario_id = ?", (lid, uid)).fetchone()
+                if not row:
+                    continue
+                meio = str(row["meio_pagamento"] or "")
+                if meio.startswith("conta_") and str(item.get("realizado") or "NAO").upper() == "NAO" and str(row["realizado"] or "SIM").upper() == "SIM":
+                    try:
+                        conta_id = int(meio.split("_")[1])
+                        _ajustar_saldo_conta(conn, conta_id, -int(row["valor"] or 0), uid)
+                    except Exception as _e:
+                        _log.error("[lancamentos] undo pagamento conta=%s: %s", meio, _e)
+                conn.execute(
+                    "UPDATE lancamentos SET realizado = ?, data_pagamento = ? WHERE id = ? AND usuario_id = ?",
+                    (item.get("realizado") or "NAO", item.get("data_pagamento"), lid, uid),
+                )
+                restored_id = lid
+            registrar_auditoria(conn, uid, "undo_pay_lancamentos", "lancamentos", restored_id, f"qtd={len(items)}", request=request)
+            flash("Liquidação desfeita com sucesso.", "success")
+        elif action == "bulk_categoria":
+            items = payload.get("items") or []
+            for item in items:
+                conn.execute(
+                    "UPDATE lancamentos SET id_categoria = ?, id_subcategoria = ? WHERE id = ? AND usuario_id = ?",
+                    (item.get("id_categoria"), item.get("id_subcategoria"), int(item.get("id") or 0), uid),
+                )
+                restored_id = int(item.get("id") or 0)
+            registrar_auditoria(conn, uid, "undo_bulk_categoria", "lancamentos", restored_id, f"qtd={len(items)}", request=request)
+            flash("Reclassificação em lote desfeita com sucesso.", "success")
+        elif action == "bulk_delete":
+            items = payload.get("items") or []
+            for item in items:
+                restored_id = _restaurar_lancamento(conn, uid, item) or restored_id
+            registrar_auditoria(conn, uid, "undo_bulk_delete", "lancamentos", restored_id, f"qtd={len(items)}", request=request)
+            flash("Exclusão em lote desfeita com sucesso.", "success")
+        else:
+            flash("Esta ação ainda não pode ser desfeita.", "info")
+        conn.commit()
+
+    destino = request.form.get("next") or url_for("lancamentos.lancamentos")
+    if restored_id and "highlight=" not in destino:
+        sep = "&" if "?" in destino else "?"
+        destino = f"{destino}{sep}highlight={restored_id}"
+    return redirect(destino)
+
+
+@bp.route("/atualizar_categoria_lote", methods=["POST"])
+@login_required
+def atualizar_categoria_lote():
+    uid = int(current_user.id)
+    ids_raw = request.form.getlist("ids")
+    if not ids_raw:
+        flash("Selecione pelo menos um lançamento.", "warning")
+        return redirect(url_for("lancamentos.lancamentos", **_list_redirect_args()))
+    ids = [int(i) for i in ids_raw if str(i).isdigit()]
+    with get_db_connection() as conn:
+        id_categoria, id_sub = _validar_categoria_subcategoria(conn, uid, request.form.get("id_categoria") or None, request.form.get("id_subcategoria") or None)
+        rows = conn.execute(
+            f"SELECT id, id_categoria, id_subcategoria FROM lancamentos WHERE usuario_id = ? AND id IN ({','.join(['?']*len(ids))})",
+            [uid, *ids],
+        ).fetchall()
+        prev = [dict(r) for r in rows]
+        conn.execute(
+            f"UPDATE lancamentos SET id_categoria = ?, id_subcategoria = ? WHERE usuario_id = ? AND id IN ({','.join(['?']*len(ids))})",
+            [int(id_categoria) if id_categoria else None, id_sub, uid, *ids],
+        )
+        _store_undo("bulk_categoria", "Reclassificação em lote concluída. Você pode desfazer.", {"items": prev})
+        registrar_auditoria(conn, uid, "bulk_categoria", "lancamentos", ids[-1] if ids else None, f"qtd={len(ids)}", request=request)
+        conn.commit()
+        flash(f"{len(ids)} lançamento(s) reclassificado(s).", "success")
+    return redirect(url_for("lancamentos.lancamentos", **_list_redirect_args()))
+
+
+@bp.route("/deletar_lote", methods=["POST"])
+@login_required
+def deletar_lote():
+    uid = int(current_user.id)
+    ids_raw = request.form.getlist("ids")
+    if not ids_raw:
+        flash("Selecione pelo menos um lançamento.", "warning")
+        return redirect(url_for("lancamentos.lancamentos", **_list_redirect_args()))
+    ids = [int(i) for i in ids_raw if str(i).isdigit()]
+    with get_db_connection() as conn:
+        rows = conn.execute(
+            f"SELECT * FROM lancamentos WHERE usuario_id = ? AND id IN ({','.join(['?']*len(ids))})",
+            [uid, *ids],
+        ).fetchall()
+        payload_items = [_serialize_lancamento(r) for r in rows]
+        for row in rows:
+            _estornar_efeito_exclusao(conn, uid, row)
+            conn.execute("DELETE FROM lancamentos WHERE id = ? AND usuario_id = ?", (int(row["id"]), uid))
+        _store_undo("bulk_delete", "Exclusão em lote concluída. Você pode desfazer.", {"items": payload_items})
+        registrar_auditoria(conn, uid, "bulk_delete", "lancamentos", ids[-1] if ids else None, f"qtd={len(rows)}", request=request)
+        conn.commit()
+        flash(f"{len(rows)} lançamento(s) excluído(s).", "success")
+    return redirect(url_for("lancamentos.lancamentos", **_list_redirect_args()))
 
 
 # =============================================================================
@@ -656,10 +1138,10 @@ def duplicar_lancamento(id: int):
         lanc = conn.execute("SELECT * FROM lancamentos WHERE id = ? AND usuario_id = ?", (id, uid)).fetchone()
         if not lanc:
             flash("Lançamento não encontrado.", "warning")
-            return redirect(url_for("lancamentos.lancamentos"))
+            return redirect(url_for("lancamentos.lancamentos", **_list_redirect_args()))
 
         hoje = date.today().strftime("%Y-%m-%d")
-        _inserir_lancamento(
+        novo_id = _inserir_lancamento(
             conn, uid,
             int(lanc["valor"]),
             f"{lanc['descricao']} (cópia)",
@@ -675,14 +1157,12 @@ def duplicar_lancamento(id: int):
             notas=lanc["notas"] if "notas" in lanc.keys() else None,
             tags=lanc["tags"] if "tags" in lanc.keys() else None,
         )
+        _store_undo("create_lancamentos", "Duplicação concluída. Você pode desfazer esta inclusão.", {"ids": [int(novo_id)]})
+        registrar_auditoria(conn, uid, "lancamento_duplicado", "lancamentos", int(novo_id), str(lanc["descricao"] or "")[:120], request=request)
         conn.commit()
         flash("Lançamento duplicado com sucesso.", "success")
 
-    return redirect(url_for(
-        "lancamentos.lancamentos",
-        mes=request.args.get("mes", ""),
-        ano=request.args.get("ano", ""),
-    ))
+    return redirect(url_for("lancamentos.lancamentos", highlight=str(novo_id), **_list_redirect_args()))
 
 
 # =============================================================================
@@ -698,7 +1178,7 @@ def pagar_lancamento(id: int):
         lanc = conn.execute("SELECT * FROM lancamentos WHERE id = ? AND usuario_id = ?", (id, uid)).fetchone()
         if not lanc:
             flash("Lançamento não encontrado.", "warning")
-            return redirect(url_for("lancamentos.lancamentos"))
+            return redirect(url_for("lancamentos.lancamentos", **_list_redirect_args()))
 
         hoje = date.today().strftime("%Y-%m-%d")
         meio = str(lanc["meio_pagamento"] or "")
@@ -709,18 +1189,16 @@ def pagar_lancamento(id: int):
             except Exception as _e:
                 _log.error("[lancamentos] Falha ao ajustar saldo ao pagar lancamento id=%s conta=%s: %s", id, meio, _e)
 
+        _store_undo("pay_lancamentos", "Liquidação concluída. Você pode desfazer.", {"items": [{"id": int(id), "realizado": lanc["realizado"], "data_pagamento": lanc["data_pagamento"]}]})
         conn.execute(
             "UPDATE lancamentos SET realizado = 'SIM', data_pagamento = ? WHERE id = ? AND usuario_id = ?",
             (hoje, id, uid)
         )
+        registrar_auditoria(conn, uid, "lancamento_pago", "lancamentos", int(id), str(lanc["descricao"] or "")[:120], request=request)
         conn.commit()
         flash("Lançamento marcado como pago.", "success")
 
-    return redirect(url_for(
-        "lancamentos.lancamentos",
-        mes=request.args.get("mes", ""),
-        ano=request.args.get("ano", ""),
-    ))
+    return redirect(url_for("lancamentos.lancamentos", highlight=str(id), **_list_redirect_args()))
 
 
 # =============================================================================

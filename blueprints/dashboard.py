@@ -39,6 +39,86 @@ def _6_meses_anteriores(mes_atual_ym: str):
     return meses
 
 
+
+def _montar_onboarding(conn, uid: int, mes_ref: str) -> dict:
+    contas = int((conn.execute("SELECT COUNT(*) AS c FROM contas WHERE usuario_id = ?", (uid,)).fetchone() or {'c': 0})['c'] or 0)
+    cartoes = int((conn.execute("SELECT COUNT(*) AS c FROM cartoes WHERE usuario_id = ?", (uid,)).fetchone() or {'c': 0})['c'] or 0)
+    entradas = int((conn.execute("SELECT COUNT(*) AS c FROM lancamentos WHERE usuario_id = ? AND valor > 0", (uid,)).fetchone() or {'c': 0})['c'] or 0)
+    recorrencias = int((conn.execute("SELECT COUNT(*) AS c FROM recorrentes WHERE usuario_id = ? AND ativo = 1", (uid,)).fetchone() or {'c': 0})['c'] or 0)
+    planejamento = int((conn.execute("SELECT COUNT(*) AS c FROM orcamentos WHERE usuario_id = ? AND ano_mes = ? AND COALESCE(valor,0) > 0", (uid, mes_ref)).fetchone() or {'c': 0})['c'] or 0)
+    impl = None
+    try:
+        impl = conn.execute("SELECT data_base, etapa_contas_concluida, etapa_cartoes_concluida, etapa_recorrencias_concluida FROM implantacao_inicial WHERE usuario_id = ?", (uid,)).fetchone()
+    except Exception as e:
+        _log.warning("[dashboard] onboarding implantação: %s", e)
+        impl = None
+    implantacao_data_base = bool(impl and impl['data_base'])
+    implantacao_contas = bool(impl and int(impl['etapa_contas_concluida'] or 0) == 1)
+    implantacao_cartoes = bool(impl and int(impl['etapa_cartoes_concluida'] or 0) == 1)
+    implantacao_recorrencias = bool(impl and int(impl['etapa_recorrencias_concluida'] or 0) == 1)
+
+    passos = [
+        {
+            'titulo': 'Definir data-base',
+            'descricao': 'Fotografe sua posição atual para começar sem distorcer receitas, despesas e faturas.',
+            'done': implantacao_data_base,
+            'url': url_for('config.implantacao_inicial'),
+            'cta': 'Abrir implantação',
+        },
+        {
+            'titulo': 'Sincronizar saldos atuais',
+            'descricao': 'Traga o saldo real das contas na data-base antes de avançar para cartões e compromissos.',
+            'done': implantacao_contas,
+            'url': url_for('config.implantacao_inicial'),
+            'cta': 'Sincronizar contas',
+        },
+        {
+            'titulo': 'Criar conta principal',
+            'descricao': 'Cadastre a conta que concentra seu saldo do dia a dia.',
+            'done': contas > 0,
+            'url': url_for('contas.conta_cartao'),
+            'cta': 'Abrir contas',
+        },
+        {
+            'titulo': 'Cadastrar cartões',
+            'descricao': 'Traga cartões já em uso, limite utilizado e faturas em aberto sem distorcer compras antigas.',
+            'done': implantacao_cartoes or cartoes > 0,
+            'url': url_for('config.implantacao_inicial'),
+            'cta': 'Implantar cartões',
+        },
+        {
+            'titulo': 'Registrar renda',
+            'descricao': 'Lance pelo menos uma entrada para o sistema projetar seu mês.',
+            'done': entradas > 0,
+            'url': url_for('lancamentos.lancar'),
+            'cta': 'Novo lançamento',
+        },
+        {
+            'titulo': 'Definir recorrências',
+            'descricao': 'Cadastre assinaturas, parcelas e débitos automáticos para automatizar alertas.',
+            'done': implantacao_recorrencias or recorrencias > 0,
+            'url': url_for('config.implantacao_inicial'),
+            'cta': 'Implantar recorrências',
+        },
+        {
+            'titulo': 'Montar planejamento',
+            'descricao': 'Defina tetos por categoria para ativar os alertas de orçamento.',
+            'done': planejamento > 0,
+            'url': url_for('orcamento.orcamento', mes=mes_ref),
+            'cta': 'Abrir planejamento',
+        },
+    ]
+    concluido = sum(1 for p in passos if p['done'])
+    total = len(passos)
+    return {
+        'passos': passos,
+        'concluido': concluido,
+        'total': total,
+        'pct': int(round((concluido / total) * 100)) if total else 100,
+        'show': concluido < total,
+    }
+
+
 @bp.route("/", methods=["GET"])
 @bp.route("/dashboard", methods=["GET"])
 @login_required
@@ -262,15 +342,16 @@ def dashboard():
 
             row_cnt = conn.execute(
                 f"SELECT COUNT(*) AS c FROM lancamentos l WHERE {where_visao_l} AND COALESCE(l.realizado,'SIM') = 'NAO' "
+                f"AND COALESCE(l.meio_pagamento,'') NOT LIKE 'cartao_%' "
                 f"AND date(COALESCE(l.vencimento, l.data_competencia)) BETWEEN date(?) AND date(?)",
                 (*params_visao_l, hoje_ymd, limite_ymd)
             ).fetchone()
             if int(row_cnt["c"] or 0) > 0:
-                alertas.append({"tipo": "warning", "msg": f"Você tem {int(row_cnt['c'])} pendente(s) vencendo nos próximos {dias_alerta} dia(s)."})
+                alertas.append({"tipo": "warning", "msg": f"Você tem {int(row_cnt['c'])} pendente(s) vencendo nos próximos {dias_alerta} dia(s).", "url": url_for('lancamentos.lancamentos', pendentes_vencidos=1), "acao": "Ver no extrato"})
 
             pct_lim = float(cfg.get("alerta_orcamento_pct", 90))
             if total_orc_desp > 0 and orc_pct >= pct_lim:
-                alertas.append({"tipo": "danger", "msg": f"Orçamento de despesas em {orc_pct:.0f}% (Alerta configurado para ≥ {pct_lim:.0f}%)."})
+                alertas.append({"tipo": "danger", "msg": f"Planejamento consumido em {orc_pct:.0f}% (alerta configurado para ≥ {pct_lim:.0f}%).", "url": url_for('orcamento.orcamento', mes=mes_atual), "acao": "Ajustar planejamento"})
 
             pct_lim_cart = float(cfg.get("alerta_limite_cartao_pct", 85))
             for c in conn.execute("SELECT id, nome, limite FROM cartoes WHERE usuario_id = ?", (uid,)).fetchall():
@@ -283,13 +364,60 @@ def dashboard():
                     ).fetchone()["total"], 0.0))
                     pct_cart = (usado / limite * 100.0)
                     if pct_cart >= pct_lim_cart:
-                        alertas.append({"tipo": "warning", "msg": f"Cartão {c['nome']}: {pct_cart:.0f}% do limite consumido na fatura {mes_atual}."})
+                        alertas.append({"tipo": "warning", "msg": f"Cartão {c['nome']}: {pct_cart:.0f}% do limite consumido na fatura {mes_atual}.", "url": url_for('contas.conta_cartao'), "acao": "Ver cartões"})
+
+            row_overdue = conn.execute(
+                f"SELECT COUNT(*) AS c FROM lancamentos l WHERE {where_visao_l} AND COALESCE(l.realizado,'SIM')='NAO' "
+                f"AND COALESCE(l.meio_pagamento,'') NOT LIKE 'cartao_%' "
+                f"AND date(COALESCE(l.vencimento, l.data_competencia)) < date(?)",
+                (*params_visao_l, hoje_ymd),
+            ).fetchone()
+            qtd_overdue = int(row_overdue['c'] or 0)
+            if qtd_overdue > 0:
+                alertas.append({
+                    "tipo": "danger",
+                    "msg": f"Você tem {qtd_overdue} obrigação(ões) direta(s) já vencida(s).",
+                    "url": url_for('dashboard.auditoria', mes=mes_atual),
+                    "acao": "Abrir auditoria",
+                })
+
+            if float(saldo_projetado or 0) < 0:
+                alertas.append({
+                    "tipo": "danger",
+                    "msg": f"A projeção de caixa indica saldo negativo de R$ {abs(float(saldo_projetado)):,.2f} até o fim do período.".replace(',', 'X').replace('.', ',').replace('X', '.'),
+                    "url": url_for('orcamento.orcamento', mes=mes_atual),
+                    "acao": "Rever planejamento",
+                })
+
+            row_rec = conn.execute(
+                """
+                SELECT COUNT(*) AS c
+                  FROM recorrentes r
+             LEFT JOIN contas co ON r.meio_pagamento = ('conta_' || co.id) AND co.usuario_id = ?
+             LEFT JOIN cartoes ca ON r.meio_pagamento = ('cartao_' || ca.id) AND ca.usuario_id = ?
+                 WHERE r.usuario_id = ? AND r.ativo = 1
+                   AND ((r.meio_pagamento LIKE 'conta_%' AND co.id IS NULL)
+                    OR  (r.meio_pagamento LIKE 'cartao_%' AND ca.id IS NULL))
+                """,
+                (uid, uid, uid),
+            ).fetchone()
+            qtd_rec_invalidas = int(row_rec['c'] or 0)
+            if qtd_rec_invalidas > 0:
+                alertas.append({
+                    "tipo": "warning",
+                    "msg": f"Há {qtd_rec_invalidas} recorrência(s) com conta ou cartão ausente.",
+                    "url": url_for('patrimonio.recorrentes'),
+                    "acao": "Revisar recorrências",
+                })
+
+            onboarding = _montar_onboarding(conn, uid, mes_atual)
 
         except Exception as e:
             import logging
             logging.getLogger(__name__).error(f"Erro KPIs dashboard: {e}")
             cfg, total_orc_desp, total_real_desp, orc_pct = {}, 0.0, 0.0, 0.0
             reserva_alvo, reserva_atual, reserva_pct, alertas = 0.0, 0.0, 0.0, []
+            onboarding = {'passos': [], 'concluido': 0, 'total': 0, 'pct': 0, 'show': False}
 
         # === HEURÍSTICA: Score de saúde financeira ===
         try:
@@ -431,6 +559,7 @@ def dashboard():
             disponivel_total=disponivel_total,
             investido_total=investido_total,
             fluxo_30dias=fluxo_30dias,
+            onboarding=onboarding,
         )
 
 
@@ -469,6 +598,8 @@ def auditoria():
         vencidos = [dict(r) for r in conn.execute(
             f"SELECT id, data_competencia, vencimento, descricao, cliente_fornecedor, valor, meio_pagamento "
             f"FROM lancamentos WHERE {where_visao} AND COALESCE(realizado,'SIM') = 'NAO' "
+            f"AND COALESCE(meio_pagamento,'') NOT LIKE 'cartao_%' "
+            f"AND COALESCE(valor,0) < 0 "
             f"AND date(COALESCE(vencimento,data_competencia)) < date('now') "
             f"ORDER BY date(COALESCE(vencimento,data_competencia)) DESC LIMIT 200",
             params_visao
@@ -523,6 +654,7 @@ def auditoria():
         return render_template(
             'auditoria.html', mes=mes_chk, sem_cat=sem_cat, vencidos=vencidos,
             duplicados=[dict(r) for r in duplicados], check_cartoes=check_cartoes,
+            explicacao_vencidos='Mostra apenas contas, pix e saídas diretas pendentes já vencidas. Compras no cartão ficam em Faturas.',
             app_version=APP_VERSION,
         )
 

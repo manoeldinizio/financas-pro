@@ -41,6 +41,13 @@
           <label class="form-label text-muted small fw-bold">Taxa Adm. Total (%)</label>
           <input type="number" step="0.01" class="form-control fw-bold" name="taxa_adm_pct" placeholder="Ex: 18" min="0">
         </div>
+        <div class="col-12 col-md-6">
+          <label class="form-label text-muted small fw-bold">Status inicial</label>
+          <select class="form-select" name="status">
+            <option value="EM_ANDAMENTO" selected>Em andamento</option>
+            <option value="PAUSADO">Pausado</option>
+          </select>
+        </div>
         <div class="col-12">
           <label class="form-label text-muted small fw-bold">Data de Início</label>
           <input type="date" class="form-control fw-bold" name="data_inicio" value="{{ hoje }}" required>
@@ -101,11 +108,13 @@
             {% if c.contemplado %}
               <span class="badge ms-2" style="background:var(--receita-bg);color:var(--receita);font-size:.7rem;"><i class="bi bi-trophy-fill me-1"></i>Contemplado</span>
             {% endif %}
+            <span class="badge ms-2" style="background:{% if c.status == "QUITADO" %}var(--receita-bg);color:var(--receita){% elif c.status == "PAUSADO" %}var(--surface-2);color:var(--text-2){% else %}var(--warning-bg);color:var(--warning){% endif %};font-size:.7rem;">{{ c.status_label }}</span>
           </div>
           <div class="text-muted small">
             Início {{ c.data_inicio | dataBR }} · {{ c.total_parcelas }} parcelas · Taxa adm. {{ '%.1f'|format(c.taxa_adm_pct) }}%
             {% if c.cat_nome %} · {{ c.cat_nome }}{% endif %}
           </div>
+          {% if c.integrado_patrimonio %}<div class="small mt-1"><span class="badge rounded-pill" style="background:var(--investido-bg);color:var(--investido);"><i class="bi bi-diagram-3-fill me-1"></i>Patrimônio vinculado</span></div>{% endif %}
         </div>
         <form method="POST" class="form-loading" onsubmit="return confirm('Arquivar este consórcio?');">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -191,7 +200,7 @@
       </div>
 
       <div class="text-muted mt-2" style="font-size:.72rem;">
-        Total pago até agora: <strong>{{ c.pago_total | brl }}</strong> · Taxa adm. estimada: <strong>{{ c.taxa_total | brl }}</strong>
+        Total pago até agora: <strong>{{ c.pago_total | brl }}</strong> · Acumulado no projeto: <strong>{{ c.pago_total | brl }}</strong> · Taxa adm. estimada: <strong>{{ c.taxa_total | brl }}</strong>
       </div>
     </div>
     {% endfor %}

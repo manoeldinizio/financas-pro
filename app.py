@@ -12,7 +12,7 @@ _blueprints_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "blue
 if _blueprints_dir not in sys.path:
     sys.path.insert(0, _blueprints_dir)
 
-from flask import Flask, abort, request, session, send_from_directory
+from flask import Flask, abort, request, session, send_from_directory, Response
 from flask_login import LoginManager
 
 from database import get_db_connection, iniciar_banco_automatico, _ensure_telegram_schema
@@ -53,6 +53,7 @@ app = Flask(__name__)
 app.secret_key = APP_SECRET
 
 init_logging(app)
+logging.captureWarnings(True)
 
 try:
     from flask_caching import Cache
@@ -329,6 +330,26 @@ from settings import APP_VERSION as _APP_VERSION
 def favicon():
     from flask import send_from_directory
     return send_from_directory(app.static_folder, 'favicon.ico', mimetype='image/vnd.microsoft.icon')
+
+@app.route('/api/client-log', methods=['POST'])
+def api_client_log():
+    try:
+        payload = request.get_json(silent=True) or {}
+        level = str(payload.get('level') or 'error').strip().lower()
+        logger = logging.getLogger('frontend')
+        log_fn = getattr(logger, level, logger.error) if level in {'debug', 'info', 'warning', 'error', 'critical'} else logger.error
+        message = str(payload.get('message') or 'Erro de front-end sem mensagem')[:500]
+        href = str(payload.get('href') or request.referrer or request.path)[:400]
+        source = str(payload.get('source') or 'browser')[:300]
+        stack = str(payload.get('stack') or '')[:4000]
+        line = payload.get('line')
+        col = payload.get('col')
+        ua = (request.headers.get('User-Agent') or '')[:240]
+        log_fn('front-end | %s | href=%s | source=%s | line=%s | col=%s | ua=%s | stack=%s', message, href, source, line, col, ua, stack)
+    except Exception as _e:
+        logging.getLogger('frontend').exception('Falha ao registrar erro de front-end: %s', _e)
+    return Response(status=204)
+
 
 @app.route('/api/csrf-token')
 def api_csrf_token():

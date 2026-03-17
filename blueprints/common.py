@@ -316,8 +316,9 @@ def gerar_recorrentes_do_mes(conn: sqlite3.Connection, usuario_id: int, ano_mes:
 
         valor = _normalizar_valor_por_categoria(conn, r["id_categoria"], int(r["valor"] or 0))
         meio = str(r["meio_pagamento"] or "")
+        debito_auto = int(r["debito_automatico"] or 0) if "debito_automatico" in r.keys() else 0
 
-        if meio.startswith("conta_") and data_comp <= hoje_str:
+        if debito_auto and not meio.startswith("cartao_") and data_comp <= hoje_str:
             realizado, data_pag = "SIM", data_comp
         else:
             realizado, data_pag = "NAO", None
@@ -329,6 +330,14 @@ def gerar_recorrentes_do_mes(conn: sqlite3.Connection, usuario_id: int, ano_mes:
             data_competencia=data_comp, vencimento=data_comp, data_pagamento=data_pag,
             realizado=realizado, compartilhada=0, parcelas_total=1
         )
+        try:
+            tags_base = "débito automático" if debito_auto else "recorrência"
+            conn.execute(
+                "UPDATE lancamentos SET recorrente=1, periodicidade=?, tags=TRIM(COALESCE(tags,'') || CASE WHEN COALESCE(tags,'')='' THEN ? ELSE ', ' || ? END, ', ') WHERE id=? AND usuario_id=?",
+                (frequencia, tags_base, tags_base, lanc_id, usuario_id),
+            )
+        except Exception:
+            pass
         try:
             conn.execute(
                 "INSERT OR IGNORE INTO recorrentes_execucoes (recorrente_id, ano_mes, lancamento_id, usuario_id) VALUES (?, ?, ?, ?)",

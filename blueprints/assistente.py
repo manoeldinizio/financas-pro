@@ -82,7 +82,11 @@ def api_assistente():
                 conn=conn, uid=uid, historico=historico
             )
             texto_final = resposta_dict.get("resposta", "A IA não conseguiu gerar uma resposta.")
-            return jsonify({"resposta": texto_final})
+            return jsonify({
+                "resposta": texto_final,
+                "acao_executada": bool(resposta_dict.get("acao_executada")),
+                "resultado_acao": resposta_dict.get("resultado_acao"),
+            })
         except Exception as e:
             logging.getLogger(__name__).error("[IA Erro]: %s", e)
             return jsonify({"error": f"Falha no Oráculo de IA. Verifique as configurações."}), 500

@@ -1,278 +1,301 @@
 {% extends "base.html" %}
-
-{% block title %}Contas e Cartões — FinançasPro {% endblock %}
+{% block title %}Contas e Cartões — FinançasPro{% endblock %}
 {% block page_key %}conta_cartao{% endblock %}
 
+{% block head %}
+<style>
+.metric-soft {
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  padding: 1rem 1.15rem;
+  height: 100%;
+}
+.metric-soft .label { color: var(--text-2); font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+.metric-soft .value { color: var(--text-1); font-size: 1.55rem; font-weight: 900; line-height: 1.05; margin-top: .35rem; }
+.metric-soft .sub { color: var(--text-2); font-size: .78rem; margin-top: .35rem; }
+.status-chip { font-size: .72rem; font-weight: 800; padding: .45rem .7rem; border-radius: 999px; display: inline-flex; align-items: center; gap: .35rem; }
+.table-section-card { border: 1px solid var(--border); border-radius: var(--r-xl); overflow: hidden; box-shadow: var(--shadow-sm); }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="py-3 py-lg-4">
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
-  <div>
-    <h1 class="section-title mb-1"><i class="bi bi-wallet2 me-2" style="color:var(--brand);"></i>Gestão de Tesouraria</h1>
-    <p class="section-subtitle mb-0">Acompanhe a liquidez das suas contas e o nível de comprometimento dos cartões de crédito.</p>
-  </div>
-
-  <form method="GET" action="{{ url_for('contas.conta_cartao') }}" class="d-flex gap-2 align-items-center form-loading">
-    <div class="input-group shadow-sm" style="border-radius:var(--r-md);overflow:hidden;">
-        <span class="input-group-text bg-white border-end-0 fw-bold text-muted small"><i class="bi bi-calendar-event me-2"></i>COMPETÊNCIA</span>
-        <input type="month" name="mes" value="{{ mes }}" class="form-control border-start-0 fw-bold" onchange="this.form.submit()" style="max-width:160px;cursor:pointer;">
+<div class="page-shell">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+    <div>
+      <h1 class="section-title mb-1"><i class="bi bi-wallet2 me-2" style="color:var(--brand);"></i>Contas e cartões</h1>
+      <p class="section-subtitle mb-0">Visão central do caixa, dos cartões e do impacto das faturas na sua operação.</p>
     </div>
-  </form>
-</div>
-
-<div class="card shadow-sm mb-5 border-0" style="border-radius:var(--r-xl);overflow:hidden;">
-  <div class="card-header p-4 bg-white border-bottom d-flex justify-content-between align-items-center">
-    <h5 class="mb-0 fw-bold text-dark"><i class="bi bi-bank me-2" style="color:var(--receita);"></i>Contas Correntes e Investimentos</h5>
-    <a class="btn btn-sm btn-outline-secondary fw-bold rounded-pill px-3 shadow-sm" href="{{ url_for('config.index_contas') }}"><i class="bi bi-gear-fill me-1"></i>Gerenciar</a>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      <form method="GET" action="{{ url_for('contas.conta_cartao') }}" class="d-flex gap-2 align-items-center form-loading">
+        <div class="input-group shadow-sm" style="border-radius:var(--r-md);overflow:hidden;">
+          <span class="input-group-text bg-white border-end-0 fw-bold text-muted small"><i class="bi bi-calendar-event me-2"></i>Competência</span>
+          <input type="month" name="mes" value="{{ mes }}" class="form-control border-start-0 fw-bold" onchange="this.form.submit()" style="max-width:160px;cursor:pointer;">
+        </div>
+      </form>
+      <a class="btn btn-outline-secondary fw-bold" href="{{ url_for('contas.faturas', mes=mes) }}"><i class="bi bi-receipt me-1"></i>Faturas</a>
+      <a class="btn btn-outline-secondary fw-bold" href="{{ url_for('config.index_contas') }}"><i class="bi bi-gear-fill me-1"></i>Gerenciar</a>
+    </div>
   </div>
-  
-  <div class="table-responsive bg-white">
-    <table class="table table-hover align-middle mb-0" style="min-width:800px;">
-      <thead style="background:var(--surface-2);">
-        <tr>
-          <th class="ps-4 py-3 text-muted small fw-bold">INSTITUIÇÃO BANCÁRIA</th>
-          <th class="text-end py-3 text-muted small fw-bold">SALDO ANTERIOR</th>
-          <th class="text-end py-3 text-muted small fw-bold">ENTRADAS</th>
-          <th class="text-end py-3 text-muted small fw-bold">SAÍDAS</th>
-          <th class="text-end py-3 text-muted small fw-bold" style="background:rgba(0,166,153,.05);">PROJEÇÃO MENSAL</th>
-          <th class="text-end pe-4 py-3 text-muted small fw-bold" style="background:var(--brand-lt);">SALDO DISPONÍVEL <i class="bi bi-info-circle ms-1" title="Saldo real disponível neste momento"></i></th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for c in contas %}
-          <tr style="border-left: 3px solid var(--receita);">
+
+  <div class="row g-3 mb-4">
+    <div class="col-12 col-md-6 col-xl-3">
+      <div class="metric-soft">
+        <div class="label">Saldo atual em contas</div>
+        <div class="value" style="color:{% if resumo.saldo_total >= 0 %}var(--receita){% else %}var(--despesa){% endif %};">{{ resumo.saldo_total|brl }}</div>
+        <div class="sub">{{ resumo.qtd_contas }} conta(s) acompanhada(s)</div>
+      </div>
+    </div>
+    <div class="col-12 col-md-6 col-xl-3">
+      <div class="metric-soft">
+        <div class="label">Movimento do mês</div>
+        <div class="value">{{ resumo.saldo_mes|brl }}</div>
+        <div class="sub">Entradas {{ resumo.entradas|brl }} · Saídas {{ resumo.saidas|brl }}</div>
+      </div>
+    </div>
+    <div class="col-12 col-md-6 col-xl-3">
+      <div class="metric-soft">
+        <div class="label">Limite disponível</div>
+        <div class="value" style="color:var(--purple);">{{ resumo.disponivel_cartoes|brl }}</div>
+        <div class="sub">Limite total {{ resumo.limite_total|brl }}</div>
+      </div>
+    </div>
+    <div class="col-12 col-md-6 col-xl-3">
+      <div class="metric-soft">
+        <div class="label">Fatura / pendências</div>
+        <div class="value" style="color:var(--warning);">{{ resumo.pendente_cartoes|brl }}</div>
+        <div class="sub">Ciclo {{ resumo.fatura_ciclo|brl }} · {{ resumo.alertas_cartoes }} alerta(s)</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="table-section-card mb-4 bg-white">
+    <div class="card-header p-4 bg-white border-bottom d-flex justify-content-between align-items-center">
+      <div>
+        <h5 class="mb-1 fw-bold text-dark"><i class="bi bi-bank me-2" style="color:var(--receita);"></i>Contas</h5>
+        <div class="small text-muted">Saldo anterior, entradas, saídas e saldo consolidado do período.</div>
+      </div>
+      <a class="btn btn-sm btn-outline-secondary fw-bold rounded-pill px-3 shadow-sm" href="{{ url_for('config.index_contas') }}"><i class="bi bi-gear-fill me-1"></i>Gerenciar</a>
+    </div>
+    <div class="table-responsive bg-white">
+      <table class="table table-hover align-middle mb-0" style="min-width:860px;">
+        <thead style="background:var(--surface-2);">
+          <tr>
+            <th class="ps-4 py-3 text-muted small fw-bold">Conta</th>
+            <th class="text-end py-3 text-muted small fw-bold">Saldo anterior</th>
+            <th class="text-end py-3 text-muted small fw-bold">Entradas</th>
+            <th class="text-end py-3 text-muted small fw-bold">Saídas</th>
+            <th class="text-end py-3 text-muted small fw-bold">Saldo do mês</th>
+            <th class="text-end pe-4 py-3 text-muted small fw-bold">Saldo atual</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in contas %}
+          <tr id="conta_{{ c.id }}" class="{% if request.args.get('highlight') == ('conta_' ~ c.id) %}table-warning{% endif %}" style="border-left:4px solid var(--receita);">
             <td class="ps-4 py-3">
-              <div class="fw-bold text-dark fs-6">{{ c.nome }}</div>
+              <div class="fw-bold text-dark">{{ c.nome }}</div>
               {% if c.compartilhada %}
-                <span class="badge mt-1" style="background:var(--purple-bg);color:var(--purple);border:1px solid rgba(124,58,237,.2);font-size:0.7rem;"><i class="bi bi-house-door-fill me-1"></i>Compartilhada</span>
+              <span class="badge mt-1" style="background:var(--purple-bg);color:var(--purple);border:1px solid rgba(124,58,237,.2);font-size:0.72rem;"><i class="bi bi-house-door-fill me-1"></i>Compartilhada</span>
               {% else %}
-                <span class="badge mt-1 bg-light border text-muted" style="font-size:0.7rem;"><i class="bi bi-person-fill me-1"></i>Privada</span>
+              <span class="badge mt-1 bg-light border text-muted" style="font-size:0.72rem;"><i class="bi bi-person-fill me-1"></i>Privada</span>
               {% endif %}
             </td>
             <td class="text-end text-muted fw-medium">{{ c.saldo_ini|brl }}</td>
-            <td class="text-end text-success fw-bold">+{{ c.entradas|brl }}</td>
-            <td class="text-end text-danger fw-bold">{{ c.saidas|brl }}</td>
-            <td class="text-end fw-black text-dark" style="background:rgba(0,166,153,.02);">{{ c.saldo_fim|brl }}</td>
-            <td class="text-end pe-4 fw-black fs-5 {% if c.saldo_atual >= 0 %}text-success{% else %}text-danger{% endif %}" style="background:var(--brand-lt);">
-                {{ c.saldo_atual|brl }}
-            </td>
+            <td class="text-end fw-bold text-success">{{ c.entradas|brl }}</td>
+            <td class="text-end fw-bold text-danger">{{ c.saidas|brl }}</td>
+            <td class="text-end fw-bold text-dark">{{ c.saldo_fim|brl }}</td>
+            <td class="text-end pe-4 fw-black fs-5 {% if c.saldo_atual >= 0 %}text-success{% else %}text-danger{% endif %}">{{ c.saldo_atual|brl }}</td>
           </tr>
-        {% else %}
-          <tr><td colspan="6" class="text-center text-muted py-5"><i class="bi bi-bank fs-1 d-block mb-3 opacity-25"></i>Nenhum banco associado.<br>Cadastre suas contas no menu de Configurações para habilitar a gestão.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+          {% else %}
+          <tr><td colspan="6" class="text-center text-muted py-5"><i class="bi bi-bank fs-1 d-block mb-3 opacity-25"></i>Nenhuma conta cadastrada. Configure ao menos uma conta para acompanhar seu caixa.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </div>
-</div>
 
-<div class="card shadow-sm border-0" style="border-radius:var(--r-xl);overflow:hidden;">
-  <div class="card-header p-4 bg-white border-bottom d-flex justify-content-between align-items-center">
-    <h5 class="mb-0 fw-bold text-dark"><i class="bi bi-credit-card-2-front-fill me-2" style="color:var(--purple);"></i>Controle de Crédito e Faturas</h5>
-    <a class="btn btn-sm btn-outline-secondary fw-bold rounded-pill px-3 shadow-sm" href="{{ url_for('config.index_contas') }}"><i class="bi bi-gear-fill me-1"></i>Gerenciar</a>
-  </div>
-  
-  <div class="table-responsive bg-white">
-    <table class="table table-hover align-middle mb-0" style="min-width:1000px;">
-      <thead style="background:var(--surface-2);">
-        <tr>
-          <th class="ps-4 py-3 text-muted small fw-bold">CARTÃO DE CRÉDITO</th>
-          <th class="text-end py-3 text-muted small fw-bold">LIMITE TOTAL</th>
-          <th class="py-3 text-muted small fw-bold" style="width:200px;">NÍVEL DE COMPROMETIMENTO</th>
-          <th class="text-end py-3 text-muted small fw-bold">FATURA DO CICLO</th>
-          <th class="text-end py-3 text-muted small fw-bold">VALOR PENDENTE</th>
-          <th class="text-end pe-4 py-3 text-muted small fw-bold">STATUS DA FATURA</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for c in cartoes %}
-          {% set uso_bruto = c.total_ciclo %}
-          {% set limite_total = c.limite if c.limite > 0 else 1 %}
-          {% set pct_uso = (uso_bruto / limite_total * 100) %}
-          {% set is_danger = pct_uso >= 85 %}
-          
-          <tr style="border-left: 3px solid {% if is_danger %}var(--despesa){% else %}var(--purple){% endif %};">
+  <div class="table-section-card bg-white">
+    <div class="card-header p-4 bg-white border-bottom d-flex justify-content-between align-items-center">
+      <div>
+        <h5 class="mb-1 fw-bold text-dark"><i class="bi bi-credit-card-2-front-fill me-2" style="color:var(--purple);"></i>Cartões</h5>
+        <div class="small text-muted">Uso do limite, valor do ciclo, pendências e vínculo com a conta de pagamento.</div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <a class="btn btn-sm btn-outline-secondary fw-bold rounded-pill px-3 shadow-sm" href="{{ url_for('contas.faturas', mes=mes) }}"><i class="bi bi-receipt me-1"></i>Ver faturas</a>
+        <a class="btn btn-sm btn-outline-secondary fw-bold rounded-pill px-3 shadow-sm" href="{{ url_for('assistente.assistente', mes=mes) }}#simDataCompra"><i class="bi bi-stars me-1"></i>Simular com IA</a>
+      </div>
+    </div>
+    <div class="table-responsive bg-white">
+      <table class="table table-hover align-middle mb-0" style="min-width:1080px;">
+        <thead style="background:var(--surface-2);">
+          <tr>
+            <th class="ps-4 py-3 text-muted small fw-bold">Cartão</th>
+            <th class="text-end py-3 text-muted small fw-bold">Limite</th>
+            <th class="py-3 text-muted small fw-bold" style="width:220px;">Uso do limite</th>
+            <th class="text-end py-3 text-muted small fw-bold">Fatura do ciclo</th>
+            <th class="text-end py-3 text-muted small fw-bold">Pendente</th>
+            <th class="text-end pe-4 py-3 text-muted small fw-bold">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in cartoes %}
+          <tr id="cartao_{{ c.id }}" class="{% if request.args.get('highlight') == ('cartao_' ~ c.id) %}table-warning{% endif %}" style="border-left:4px solid {% if c.pct_uso >= 85 %}var(--despesa){% else %}var(--purple){% endif %};">
             <td class="ps-4 py-3">
-              <div class="fw-bold text-dark fs-6">{{ c.nome }}</div>
-              <div class="text-muted small"><i class="bi bi-arrow-return-right me-1"></i>Débito automático em: <span class="fw-bold">{{ c.conta_nome }}</span></div>
+              <div class="fw-bold text-dark">{{ c.nome }}</div>
+              <div class="small text-muted mt-1">
+                <i class="bi bi-arrow-return-right me-1"></i>Conta de pagamento: <span class="fw-bold text-dark">{{ c.conta_nome }}</span>
+              </div>
+              <div class="d-flex flex-wrap gap-2 mt-2">
+                <span class="badge bg-light border text-dark">Fecha dia {{ c.fechamento }}</span>
+                <span class="badge" style="background:var(--brand-lt);color:var(--brand);border:1px solid var(--brand-border);">Vence dia {{ c.vencimento }}</span>
+                <span class="badge bg-light border text-muted">{{ c.total_lancamentos }} lançamento(s)</span>
+              </div>
             </td>
-            
-            <td class="text-end text-muted fw-bold">{{ c.limite|brl }}</td>
-            
+            <td class="text-end fw-bold text-dark">{{ c.limite|brl }}</td>
             <td class="px-3">
-                <div class="d-flex justify-content-between mb-1" style="font-size:0.7rem;">
-                    <span class="fw-bold {% if is_danger %}text-danger{% else %}text-muted{% endif %}">Utilizado: {{ "%.0f"|format(pct_uso) }}%</span>
-                    <span class="fw-bold text-success">Livre: {{ c.disponivel|brl }}</span>
-                </div>
-                <div class="progress shadow-sm" style="height:8px;border-radius:99px;background:var(--surface-3);">
-                    <div class="progress-bar progress-bar-striped {% if is_danger %}bg-danger progress-bar-animated{% else %}bg-purple{% endif %}" 
-                         style="width:{{ [pct_uso, 100]|min }}%; {% if not is_danger %}background-color:var(--purple);{% endif %}"></div>
-                </div>
+              <div class="d-flex justify-content-between mb-1" style="font-size:.74rem;">
+                <span class="fw-bold {% if c.pct_uso >= 85 %}text-danger{% else %}text-muted{% endif %}">{{ '%.0f'|format(c.pct_uso) }}% utilizado</span>
+                <span class="fw-bold text-success">Livre {{ c.disponivel|brl }}</span>
+              </div>
+              <div class="progress shadow-sm" style="height:8px;border-radius:999px;background:var(--surface-3);">
+                <div class="progress-bar {% if c.pct_uso >= 85 %}bg-danger{% else %}bg-purple{% endif %}" style="width:{{ [c.pct_uso, 100]|min }}%;{% if c.pct_uso < 85 %}background-color:var(--purple);{% endif %}"></div>
+              </div>
             </td>
-            
-            <td class="text-end fw-black fs-5 {% if is_danger %}text-danger{% else %}text-dark{% endif %}">{{ c.total_ciclo|brl }}</td>
-            <td class="text-end fw-bold text-warning">{{ c.pendente|brl }}</td>
-            
+            <td class="text-end fw-black fs-5 text-dark">{{ c.total_ciclo|brl }}</td>
+            <td class="text-end fw-bold {% if c.pendente > 0 %}text-warning{% else %}text-success{% endif %}">{{ c.pendente|brl }}</td>
             <td class="text-end pe-4">
               {% if c.fatura_paga %}
-                <span class="badge rounded-pill shadow-sm" style="background:var(--receita-bg);color:var(--receita);padding:8px 12px;font-size:0.8rem;"><i class="bi bi-check-circle-fill me-1"></i>Liquidada</span>
-                <div class="text-muted mt-1" style="font-size:0.65rem;">Baixou {{ c.fatura_pago_valor|brl }} em {{ c.fatura_pago_data }}</div>
+                <span class="status-chip" style="background:var(--receita-bg);color:var(--receita);border:1px solid rgba(15,138,86,.15);"><i class="bi bi-check-circle-fill"></i>Liquidada</span>
+                <div class="text-muted mt-1" style="font-size:.68rem;">Pagamento {{ c.fatura_pago_valor|brl }} em {{ c.fatura_pago_data | dataBR }}</div>
+              {% elif c.pendente > 0 %}
+                <span class="status-chip" style="background:var(--despesa-bg);color:var(--despesa);border:1px solid rgba(193,53,21,.15);"><i class="bi bi-exclamation-triangle-fill"></i>Em aberto</span>
+                <div class="text-muted mt-1" style="font-size:.68rem;">Pendência do ciclo atual</div>
               {% else %}
-                <span class="badge rounded-pill shadow-sm" style="background:var(--despesa-bg);color:var(--despesa);padding:8px 12px;font-size:0.8rem;border:1px solid rgba(193,53,21,.2);"><i class="bi bi-exclamation-triangle-fill me-1"></i>Em Aberto</span>
-                <div class="text-muted mt-2 lh-sm fw-bold" style="font-size:0.65rem;">
-                    Fecha em: <span class="text-dark">{{ c.fechamento }}</span><br>
-                    Vence em: <span class="text-dark">{{ c.vencimento | dataBR }}</span>
-                </div>
+                <span class="status-chip" style="background:var(--surface-2);color:var(--text-2);border:1px solid var(--border);"><i class="bi bi-check2"></i>Livre</span>
+                <div class="text-muted mt-1" style="font-size:.68rem;">Sem pendências abertas</div>
               {% endif %}
             </td>
           </tr>
-        {% else %}
-          <tr><td colspan="6" class="text-center text-muted py-5"><i class="bi bi-credit-card-2-front fs-1 d-block mb-3 opacity-25"></i>Nenhum cartão de crédito cadastrado.<br>Se precisar de acompanhamento de limites, adicione seu cartão nas Configurações.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+          {% else %}
+          <tr><td colspan="6" class="text-center text-muted py-5"><i class="bi bi-credit-card-2-front fs-1 d-block mb-3 opacity-25"></i>Nenhum cartão cadastrado. Cadastre um cartão para acompanhar limite, fatura e melhor prazo de compra.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </div>
-</div>
 
-<!-- F1: Simulador "Qual cartão usar?" -->
-<div class="card p-4 mt-4 shadow-sm" style="border-radius:var(--r-xl);border-top:4px solid var(--purple);">
-  <div class="d-flex align-items-center gap-2 mb-3">
-    <span style="font-size:1.4rem;">🤔</span>
-    <div>
-      <div class="fw-bold">Qual cartão usar?</div>
-      <div class="text-muted small">Descubra qual cartão dá mais prazo para uma compra feita em determinado dia do mês.</div>
+  {% if cartoes %}
+  <div class="card p-4 mt-4 shadow-sm border-0" style="border-radius:var(--r-xl);border-top:4px solid var(--purple)!important;">
+    <div class="d-flex align-items-center gap-3 mb-4">
+      <div style="width:44px;height:44px;border-radius:12px;background:var(--purple-bg);color:var(--purple);display:flex;align-items:center;justify-content:center;font-size:1.3rem;flex-shrink:0;">
+        <i class="bi bi-calculator-fill"></i>
+      </div>
+      <div>
+        <h5 class="fw-bold mb-0 text-dark">Qual cartão usar?</h5>
+        <p class="text-muted small mb-0">Considere data da compra, valor e limite disponível para escolher o melhor prazo.</p>
+      </div>
     </div>
+    <div class="row g-3 align-items-end">
+      <div class="col-12 col-md-4">
+        <label class="form-label text-muted small fw-bold">Data da compra</label>
+        <input type="date" id="simDataCompra" class="form-control form-control-lg" oninput="calcularMelhorCartao()">
+      </div>
+      <div class="col-12 col-md-4">
+        <label class="form-label text-muted small fw-bold">Valor da compra (opcional)</label>
+        <input type="text" id="simValor" class="form-control form-control-lg" placeholder="R$ 0,00" oninput="calcularMelhorCartao()">
+      </div>
+      <div class="col-12 col-md-4">
+        <button type="button" class="btn btn-lg w-100 fw-bold" style="background:var(--purple);color:#fff;" onclick="calcularMelhorCartao()">
+          <i class="bi bi-search me-2"></i>Calcular melhor opção
+        </button>
+      </div>
+    </div>
+    <div id="simResultado" class="mt-4" style="display:none;"></div>
   </div>
-  <div class="row g-3 align-items-end">
-    <div class="col-12 col-sm-4">
-      <label class="form-label text-muted small fw-bold">Dia da Compra</label>
-      <input type="number" id="simDiaCompra" class="form-control form-control-lg fw-bold text-center" min="1" max="31" value="{{ hoje_dia }}" placeholder="Ex: 15">
-    </div>
-    <div class="col-12 col-sm-4">
-      <button onclick="simularCartao()" class="btn w-100 fw-bold btn-lg" style="background:var(--purple);color:#fff;border-radius:12px;">
-        <i class="bi bi-calculator-fill me-2"></i>Calcular Melhor Cartão
-      </button>
-    </div>
-  </div>
-  <div id="simResultado" class="mt-3" style="display:none;"></div>
-</div>
+  {% endif %}
 
-<script>
-function simularCartao() {
-  var dia = parseInt(document.getElementById('simDiaCompra').value) || 1;
-  var res = document.getElementById('simResultado');
-  res.innerHTML = '<div class="text-muted small"><i class="bi bi-hourglass-split me-1"></i>Calculando...</div>';
-  res.style.display = '';
-  fetch('/api/qual-cartao', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('meta[name=csrf-token]') ? document.querySelector('meta[name=csrf-token]').content : ''},
-    body: JSON.stringify({dia_compra: dia})
-  }).then(function(r){ return r.json(); }).then(function(data) {
-    if (!data.ok) { res.innerHTML = '<div class="alert alert-warning">' + data.mensagem + '</div>'; return; }
-    var html = '<div class="row g-2">';
-    data.cartoes.forEach(function(c, i) {
-      var isBest = i === 0;
-      var cor = isBest ? 'var(--receita)' : 'var(--text-2)';
-      var bg  = isBest ? 'var(--receita-bg)' : 'var(--surface-2)';
-      html += '<div class="col-12 col-md-6">'
-        + '<div class="p-3 rounded-3 d-flex align-items-start gap-3" style="background:' + bg + ';border:1px solid var(--border);">'
-        + (isBest ? '<span style="font-size:1.5rem;">🏆</span>' : '<span style="font-size:1.5rem;">💳</span>')
-        + '<div>'
-        + '<div class="fw-bold" style="color:' + cor + ';">' + c.nome + (isBest ? ' <span class="badge ms-1" style="background:var(--receita);color:#fff;font-size:.65rem;">Melhor opção</span>' : '') + '</div>'
-        + '<div class="text-muted small">Fecha dia <strong>' + c.dia_fechamento + '</strong> · Vence em <strong>' + c.vencimento_data + '</strong></div>'
-        + '<div class="fw-bold mt-1" style="color:' + cor + ';font-size:.9rem;"><i class="bi bi-clock me-1"></i>' + c.dias_prazo + ' dias de prazo</div>'
-        + '</div></div></div>';
+  <script>
+  (function(){
+    const hoje = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const el = document.getElementById('simDataCompra');
+    if (el) el.value = hoje.getFullYear() + '-' + pad(hoje.getMonth()+1) + '-' + pad(hoje.getDate());
+    window._cartoesSim = {{ cartoes | tojson | safe }};
+    calcularMelhorCartao();
+  })();
+
+  function _parseValorBR(str){
+    const raw = String(str || '').replace(/[^\d,.-]/g, '').trim();
+    if (!raw) return 0;
+    if (raw.includes(',')) return parseFloat(raw.replace(/\./g, '').replace(',', '.')) || 0;
+    return parseFloat(raw) || 0;
+  }
+
+  function calcularMelhorCartao(){
+    const dataStr = document.getElementById('simDataCompra')?.value;
+    const valor = _parseValorBR(document.getElementById('simValor')?.value || '0');
+    const resultado = document.getElementById('simResultado');
+    if (!dataStr || !resultado) { if (resultado) resultado.style.display = 'none'; return; }
+
+    const dataCompra = new Date(dataStr + 'T12:00:00');
+    const diaCompra = dataCompra.getDate();
+    const cartoes = window._cartoesSim || [];
+    const fmtDate = (d) => ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth()+1)).slice(-2) + '/' + d.getFullYear();
+    const fmtMoney = (n) => (Number(n || 0)).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+
+    const resultados = cartoes.map(function(c){
+      const diaFech = parseInt(c.fechamento || c.dia_fechamento || 5, 10) || 5;
+      const diaVenc = parseInt(c.vencimento || c.dia_vencimento || 10, 10) || 10;
+      let anoFech = dataCompra.getFullYear();
+      let mesFech = dataCompra.getMonth();
+      if (diaCompra > diaFech) { mesFech += 1; if (mesFech > 11) { mesFech = 0; anoFech += 1; } }
+      const dataFechamento = new Date(anoFech, mesFech, Math.min(diaFech, 28));
+      let anoVenc = anoFech, mesVenc = mesFech + 1;
+      if (mesVenc > 11) { mesVenc = 0; anoVenc += 1; }
+      const dataVencimento = new Date(anoVenc, mesVenc, Math.min(diaVenc, 28));
+      const prazo = Math.round((dataVencimento - dataCompra) / 86400000);
+      const disponivel = Number(c.disponivel || 0);
+      const cabe = valor <= 0 ? true : valor <= disponivel;
+      return {
+        nome: c.nome,
+        fechamento: dataFechamento,
+        vencimento: dataVencimento,
+        prazo: prazo,
+        diaFech: diaFech,
+        diaVenc: diaVenc,
+        disponivel: disponivel,
+        cabe: cabe,
+      };
+    });
+
+    resultados.sort((a, b) => {
+      if (a.cabe !== b.cabe) return a.cabe ? -1 : 1;
+      if (b.prazo !== a.prazo) return b.prazo - a.prazo;
+      return b.disponivel - a.disponivel;
+    });
+
+    let html = '<div class="row g-3">';
+    resultados.forEach(function(r, idx){
+      const isBest = idx === 0;
+      const bg = isBest ? 'var(--purple-bg)' : 'var(--surface-2)';
+      const bd = isBest ? 'var(--purple)' : 'var(--border)';
+      const badge = isBest ? '<span class="badge ms-2" style="background:var(--purple);color:#fff;font-size:.65rem;">Melhor opção</span>' : '';
+      const cabeBadge = r.cabe ? '<span class="badge bg-success-subtle text-success border">Cabe no limite</span>' : '<span class="badge bg-danger-subtle text-danger border">Não cabe</span>';
+      html += '<div class="col-12 col-md-6 col-xl-4">'
+        + '<div class="p-3 rounded-4 h-100" style="background:' + bg + ';border:1.5px solid ' + bd + ';">'
+        + '<div class="fw-bold text-dark mb-1">' + r.nome + badge + '</div>'
+        + '<div class="text-muted small">Fechamento: <strong>' + fmtDate(r.fechamento) + '</strong> (dia ' + r.diaFech + ')</div>'
+        + '<div class="text-muted small">Vencimento: <strong>' + fmtDate(r.vencimento) + '</strong> (dia ' + r.diaVenc + ')</div>'
+        + '<div class="mt-2 fw-black" style="font-size:1.15rem;color:' + (isBest ? 'var(--purple)' : 'var(--text-1)') + ';">' + r.prazo + ' dias de prazo</div>'
+        + '<div class="mt-2 small text-muted">Disponível: <strong>' + fmtMoney(r.disponivel) + '</strong></div>'
+        + '<div class="mt-2">' + cabeBadge + '</div>'
+        + '</div></div>';
     });
     html += '</div>';
-    res.innerHTML = html;
-  }).catch(function(e){
-    res.innerHTML = '<div class="alert alert-danger">Erro ao calcular. Tente novamente.</div>';
-  });
-}
-</script>
-
-
-<!-- Simulador: Qual cartão usar? -->
-{% if cartoes %}
-<div class="card p-4 mt-4 shadow-sm border-0" style="border-radius:var(--r-xl);border-top:4px solid var(--purple)!important;">
-  <div class="d-flex align-items-center gap-3 mb-4">
-    <div style="width:44px;height:44px;border-radius:12px;background:var(--purple-bg);color:var(--purple);display:flex;align-items:center;justify-content:center;font-size:1.3rem;flex-shrink:0;">
-      <i class="bi bi-calculator-fill"></i>
-    </div>
-    <div>
-      <h5 class="fw-bold mb-0 text-dark">Qual cartão usar?</h5>
-      <p class="text-muted small mb-0">Descubra qual cartão dá mais prazo para uma compra feita hoje ou em outra data.</p>
-    </div>
-  </div>
-  <div class="row g-3 align-items-end">
-    <div class="col-12 col-md-4">
-      <label class="form-label text-muted small fw-bold">Data da compra</label>
-      <input type="date" id="simDataCompra" class="form-control form-control-lg" oninput="calcularMelhorCartao()">
-    </div>
-    <div class="col-12 col-md-4">
-      <label class="form-label text-muted small fw-bold">Valor (opcional)</label>
-      <input type="text" id="simValor" class="form-control form-control-lg" placeholder="R$ 0,00">
-    </div>
-    <div class="col-12 col-md-4">
-      <button type="button" class="btn btn-lg w-100 fw-bold" style="background:var(--purple);color:#fff;" onclick="calcularMelhorCartao()">
-        <i class="bi bi-search me-2"></i>Calcular
-      </button>
-    </div>
-  </div>
-  <div id="simResultado" class="mt-4" style="display:none;"></div>
-</div>
-{% endif %}
-
-<script>
-(function(){
-  var hoje = new Date();
-  var pad = function(n){ return String(n).padStart(2,'0'); };
-  var el = document.getElementById('simDataCompra');
-  if(el) el.value = hoje.getFullYear()+'-'+pad(hoje.getMonth()+1)+'-'+pad(hoje.getDate());
-  window._cartoesSim = {{ cartoes | tojson | safe }};
-  calcularMelhorCartao();
-})();
-
-function calcularMelhorCartao(){
-  var dataStr = document.getElementById('simDataCompra') && document.getElementById('simDataCompra').value;
-  var resultado = document.getElementById('simResultado');
-  if(!dataStr || !resultado){ if(resultado) resultado.style.display='none'; return; }
-  var dataCompra = new Date(dataStr+'T12:00:00');
-  var diaCompra  = dataCompra.getDate();
-  var cartoes    = window._cartoesSim || [];
-  var resultados = cartoes.map(function(c){
-    var diaFech = parseInt(c.dia_fechamento)||5;
-    var diaVenc = parseInt(c.dia_vencimento)||12;
-    var anoFech = dataCompra.getFullYear();
-    var mesFech = dataCompra.getMonth();
-    if(diaCompra >= diaFech){ mesFech+=1; if(mesFech>11){mesFech=0;anoFech++;} }
-    var dataFechamento = new Date(anoFech, mesFech, diaFech);
-    var anoVenc=anoFech, mesVenc=mesFech+1;
-    if(mesVenc>11){mesVenc=0;anoVenc++;}
-    var dataVencimento = new Date(anoVenc, mesVenc, diaVenc);
-    var prazo = Math.round((dataVencimento-dataCompra)/86400000);
-    return {nome:c.nome,limite:c.limite||0,fechamento:dataFechamento,vencimento:dataVencimento,prazo:prazo,diaFech:diaFech,diaVenc:diaVenc};
-  });
-  resultados.sort(function(a,b){return b.prazo-a.prazo;});
-  var fmt=function(d){return('0'+d.getDate()).slice(-2)+'/'+('0'+(d.getMonth()+1)).slice(-2)+'/'+d.getFullYear();};
-  var html='<div class="row g-3">';
-  resultados.forEach(function(r,idx){
-    var isBest=idx===0;
-    var bg=isBest?'var(--purple-bg)':'var(--surface-2)';
-    var bd=isBest?'var(--purple)':'var(--border)';
-    var badge=isBest?'<span class="badge ms-2" style="background:var(--purple);color:#fff;font-size:.65rem;">✨ Melhor opção</span>':'';
-    html+='<div class="col-12 col-md-6 col-lg-4">'
-      +'<div class="p-3 rounded-3 h-100" style="background:'+bg+';border:1.5px solid '+bd+';">'
-      +'<div class="fw-bold text-dark mb-1">'+r.nome+badge+'</div>'
-      +'<div class="text-muted small">Fecha: <strong>'+fmt(r.fechamento)+'</strong> (dia '+r.diaFech+')</div>'
-      +'<div class="text-muted small">Vence: <strong>'+fmt(r.vencimento)+'</strong> (dia '+r.diaVenc+')</div>'
-      +'<div class="mt-2 fw-black" style="font-size:1.1rem;color:'+(isBest?'var(--purple)':'var(--text-1)')+';">'
-      +r.prazo+' dias de prazo</div>'
-      +'</div></div>';
-  });
-  html+='</div>';
-  resultado.innerHTML=html;
-  resultado.style.display='';
-}
-</script>
-
+    resultado.innerHTML = html;
+    resultado.style.display = '';
+  }
+  </script>
 </div>
 {% endblock %}

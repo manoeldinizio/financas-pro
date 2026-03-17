@@ -445,6 +445,12 @@ def get_db_connection():
         conn.execute("PRAGMA journal_mode = WAL;")
         conn.execute("PRAGMA synchronous = NORMAL;")
         conn.execute("PRAGMA busy_timeout = 5000;")
+        conn.execute("PRAGMA temp_store = MEMORY;")
+        conn.execute("PRAGMA cache_size = -20000;")
+        try:
+            conn.execute("PRAGMA mmap_size = 268435456;")
+        except Exception:
+            _log.debug("[database] mmap_size não suportado neste ambiente")
     except Exception:
         _log.warning('[database] Erro silencioso em: conn.execute(PRAGMA busy_timeout = 5000;)')
         pass
@@ -460,6 +466,55 @@ def get_db_connection():
         raise
     finally:
         conn.close()
+
+
+def diagnostico_banco(conn: sqlite3.Connection) -> Dict[str, Any]:
+    """Coleta métricas leves para saúde/performance do SQLite."""
+    page_count = int((conn.execute("PRAGMA page_count;").fetchone() or [0])[0] or 0)
+    freelist_count = int((conn.execute("PRAGMA freelist_count;").fetchone() or [0])[0] or 0)
+    wal_path = f"{DB_PATH}-wal"
+    wal_size = 0
+    try:
+        if os.path.exists(wal_path):
+            wal_size = int(os.path.getsize(wal_path))
+    except Exception:
+        wal_size = 0
+    fragment_pct = round((freelist_count / page_count) * 100.0, 2) if page_count else 0.0
+    return {
+        "page_count": page_count,
+        "freelist_count": freelist_count,
+        "fragment_pct": fragment_pct,
+        "wal_size_mb": round(wal_size / (1024 * 1024), 2),
+    }
+
+
+def otimizar_banco_sqlite(conn: sqlite3.Connection, profundo: bool = False) -> Dict[str, Any]:
+    """Executa manutenção manual segura para estabilidade/performance."""
+    before = diagnostico_banco(conn)
+    quick_check = "ok"
+    try:
+        row = conn.execute("PRAGMA quick_check;").fetchone()
+        if row:
+            quick_check = str(row[0] or "ok")
+    except Exception as _e:
+        _log.warning("[database] quick_check: %s", _e)
+        quick_check = "erro"
+
+    conn.execute("PRAGMA optimize;")
+    conn.execute("ANALYZE;")
+    try:
+        conn.execute("PRAGMA wal_checkpoint(TRUNCATE);")
+    except Exception as _e:
+        _log.debug("[database] wal_checkpoint skip: %s", _e)
+    if profundo:
+        conn.execute("VACUUM;")
+        conn.execute("PRAGMA optimize;")
+
+    after = diagnostico_banco(conn)
+    after["quick_check"] = quick_check
+    after["profundo"] = bool(profundo)
+    after["before"] = before
+    return after
 
 def _load_seed_catalog() -> Dict[str, Dict[str, List[str]]]:
     try:
@@ -602,6 +657,10 @@ def iniciar_banco_automatico() -> None:
         conn.execute("CREATE TABLE IF NOT EXISTS transferencias (id INTEGER PRIMARY KEY AUTOINCREMENT, data_competencia TEXT NOT NULL, valor INTEGER NOT NULL, descricao TEXT NOT NULL, conta_origem INTEGER NOT NULL, conta_destino INTEGER NOT NULL, tag TEXT UNIQUE, usuario_id INTEGER NOT NULL, FOREIGN KEY (conta_origem) REFERENCES contas(id) ON DELETE RESTRICT, FOREIGN KEY (conta_destino) REFERENCES contas(id) ON DELETE RESTRICT, FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE);")
         conn.execute("CREATE TABLE IF NOT EXISTS pagamentos_fatura (id INTEGER PRIMARY KEY AUTOINCREMENT, cartao_id INTEGER NOT NULL, ano_mes TEXT NOT NULL, conta_id INTEGER NOT NULL, valor INTEGER NOT NULL, data_pagamento TEXT NOT NULL, tag TEXT UNIQUE, usuario_id INTEGER NOT NULL, UNIQUE(cartao_id, ano_mes, usuario_id), FOREIGN KEY (cartao_id) REFERENCES cartoes(id) ON DELETE RESTRICT, FOREIGN KEY (conta_id) REFERENCES contas(id) ON DELETE RESTRICT, FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE);")
         conn.execute("CREATE TABLE IF NOT EXISTS configuracoes (usuario_id INTEGER PRIMARY KEY, reserva_meses INTEGER NOT NULL DEFAULT 6, incluir_pendentes_orcamento INTEGER NOT NULL DEFAULT 1, alerta_vencimentos_dias INTEGER NOT NULL DEFAULT 7, alerta_orcamento_pct INTEGER NOT NULL DEFAULT 90, alerta_limite_cartao_pct INTEGER NOT NULL DEFAULT 85, importar_auto_criar INTEGER NOT NULL DEFAULT 1, importar_inverter_sinal INTEGER NOT NULL DEFAULT 0, importar_cartao_pendente INTEGER NOT NULL DEFAULT 1, ai_habilitada INTEGER NOT NULL DEFAULT 0, ai_provider TEXT NOT NULL DEFAULT 'off', ai_model TEXT NOT NULL DEFAULT '', ai_scope TEXT NOT NULL DEFAULT 'aggregates', FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE);")
+        conn.execute("CREATE TABLE IF NOT EXISTS implantacao_inicial (usuario_id INTEGER PRIMARY KEY, data_base TEXT, conta_principal_id INTEGER, etapa_contas_concluida INTEGER NOT NULL DEFAULT 0, etapa_cartoes_concluida INTEGER NOT NULL DEFAULT 0, etapa_recorrencias_concluida INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')), FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE, FOREIGN KEY (conta_principal_id) REFERENCES contas(id) ON DELETE SET NULL);")
+        conn.execute("CREATE TABLE IF NOT EXISTS implantacao_contas_snapshot (id INTEGER PRIMARY KEY AUTOINCREMENT, usuario_id INTEGER NOT NULL, conta_id INTEGER NOT NULL, data_base TEXT NOT NULL, saldo_inicial INTEGER NOT NULL DEFAULT 0, saldo_disponivel INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE(usuario_id, conta_id, data_base), FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE, FOREIGN KEY (conta_id) REFERENCES contas(id) ON DELETE CASCADE);")
+        conn.execute("CREATE TABLE IF NOT EXISTS implantacao_cartoes_snapshot (id INTEGER PRIMARY KEY AUTOINCREMENT, usuario_id INTEGER NOT NULL, cartao_id INTEGER NOT NULL, data_base TEXT NOT NULL, limite_total INTEGER NOT NULL DEFAULT 0, limite_utilizado INTEGER NOT NULL DEFAULT 0, limite_disponivel INTEGER NOT NULL DEFAULT 0, fatura_aberta INTEGER NOT NULL DEFAULT 0, mes_fatura_aberta TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE(usuario_id, cartao_id, data_base), FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE, FOREIGN KEY (cartao_id) REFERENCES cartoes(id) ON DELETE CASCADE);")
+        conn.execute("CREATE TABLE IF NOT EXISTS implantacao_recorrentes_snapshot (id INTEGER PRIMARY KEY AUTOINCREMENT, usuario_id INTEGER NOT NULL, recorrente_id INTEGER NOT NULL, data_base TEXT NOT NULL, competencia_ym TEXT NOT NULL, status_mes TEXT NOT NULL DEFAULT 'pendente', proxima_execucao TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE(usuario_id, recorrente_id, data_base), FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE, FOREIGN KEY (recorrente_id) REFERENCES recorrentes(id) ON DELETE CASCADE);")
         
         conn.execute("CREATE TABLE IF NOT EXISTS orcamentos (id INTEGER PRIMARY KEY AUTOINCREMENT, usuario_id INTEGER NOT NULL, ano_mes TEXT NOT NULL, id_categoria INTEGER NOT NULL, id_subcategoria INTEGER, valor INTEGER NOT NULL DEFAULT 0, UNIQUE(usuario_id, ano_mes, id_categoria, id_subcategoria), FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE, FOREIGN KEY (id_categoria) REFERENCES categorias(id) ON DELETE CASCADE, FOREIGN KEY (id_subcategoria) REFERENCES subcategorias(id) ON DELETE CASCADE);")
         conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS uq_orcamento_cat_mes ON orcamentos(usuario_id, ano_mes, id_categoria) WHERE id_subcategoria IS NULL;")
@@ -637,6 +696,9 @@ def iniciar_banco_automatico() -> None:
         conn.execute("CREATE INDEX IF NOT EXISTS idx_pat_user_tipo ON patrimonio(usuario_id, tipo);")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_orc_user_mes ON orcamentos(usuario_id, ano_mes);")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_orc_cat ON orcamentos(id_categoria, id_subcategoria);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_impl_snap_user ON implantacao_contas_snapshot(usuario_id, data_base);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_impl_cards_user ON implantacao_cartoes_snapshot(usuario_id, data_base);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_impl_rec_user ON implantacao_recorrentes_snapshot(usuario_id, data_base, competencia_ym);")
 
         legacy_add = {
             "categorias": {"ativo": "INTEGER DEFAULT 1"},
@@ -1019,6 +1081,11 @@ def iniciar_banco_automatico() -> None:
         conn.execute("CREATE INDEX IF NOT EXISTS idx_lanc_cat ON lancamentos(id_categoria, data_competencia);")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_lanc_realizado ON lancamentos(usuario_id, realizado, data_competencia);")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_extrato_fp ON extrato_itens(usuario_id, fingerprint);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_lanc_user_meio_data ON lancamentos(usuario_id, meio_pagamento, data_competencia);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_lanc_user_cat_sub_data ON lancamentos(usuario_id, id_categoria, id_subcategoria, data_competencia);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_lanc_user_vencimento ON lancamentos(usuario_id, vencimento, realizado);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_lanc_user_valor_data ON lancamentos(usuario_id, valor, data_competencia);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_extrato_imp_status ON extrato_itens(importacao_id, usuario_id, duplicado, ignorado, aplicado);")
 
         try:
             conn.execute(
@@ -1057,6 +1124,19 @@ def iniciar_banco_automatico() -> None:
         for _sql in _v50_cols:
             try: conn.execute(_sql)
             except Exception as _e: _log.debug("[database] v50 recorrentes col skip: %s", _e)
+
+        _impl_cols = [
+            "ALTER TABLE implantacao_inicial ADD COLUMN etapa_cartoes_concluida INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE implantacao_inicial ADD COLUMN etapa_recorrencias_concluida INTEGER NOT NULL DEFAULT 0",
+        ]
+        for _sql in _impl_cols:
+            try: conn.execute(_sql)
+            except Exception as _e: _log.debug("[database] implantacao col skip: %s", _e)
+
+        conn.execute("CREATE TABLE IF NOT EXISTS implantacao_cartoes_snapshot (id INTEGER PRIMARY KEY AUTOINCREMENT, usuario_id INTEGER NOT NULL, cartao_id INTEGER NOT NULL, data_base TEXT NOT NULL, limite_total INTEGER NOT NULL DEFAULT 0, limite_utilizado INTEGER NOT NULL DEFAULT 0, limite_disponivel INTEGER NOT NULL DEFAULT 0, fatura_aberta INTEGER NOT NULL DEFAULT 0, mes_fatura_aberta TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE(usuario_id, cartao_id, data_base), FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE, FOREIGN KEY (cartao_id) REFERENCES cartoes(id) ON DELETE CASCADE);")
+        conn.execute("CREATE TABLE IF NOT EXISTS implantacao_recorrentes_snapshot (id INTEGER PRIMARY KEY AUTOINCREMENT, usuario_id INTEGER NOT NULL, recorrente_id INTEGER NOT NULL, data_base TEXT NOT NULL, competencia_ym TEXT NOT NULL, status_mes TEXT NOT NULL DEFAULT 'pendente', proxima_execucao TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE(usuario_id, recorrente_id, data_base), FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE, FOREIGN KEY (recorrente_id) REFERENCES recorrentes(id) ON DELETE CASCADE);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_impl_cards_user ON implantacao_cartoes_snapshot(usuario_id, data_base);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_impl_rec_user ON implantacao_recorrentes_snapshot(usuario_id, data_base, competencia_ym);")
 
         conn.commit()
 

@@ -11,12 +11,13 @@ import json
 from datetime import datetime, date, timedelta
 from typing import Optional, Dict, Any
 
-from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, flash, jsonify, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required
 
 from database import get_db_connection
 from services import _centavos_to_reais, _safe_ymd, _parse_centavos, _normalizar_valor_por_categoria, _add_months
-from common import _inserir_lancamento, _validar_categoria_subcategoria
+from common import _inserir_lancamento, _validar_categoria_subcategoria, registrar_auditoria
+from flow_utils import normalizar_meio_pagamento, criar_recorrencia, dia_referencia_para_recorrencia
 from settings import APP_VERSION
 
 _log = logging.getLogger(__name__)
@@ -117,6 +118,21 @@ def _extrair_parcelas(texto: str) -> int:
     if m: 
         return max(1, int(m.group(1)))
     return 1
+
+def _detectar_recorrencia(texto: str) -> str:
+    t = (texto or "").lower()
+    if re.search(r"(toda\s+semana|semanalmente|todo\s+sábado|todo\s+domingo|todo\s+segunda|todo\s+terça|todo\s+quarta|todo\s+quinta|todo\s+sexta)", t):
+        return "semanal"
+    if re.search(r"(todo\s+ano|anualmente|a cada ano)", t):
+        return "anual"
+    if re.search(r"(todo\s+m[eê]s|mensalmente|assinatura|recorrente|debito automatico|débito automático)", t):
+        return "mensal"
+    return ""
+
+
+def _detectar_debito_automatico(texto: str) -> bool:
+    t = (texto or "").lower()
+    return any(expr in t for expr in ["débito automático", "debito automatico", "auto débito", "autodebito", "em débito"])
 
 
 def _extrair_data(texto: str) -> str:
@@ -241,12 +257,16 @@ def _extrair_descricao_limpa(texto: str) -> str:
 
 
 def _parse_linguagem_natural(texto: str, conn, uid: int) -> Dict[str, Any]:
+    contas = [dict(c) for c in conn.execute("SELECT id, nome FROM contas WHERE usuario_id=? ORDER BY id", (uid,)).fetchall()]
+    cartoes = [dict(c) for c in conn.execute("SELECT id, nome FROM cartoes WHERE usuario_id=? ORDER BY id", (uid,)).fetchall()]
     valor = _extrair_valor(texto)
     data = _extrair_data(texto)
     cat_id = _extrair_categoria_id(texto, conn, uid)
-    meio = _extrair_meio_pagamento(texto, conn, uid)
+    meio = _extrair_meio_pagamento(texto, conn, uid, cartoes_disponiveis=cartoes, contas_disponiveis=contas)
     descricao = _extrair_descricao_limpa(texto)
     parcelas = _extrair_parcelas(texto)
+    periodicidade = _detectar_recorrencia(texto)
+    debito_automatico = _detectar_debito_automatico(texto)
 
     receita_palavras = CATEGORIA_PALAVRAS.get("Receita", [])
     e_receita = any(p.lower() in texto.lower() for p in receita_palavras)
@@ -304,6 +324,8 @@ def _parse_linguagem_natural(texto: str, conn, uid: int) -> Dict[str, Any]:
         "descricao": descricao or texto[:100],
         "e_receita": e_receita,
         "parcelas": parcelas,
+        "periodicidade_recorrencia": periodicidade,
+        "debito_automatico": debito_automatico,
         "confianca": min(100, score),
     }
 
@@ -368,8 +390,10 @@ def api_salvar():
     valor_raw = data.get("valor")
     data_comp = _safe_ymd(data.get("data") or date.today().isoformat())
     id_categoria = data.get("id_categoria")
-    meio_pagamento = data.get("meio_pagamento") or ""
+    meio_pagamento = normalizar_meio_pagamento(data.get("meio_pagamento") or "")
     parcelas = max(1, int(data.get("parcelas") or 1))
+    periodicidade_recorrencia = (data.get("periodicidade_recorrencia") or "").strip().lower()
+    debito_automatico = 1 if data.get("debito_automatico") else 0
 
     if not descricao: return jsonify({"erro": "Descrição obrigatória."}), 400
     try: valor = int(valor_raw) if valor_raw is not None else 0
@@ -381,12 +405,24 @@ def api_salvar():
         
         # 🐛 BUGFIX: Garante que o sinal bate com o tipo da categoria no banco, evitando relatórios corrompidos
         valor_norm = _normalizar_valor_por_categoria(conn, id_cat, valor)
+
+        if parcelas == 1:
+            duplicado = conn.execute(
+                """SELECT id FROM lancamentos
+                   WHERE usuario_id = ? AND valor = ? AND COALESCE(meio_pagamento,'') = ?
+                     AND COALESCE(data_competencia,'') = ?
+                     AND LOWER(TRIM(COALESCE(descricao,''))) = LOWER(TRIM(?))
+                   ORDER BY id DESC LIMIT 1""",
+                (uid, int(valor_norm), meio_pagamento or "", data_comp or "", descricao),
+            ).fetchone()
+            if duplicado:
+                return jsonify({"erro": "Possível duplicidade detectada. Revise o lançamento já existente antes de criar outro igual.", "duplicate_id": int(duplicado["id"])}), 409
         
         is_cartao = meio_pagamento.startswith("cartao_")
         estado_realizado = "NAO" if is_cartao else "SIM"
         data_pg = None if is_cartao else data_comp
+        ultimo_lanc_id = None
 
-        # 🚀 NOVIDADE: Geração automática de parcelas se o cartão foi detetado
         if parcelas > 1 and is_cartao:
             import uuid
             grupo = f"PARC-{uuid.uuid4().hex[:10].upper()}"
@@ -400,21 +436,57 @@ def api_salvar():
                 desc_parcela = f"{descricao} ({i}/{parcelas})"
                 valor_parcela = sinal * int(base + resto if i == parcelas else base)
 
-                _inserir_lancamento(
+                ultimo_lanc_id = _inserir_lancamento(
                     conn, uid, valor_parcela, desc_parcela, None, int(id_cat) if id_cat else None, sub_id,
                     meio_pagamento, dt, dt, None, "NAO", 0, grupo_parcelas=grupo, parcela_atual=i, parcelas_total=parcelas
                 )
             mensagem = f"'{descricao}' salvo em {parcelas}x com sucesso!"
         else:
-            _inserir_lancamento(
+            ultimo_lanc_id = _inserir_lancamento(
                 conn, uid, valor_norm, descricao, None, int(id_cat) if id_cat else None, sub_id,
                 meio_pagamento, data_comp, None, data_pg, estado_realizado, 0,
             )
             mensagem = f"'{descricao}' salvo com sucesso!"
-            
+
+        rec_id = None
+        if ultimo_lanc_id and periodicidade_recorrencia in {"mensal", "semanal", "anual"} and parcelas == 1:
+            dia_venc, dia_semana, mes_vencimento = dia_referencia_para_recorrencia(data_comp, periodicidade_recorrencia)
+            rec_id = criar_recorrencia(
+                conn,
+                uid,
+                descricao=descricao,
+                valor_centavos=valor_norm,
+                id_categoria=int(id_cat) if id_cat else None,
+                id_subcategoria=sub_id,
+                meio_pagamento=meio_pagamento,
+                dia_vencimento=dia_venc,
+                frequencia=periodicidade_recorrencia,
+                debito_automatico=debito_automatico,
+                dia_semana=dia_semana,
+                mes_vencimento=mes_vencimento,
+            )
+            conn.execute(
+                "UPDATE lancamentos SET recorrente=1, periodicidade=? WHERE id=? AND usuario_id=?",
+                (periodicidade_recorrencia, ultimo_lanc_id, uid),
+            )
+            if debito_automatico and not is_cartao:
+                conn.execute(
+                    "UPDATE lancamentos SET tags=TRIM(COALESCE(tags,'') || CASE WHEN COALESCE(tags,'')='' THEN 'débito automático' ELSE ', débito automático' END, ', ') WHERE id=? AND usuario_id=?",
+                    (ultimo_lanc_id, uid),
+                )
+            mensagem += " Automação recorrente ativada."
+
+        session["undo_last_action"] = {
+            "action": "create_lancamentos",
+            "label": "Inclusão concluída. Você pode desfazer esta criação.",
+            "payload": {"ids": [int(ultimo_lanc_id)] if ultimo_lanc_id else []},
+            "created_at": datetime.utcnow().isoformat(),
+        }
+        session.modified = True
+        registrar_auditoria(conn, uid, "lancamento_texto_criado", "lancamentos", int(ultimo_lanc_id) if ultimo_lanc_id else None, descricao[:120], request=request)
         conn.commit()
 
-    return jsonify({"ok": True, "mensagem": mensagem})
+    return jsonify({"ok": True, "mensagem": mensagem, "lancamento_id": ultimo_lanc_id, "recorrente_id": rec_id})
 
 
 @bp.route("/api/lancar-texto/historico")

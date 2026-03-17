@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Painel — FinançasPro {% endblock %}
+{% block title %}Início financeiro — FinançasPro {% endblock %}
 {% block page_key %}dashboard{% endblock %}
 
 {% block head %}
@@ -93,15 +93,20 @@
 .kpi-skeleton-line.mid   { width: 55%; }
 .kpi-skeleton-line.short { width: 35%; }
 
-/* NOVO-BENTO-001 (v50): Bento grid layout em telas grandes */
+/* KPI row robusta em telas largas */
 @media (min-width: 1400px) {
     .bento-kpi-grid {
         display: grid;
-        grid-template-columns: repeat(6, 1fr);
+        grid-template-columns: repeat(6, minmax(0, 1fr));
         gap: 1rem;
+        margin-left: 0;
+        margin-right: 0;
     }
-    .bento-kpi-grid > * {
-        grid-column: span 1;
+    .bento-kpi-grid > [class*='col-'] {
+        width: 100%;
+        max-width: none;
+        padding-left: 0;
+        padding-right: 0;
     }
 }
 </style>
@@ -109,19 +114,25 @@
 
 {% block content %}
 
-<div class="py-3 py-lg-4">
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2 dash-header-mobile">
-    <div>
-        <h1 class="section-title mb-1"><i class="bi bi-bar-chart-line-fill me-2" style="color:var(--brand);"></i>Visão Geral Consolidada</h1>
-        <p class="section-subtitle mb-0">Competência de <strong style="color:var(--brand);">{{ mes | mesBR }}</strong></p>
+<div class="page-shell">
+<div class="page-header dash-header-mobile">
+    <div class="page-header-main">
+        <h1 class="section-title mb-1"><i class="bi bi-bar-chart-line-fill me-2" style="color:var(--brand);"></i>Início financeiro</h1>
+        <p class="section-subtitle mb-0">Panorama consolidado da competência de <strong style="color:var(--brand);">{{ mes | mesBR }}</strong></p>
+        <div class="context-pills">
+          <span class="context-pill context-pill-brand"><i class="bi bi-calendar2-range"></i><strong>{{ mes | mesBR }}</strong></span>
+          <span class="context-pill"><i class="bi bi-wallet2"></i><strong>{{ disponivel_total|default(0)|brl }}</strong> em saldo geral</span>
+          <span class="context-pill {% if alertas and alertas|length > 0 %}context-pill-warn{% else %}context-pill-success{% endif %}"><i class="bi bi-bell"></i><strong>{{ alertas|length if alertas else 0 }}</strong> alerta(s)</span>
+          {% if onboarding and onboarding.show %}<span class="context-pill"><i class="bi bi-signpost-split"></i><strong>{{ onboarding.concluido }}/{{ onboarding.total }}</strong> passos iniciais</span>{% endif %}
+        </div>
     </div>
-    <div class="d-flex gap-2 flex-wrap align-items-center">
+    <div class="page-actions d-flex gap-2 flex-wrap align-items-center">
         <form method="GET" action="{{ url_for('dashboard.dashboard') }}" class="d-flex gap-2 align-items-center form-loading">
             <input type="month" name="mes" value="{{ mes }}" class="form-control form-control-sm"
                    onchange="this.form.submit()" style="width:auto;min-width:140px;font-weight:600;">
         </form>
         <a href="{{ url_for('relatorio.relatorio_mes', mes=mes) }}" class="btn btn-sm btn-outline-secondary fw-bold">
-            <i class="bi bi-file-earmark-text me-1"></i><span class="d-none d-sm-inline">Relatório Executivo</span>
+            <i class="bi bi-file-earmark-text me-1"></i><span class="d-none d-sm-inline">Relatório mensal</span>
         </a>
         <a href="{{ url_for('lancamentos.lancar') }}" class="btn btn-sm btn-brand d-lg-none fw-bold">
             <i class="bi bi-plus-lg me-1"></i>Lançar
@@ -129,23 +140,74 @@
     </div>
 </div>
 
+
+{% if onboarding and onboarding.show %}
+<div class="panel-card p-3 p-lg-4 mb-4" style="border:1px solid var(--brand-border);background:linear-gradient(135deg,var(--brand-lt),var(--surface));">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+    <div>
+      <div class="fw-bold"><i class="bi bi-signpost-split-fill me-2" style="color:var(--brand);"></i>Começo guiado</div>
+      <div class="text-muted small">Complete o checklist para ativar projeções, alertas e acompanhamento automático do seu financeiro.</div>
+    </div>
+    <span class="badge rounded-pill" style="background:#fff;color:var(--brand);border:1px solid var(--brand-border);">{{ onboarding.concluido }}/{{ onboarding.total }} concluído</span>
+  </div>
+  <div class="progress mb-3" style="height:8px;border-radius:999px;">
+    <div class="progress-bar" style="width:{{ onboarding.pct }}%;background:var(--brand);"></div>
+  </div>
+  <div class="row g-3">
+    {% for passo in onboarding.passos %}
+    <div class="col-12 col-lg-6">
+      <div class="d-flex justify-content-between align-items-start gap-3 p-3 rounded-4 border bg-white h-100">
+        <div>
+          <div class="fw-bold text-dark">{{ passo.titulo }}</div>
+          <div class="small text-muted">{{ passo.descricao }}</div>
+        </div>
+        {% if passo.done %}
+          <span class="badge rounded-pill" style="background:var(--receita-bg);color:var(--receita);">Concluído</span>
+        {% else %}
+          <a href="{{ passo.url }}" class="btn btn-sm btn-outline-secondary fw-bold">{{ passo.cta }}</a>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<div class="panel-card p-3 p-lg-4 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <div class="fw-bold"><i class="bi bi-lightning-charge-fill me-2" style="color:var(--brand);"></i>Ações rápidas do app</div>
+      <div class="text-muted small">Atalhos úteis para registrar, planejar e manter o financeiro em dia.</div>
+    </div>
+    <span class="badge rounded-pill text-bg-light border">Uso rápido</span>
+  </div>
+  <div class="quick-actions-grid">
+    <a class="quick-action-tile" href="{{ url_for('config.implantacao_inicial') }}"><i class="bi bi-clipboard-data-fill"></i><span>Implantação inicial</span></a>
+    <a class="quick-action-tile" href="{{ url_for('lancamentos.lancar') }}"><i class="bi bi-plus-circle-fill"></i><span>Novo lançamento</span></a>
+    <a class="quick-action-tile" href="{{ url_for('lancar_texto.lancar_texto') }}"><i class="bi bi-chat-dots-fill"></i><span>Lançamento inteligente</span></a>
+    <a class="quick-action-tile" href="{{ url_for('orcamento.orcamento', mes=mes) }}"><i class="bi bi-bullseye"></i><span>Planejamento</span></a>
+    <a class="quick-action-tile" href="{{ url_for('contas.conta_cartao') }}"><i class="bi bi-credit-card-2-front-fill"></i><span>Contas e cartões</span></a>
+  </div>
+</div>
+
 {% if alertas and alertas|length > 0 %}
-<div class="alert-dash mb-4 shadow-sm">
+
+<div class="helper-banner helper-banner-warn mb-4 shadow-sm">
     <div class="d-flex justify-content-between align-items-center mb-2">
-        <div class="fw-bold"><i class="bi bi-exclamation-triangle-fill text-warning me-1"></i>Alertas do Sistema</div>
+        <div><div class="helper-banner-title"><i class="bi bi-bell-fill text-warning"></i>Alertas úteis</div><div class="helper-banner-text">Acompanhe o que merece ação agora para manter caixa, faturas e planejamento sob controle.</div></div>
         <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('config.config') }}">Ajustar Notificações</a>
     </div>
     {% for a in alertas %}
         <div class="d-flex align-items-center gap-2 py-1 border-bottom" style="border-color:var(--border)!important;">
             <i class="bi bi-circle-fill {% if a.tipo == 'danger' %}text-danger{% else %}text-warning{% endif %}" style="font-size:.5rem;"></i>
-            <span class="small fw-medium">{{ a.msg }}</span>
+            <span class="small fw-medium flex-grow-1">{{ a.msg }}</span>{% if a.url %}<a href="{{ a.url }}" class="btn btn-sm btn-outline-secondary fw-bold ms-2">{{ a.acao or "Abrir" }}</a>{% endif %}
         </div>
     {% endfor %}
 </div>
 {% endif %}
 
-<div class="row g-3 mb-4 kpi-row-mobile bento-kpi-grid" id="kpiRow">
-    <div class="col-6 col-md-4 col-lg-2">
+<div class="dashboard-kpi-grid" id="kpiRow">
+    <div>
         <div class="kpi-card kpi-receita h-100">
             <span class="kpi-icon"><i class="bi bi-arrow-up-circle-fill"></i></span>
             <div class="kpi-label">Entradas</div>
@@ -153,7 +215,7 @@
             <div class="kpi-sub">Total no período</div>
         </div>
     </div>
-    <div class="col-6 col-md-4 col-lg-2">
+    <div>
         <div class="kpi-card kpi-despesa h-100">
             <span class="kpi-icon"><i class="bi bi-arrow-down-circle-fill"></i></span>
             <div class="kpi-label">Saídas</div>
@@ -161,18 +223,18 @@
             <div class="kpi-sub">Total no período</div>
         </div>
     </div>
-    <div class="col-6 col-md-4 col-lg-2">
+    <div>
         <div class="kpi-card kpi-saldo h-100" style="--kpi-accent:{% if saldo_mes >= 0 %}var(--receita){% else %}var(--despesa){% endif %};">
             <span class="kpi-icon"><i class="bi bi-wallet2"></i></span>
-            <div class="kpi-label">Resultado Líquido</div>
+            <div class="kpi-label">Resultado líquido</div>
             <div class="kpi-value {% if saldo_mes >= 0 %}valor-positivo{% else %}valor-negativo{% endif %}">{{ saldo_mes|brl }}</div>
-            <div class="kpi-sub">Entradas − Saídas</div>
+            <div class="kpi-sub">Entradas − saídas</div>
         </div>
     </div>
-    <div class="col-6 col-md-4 col-lg-2">
+    <div>
         <div class="kpi-card kpi-poupanca h-100">
             <span class="kpi-icon"><i class="bi bi-piggy-bank-fill"></i></span>
-            <div class="kpi-label">Margem Salva</div>
+            <div class="kpi-label">Margem salva</div>
             <div class="kpi-value {% if taxa_poupanca >= 10 %}valor-positivo{% elif taxa_poupanca >= 0 %}valor-neutro{% else %}valor-negativo{% endif %}">{{ taxa_poupanca|pct(1) }}</div>
             <div class="kpi-sub mt-1">
                 {% if taxa_poupanca >= 20 %}<span class="trend-badge trend-up"><i class="bi bi-arrow-up"></i>Excelente</span>
@@ -182,20 +244,20 @@
             </div>
         </div>
     </div>
-    <div class="col-6 col-md-4 col-lg-2">
+    <div>
         <div class="kpi-card kpi-media h-100">
             <span class="kpi-icon"><i class="bi bi-graph-up"></i></span>
-            <div class="kpi-label">Média (3 Meses)</div>
+            <div class="kpi-label">Média dos últimos 3 meses</div>
             <div class="kpi-value" style="color:var(--purple);">{{ custo_medio_3m|brl }}</div>
             <div class="kpi-sub">Custo de vida médio</div>
         </div>
     </div>
-    <div class="col-6 col-md-4 col-lg-2">
+    <div>
         <div class="kpi-card kpi-projetado h-100">
             <span class="kpi-icon"><i class="bi bi-calculator-fill"></i></span>
-            <div class="kpi-label">Projeção de Caixa</div>
+            <div class="kpi-label">Projeção de caixa</div>
             <div class="kpi-value" style="color:var(--brand);">{{ saldo_projetado|brl }}</div>
-            <div class="kpi-sub">Disponível + Pendências</div>
+            <div class="kpi-sub">Disponível + pendências</div>
         </div>
     </div>
 </div>
@@ -224,9 +286,9 @@
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
         <div>
           <div class="fw-bold" style="color:var(--text-1);">
-            <i class="bi bi-robot me-1" style="color:var(--brand);"></i>Auditor IA: Simulação de Compra
+            <i class="bi bi-robot me-1" style="color:var(--brand);"></i>Cabe no bolso
           </div>
-          <div class="text-muted small">Analise o impacto de um novo compromisso no seu caixa atual.</div>
+          <div class="text-muted small">Simule rapidamente o impacto de uma nova compra no caixa do mês.</div>
         </div>
         <a class="btn btn-sm btn-brand fw-bold" href="{{ url_for('assistente.assistente', mes=mes) }}">
           <i class="bi bi-chat-dots me-1"></i>Acessar Assistente
@@ -306,8 +368,7 @@
                     <div class="text-muted" style="font-size:.78rem;border-left:2px solid {{ saude.cor }};padding-left:8px;margin-bottom:5px;">{{ dica }}</div>
                 {% endfor %}
             {% endif %}
-        </div>
-    </div>
+        </div></div>
 
     {% if recorrentes_suspeitos %}
     <div class="col-12 col-md-8">
@@ -833,7 +894,7 @@ function fpExplicarBurnRate(btn) {
   const tooltip = document.createElement('div');
   tooltip.id = 'burnRateTooltip';
   tooltip.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px 24px;box-shadow:0 20px 40px rgba(0,0,0,.2);z-index:9999;max-width:340px;font-size:.875rem;line-height:1.6;';
-  tooltip.innerHTML = msg + '<br><br><button onclick="document.getElementById('burnRateTooltip').remove()" style="background:var(--brand);color:#fff;border:none;border-radius:8px;padding:6px 16px;cursor:pointer;font-weight:600;width:100%;">Entendi ✓</button>';
+  tooltip.innerHTML = msg + "<br><br><button type='button' onclick=\"document.getElementById('burnRateTooltip').remove()\" style='background:var(--brand);color:#fff;border:none;border-radius:8px;padding:6px 16px;cursor:pointer;font-weight:600;width:100%;'>Entendi ✓</button>";
   document.body.appendChild(tooltip);
   
   // Fechar ao clicar fora

@@ -15,7 +15,8 @@ except Exception:  # pragma: no cover
     requests = None  # type: ignore
 
 from common import _visao_where
-from services import _centavos_to_reais, _score_saude_financeira, _add_months
+from services import _centavos_to_reais, _score_saude_financeira, _add_months, _normalizar_valor_por_categoria
+from flow_utils import resolver_categoria, resolver_meio_pagamento, criar_lancamento_simples, criar_recorrencia, dia_referencia_para_recorrencia
 from services_v21_additions import burn_rate_info
 from constants import ConfiguracoesPadrao
 
@@ -314,69 +315,114 @@ def executar_acao_ia(intencao: Dict[str, Any], conn, uid: int) -> Dict[str, Any]
 
         elif acao == "criar_recorrente":
             from common import gerar_recorrentes_do_mes
-            valor_cent = int(round(float(params.get("valor_reais") or 0) * 100))
-            dia = min(max(1, int(params.get("dia") or 1)), 28)
-            conn.execute(
-                "INSERT INTO recorrentes (usuario_id, descricao, valor, meio_pagamento, dia_vencimento, ativo) VALUES (?,?,?,?,?,1)",
-                (uid, params.get("descricao", "Recorrente"), valor_cent, "dinheiro", dia)
+            id_cat, id_sub = resolver_categoria(conn, uid, params.get("id_categoria"), params.get("id_subcategoria"), params.get("categoria") or "")
+            meio = resolver_meio_pagamento(conn, uid, params.get("meio_pagamento") or "", params.get("nome_conta") or "", params.get("nome_cartao") or "")
+            valor_base = int(round(float(params.get("valor_reais") or 0) * 100))
+            valor_cent = _normalizar_valor_por_categoria(conn, id_cat, valor_base) if id_cat else valor_base
+            periodicidade = (params.get("periodicidade") or params.get("periodicidade_recorrencia") or "mensal").strip().lower()
+            if periodicidade not in {"mensal", "semanal", "anual"}:
+                periodicidade = "mensal"
+            dia = min(max(1, int(params.get("dia") or date.today().day or 1)), 31)
+            rec_id = criar_recorrencia(
+                conn,
+                uid,
+                descricao=params.get("descricao", "Recorrência"),
+                valor_centavos=valor_cent,
+                id_categoria=id_cat,
+                id_subcategoria=id_sub,
+                meio_pagamento=meio,
+                dia_vencimento=dia,
+                frequencia=periodicidade,
+                debito_automatico=1 if params.get("debito_automatico") else 0,
+                dia_semana=int(params.get("dia_semana")) if str(params.get("dia_semana") or "").isdigit() else None,
+                mes_vencimento=int(params.get("mes_vencimento")) if str(params.get("mes_vencimento") or "").isdigit() else None,
             )
             mes_atual = date.today().strftime("%Y-%m")
             gerar_recorrentes_do_mes(conn, uid, mes_atual)
             conn.commit()
-            return {"ok": True, "mensagem": f"✅ Assinatura criada e agendada!\n**{_fmt_brl(abs(valor_cent/100))}** — {params.get('descricao')}", "dados": {}}
+            return {
+                "ok": True,
+                "mensagem": f"✅ Recorrência criada e programada!\n**{_fmt_brl(abs(valor_cent/100))}** — {params.get('descricao')}",
+                "dados": {"id": rec_id, "url": f"/recorrentes?highlight={rec_id}"},
+                "acao": acao,
+            }
 
         elif acao == "criar_conta":
-            conn.execute("INSERT INTO contas (nome, saldo_inicial, saldo_atual, usuario_id) VALUES (?,?,?,?)", (params.get("nome", "Conta"), int(round(float(params.get("saldo_inicial") or 0) * 100)), int(round(float(params.get("saldo_inicial") or 0) * 100)), uid))
+            saldo_inicial = int(round(float(params.get("saldo_inicial") or 0) * 100))
+            cur = conn.execute("INSERT INTO contas (nome, saldo_inicial, saldo_atual, usuario_id) VALUES (?,?,?,?)", (params.get("nome", "Conta"), saldo_inicial, saldo_inicial, uid))
             conn.commit()
-            return {"ok": True, "mensagem": f"✅ Conta **{params.get('nome')}** criada.", "dados": {}}
+            conta_id = int(cur.lastrowid)
+            return {"ok": True, "mensagem": f"✅ Conta **{params.get('nome')}** criada.", "dados": {"id": conta_id, "url": f"/conta-cartao?highlight=conta_{conta_id}"}, "acao": acao}
 
         elif acao == "criar_cartao":
             id_conta = params.get("id_conta")
-            # Tenta resolver id_conta pelo nome se não veio
             if not id_conta:
                 nome_conta = params.get("nome_conta") or ""
                 if nome_conta:
                     row = conn.execute("SELECT id FROM contas WHERE usuario_id=? AND LOWER(nome) LIKE ? LIMIT 1", (uid, f"%{nome_conta.lower()}%")).fetchone()
                     if row: id_conta = row["id"]
-            # Fallback: usa primeira conta disponível
             if not id_conta:
                 row = conn.execute("SELECT id FROM contas WHERE usuario_id=? ORDER BY id LIMIT 1", (uid,)).fetchone()
                 if row: id_conta = row["id"]
             if not id_conta:
                 return {"ok": False, "mensagem": "⚠️ Nenhuma conta bancária encontrada. Crie uma conta primeiro."}
-            conn.execute("INSERT INTO cartoes (nome, limite, dia_fechamento, dia_vencimento, id_conta, usuario_id) VALUES (?,?,?,?,?,?)", (params.get("nome", "Cartão"), int(round(float(params.get("limite") or 0) * 100)), max(1, min(int(params.get("dia_fechamento") or 5), 31)), max(1, min(int(params.get("dia_vencimento") or 12), 31)), id_conta, uid))
+            cur = conn.execute("INSERT INTO cartoes (nome, limite, dia_fechamento, dia_vencimento, id_conta, usuario_id) VALUES (?,?,?,?,?,?)", (params.get("nome", "Cartão"), int(round(float(params.get("limite") or 0) * 100)), max(1, min(int(params.get("dia_fechamento") or 5), 31)), max(1, min(int(params.get("dia_vencimento") or 12), 31)), id_conta, uid))
             conn.commit()
-            return {"ok": True, "mensagem": f"✅ Cartão **{params.get('nome')}** criado com sucesso!", "dados": {}}
+            cartao_id = int(cur.lastrowid)
+            return {"ok": True, "mensagem": f"✅ Cartão **{params.get('nome')}** criado com sucesso!", "dados": {"id": cartao_id, "url": f"/conta-cartao?highlight=cartao_{cartao_id}"}, "acao": acao}
 
         elif acao == "criar_lancamento":
             valor_reais = float(params.get("valor_reais") or 0)
             data_lanc = params.get("data") or date.today().isoformat()
-            ano_mes = data_lanc[:7]
-            # Resolve id_categoria por nome se vier
-            id_cat = params.get("id_categoria")
-            if not id_cat and params.get("categoria"):
-                row = conn.execute("SELECT id FROM categorias WHERE (usuario_id=? OR usuario_id IS NULL) AND LOWER(nome) LIKE ? AND ativo=1 LIMIT 1", (uid, f"%{params['categoria'].lower()}%")).fetchone()
-                if row: id_cat = row["id"]
-            # Resolve meio_pagamento: usa conta principal se não informado
-            meio = params.get("meio_pagamento") or "dinheiro"
-            if meio == "dinheiro" and params.get("id_conta"):
-                meio = f"conta_{params['id_conta']}"
-            conn.execute(
-                "INSERT INTO lancamentos (valor, descricao, data_competencia, id_categoria, meio_pagamento, ano_mes_ciclo, usuario_id, realizado) VALUES (?,?,?,?,?,?,?,?)",
-                (int(round(valor_reais * 100)), params.get("descricao", "Lançamento"), data_lanc, id_cat, meio, ano_mes, uid, "SIM")
+            id_cat, id_sub = resolver_categoria(conn, uid, params.get("id_categoria"), params.get("id_subcategoria"), params.get("categoria") or "")
+            meio = resolver_meio_pagamento(conn, uid, params.get("meio_pagamento") or "", params.get("nome_conta") or "", params.get("nome_cartao") or "")
+            valor_cent = _normalizar_valor_por_categoria(conn, id_cat, int(round(valor_reais * 100)))
+            lanc_id = criar_lancamento_simples(
+                conn,
+                uid,
+                valor_centavos=valor_cent,
+                descricao=params.get("descricao", "Lançamento"),
+                data_competencia=data_lanc,
+                id_categoria=id_cat,
+                id_subcategoria=id_sub,
+                meio_pagamento=meio,
+                realizado=params.get("realizado") or "SIM",
+                cliente_fornecedor=params.get("cliente_fornecedor"),
+                notas=params.get("notas"),
+                tags=params.get("tags"),
             )
+            rec_id = None
+            periodicidade = (params.get("periodicidade") or params.get("periodicidade_recorrencia") or "").strip().lower()
+            if periodicidade in {"mensal", "semanal", "anual"}:
+                dia_venc, dia_semana, mes_vencimento = dia_referencia_para_recorrencia(data_lanc, periodicidade)
+                rec_id = criar_recorrencia(
+                    conn,
+                    uid,
+                    descricao=params.get("descricao", "Lançamento"),
+                    valor_centavos=valor_cent,
+                    id_categoria=id_cat,
+                    id_subcategoria=id_sub,
+                    meio_pagamento=meio,
+                    dia_vencimento=dia_venc,
+                    frequencia=periodicidade,
+                    debito_automatico=1 if params.get("debito_automatico") else 0,
+                    dia_semana=dia_semana,
+                    mes_vencimento=mes_vencimento,
+                )
+                conn.execute("UPDATE lancamentos SET recorrente=1, periodicidade=? WHERE id=? AND usuario_id=?", (periodicidade, lanc_id, uid))
             conn.commit()
-            tipo = "entrada" if valor_reais > 0 else "saída"
+            tipo = "entrada" if valor_cent > 0 else "saída"
             return {
                 "ok": True,
                 "mensagem": f"✅ Registrado: **{_fmt_brl(abs(valor_reais))}** — {params.get('descricao')} ({tipo})",
-                "dados": {},
+                "dados": {"id": lanc_id, "url": f"/lancamentos?highlight={lanc_id}", "recorrente_id": rec_id},
                 "acao": "criar_lancamento",
                 "preview": {
                     "descricao": params.get("descricao", "Lançamento"),
-                    "valor_reais": round(valor_reais, 2),
+                    "valor_reais": round(abs(valor_cent) / 100, 2),
                     "data": data_lanc,
                     "tipo": tipo,
+                    "meio_pagamento": meio,
                 },
             }
 
@@ -393,9 +439,10 @@ def executar_acao_ia(intencao: Dict[str, Any], conn, uid: int) -> Dict[str, Any]
 
         elif acao == "criar_categoria":
             if conn.execute("SELECT id FROM categorias WHERE LOWER(nome)=? AND usuario_id=?", (params.get("nome", "").lower(), uid)).fetchone(): return {"ok": False, "mensagem": "⚠️ Categoria já existe."}
-            conn.execute("INSERT INTO categorias (nome, tipo, usuario_id, ativo) VALUES (?,?,?,1)", (params.get("nome", "Categoria"), params.get("tipo", "Despesa"), uid))
+            cur = conn.execute("INSERT INTO categorias (nome, tipo, usuario_id, ativo) VALUES (?,?,?,1)", (params.get("nome", "Categoria"), params.get("tipo", "Despesa"), uid))
             conn.commit()
-            return {"ok": True, "mensagem": f"✅ Categoria **{params.get('nome')}** criada.", "dados": {}}
+            cat_id = int(cur.lastrowid)
+            return {"ok": True, "mensagem": f"✅ Categoria **{params.get('nome')}** criada.", "dados": {"id": cat_id, "url": f"/categorias?highlight={cat_id}"}, "acao": acao}
 
     except Exception as e:
         return {"ok": False, "mensagem": f"❌ Erro na ação: {e}"}

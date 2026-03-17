@@ -24,6 +24,16 @@ from services import _parse_centavos, _centavos_to_reais
 bp = Blueprint("consorcio", __name__)
 
 
+def _normalizar_status(status: str | None) -> str:
+    raw = str(status or "EM_ANDAMENTO").strip().upper()
+    validos = {"EM_ANDAMENTO", "PAUSADO", "QUITADO"}
+    return raw if raw in validos else "EM_ANDAMENTO"
+
+
+def _label_status(status: str) -> str:
+    return {"EM_ANDAMENTO": "Em andamento", "PAUSADO": "Pausado", "QUITADO": "Quitado"}.get(_normalizar_status(status), "Em andamento")
+
+
 def _ensure_table(conn) -> None:
     conn.execute("""
         CREATE TABLE IF NOT EXISTS consorcios (
@@ -46,13 +56,23 @@ def _ensure_table(conn) -> None:
             created_at        TEXT    NOT NULL DEFAULT (datetime('now'))
         )
     """)
-    for col, typedef in [("id_conta", "INTEGER"), ("id_recorrente", "INTEGER")]:
+    for col, typedef in [
+        ("id_conta", "INTEGER"),
+        ("id_recorrente", "INTEGER"),
+        ("id_patrimonio_projeto", "INTEGER"),
+        ("id_patrimonio_bem", "INTEGER"),
+        ("status", "TEXT NOT NULL DEFAULT 'EM_ANDAMENTO'"),
+    ]:
         try:
             cols = [r[1] for r in conn.execute(f"PRAGMA table_info(consorcios)").fetchall()]
             if col not in cols:
                 conn.execute(f"ALTER TABLE consorcios ADD COLUMN {col} {typedef}")
         except Exception:
             pass
+    try:
+        conn.execute("UPDATE consorcios SET status='EM_ANDAMENTO' WHERE status IS NULL OR TRIM(status)=''")
+    except Exception:
+        pass
     conn.commit()
 
 
@@ -71,7 +91,44 @@ def _enrich(row: Any) -> Dict:
     d["valor_restante"]  = round(parcela_val * max(0, total_p - pago), 2)
     d["progresso"]       = round((pago / total_p) * 100, 1) if total_p > 0 else 0.0
     d["lance_valor"]     = lance
+    status = _normalizar_status(d.get("status") or "EM_ANDAMENTO")
+    if pago >= total_p:
+        status = "QUITADO"
+    d["status"] = status
+    d["status_label"] = _label_status(status)
+    d["integrado_patrimonio"] = bool(d.get("id_patrimonio_projeto") or d.get("id_patrimonio_bem"))
     return d
+
+
+
+def _upsert_patrimonio_consorcio(conn, uid: int, nome: str, valor_credito: int, acumulado: int,
+                                 projeto_id: Optional[int] = None, bem_id: Optional[int] = None,
+                                 contemplado: bool = False) -> tuple[Optional[int], Optional[int]]:
+    hoje = date.today().isoformat()
+    if projeto_id:
+        conn.execute(
+            "UPDATE patrimonio SET descricao=?, instituicao=?, valor=?, acumulado=?, data_atualizacao=? WHERE id=? AND usuario_id=?",
+            (f"Projeto consórcio: {nome}", "Consórcio", valor_credito, max(0, acumulado), hoje, projeto_id, uid),
+        )
+    else:
+        cur = conn.execute(
+            "INSERT INTO patrimonio (tipo, descricao, instituicao, valor, acumulado, classe_investimento, saldo_devedor, data_atualizacao, prazo_projeto, ano_alvo, usuario_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            ("projeto", f"Projeto consórcio: {nome}", "Consórcio", valor_credito, max(0, acumulado), None, 0, hoje, None, None, uid),
+        )
+        projeto_id = cur.lastrowid
+    if contemplado:
+        if bem_id:
+            conn.execute(
+                "UPDATE patrimonio SET descricao=?, instituicao=?, valor=?, data_atualizacao=? WHERE id=? AND usuario_id=?",
+                (f"Bem contemplado: {nome}", "Consórcio", valor_credito, hoje, bem_id, uid),
+            )
+        else:
+            cur = conn.execute(
+                "INSERT INTO patrimonio (tipo, descricao, instituicao, valor, acumulado, classe_investimento, saldo_devedor, data_atualizacao, prazo_projeto, ano_alvo, usuario_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                ("bem", f"Bem contemplado: {nome}", "Consórcio", valor_credito, 0, None, 0, hoje, None, None, uid),
+            )
+            bem_id = cur.lastrowid
+    return projeto_id, bem_id
 
 
 def _lancar(conn, uid: int, valor_cents: int, descricao: str,
@@ -103,6 +160,7 @@ def consorcios():
                 id_conta_raw   = request.form.get("id_conta") or None
                 id_conta       = int(id_conta_raw) if id_conta_raw else None
                 criar_rec      = request.form.get("criar_recorrente") == "1"
+                status         = _normalizar_status(request.form.get("status"))
 
                 if not nome:
                     flash("Informe uma descrição.", "danger")
@@ -121,12 +179,17 @@ def consorcios():
                             (f"Parcela consórcio: {nome}", -abs(parcela_valor), min(max(1,dia),28), meio, id_cat, uid),
                         )
                         id_rec = cur.lastrowid
+                    cur_cons = conn.execute(
+                        "INSERT INTO consorcios (usuario_id,nome,valor_credito,parcela_valor,total_parcelas,taxa_adm_pct,data_inicio,id_categoria,id_conta,id_recorrente,status) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                        (uid,nome,valor_credito,parcela_valor,total_parcelas,taxa_adm_pct,data_inicio,id_cat,id_conta,id_rec,status),
+                    )
+                    projeto_id, bem_id = _upsert_patrimonio_consorcio(conn, uid, nome, valor_credito, 0)
                     conn.execute(
-                        "INSERT INTO consorcios (usuario_id,nome,valor_credito,parcela_valor,total_parcelas,taxa_adm_pct,data_inicio,id_categoria,id_conta,id_recorrente) VALUES (?,?,?,?,?,?,?,?,?,?)",
-                        (uid,nome,valor_credito,parcela_valor,total_parcelas,taxa_adm_pct,data_inicio,id_cat,id_conta,id_rec),
+                        "UPDATE consorcios SET id_patrimonio_projeto=?, id_patrimonio_bem=? WHERE id=? AND usuario_id=?",
+                        (projeto_id, bem_id, cur_cons.lastrowid, uid),
                     )
                     conn.commit()
-                    flash(f'Consórcio "{nome}" cadastrado' + (" + recorrência criada" if id_rec else "") + "! 🤝", "success")
+                    flash(f'Consórcio "{nome}" cadastrado' + (" + recorrência criada" if id_rec else "") + " e integrado ao patrimônio! 🤝", "success")
 
             elif acao == "del":
                 cid = request.form.get("id")
@@ -142,13 +205,29 @@ def consorcios():
                 row = conn.execute("SELECT * FROM consorcios WHERE id=? AND usuario_id=?", (cid, uid)).fetchone()
                 if row and row["parcela_atual"] < row["total_parcelas"]:
                     proxima = row["parcela_atual"] + 1
-                    conn.execute("UPDATE consorcios SET parcela_atual=? WHERE id=? AND usuario_id=?", (proxima, cid, uid))
+                    novo_status = "QUITADO" if proxima >= row["total_parcelas"] else _normalizar_status(row["status"] if "status" in row.keys() else "EM_ANDAMENTO")
+                    conn.execute("UPDATE consorcios SET parcela_atual=?, status=? WHERE id=? AND usuario_id=?", (proxima, novo_status, cid, uid))
                     meio = f"conta_{row['id_conta']}" if row["id_conta"] else "pix"
                     _lancar(conn, uid, -abs(row["parcela_valor"]),
                             f"Parcela {proxima}/{row['total_parcelas']} — {row['nome']}",
                             date.today().isoformat(), row["id_categoria"], meio)
+                    acumulado = int(proxima * int(row['parcela_valor'] or 0))
+                    projeto_id, bem_id = _upsert_patrimonio_consorcio(
+                        conn,
+                        uid,
+                        row['nome'],
+                        int(row['valor_credito'] or 0),
+                        acumulado,
+                        row['id_patrimonio_projeto'] if 'id_patrimonio_projeto' in row.keys() else None,
+                        row['id_patrimonio_bem'] if 'id_patrimonio_bem' in row.keys() else None,
+                        bool(row['contemplado']),
+                    )
+                    conn.execute(
+                        "UPDATE consorcios SET id_patrimonio_projeto=?, id_patrimonio_bem=? WHERE id=? AND usuario_id=?",
+                        (projeto_id, bem_id, cid, uid),
+                    )
                     conn.commit()
-                    flash(f"Parcela {proxima}/{row['total_parcelas']} registrada e lançada! ✅", "success")
+                    flash(f"Parcela {proxima}/{row['total_parcelas']} registrada, lançada e refletida no patrimônio! ✅", "success")
                 else:
                     flash("Todas as parcelas já foram registradas.", "warning")
 
@@ -166,8 +245,22 @@ def consorcios():
                     conn.execute(
                         "UPDATE consorcios SET contemplado=1,data_contemplacao=?,lance_valor=? WHERE id=? AND usuario_id=?",
                         (data_contemplacao, lance_valor, cid, uid))
+                    projeto_id, bem_id = _upsert_patrimonio_consorcio(
+                        conn,
+                        uid,
+                        row['nome'],
+                        int(row['valor_credito'] or 0),
+                        int((row['parcela_atual'] or 0) * int(row['parcela_valor'] or 0)),
+                        row['id_patrimonio_projeto'] if 'id_patrimonio_projeto' in row.keys() else None,
+                        row['id_patrimonio_bem'] if 'id_patrimonio_bem' in row.keys() else None,
+                        True,
+                    )
+                    conn.execute(
+                        "UPDATE consorcios SET id_patrimonio_projeto=?, id_patrimonio_bem=? WHERE id=? AND usuario_id=?",
+                        (projeto_id, bem_id, cid, uid),
+                    )
                     conn.commit()
-                    flash("Contemplação registrada! 🏆", "success")
+                    flash("Contemplação registrada e patrimônio atualizado! 🏆", "success")
 
             return redirect(url_for("consorcio.consorcios"))
 

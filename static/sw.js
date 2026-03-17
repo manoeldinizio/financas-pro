@@ -5,7 +5,7 @@
      - Navegação (HTML/APIs): Network-First
    ================================================================ */
 
-const CACHE_NAME = 'financas-pro-v49-stable';
+const CACHE_NAME = 'financas-pro-v51-stable';
 const OFFLINE_URL = '/offline';
 
 const DB_NAME = 'financas-offline-queue';
@@ -182,27 +182,40 @@ self.addEventListener('fetch', event => {
 
   // 2. Navegação de Páginas HTML (Tenta Rede, se falhar vai para "Aviso de Sem Internet")
   if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request).catch(() => caches.match(OFFLINE_URL))
-    );
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      try {
+        const response = await fetch(request);
+        if (response && response.ok) {
+          cache.put(request, response.clone());
+        }
+        return response;
+      } catch (_) {
+        const cachedPage = await cache.match(request);
+        return cachedPage || caches.match(OFFLINE_URL);
+      }
+    })());
     return;
   }
 
   // 3. Ficheiros Estáticos (Ícones, Bibliotecas JS)
   if (url.pathname.startsWith('/static/') || url.pathname.endsWith('.js') ||
       url.pathname.endsWith('.css') || url.pathname.endsWith('.woff2') || url.pathname.endsWith('.png')) {
-    event.respondWith(
-      caches.match(request).then(cached => {
-        if (cached) return cached; // Resposta super rápida da memória
-        return fetch(request).then(response => {
-          if (response && response.status === 200) {
-            const responseClone = response.clone();
-            caches.open(CACHE_NAME).then(cache => cache.put(request, responseClone));
-          }
-          return response;
-        }).catch(() => new Response('', { status: 408 })); // Falha sem quebrar a app
-      })
-    );
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      const cached = await cache.match(request);
+      const networkPromise = fetch(request).then(response => {
+        if (response && response.status === 200) {
+          cache.put(request, response.clone());
+        }
+        return response;
+      }).catch(() => null);
+      if (cached) {
+        event.waitUntil(networkPromise);
+        return cached;
+      }
+      return (await networkPromise) || new Response('', { status: 408 });
+    })());
     return;
   }
 });

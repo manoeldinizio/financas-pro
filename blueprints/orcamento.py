@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 import re
-from datetime import datetime
+from datetime import date, datetime
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
@@ -20,10 +20,93 @@ from common import (
 )
 from services import _add_months, _parse_centavos
 
+
 bp = Blueprint("orcamento", __name__)
 
 
+def _valor_mensal_recorrente_cents(valor_cents: int, frequencia: str) -> int:
+    freq = (frequencia or "mensal").strip().lower()
+    if freq == "semanal":
+        return int(round(abs(valor_cents) * 52 / 12))
+    if freq == "anual":
+        return int(round(abs(valor_cents) / 12))
+    return int(abs(valor_cents))
+
+
+def _media_movimento_3m(conn, uid: int, sinal: str, mes_ref: str) -> float:
+    meses = [_add_months(mes_ref + "-01", -i)[:7] for i in range(0, 3)]
+    expr = "valor > 0" if sinal == "entrada" else "valor < 0"
+    rows = conn.execute(
+        f"""
+        SELECT strftime('%Y-%m', COALESCE(data_pagamento, data_competencia)) AS ym,
+               COALESCE(SUM(ABS(valor)),0) AS total
+          FROM lancamentos
+         WHERE usuario_id = ?
+           AND COALESCE(realizado,'SIM') = 'SIM'
+           AND {expr}
+           AND strftime('%Y-%m', COALESCE(data_pagamento, data_competencia)) IN (?, ?, ?)
+         GROUP BY ym
+        """,
+        (uid, meses[0], meses[1], meses[2]),
+    ).fetchall()
+    mapa = {r['ym']: (r['total'] or 0) / 100 for r in rows}
+    return round(sum(float(mapa.get(m, 0.0) or 0.0) for m in meses) / 3.0, 2)
+
+
+def _calcular_planejamento_resumo(conn, uid: int, mes_ref: str) -> dict:
+    media_entradas = _media_movimento_3m(conn, uid, "entrada", mes_ref)
+    media_saidas = _media_movimento_3m(conn, uid, "saida", mes_ref)
+
+    recorrentes_fixos = 0.0
+    debito_automatico = 0.0
+    try:
+        rows = conn.execute(
+            "SELECT valor, frequencia, debito_automatico FROM recorrentes WHERE usuario_id = ? AND ativo = 1",
+            (uid,),
+        ).fetchall()
+        for r in rows:
+            valor_mes = _valor_mensal_recorrente_cents(int(r['valor'] or 0), r['frequencia'] if 'frequencia' in r.keys() else 'mensal') / 100
+            if float(r['valor'] or 0) < 0:
+                recorrentes_fixos += abs(valor_mes)
+                if int(r['debito_automatico'] or 0) == 1:
+                    debito_automatico += abs(valor_mes)
+    except Exception as e:
+        _log.warning('[orcamento] resumo recorrentes uid=%s: %s', uid, e)
+
+    folga = round(media_entradas - recorrentes_fixos, 2)
+    gasto_semanal = round(max(0.0, folga) / 4.35, 2)
+    comprometimento_pct = round((recorrentes_fixos / media_entradas * 100.0), 1) if media_entradas > 0 else 0.0
+    return {
+        'media_entradas': round(media_entradas, 2),
+        'media_saidas': round(media_saidas, 2),
+        'recorrentes_fixos': round(recorrentes_fixos, 2),
+        'debito_automatico': round(debito_automatico, 2),
+        'folga_planejada': folga,
+        'gasto_semanal_sugerido': gasto_semanal,
+        'comprometimento_pct': comprometimento_pct,
+    }
+
+
+def _calcular_projecao_trimestral(conn, uid: int, mes_ref: str, resumo: dict | None = None) -> list[dict]:
+    resumo = resumo or _calcular_planejamento_resumo(conn, uid, mes_ref)
+    media_entradas = float(resumo.get('media_entradas') or 0.0)
+    media_saidas = max(float(resumo.get('media_saidas') or 0.0), float(resumo.get('recorrentes_fixos') or 0.0))
+    proj = []
+    for i in range(0, 3):
+        ym = _add_months(mes_ref + '-01', i)[:7]
+        entradas = round(media_entradas, 2)
+        saidas = round(media_saidas, 2)
+        proj.append({
+            'mes': ym,
+            'entradas': entradas,
+            'saidas': saidas,
+            'saldo': round(entradas - saidas, 2),
+        })
+    return proj
+
+
 @bp.route("/orcamento", methods=["GET", "POST"])
+
 @login_required
 def orcamento():
     uid = int(current_user.id)
@@ -201,11 +284,29 @@ def orcamento():
                 total_orc_desp += abs(orc_cat)
                 total_real_desp += abs(real_cat)
 
+        try:
+            planejamento_resumo = _calcular_planejamento_resumo(conn, uid, mes)
+            projecao_trimestral = _calcular_projecao_trimestral(conn, uid, mes, planejamento_resumo)
+        except Exception as e:
+            _log.exception("[orcamento] Falha ao calcular resumo/projeção do planejamento uid=%s mes=%s: %s", uid, mes, e)
+            planejamento_resumo = {
+                'media_entradas': 0.0,
+                'media_saidas': 0.0,
+                'recorrentes_fixos': 0.0,
+                'debito_automatico': 0.0,
+                'folga_planejada': 0.0,
+                'gasto_semanal_sugerido': 0.0,
+                'comprometimento_pct': 0.0,
+            }
+            projecao_trimestral = []
+        categorias_orcamento = [k for k, v in orc_map.items() if float(v or 0) > 0]
+
         return render_template(
             "orcamento.html",
             app_version=APP_VERSION,
             mes=mes,
             categorias=categorias,
+            categorias_orcamento=categorias_orcamento,
             orc_map=orc_map,
             real_map=real_map,
             orc_cat_total=orc_cat_total,
@@ -214,6 +315,8 @@ def orcamento():
             total_orc_desp=total_orc_desp,
             total_real_rec=total_real_rec,
             total_real_desp=total_real_desp,
+            planejamento_resumo=planejamento_resumo,
+            projecao_trimestral=projecao_trimestral,
         )
 
 

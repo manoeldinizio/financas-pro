@@ -12,9 +12,17 @@
       </h1>
       <p class="section-subtitle mb-0">Descreva a transação em português fluido. O algoritmo estruturará os dados.</p>
     </div>
-    <a href="{{ url_for('lancamentos.lancamentos') }}" class="btn btn-outline-secondary fw-bold rounded-pill">
-      <i class="bi bi-journal-text me-1"></i>Ir para o Extrato
-    </a>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{{ url_for('lancamentos.lancar') }}{% if shared_text %}?texto={{ shared_text|urlencode }}{% endif %}" class="btn btn-outline-secondary fw-bold rounded-pill">
+        <i class="bi bi-ui-checks-grid me-1"></i>Formulário manual
+      </a>
+      <a href="{{ url_for('assistente.assistente', q=shared_text) if shared_text else url_for('assistente.assistente') }}" class="btn btn-outline-secondary fw-bold rounded-pill">
+        <i class="bi bi-stars me-1"></i>Assistente IA
+      </a>
+      <a href="{{ url_for('lancamentos.lancamentos') }}" class="btn btn-outline-secondary fw-bold rounded-pill">
+        <i class="bi bi-journal-text me-1"></i>Ir para lançamentos
+      </a>
+    </div>
   </div>
 
   <div class="row g-4">
@@ -170,6 +178,25 @@
                       {% for ca in cartoes %}<option value="cartao_{{ ca.id }}">💳 Cartão: {{ ca.nome }}</option>{% endfor %}
                     </select>
                   </div>
+                  <div class="col-6">
+                    <label class="form-label fw-bold small text-muted mb-1">Parcelas</label>
+                    <input type="number" min="1" max="48" id="confParcelas" class="form-control fw-bold text-center" value="1">
+                  </div>
+                  <div class="col-6">
+                    <label class="form-label fw-bold small text-muted mb-1">Automação futura</label>
+                    <select id="confPeriodicidade" class="form-select fw-bold">
+                      <option value="">Lançamento avulso</option>
+                      <option value="mensal">Mensal</option>
+                      <option value="semanal">Semanal</option>
+                      <option value="anual">Anual</option>
+                    </select>
+                  </div>
+                  <div class="col-12">
+                    <label class="d-flex align-items-center gap-2 small fw-bold text-muted mb-0">
+                      <input type="checkbox" id="confDebitoAutomatico" class="form-check-input mt-0">
+                      Marcar como débito automático / baixa automática quando aplicável
+                    </label>
+                  </div>
                 </div>
               </div>
             </div>
@@ -270,6 +297,9 @@ async function analisarTexto() {
                     <span class="badge bg-white text-dark border"><i class="bi bi-calendar-event me-1"></i>${escHTML(data.data)}</span>
                     ${data.cat_nome ? `<span class="badge" style="background:var(--brand-lt);color:var(--brand);"><i class="bi bi-tag-fill me-1"></i>${escHTML(data.cat_nome)}</span>` : ''}
                     <span class="badge bg-white text-dark border"><i class="bi bi-wallet2 me-1"></i>${escHTML(data.meio_nome)}</span>
+                    ${data.parcelas > 1 ? `<span class="badge bg-white text-dark border"><i class="bi bi-collection me-1"></i>${data.parcelas}x</span>` : ''}
+                    ${data.periodicidade_recorrencia ? `<span class="badge" style="background:var(--info-bg);color:var(--info);"><i class="bi bi-arrow-repeat me-1"></i>${escHTML(data.periodicidade_recorrencia)}</span>` : ''}
+                    ${data.debito_automatico ? `<span class="badge" style="background:#e0f0ff;color:#1a6fc4;"><i class="bi bi-bank me-1"></i>Débito automático</span>` : ''}
                 </div>
                 <div class="d-flex align-items-center gap-2">
                     <small class="text-muted fw-bold" style="font-size:0.65rem;letter-spacing:1px;">ÍNDICE DE CONFIANÇA:</small>
@@ -292,6 +322,9 @@ async function analisarTexto() {
         document.getElementById('confValor').value = valorAbs.toFixed(2).replace('.', ',');
         document.getElementById('confCat').value = data.id_categoria || '';
         document.getElementById('confMeio').value = data.meio_pagamento || 'dinheiro';
+        document.getElementById('confParcelas').value = data.parcelas || 1;
+        document.getElementById('confPeriodicidade').value = data.periodicidade_recorrencia || '';
+        document.getElementById('confDebitoAutomatico').checked = !!data.debito_automatico;
 
     } catch(e) {
         document.getElementById('chatArea').lastChild?.remove();
@@ -315,6 +348,9 @@ function abrirConfirmacao() {
     document.getElementById('previewData').textContent = dadosExtraidos.data || '—';
     document.getElementById('previewCat').innerHTML = dadosExtraidos.cat_nome ? `<i class="bi bi-tag-fill me-1"></i>${escHTML(dadosExtraidos.cat_nome)}` : '<i class="bi bi-slash-circle me-1"></i>Livre';
     document.getElementById('previewMeio').innerHTML = `<i class="bi bi-wallet2 me-1"></i>${escHTML(dadosExtraidos.meio_nome || '—')}`;
+    document.getElementById('confParcelas').value = dadosExtraidos.parcelas || 1;
+    document.getElementById('confPeriodicidade').value = dadosExtraidos.periodicidade_recorrencia || '';
+    document.getElementById('confDebitoAutomatico').checked = !!dadosExtraidos.debito_automatico;
     
     const conf = dadosExtraidos.confianca || 0;
     document.getElementById('previewConfianca').textContent = `${conf}%`;
@@ -331,6 +367,9 @@ document.getElementById('btnSalvar').addEventListener('click', async () => {
     const catSel = document.getElementById('confCat');
     const catId = catSel.value || null;
     const meio = document.getElementById('confMeio').value;
+    const parcelas = parseInt(document.getElementById('confParcelas').value || '1', 10) || 1;
+    const periodicidade = document.getElementById('confPeriodicidade').value || '';
+    const debitoAutomatico = document.getElementById('confDebitoAutomatico').checked;
     
     const valorStr = document.getElementById('confValor').value.replace(',', '.').replace(/[^\d.]/g, '');
     const valorFloat = parseFloat(valorStr) || 0;
@@ -362,13 +401,16 @@ document.getElementById('btnSalvar').addEventListener('click', async () => {
                 data: dataVal,
                 id_categoria: catId,
                 meio_pagamento: meio,
+                parcelas: parcelas,
+                periodicidade_recorrencia: periodicidade,
+                debito_automatico: debitoAutomatico,
             }),
         });
         const data = await resp.json();
         bootstrap.Modal.getInstance(document.getElementById('modalConfirmar')).hide();
 
         if(data.ok) {
-            adicionarMensagem('bot', `<div class="d-flex align-items-center gap-2"><i class="bi bi-check-circle-fill text-success fs-5"></i> <strong>Transação validada!</strong> O registro consta no seu extrato atualizado.</div>`, true);
+            adicionarMensagem('bot', `<div class="d-flex align-items-center gap-2"><i class="bi bi-check-circle-fill text-success fs-5"></i> <strong>Transação validada!</strong> ${escHTML(data.mensagem || 'O registro consta no seu extrato atualizado.')}</div>`, true);
             setTimeout(() => location.reload(), 1500);
         } else {
             adicionarMensagem('bot', `❌ A transação foi recusada pelo sistema: ${escHTML(data.erro)}`, true);

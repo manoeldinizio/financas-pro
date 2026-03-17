@@ -147,23 +147,32 @@ def relatorio_mes():
             (*params_visao, mes)
         ).fetchall()
 
-        contas_map = {f"conta_{c['id']}": c["nome"] for c in conn.execute("SELECT id, nome FROM contas WHERE usuario_id = ?", (uid,)).fetchall()}
-        cartoes_map = {f"cartao_{c['id']}": c["nome"] for c in conn.execute("SELECT id, nome FROM cartoes WHERE usuario_id = ?", (uid,)).fetchall()}
+        contas_rows = conn.execute("SELECT id, nome FROM contas WHERE usuario_id = ? ORDER BY nome", (uid,)).fetchall()
+        cartoes_rows = conn.execute("SELECT id, nome FROM cartoes WHERE usuario_id = ? ORDER BY nome", (uid,)).fetchall()
+        contas_map = {f"conta_{c['id']}": c["nome"] for c in contas_rows}
+        pix_map = {f"pix_{c['id']}": c["nome"] for c in contas_rows}
+        cartoes_map = {f"cartao_{c['id']}": c["nome"] for c in cartoes_rows}
 
-        def _meio_nome(mp: str) -> str:
+        def _meio_info(mp: str) -> tuple[str, str]:
             mp = str(mp or "")
             if mp.startswith("conta_"):
-                return contas_map.get(mp) or "Conta"
+                return "Conta", contas_map.get(mp) or "Conta bancária"
+            if mp.startswith("pix_"):
+                return "Pix", pix_map.get(mp) or "Conta vinculada"
             if mp.startswith("cartao_"):
-                return cartoes_map.get(mp) or "Cartão"
-            return mp
+                return "Cartão", cartoes_map.get(mp) or "Cartão de crédito"
+            if mp == "pix":
+                return "Pix", "Pix"
+            if mp == "dinheiro":
+                return "Dinheiro", "Dinheiro"
+            return "Outro", mp or "Não informado"
 
         receitas = []
         total_receitas = 0.0
         for r in receitas_rows:
             d = dict(r)
             d["valor"] = _centavos_to_reais(d.get("valor"), 0.0)
-            d["meio_nome"] = _meio_nome(d.get("meio_pagamento"))
+            d["meio_tipo"], d["meio_nome"] = _meio_info(d.get("meio_pagamento"))
             total_receitas += d["valor"]
             receitas.append(d)
 
@@ -172,7 +181,7 @@ def relatorio_mes():
         for r in despesas_rows:
             d = dict(r)
             d["valor"] = abs(_centavos_to_reais(d.get("valor"), 0.0))
-            d["meio_nome"] = _meio_nome(d.get("meio_pagamento"))
+            d["meio_tipo"], d["meio_nome"] = _meio_info(d.get("meio_pagamento"))
             total_despesas += d["valor"]
             despesas.append(d)
 

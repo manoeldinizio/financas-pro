@@ -23,6 +23,16 @@ from services import _parse_centavos, _centavos_to_reais
 bp = Blueprint("financiamento", __name__)
 
 
+def _normalizar_status(status: str | None) -> str:
+    raw = str(status or "EM_ANDAMENTO").strip().upper()
+    validos = {"EM_ANDAMENTO", "PAUSADO", "QUITADO"}
+    return raw if raw in validos else "EM_ANDAMENTO"
+
+
+def _label_status(status: str) -> str:
+    return {"EM_ANDAMENTO": "Em andamento", "PAUSADO": "Pausado", "QUITADO": "Quitado"}.get(_normalizar_status(status), "Em andamento")
+
+
 # ── Schema ───────────────────────────────────────────────────────────────────
 
 def _ensure_table(conn) -> None:
@@ -43,13 +53,25 @@ def _ensure_table(conn) -> None:
             created_at      TEXT    NOT NULL DEFAULT (datetime('now'))
         )
     """)
-    for col, typedef in [("id_conta", "INTEGER"), ("parcelas_pagas", "INTEGER NOT NULL DEFAULT 0")]:
+    for col, typedef in [
+        ("id_conta", "INTEGER"),
+        ("parcelas_pagas", "INTEGER NOT NULL DEFAULT 0"),
+        ("valor_total", "INTEGER NOT NULL DEFAULT 0"),
+        ("valor_entrada", "INTEGER NOT NULL DEFAULT 0"),
+        ("id_patrimonio_bem", "INTEGER"),
+        ("id_patrimonio_divida", "INTEGER"),
+        ("status", "TEXT NOT NULL DEFAULT 'EM_ANDAMENTO'"),
+    ]:
         try:
             cols = [r[1] for r in conn.execute("PRAGMA table_info(financiamentos)").fetchall()]
             if col not in cols:
                 conn.execute(f"ALTER TABLE financiamentos ADD COLUMN {col} {typedef}")
         except Exception:
             pass
+    try:
+        conn.execute("UPDATE financiamentos SET status='EM_ANDAMENTO' WHERE status IS NULL OR TRIM(status)=''")
+    except Exception:
+        pass
     conn.commit()
 
 
@@ -109,6 +131,8 @@ def _enrich(row: Any) -> Dict:
     prestacao_atual= tabela[parcela_atual]["prestacao"]  if parcela_atual < len(tabela) else 0.0
 
     d["pv"]              = pv
+    d["valor_total"]     = _centavos_to_reais(d.get("valor_total") or d.get("pv"), 0.0)
+    d["valor_entrada"]   = _centavos_to_reais(d.get("valor_entrada"), 0.0)
     d["taxa_mes"]        = taxa
     d["parcela_atual"]   = parcela_atual
     d["parcelas_total"]  = prazo
@@ -116,7 +140,43 @@ def _enrich(row: Any) -> Dict:
     d["prestacao_atual"] = prestacao_atual
     d["total_pago"]      = total_pago
     d["total_juros"]     = total_juros
+    status = _normalizar_status(d.get("status") or "EM_ANDAMENTO")
+    if parcela_atual >= prazo:
+        status = "QUITADO"
+    d["status"] = status
+    d["status_label"] = _label_status(status)
+    d["integrado_patrimonio"] = bool(d.get("id_patrimonio_bem") or d.get("id_patrimonio_divida"))
     return d
+
+
+
+def _upsert_patrimonio_financiamento(conn, uid: int, nome: str, valor_total: int, saldo_devedor: int,
+                                     bem_id: Optional[int] = None, divida_id: Optional[int] = None) -> tuple[Optional[int], Optional[int]]:
+    hoje = date.today().isoformat()
+    if valor_total > 0:
+        if bem_id:
+            conn.execute(
+                "UPDATE patrimonio SET descricao=?, instituicao=?, valor=?, data_atualizacao=? WHERE id=? AND usuario_id=?",
+                (f"Bem financiado: {nome}", "Financiamento", valor_total, hoje, bem_id, uid),
+            )
+        else:
+            cur = conn.execute(
+                "INSERT INTO patrimonio (tipo, descricao, instituicao, valor, acumulado, classe_investimento, saldo_devedor, data_atualizacao, prazo_projeto, ano_alvo, usuario_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                ("bem", f"Bem financiado: {nome}", "Financiamento", valor_total, 0, None, 0, hoje, None, None, uid),
+            )
+            bem_id = cur.lastrowid
+    if divida_id:
+        conn.execute(
+            "UPDATE patrimonio SET descricao=?, instituicao=?, saldo_devedor=?, data_atualizacao=? WHERE id=? AND usuario_id=?",
+            (f"Saldo devedor: {nome}", "Financiamento", max(0, saldo_devedor), hoje, divida_id, uid),
+        )
+    else:
+        cur = conn.execute(
+            "INSERT INTO patrimonio (tipo, descricao, instituicao, valor, acumulado, classe_investimento, saldo_devedor, data_atualizacao, prazo_projeto, ano_alvo, usuario_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            ("divida", f"Saldo devedor: {nome}", "Financiamento", 0, 0, None, max(0, saldo_devedor), hoje, None, None, uid),
+        )
+        divida_id = cur.lastrowid
+    return bem_id, divida_id
 
 
 # ── Rotas ─────────────────────────────────────────────────────────────────────
@@ -142,6 +202,7 @@ def financiamentos():
                 id_cat        = request.form.get("id_categoria") or None
                 id_conta_raw  = request.form.get("id_conta") or None
                 id_conta      = int(id_conta_raw) if id_conta_raw else None
+                status        = _normalizar_status(request.form.get("status"))
                 pv            = max(0, valor_total - valor_entrada)
 
                 if not nome:
@@ -164,12 +225,17 @@ def financiamentos():
                                 "INSERT INTO lancamentos (valor,descricao,data_competencia,id_categoria,meio_pagamento,ano_mes_ciclo,usuario_id,realizado) VALUES (?,?,?,?,?,?,?,?)",
                                 (-abs(valor_entrada), f"Entrada financiamento: {nome}", data_inicio, id_cat, meio, data_inicio[:7], uid, "SIM"),
                             )
+                    cur_fin = conn.execute(
+                        "INSERT INTO financiamentos (usuario_id,nome,pv,taxa_mes,prazo,sistema,data_inicio,id_categoria,id_conta,valor_total,valor_entrada,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                        (uid,nome,pv,taxa_mes,prazo,sistema,data_inicio,id_cat,id_conta,valor_total,valor_entrada,status),
+                    )
+                    bem_id, divida_id = _upsert_patrimonio_financiamento(conn, uid, nome, valor_total, pv)
                     conn.execute(
-                        "INSERT INTO financiamentos (usuario_id,nome,pv,taxa_mes,prazo,sistema,data_inicio,id_categoria,id_conta) VALUES (?,?,?,?,?,?,?,?,?)",
-                        (uid,nome,pv,taxa_mes,prazo,sistema,data_inicio,id_cat,id_conta),
+                        "UPDATE financiamentos SET id_patrimonio_bem=?, id_patrimonio_divida=? WHERE id=? AND usuario_id=?",
+                        (bem_id, divida_id, cur_fin.lastrowid, uid),
                     )
                     conn.commit()
-                    flash(f'Financiamento "{nome}" cadastrado! 🏦', "success")
+                    flash(f'Financiamento "{nome}" cadastrado e integrado ao patrimônio! 🏦', "success")
 
             elif acao == "del":
                 fid = request.form.get("id")
@@ -197,9 +263,10 @@ def financiamentos():
                         else:
                             prest_cents = 0
                         nova_pagas = pagas + 1
+                        novo_status = "QUITADO" if nova_pagas >= prazo else _normalizar_status(row["status"] if "status" in row.keys() else "EM_ANDAMENTO")
                         conn.execute(
-                            "UPDATE financiamentos SET parcelas_pagas=? WHERE id=? AND usuario_id=?",
-                            (nova_pagas, fid, uid),
+                            "UPDATE financiamentos SET parcelas_pagas=?, status=? WHERE id=? AND usuario_id=?",
+                            (nova_pagas, novo_status, fid, uid),
                         )
                         meio = f"conta_{row['id_conta']}" if row["id_conta"] else "pix"
                         conn.execute(
@@ -210,8 +277,24 @@ def financiamentos():
                              row["id_categoria"], meio,
                              date.today().isoformat()[:7], uid, "SIM"),
                         )
+                        saldo_cents = 0
+                        if nova_pagas < len(tabela):
+                            saldo_cents = int(round(tabela[nova_pagas]["saldo"] * 100))
+                        bem_id, divida_id = _upsert_patrimonio_financiamento(
+                            conn,
+                            uid,
+                            row['nome'],
+                            int(row['valor_total'] or (row['pv'] or 0)),
+                            saldo_cents,
+                            row['id_patrimonio_bem'] if 'id_patrimonio_bem' in row.keys() else None,
+                            row['id_patrimonio_divida'] if 'id_patrimonio_divida' in row.keys() else None,
+                        )
+                        conn.execute(
+                            "UPDATE financiamentos SET id_patrimonio_bem=?, id_patrimonio_divida=? WHERE id=? AND usuario_id=?",
+                            (bem_id, divida_id, fid, uid),
+                        )
                         conn.commit()
-                        flash(f"Pagamento {nova_pagas}/{prazo} registrado e lançado! ✅", "success")
+                        flash(f"Pagamento {nova_pagas}/{prazo} registrado, lançado e refletido no patrimônio! ✅", "success")
 
             return redirect(url_for("financiamento.financiamentos"))
 

@@ -2,13 +2,21 @@
 {% block title %}Plano de Contas — FinançasPro {% endblock %}
 {% block page_key %}categorias{% endblock %}
 
+
+{% block head %}
+<style>
+.categorias-table td, .categorias-table th { vertical-align: middle; }
+.categorias-table thead th { white-space: nowrap; }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="py-3 py-lg-4">
+<div class="page-shell">
 
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
   <div>
-    <h1 class="section-title mb-1"><i class="bi bi-tags-fill me-2 text-primary"></i>Plano de Contas (Categorias)</h1>
-    <p class="section-subtitle mb-0">Estruture a árvore de classificação para categorização precisa do seu fluxo de caixa.</p>
+    <h1 class="section-title mb-1"><i class="bi bi-tags-fill me-2 text-primary"></i>Plano de Contas</h1>
+    <p class="section-subtitle mb-0">Organize categorias e subcategorias com nomenclatura padronizada para classificar entradas e saídas.</p>
   </div>
   <a href="{{ url_for('config.config') }}" class="btn btn-outline-secondary fw-bold rounded-pill shadow-sm bg-white">
       <i class="bi bi-arrow-left me-2"></i>Voltar para Configurações
@@ -19,7 +27,7 @@
     <div class="col-12 col-xl-4">
         <div class="card shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);overflow:hidden;border-top:5px solid var(--warning)!important;">
             <div class="card-header bg-white p-4 border-bottom">
-                <h5 class="fw-bold text-dark mb-0"><i class="bi bi-diagram-3-fill me-2 text-warning"></i>1. Categoria Principal (Mestre)</h5>
+                <h5 class="fw-bold text-dark mb-0"><i class="bi bi-diagram-3-fill me-2 text-warning"></i>Categoria principal</h5>
             </div>
             <div class="card-body p-4 bg-light">
                 <form method="POST" class="form-loading row g-3">
@@ -38,7 +46,7 @@
                         </select>
                     </div>
                     <div class="col-12 mt-4 text-end border-top pt-3">
-                        <button type="submit" class="btn btn-warning w-100 fw-bold rounded-pill shadow-sm text-dark"><i class="bi bi-plus-circle-fill me-2"></i>Registrar Categoria</button>
+                        <button type="submit" class="btn btn-warning w-100 fw-bold rounded-pill shadow-sm text-dark"><i class="bi bi-plus-circle-fill me-2"></i>Salvar categoria</button>
                     </div>
                 </form>
             </div>
@@ -46,7 +54,7 @@
 
         <div class="card shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);overflow:hidden;border-top:5px solid var(--info)!important;">
             <div class="card-header bg-white p-4 border-bottom">
-                <h5 class="fw-bold text-dark mb-0"><i class="bi bi-node-plus-fill me-2 text-info"></i>2. Subnível Analítico (Subcategoria)</h5>
+                <h5 class="fw-bold text-dark mb-0"><i class="bi bi-node-plus-fill me-2 text-info"></i>Subcategoria</h5>
             </div>
             <div class="card-body p-4 bg-light">
                 <form method="POST" class="form-loading row g-3">
@@ -76,7 +84,7 @@
                         <input type="text" class="form-control form-control-lg fw-bold" name="nome_sub" placeholder="Ex: Aluguel, Combustível..." required>
                     </div>
                     <div class="col-12 mt-4 text-end border-top pt-3">
-                        <button type="submit" class="btn btn-info text-white w-100 fw-bold rounded-pill shadow-sm"><i class="bi bi-plus-circle-fill me-2"></i>Adicionar Subnível</button>
+                        <button type="submit" class="btn btn-info text-white w-100 fw-bold rounded-pill shadow-sm"><i class="bi bi-plus-circle-fill me-2"></i>Salvar subcategoria</button>
                     </div>
                 </form>
             </div>
@@ -87,14 +95,14 @@
         
         <div class="card shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);overflow:hidden;">
             <div class="card-header bg-white p-4 border-bottom d-flex justify-content-between align-items-center">
-                <h6 class="fw-bold text-dark mb-0"><i class="bi bi-diagram-3-fill me-2 text-muted"></i>Categorias Principais (Mestres)</h6>
+                <h6 class="fw-bold text-dark mb-0"><i class="bi bi-diagram-3-fill me-2 text-muted"></i>Categorias principais</h6>
                 <span class="badge bg-light text-dark border">{{ categorias|length }} Ativas</span>
             </div>
             <div class="table-responsive bg-white" style="max-height:400px;overflow-y:auto;">
-                <table class="table table-hover mb-0 align-middle">
+                <table class="table table-hover mb-0 align-middle categorias-table">
                     <thead style="background:var(--surface-2);position:sticky;top:0;z-index:2;">
                         <tr>
-                            <th class="ps-4 py-3 text-muted small fw-bold">NOMENCLATURA BASE</th>
+                            <th class="ps-4 py-3 text-muted small fw-bold">CATEGORIA</th>
                             <th class="py-3 text-muted small fw-bold">NATUREZA</th>
                             <th class="pe-4 py-3 text-muted small fw-bold text-end">AÇÕES</th>
                         </tr>
@@ -110,9 +118,9 @@
                             </td>
                             <td>
                                 {% if cat['tipo'] == 'Receita' %}
-                                    <span class="badge" style="background:var(--receita-bg);color:var(--receita);"><i class="bi bi-arrow-up-right-circle-fill me-1"></i>Entrada</span>
+                                    <span class="natureza-chip natureza-chip-entrada"><i class="bi bi-arrow-up-circle-fill"></i>Entrada</span>
                                 {% else %}
-                                    <span class="badge" style="background:var(--despesa-bg);color:var(--despesa);"><i class="bi bi-arrow-down-right-circle-fill me-1"></i>Saída</span>
+                                    <span class="natureza-chip natureza-chip-saida"><i class="bi bi-arrow-down-circle-fill"></i>Saída</span>
                                 {% endif %}
                             </td>
                             <td class="pe-4 text-end">
@@ -127,7 +135,7 @@
                             </td>
                         </tr>
                         {% else %}
-                        <tr><td colspan="3" class="text-center text-muted py-5">Nenhuma categoria encontrada no banco de dados.</td></tr>
+                        <tr><td colspan="3" class="text-center text-muted py-5">Nenhuma categoria cadastrada até o momento.</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
@@ -136,29 +144,29 @@
 
         <div class="card shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);overflow:hidden;">
             <div class="card-header bg-white p-4 border-bottom d-flex justify-content-between align-items-center">
-                <h6 class="fw-bold text-dark mb-0"><i class="bi bi-diagram-2-fill me-2 text-muted"></i>Árvore de Subcategorias (Detalhamento)</h6>
+                <h6 class="fw-bold text-dark mb-0"><i class="bi bi-diagram-2-fill me-2 text-muted"></i>Subcategorias vinculadas</h6>
                 <span class="badge bg-light text-dark border">{{ subcategorias|length }} Ramificações</span>
             </div>
             <div class="table-responsive bg-white" style="max-height:500px;overflow-y:auto;">
-                <table class="table table-hover mb-0 align-middle">
+                <table class="table table-hover mb-0 align-middle categorias-table">
                     <thead style="background:var(--surface-2);position:sticky;top:0;z-index:2;">
                         <tr>
-                            <th class="ps-4 py-3 text-muted small fw-bold">CATEGORIA SUPERIOR</th>
+                            <th class="ps-4 py-3 text-muted small fw-bold">CATEGORIA</th>
                             <th class="py-3 text-muted small fw-bold">SUBCATEGORIA</th>
-                            <th class="py-3 text-muted small fw-bold text-center">FLUXO</th>
+                            <th class="py-3 text-muted small fw-bold text-center">NATUREZA</th>
                             <th class="pe-4 py-3 text-muted small fw-bold text-end">AÇÕES</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for sub in subcategorias %}
                         <tr>
-                            <td class="ps-4 py-3 text-muted fw-bold" style="font-size:0.85rem;"><i class="bi bi-diagram-3 me-2"></i>{{ sub['cat_nome'] }}</td>
+                            <td class="ps-4 py-3 text-muted fw-bold" style="font-size:0.85rem;"><div class="d-flex align-items-center gap-2"><span style="font-size:1rem;line-height:1;">{{ sub['cat_nome'] | icone }}</span><span>{{ sub['cat_nome'] }}</span></div></td>
                             <td class="fw-bold text-dark">{{ sub['nome'] }}</td>
                             <td class="text-center">
                                 {% if sub['tipo'] == 'Receita' %}
-                                    <span class="text-success fw-bold" style="font-size:0.8rem;"><i class="bi bi-arrow-up text-success"></i>REC</span>
+                                    <span class="natureza-chip natureza-chip-entrada"><i class="bi bi-arrow-up-circle-fill"></i>Entrada</span>
                                 {% else %}
-                                    <span class="text-danger fw-bold" style="font-size:0.8rem;"><i class="bi bi-arrow-down text-danger"></i>DESP</span>
+                                    <span class="natureza-chip natureza-chip-saida"><i class="bi bi-arrow-down-circle-fill"></i>Saída</span>
                                 {% endif %}
                             </td>
                             <td class="pe-4 text-end">
@@ -169,7 +177,7 @@
                             </td>
                         </tr>
                         {% else %}
-                        <tr><td colspan="4" class="text-center text-muted py-5"><i class="bi bi-diagram-3 fs-1 d-block mb-3 opacity-25"></i>Crie subcategorias para permitir um controle orçamentário de alta precisão.</td></tr>
+                        <tr><td colspan="4" class="text-center text-muted py-5"><i class="bi bi-diagram-3 fs-1 d-block mb-3 opacity-25"></i>Crie subcategorias para detalhar melhor o plano de contas.</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>

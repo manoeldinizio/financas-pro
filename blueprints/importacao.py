@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import re
 import uuid
+from urllib.parse import urlencode
 import sqlite3
 import tempfile
 from datetime import datetime
@@ -441,6 +442,7 @@ def importar_revisar(importacao_id: int):
         if request.method == "POST":
             # FIX UX-004: Captura a página para devolver o usuário ao mesmo lugar após salvar
             page_str = request.form.get("page") or request.args.get("page") or 1
+            per_page_str = request.form.get("per_page") or request.args.get("per_page") or 200
             acao = request.form.get("acao")
             
             if acao == "confirm": 
@@ -460,9 +462,22 @@ def importar_revisar(importacao_id: int):
                 conn.commit()
             
             # Repassa o parâmetro da página de volta
-            return redirect(url_for("importacao.importar_revisar", importacao_id=importacao_id, page=page_str))
+            return redirect(url_for("importacao.importar_revisar", importacao_id=importacao_id, page=page_str, per_page=per_page_str))
 
-        page, per_page = int(request.args.get("page") or 1), 200
+        try:
+            page = max(1, int(request.args.get("page") or 1))
+        except (TypeError, ValueError):
+            page = 1
+        try:
+            per_page = int(request.args.get("per_page") or 200)
+        except (TypeError, ValueError):
+            per_page = 200
+        if per_page not in (100, 200, 500):
+            per_page = 200
+        total = int(conn.execute("SELECT COUNT(1) AS n FROM extrato_itens WHERE importacao_id = ? AND usuario_id = ?", (importacao_id, uid)).fetchone()["n"] or 0)
+        total_pages = max(1, (total + per_page - 1) // per_page)
+        if page > total_pages:
+            page = total_pages
         itens_rows = conn.execute("SELECT e.*, c.nome AS cat_nome, s.nome AS sub_nome FROM extrato_itens e LEFT JOIN categorias c ON c.id = e.id_categoria LEFT JOIN subcategorias s ON s.id = e.id_subcategoria WHERE e.importacao_id = ? AND e.usuario_id = ? ORDER BY e.duplicado DESC, e.ignorado DESC, date(e.data) DESC LIMIT ? OFFSET ?", (importacao_id, uid, per_page, (page - 1) * per_page)).fetchall()
         itens = [dict(r) for r in itens_rows]
         for it in itens:
@@ -489,4 +504,5 @@ def importar_revisar(importacao_id: int):
 
         categorias = conn.execute("SELECT id, nome FROM categorias WHERE (usuario_id = ? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1 ORDER BY tipo, nome", (uid,)).fetchall()
         
-        return render_template("importar_revisar.html", cfg=_ensure_user_config(conn, uid), importacao=imp_dict, itens=itens, categorias=[dict(c) for c in categorias], page=page, per_page=per_page, total=conn.execute("SELECT COUNT(1) AS n FROM extrato_itens WHERE importacao_id = ? AND usuario_id = ?", (importacao_id, uid)).fetchone()["n"], stats=dict(conn.execute("SELECT SUM(CASE WHEN duplicado=1 THEN 1 ELSE 0 END) AS dups, SUM(CASE WHEN ignorado=1 THEN 1 ELSE 0 END) AS ign, SUM(CASE WHEN duplicado=0 AND ignorado=0 AND aplicado=0 THEN 1 ELSE 0 END) AS pend, SUM(CASE WHEN duplicado=0 AND ignorado=0 AND aplicado=0 AND id_categoria IS NULL THEN 1 ELSE 0 END) AS semcat FROM extrato_itens WHERE importacao_id = ? AND usuario_id = ?", (importacao_id, uid)).fetchone()), app_version=APP_VERSION)
+        pagination_base_qs = urlencode({"per_page": per_page})
+        return render_template("importar_revisar.html", cfg=_ensure_user_config(conn, uid), importacao=imp_dict, itens=itens, categorias=[dict(c) for c in categorias], page=page, per_page=per_page, total=total, total_pages=total_pages, pagination_base_qs=pagination_base_qs, stats=dict(conn.execute("SELECT SUM(CASE WHEN duplicado=1 THEN 1 ELSE 0 END) AS dups, SUM(CASE WHEN ignorado=1 THEN 1 ELSE 0 END) AS ign, SUM(CASE WHEN duplicado=0 AND ignorado=0 AND aplicado=0 THEN 1 ELSE 0 END) AS pend, SUM(CASE WHEN duplicado=0 AND ignorado=0 AND aplicado=0 AND id_categoria IS NULL THEN 1 ELSE 0 END) AS semcat FROM extrato_itens WHERE importacao_id = ? AND usuario_id = ?", (importacao_id, uid)).fetchone()), app_version=APP_VERSION)

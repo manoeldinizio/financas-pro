@@ -8,7 +8,7 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
   <div>
     <h1 class="section-title mb-1"><i class="bi bi-bullseye me-2" style="color:var(--brand);"></i>Planejamento Orçamentário</h1>
-    <p class="section-subtitle mb-0">Estipule tetos de gastos e utilize algoritmos preditivos para otimizar seu caixa.</p>
+    <p class="section-subtitle mb-0">Comece rápido, ajuste só o essencial e use a projeção inteligente para decidir quanto cabe em cada categoria.</p>
   </div>
 
   <form method="GET" action="{{ url_for('orcamento.orcamento') }}" class="d-flex gap-2 align-items-center form-loading">
@@ -17,9 +17,84 @@
         <input type="month" name="mes" value="{{ mes }}" class="form-control border-start-0 fw-bold" onchange="this.form.submit()" style="max-width:160px;cursor:pointer;">
     </div>
   </form>
+
 </div>
 
 <div class="row g-3 mb-4">
+  <div class="col-12 col-xl-8">
+    <div class="panel-card p-4 h-100">
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+        <div>
+          <span class="section-kicker"><i class="bi bi-stars"></i>Comece por aqui</span>
+          <h2 class="h5 fw-black mt-3 mb-1">Planejamento simplificado</h2>
+          <p class="text-muted mb-0">Use a renda média recente e seus compromissos fixos para montar um orçamento útil em poucos minutos.</p>
+        </div>
+        <div class="small text-muted">
+          <div><strong>Renda média 3M:</strong> {{ planejamento_resumo.media_entradas | brl }}</div>
+          <div><strong>Saídas médias 3M:</strong> {{ planejamento_resumo.media_saidas | brl }}</div>
+        </div>
+      </div>
+      <div class="row g-3">
+        <div class="col-6 col-lg-3">
+          <div class="metric-soft-card h-100">
+            <div class="metric-soft-label">Compromissos fixos</div>
+            <div class="metric-soft-value">{{ planejamento_resumo.recorrentes_fixos | brl }}</div>
+            <div class="metric-soft-note">Recorrências ativas por mês</div>
+          </div>
+        </div>
+        <div class="col-6 col-lg-3">
+          <div class="metric-soft-card h-100">
+            <div class="metric-soft-label">Débito automático</div>
+            <div class="metric-soft-value">{{ planejamento_resumo.debito_automatico | brl }}</div>
+            <div class="metric-soft-note">Sai sem confirmação manual</div>
+          </div>
+        </div>
+        <div class="col-6 col-lg-3">
+          <div class="metric-soft-card h-100">
+            <div class="metric-soft-label">Folga estimada</div>
+            <div class="metric-soft-value">{{ planejamento_resumo.folga_planejada | brl }}</div>
+            <div class="metric-soft-note">Após compromissos fixos</div>
+          </div>
+        </div>
+        <div class="col-6 col-lg-3">
+          <div class="metric-soft-card h-100">
+            <div class="metric-soft-label">Gasto semanal sugerido</div>
+            <div class="metric-soft-value">{{ planejamento_resumo.gasto_semanal_sugerido | brl }}</div>
+            <div class="metric-soft-note">Para manter o mês sob controle</div>
+          </div>
+        </div>
+      </div>
+      <div class="mt-3 d-flex flex-wrap gap-2 align-items-center">
+        <span class="badge rounded-pill text-bg-light border px-3 py-2">Comprometimento fixo: {{ planejamento_resumo.comprometimento_pct }}% da renda média</span>
+        <span class="small text-muted">Dica: comece pelas saídas fixas e deixe a IA sugerir o restante.</span>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-xl-4">
+    <div class="panel-card p-4 h-100">
+      <span class="section-kicker"><i class="bi bi-graph-up-arrow"></i>Próximos 3 meses</span>
+      <h2 class="h6 fw-black mt-3 mb-1">Projeção rápida de caixa</h2>
+      <p class="text-muted small mb-3">Estimativa baseada na renda média recente, recorrências e ritmo atual de saída.</p>
+      <div class="d-grid gap-2">
+        {% for item in projecao_trimestral %}
+        <div class="projection-row">
+          <div>
+            <div class="fw-bold">{{ item.mes | mesBR }}</div>
+            <div class="small text-muted">Entradas {{ item.entradas | brl }} · Saídas {{ item.saidas | brl }}</div>
+          </div>
+          <div class="text-end">
+            <div class="fw-black {% if item.saldo >= 0 %}text-success{% else %}text-danger{% endif %}">{{ item.saldo | brl }}</div>
+            <div class="small text-muted">saldo projetado</div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+
   <div class="col-12 col-md-4 col-lg-3">
     <div class="kpi-card h-100" style="border-top:4px solid var(--receita);background:var(--surface);">
       <div class="kpi-label text-muted"><i class="bi bi-arrow-up-right-circle-fill text-success me-1"></i>PROJEÇÃO DE ENTRADAS</div>
@@ -357,8 +432,8 @@
 {% endblock %}
 {% block scripts %}
 <script>
+const CSRF = getCsrfToken();
 (function () {
-  const CSRF = getCsrfToken();
 
   document.querySelectorAll('.btn-sugestao-pred').forEach(btn => {
     btn.addEventListener('click', async function () {

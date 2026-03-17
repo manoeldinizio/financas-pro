@@ -1,7 +1,7 @@
 {
   "name": "FinançasPro",
   "short_name": "FinançasPro",
-  "description": "O seu cofre financeiro digital pessoal e familiar.",
+  "description": "Controle financeiro pessoal com planejamento inteligente, lançamento rápido e uso offline.",
   "start_url": "/dashboard?source=pwa",
   "scope": "/",
   "display": "standalone",
@@ -104,8 +104,8 @@
   ],
   "shortcuts": [
     {
-      "name": "Painel de Bordo",
-      "short_name": "Painel",
+      "name": "Início financeiro",
+      "short_name": "Início",
       "url": "/dashboard",
       "icons": [
         {
@@ -115,8 +115,8 @@
       ]
     },
     {
-      "name": "Lançamento Rápido",
-      "short_name": "Novo Gasto",
+      "name": "Novo lançamento",
+      "short_name": "Lançar",
       "url": "/lancar",
       "icons": [
         {
@@ -126,8 +126,8 @@
       ]
     },
     {
-      "name": "Balanço Mensal",
-      "short_name": "Orçamento",
+      "name": "Planejamento",
+      "short_name": "Planejar",
       "url": "/orcamento",
       "icons": [
         {
@@ -137,8 +137,8 @@
       ]
     },
     {
-      "name": "Oráculo IA",
-      "short_name": "Chatbot",
+      "name": "Assistente IA",
+      "short_name": "Assistente",
       "url": "/assistente",
       "icons": [
         {

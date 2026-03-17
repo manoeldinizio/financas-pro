@@ -152,6 +152,42 @@ def deletar_patrimonio(id: int):
 @login_required
 def recorrentes():
     uid = int(current_user.id)
+
+    def _proxima_execucao(rec: dict) -> tuple[str, str]:
+        hoje = date.today()
+        freq = (rec.get("frequencia") or "mensal").lower().strip()
+        dia_venc = int(rec.get("dia_vencimento") or 1)
+        try:
+            if freq == "semanal":
+                ds = int(rec.get("dia_semana") or 0)
+                delta = (ds - hoje.weekday()) % 7
+                prox = hoje if delta == 0 else hoje + timedelta(days=delta)
+            elif freq == "anual":
+                mv = int(rec.get("mes_vencimento") or hoje.month)
+                ano = hoje.year
+                max_day = __import__('calendar').monthrange(ano, mv)[1]
+                prox = date(ano, mv, min(dia_venc, max_day))
+                if prox < hoje:
+                    ano += 1
+                    max_day = __import__('calendar').monthrange(ano, mv)[1]
+                    prox = date(ano, mv, min(dia_venc, max_day))
+            else:
+                ano = hoje.year
+                mes = hoje.month
+                max_day = __import__('calendar').monthrange(ano, mes)[1]
+                prox = date(ano, mes, min(dia_venc, max_day))
+                if prox < hoje:
+                    if mes == 12:
+                        ano += 1
+                        mes = 1
+                    else:
+                        mes += 1
+                    max_day = __import__('calendar').monthrange(ano, mes)[1]
+                    prox = date(ano, mes, min(dia_venc, max_day))
+            return prox.isoformat(), prox.strftime("%d/%m/%Y")
+        except Exception:
+            return "", "—"
+
     with get_db_connection() as conn:
         if request.method == "POST":
             acao = request.form.get("acao")
@@ -168,39 +204,81 @@ def recorrentes():
                 mes_vencimento = int(mes_vencimento_raw) if mes_vencimento_raw and mes_vencimento_raw.isdigit() else None
                 conn.execute(
                     "INSERT INTO recorrentes (usuario_id, descricao, valor, id_categoria, id_subcategoria, meio_pagamento, dia_vencimento, debito_automatico, frequencia, dia_semana, mes_vencimento, ativo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)",
-                    (uid, request.form.get("descricao"), valor_centavos, id_categoria, id_subcategoria, request.form.get("meio_pagamento"), int(request.form.get("dia_vencimento") or 1), debito_auto, frequencia, dia_semana, mes_vencimento)
+                    (uid, request.form.get("descricao"), valor_centavos, id_categoria, id_subcategoria, request.form.get("meio_pagamento"), int(request.form.get("dia_vencimento") or 1), debito_auto, frequencia, dia_semana, mes_vencimento),
                 )
                 mes_atual = datetime.now().strftime("%Y-%m")
                 gerar_recorrentes_do_mes(conn, uid, mes_atual)
                 conn.commit()
-                flash("Assinatura/Recorrente adicionada.", "success")
+                flash("Assinatura/recorrência adicionada.", "success")
             return redirect(url_for("patrimonio.recorrentes"))
-        
+
         rows = conn.execute(
-            "SELECT r.*, c.nome AS cat_nome, c.tipo AS cat_tipo "
-            "FROM recorrentes r LEFT JOIN categorias c ON r.id_categoria = c.id "
-            "WHERE r.usuario_id = ? ORDER BY r.dia_vencimento ASC", (uid,)
+            "SELECT r.*, c.nome AS cat_nome, c.tipo AS cat_tipo, s.nome AS sub_nome "
+            "FROM recorrentes r "
+            "LEFT JOIN categorias c ON r.id_categoria = c.id "
+            "LEFT JOIN subcategorias s ON r.id_subcategoria = s.id "
+            "WHERE r.usuario_id = ? ORDER BY r.dia_vencimento ASC, r.descricao ASC",
+            (uid,),
         ).fetchall()
         recs = []
+        total_entradas = 0.0
+        total_saidas = 0.0
+        debito_auto_count = 0
         for r in rows:
             d = dict(r)
             d["valor"] = _centavos_to_reais(d.get("valor"), 0.0)
-            # Resolve meio_tipo a partir do campo meio_pagamento (ex: "conta_3" → "Conta Bancária")
             mp = d.get("meio_pagamento") or ""
-            d["meio_tipo"] = "Conta Bancária" if mp.startswith("conta_") else ("Cartão de Crédito" if mp.startswith("cartao_") else mp)
-            # Resolve sub_nome se houver id_subcategoria
-            if d.get("id_subcategoria"):
-                sub = conn.execute("SELECT nome FROM subcategorias WHERE id = ? AND usuario_id = ?", (d["id_subcategoria"], uid)).fetchone()
-                d["sub_nome"] = sub["nome"] if sub else ""
+            if mp.startswith("conta_"):
+                row_meio = conn.execute("SELECT nome FROM contas WHERE id=? AND usuario_id=?", (int(mp.split('_')[1]), uid)).fetchone()
+                d["meio_tipo"] = "Conta"
+                d["meio_nome"] = row_meio["nome"] if row_meio else "Conta"
+            elif mp.startswith("pix_"):
+                row_meio = conn.execute("SELECT nome FROM contas WHERE id=? AND usuario_id=?", (int(mp.split('_')[1]), uid)).fetchone()
+                d["meio_tipo"] = "Pix"
+                d["meio_nome"] = row_meio["nome"] if row_meio else "Pix"
+            elif mp.startswith("cartao_"):
+                row_meio = conn.execute("SELECT nome FROM cartoes WHERE id=? AND usuario_id=?", (int(mp.split('_')[1]), uid)).fetchone()
+                d["meio_tipo"] = "Cartão"
+                d["meio_nome"] = row_meio["nome"] if row_meio else "Cartão"
             else:
-                d["sub_nome"] = ""
+                d["meio_tipo"] = "Dinheiro"
+                d["meio_nome"] = "Dinheiro"
+
+            natureza = "Entrada" if (d.get("cat_tipo") == "Receita" or float(d.get("valor") or 0) > 0) else "Saída"
+            d["natureza"] = natureza
+            if natureza == "Entrada":
+                total_entradas += abs(float(d.get("valor") or 0))
+            else:
+                total_saidas += abs(float(d.get("valor") or 0))
+            if int(d.get("debito_automatico") or 0):
+                debito_auto_count += 1
+            prox_iso, prox_label = _proxima_execucao(d)
+            d["proxima_execucao_iso"] = prox_iso
+            d["proxima_execucao"] = prox_label
+            freq = (d.get("frequencia") or "mensal").lower().strip()
+            d["frequencia_label"] = {"mensal": "Mensal", "semanal": "Semanal", "anual": "Anual"}.get(freq, "Mensal")
             recs.append(d)
-        
+
+        recs.sort(key=lambda item: (item.get("proxima_execucao_iso") or "9999-12-31", item.get("descricao") or ""))
         categorias = conn.execute("SELECT id, nome, tipo FROM categorias WHERE (usuario_id = ? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1 ORDER BY tipo, nome", (uid,)).fetchall()
         contas = conn.execute("SELECT id, nome FROM contas WHERE usuario_id = ? ORDER BY nome", (uid,)).fetchall()
         cartoes = conn.execute("SELECT id, nome FROM cartoes WHERE usuario_id = ? ORDER BY nome", (uid,)).fetchall()
-        
-        return render_template("recorrentes.html", recorrentes=recs, categorias=[dict(c) for c in categorias], contas=[dict(c) for c in contas], cartoes=[dict(c) for c in cartoes], app_version=APP_VERSION)
+
+        resumo = {
+            "ativos": len(recs),
+            "entradas": round(total_entradas, 2),
+            "saidas": round(total_saidas, 2),
+            "debito_automatico": debito_auto_count,
+        }
+        return render_template(
+            "recorrentes.html",
+            recorrentes=recs,
+            categorias=[dict(c) for c in categorias],
+            contas=[dict(c) for c in contas],
+            cartoes=[dict(c) for c in cartoes],
+            resumo=resumo,
+            app_version=APP_VERSION,
+        )
 
 @bp.route("/deletar_recorrente/<int:id>", methods=["POST"])
 @login_required
