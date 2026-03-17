@@ -19,6 +19,14 @@ from common import (
     _balance_conta_ate,
 )
 from services import _safe_ymd, _ym_from_date, _add_months
+from config import (
+    _ensure_implantacao_schema,
+    _resetar_execucoes_recorrente_mes,
+    _garantir_lancamento_contrato_mes,
+    _remover_lancamento_contrato_mes,
+    _enrich_financiamento as _cfg_enrich_financiamento,
+    _enrich_consorcio as _cfg_enrich_consorcio,
+)
 from services import _centavos_to_reais
 from services import _score_saude_financeira, _detectar_recorrentes_suspeitos, calcular_fluxo_caixa_90dias
 from services_v21_additions import burn_rate_info, detectar_anomalias_recorrentes
@@ -792,6 +800,7 @@ def auditoria():
                         reflexo = 'Gerada e pendente no mês-base' if has_pending else ('Gerada e paga no mês-base' if has_paid else 'Sem lançamento gerado no mês-base')
                         ok = has_pending
                     implantacao_recorrencias_aud.append({
+                        'recorrente_id': int(row['recorrente_id'] or 0),
                         'descricao': row['descricao'],
                         'meio_label': row['meio_label'],
                         'valor': _centavos_to_reais(int(row['valor'] or 0), 0.0),
@@ -819,7 +828,7 @@ def auditoria():
                     ativo = bool(fin and int(fin['ativo'] or 0) == 1)
                     obrig = conn.execute(
                         "SELECT COUNT(*) AS c FROM lancamentos WHERE usuario_id=? AND (COALESCE(ano_mes_ciclo, ano_mes_fatura, strftime('%Y-%m', data_competencia))=? OR substr(COALESCE(data_competencia,''),1,7)=?) AND descricao LIKE ?",
-                        (uid, mes_base, mes_base, f'%{row['nome']}%'),
+                        (uid, mes_base, mes_base, f"%{row['nome']}%"),
                     ).fetchone()
                     tem_obrig = int((obrig or {'c': 0})['c'] or 0) > 0
                     if not existe:
@@ -833,6 +842,7 @@ def auditoria():
                         ok = tem_obrig
                     implantacao_contratos_aud.append({
                         'tipo': 'Financiamento',
+                        'contrato_id': int(row['financiamento_id'] or 0),
                         'nome': row['nome'],
                         'mes_base': mes_base,
                         'status': status_atual,
@@ -853,7 +863,7 @@ def auditoria():
                     ativo = bool(con and int(con['ativo'] or 0) == 1)
                     obrig = conn.execute(
                         "SELECT COUNT(*) AS c FROM lancamentos WHERE usuario_id=? AND (COALESCE(ano_mes_ciclo, ano_mes_fatura, strftime('%Y-%m', data_competencia))=? OR substr(COALESCE(data_competencia,''),1,7)=?) AND descricao LIKE ?",
-                        (uid, mes_base, mes_base, f'%{row['nome']}%'),
+                        (uid, mes_base, mes_base, f"%{row['nome']}%"),
                     ).fetchone()
                     tem_obrig = int((obrig or {'c': 0})['c'] or 0) > 0
                     if not existe:
@@ -867,6 +877,7 @@ def auditoria():
                         ok = tem_obrig
                     implantacao_contratos_aud.append({
                         'tipo': 'Consórcio',
+                        'contrato_id': int(row['consorcio_id'] or 0),
                         'nome': row['nome'],
                         'mes_base': mes_base,
                         'status': status_atual,
@@ -887,6 +898,118 @@ def auditoria():
             explicacao_vencidos='Mostra apenas contas, pix e saídas diretas pendentes já vencidas. Compras no cartão ficam em Faturas.',
             app_version=APP_VERSION,
         )
+
+
+
+
+@bp.route("/auditoria/implantacao/recorrencia/reaplicar", methods=["POST"])
+@login_required
+def auditoria_implantacao_reaplicar_recorrencia():
+    uid = int(current_user.id)
+    recorrente_id = int((request.form.get("recorrente_id") or "0").strip() or 0)
+    mes = (request.form.get("mes") or "").strip()[:7]
+    if recorrente_id <= 0:
+        flash("Recorrência inválida para reaplicar.", "warning")
+        return redirect(url_for("dashboard.auditoria", mes=mes or None))
+    with get_db_connection() as conn:
+        _ensure_implantacao_schema(conn)
+        snap = conn.execute(
+            "SELECT * FROM implantacao_recorrentes_snapshot WHERE usuario_id=? AND recorrente_id=?",
+            (uid, recorrente_id),
+        ).fetchone()
+        rec = conn.execute("SELECT id FROM recorrentes WHERE id=? AND usuario_id=?", (recorrente_id, uid)).fetchone()
+        if not snap or not rec:
+            flash("Snapshot da recorrência não encontrado.", "warning")
+            return redirect(url_for("dashboard.auditoria", mes=mes or None))
+        competencia = mes if len(mes) == 7 else str(snap["data_base"] or date.today().isoformat())[:7]
+        status_mes = str(snap["status_mes"] or "pendente").strip().lower()
+        ativo = 0 if status_mes == "pausado" else 1
+        conn.execute("UPDATE recorrentes SET ativo=? WHERE id=? AND usuario_id=?", (ativo, recorrente_id, uid))
+        _resetar_execucoes_recorrente_mes(conn, uid, recorrente_id, competencia)
+        try:
+            gerar_recorrentes_do_mes(conn, uid, competencia)
+        except Exception as e:
+            _log.warning("[auditoria] reaplicar recorrencia %s/%s: %s", uid, recorrente_id, e)
+        if status_mes == "pago":
+            lancs = conn.execute(
+                "SELECT l.id FROM lancamentos l JOIN recorrentes_execucoes e ON e.lancamento_id=l.id WHERE e.recorrente_id=? AND e.usuario_id=? AND (e.ano_mes=? OR e.ano_mes LIKE ?) ORDER BY l.id DESC",
+                (recorrente_id, uid, competencia, f"{competencia}%"),
+            ).fetchall()
+            for l in lancs:
+                conn.execute(
+                    "UPDATE lancamentos SET realizado='SIM', data_pagamento=COALESCE(data_pagamento, COALESCE(vencimento, data_competencia)) WHERE id=? AND usuario_id=?",
+                    (int(l["id"]), uid),
+                )
+        elif status_mes == "pausado":
+            lancs = conn.execute(
+                "SELECT l.id, e.id AS exec_id FROM lancamentos l JOIN recorrentes_execucoes e ON e.lancamento_id=l.id WHERE e.recorrente_id=? AND e.usuario_id=? AND (e.ano_mes=? OR e.ano_mes LIKE ?)",
+                (recorrente_id, uid, competencia, f"{competencia}%"),
+            ).fetchall()
+            for l in lancs:
+                conn.execute("DELETE FROM recorrentes_execucoes WHERE id=?", (int(l["exec_id"]),))
+                conn.execute("DELETE FROM lancamentos WHERE id=? AND usuario_id=?", (int(l["id"]), uid))
+        conn.commit()
+    flash("Reflexo da recorrência reaplicado para o mês-base.", "success")
+    return redirect(url_for("dashboard.auditoria", mes=competencia))
+
+
+@bp.route("/auditoria/implantacao/contrato/ajustar", methods=["POST"])
+@login_required
+def auditoria_implantacao_ajustar_contrato():
+    uid = int(current_user.id)
+    tipo = (request.form.get("tipo") or "").strip().lower()
+    contrato_id = int((request.form.get("contrato_id") or "0").strip() or 0)
+    mes = (request.form.get("mes") or "").strip()[:7]
+    if tipo not in {"financiamento", "consorcio"} or contrato_id <= 0:
+        flash("Contrato inválido para ajuste.", "warning")
+        return redirect(url_for("dashboard.auditoria", mes=mes or None))
+    with get_db_connection() as conn:
+        _ensure_implantacao_schema(conn)
+        if tipo == "financiamento":
+            snap = conn.execute("SELECT * FROM implantacao_financiamentos_snapshot WHERE usuario_id=? AND financiamento_id=?", (uid, contrato_id)).fetchone()
+            row = conn.execute("SELECT * FROM financiamentos WHERE id=? AND usuario_id=?", (contrato_id, uid)).fetchone()
+            if not snap or not row:
+                flash("Financiamento não encontrado para ajuste.", "warning")
+                return redirect(url_for("dashboard.auditoria", mes=mes or None))
+            competencia = mes if len(mes) == 7 else str(snap["data_base"] or date.today().isoformat())[:7]
+            info = _cfg_enrich_financiamento(row)
+            status = str(info.get("status") or "EM_ANDAMENTO").upper()
+            ativo = int(row["ativo"] or 0) == 1 if "ativo" in row.keys() else True
+            if status in {"PAUSADO", "QUITADO"} or not ativo:
+                _remover_lancamento_contrato_mes(conn, uid, tipo="financiamento", contrato_id=contrato_id, competencia=competencia)
+                msg = "Obrigação do financiamento removida do mês-base."
+            else:
+                valor_cent = int(round(float(info.get("prestacao_atual") or 0) * 100))
+                desc_nome = str(info.get("nome") or snap["nome"] or "Financiamento")
+                meio = f"conta_{int(row['id_conta'])}" if ("id_conta" in row.keys() and row["id_conta"]) else "dinheiro"
+                id_categoria = int(row["id_categoria"]) if ("id_categoria" in row.keys() and row["id_categoria"]) else None
+                _garantir_lancamento_contrato_mes(conn, uid, tipo="financiamento", contrato_id=contrato_id, competencia=competencia, descricao=f"Parcela financiamento: {desc_nome}", valor_centavos=valor_cent, data_base=str(snap["data_base"] or date.today().isoformat()), meio=meio, id_categoria=id_categoria)
+                msg = "Obrigação do financiamento recalculada no mês-base."
+        else:
+            snap = conn.execute("SELECT * FROM implantacao_consorcios_snapshot WHERE usuario_id=? AND consorcio_id=?", (uid, contrato_id)).fetchone()
+            row = conn.execute("SELECT * FROM consorcios WHERE id=? AND usuario_id=?", (contrato_id, uid)).fetchone()
+            if not snap or not row:
+                flash("Consórcio não encontrado para ajuste.", "warning")
+                return redirect(url_for("dashboard.auditoria", mes=mes or None))
+            competencia = mes if len(mes) == 7 else str(snap["data_base"] or date.today().isoformat())[:7]
+            info = _cfg_enrich_consorcio(row)
+            status = str(info.get("status") or "EM_ANDAMENTO").upper()
+            ativo = int(row["ativo"] or 0) == 1 if "ativo" in row.keys() else True
+            total_p = int(info.get("total_parcelas") or 0)
+            parcela_atual = int(info.get("parcela_atual") or 0)
+            if status in {"PAUSADO", "QUITADO"} or not ativo or (total_p and parcela_atual >= total_p):
+                _remover_lancamento_contrato_mes(conn, uid, tipo="consorcio", contrato_id=contrato_id, competencia=competencia)
+                msg = "Obrigação do consórcio removida do mês-base."
+            else:
+                valor_cent = int(round(float(info.get("parcela_valor") or 0) * 100))
+                desc_nome = str(info.get("nome") or snap["nome"] or "Consórcio")
+                meio = f"conta_{int(row['id_conta'])}" if ("id_conta" in row.keys() and row["id_conta"]) else "dinheiro"
+                id_categoria = int(row["id_categoria"]) if ("id_categoria" in row.keys() and row["id_categoria"]) else None
+                _garantir_lancamento_contrato_mes(conn, uid, tipo="consorcio", contrato_id=contrato_id, competencia=competencia, descricao=f"Parcela consórcio: {desc_nome}", valor_centavos=valor_cent, data_base=str(snap["data_base"] or date.today().isoformat()), meio=meio, id_categoria=id_categoria)
+                msg = "Obrigação do consórcio recalculada no mês-base."
+        conn.commit()
+    flash(msg, "success")
+    return redirect(url_for("dashboard.auditoria", mes=competencia))
 
 
 @bp.route("/auditoria/recalcular_saldos", methods=["POST"])

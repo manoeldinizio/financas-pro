@@ -216,6 +216,7 @@
                   <th class="text-muted small fw-bold py-3">ESPERADO</th>
                   <th class="text-muted small fw-bold py-3">REFLEXO NO MÊS-BASE</th>
                   <th class="pe-4 text-center text-muted small fw-bold py-3">VEREDITO</th>
+                  <th class="pe-4 text-end text-muted small fw-bold py-3">AÇÃO</th>
                 </tr>
               </thead>
               <tbody>
@@ -228,9 +229,10 @@
                     <td><span class="badge rounded-pill" style="background:var(--surface-2);color:var(--text);border:1px solid var(--border);">{{ r.esperado }}</span></td>
                     <td class="text-muted small">{{ r.reflexo }}</td>
                     <td class="pe-4 text-center">{% if r.ok %}<span class="badge" style="background:var(--receita-bg);color:var(--receita);">OK</span>{% else %}<span class="badge" style="background:var(--warning-bg);color:var(--warning);border:1px solid rgba(202,138,4,.18);">REVISAR</span>{% endif %}</td>
+                    <td class="pe-4 text-end">{% if not r.ok %}<form method="POST" action="{{ url_for('dashboard.auditoria_implantacao_reaplicar_recorrencia') }}" class="d-inline form-loading"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="recorrente_id" value="{{ r.recorrente_id or '' }}"><input type="hidden" name="mes" value="{{ r.mes_base }}"><button class="btn btn-sm btn-outline-primary rounded-pill fw-bold">Gerar agora</button></form>{% else %}<span class="text-muted small">—</span>{% endif %}</td>
                   </tr>
                 {% else %}
-                  <tr><td colspan="4" class="text-center text-muted py-4">Nenhuma recorrência implantada encontrada para auditoria.</td></tr>
+                  <tr><td colspan="5" class="text-center text-muted py-4">Nenhuma recorrência implantada encontrada para auditoria.</td></tr>
                 {% endfor %}
               </tbody>
             </table>
@@ -245,6 +247,7 @@
                   <th class="text-muted small fw-bold py-3">STATUS</th>
                   <th class="text-muted small fw-bold py-3">REFLEXO NO MÊS-BASE</th>
                   <th class="pe-4 text-center text-muted small fw-bold py-3">VEREDITO</th>
+                  <th class="pe-4 text-end text-muted small fw-bold py-3">AÇÃO</th>
                 </tr>
               </thead>
               <tbody>
@@ -257,9 +260,10 @@
                     <td><span class="badge rounded-pill" style="background:var(--surface-2);color:var(--text);border:1px solid var(--border);">{{ c.status.replace('_',' ') }}</span></td>
                     <td class="text-muted small">{{ c.reflexo }}</td>
                     <td class="pe-4 text-center">{% if c.ok %}<span class="badge" style="background:var(--receita-bg);color:var(--receita);">OK</span>{% else %}<span class="badge" style="background:var(--warning-bg);color:var(--warning);border:1px solid rgba(202,138,4,.18);">REVISAR</span>{% endif %}</td>
+                    <td class="pe-4 text-end">{% if not c.ok %}<form method="POST" action="{{ url_for('dashboard.auditoria_implantacao_ajustar_contrato') }}" class="d-inline form-loading"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="tipo" value="{{ 'financiamento' if c.tipo == 'Financiamento' else 'consorcio' }}"><input type="hidden" name="contrato_id" value="{{ c.contrato_id or '' }}"><input type="hidden" name="mes" value="{{ c.mes_base }}"><button class="btn btn-sm btn-outline-primary rounded-pill fw-bold">Corrigir</button></form>{% else %}<span class="text-muted small">—</span>{% endif %}</td>
                   </tr>
                 {% else %}
-                  <tr><td colspan="4" class="text-center text-muted py-4">Nenhum contrato implantado encontrado para auditoria.</td></tr>
+                  <tr><td colspan="5" class="text-center text-muted py-4">Nenhum contrato implantado encontrado para auditoria.</td></tr>
                 {% endfor %}
               </tbody>
             </table>
