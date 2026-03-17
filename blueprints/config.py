@@ -609,6 +609,109 @@ def deletar_categoria(id: int):
     return redirect(url_for("config.categorias"))
 
 
+@bp.route("/configurar-contas", methods=["GET", "POST"])
+@login_required
+def index_contas():
+    """Central de cadastro e gestão operacional de contas e cartões.
+
+    Este endpoint é referenciado pelo menu principal, dashboard, tela de
+    contas/cartões e pelos redirects de edição/exclusão. A ausência dele
+    derrubava a renderização do dashboard com BuildError em produção.
+    """
+    uid = int(current_user.id)
+    with get_db_connection() as conn:
+        if request.method == "POST":
+            tipo_form = (request.form.get("tipo_form") or "").strip().lower()
+            try:
+                if tipo_form == "conta":
+                    nome = (request.form.get("nome") or "").strip()
+                    if not nome:
+                        flash("Informe o nome da instituição financeira.", "warning")
+                        return redirect(url_for("config.index_contas"))
+                    saldo_inicial = _parse_centavos(request.form.get("saldo_inicial"))
+                    duplicada = conn.execute(
+                        "SELECT id FROM contas WHERE usuario_id = ? AND lower(nome) = ?",
+                        (uid, nome.lower()),
+                    ).fetchone()
+                    if duplicada:
+                        flash("Já existe uma conta com esse nome. Edite a existente para ajustar o saldo.", "warning")
+                        return redirect(url_for("config.index_contas"))
+                    conn.execute(
+                        "INSERT INTO contas (nome, saldo_inicial, saldo_atual, usuario_id) VALUES (?, ?, ?, ?)",
+                        (nome, saldo_inicial, saldo_inicial, uid),
+                    )
+                    conn.commit()
+                    flash("Instituição financeira cadastrada com sucesso.", "success")
+                    return redirect(url_for("config.index_contas"))
+
+                if tipo_form == "cartao":
+                    nome = (request.form.get("nome_cartao") or "").strip()
+                    if not nome:
+                        flash("Informe o nome do cartão.", "warning")
+                        return redirect(url_for("config.index_contas"))
+                    limite = _parse_centavos(request.form.get("limite"))
+                    try:
+                        dia_fechamento = max(1, min(28, int(request.form.get("dia_fechamento") or 1)))
+                        dia_vencimento = max(1, min(28, int(request.form.get("dia_vencimento") or 10)))
+                        id_conta = int(request.form.get("id_conta") or 0)
+                    except (TypeError, ValueError):
+                        flash("Revise os dados do cartão. Fechamento, vencimento e conta precisam ser válidos.", "warning")
+                        return redirect(url_for("config.index_contas"))
+
+                    conta_ok = conn.execute(
+                        "SELECT id FROM contas WHERE id = ? AND usuario_id = ?",
+                        (id_conta, uid),
+                    ).fetchone()
+                    if not conta_ok:
+                        flash("Selecione uma conta válida para liquidar a fatura do cartão.", "warning")
+                        return redirect(url_for("config.index_contas"))
+
+                    duplicado = conn.execute(
+                        "SELECT id FROM cartoes WHERE usuario_id = ? AND lower(nome) = ?",
+                        (uid, nome.lower()),
+                    ).fetchone()
+                    if duplicado:
+                        flash("Já existe um cartão com esse nome. Edite o existente para ajustar limite ou datas.", "warning")
+                        return redirect(url_for("config.index_contas"))
+
+                    conn.execute(
+                        "INSERT INTO cartoes (nome, limite, dia_fechamento, dia_vencimento, id_conta, usuario_id) VALUES (?, ?, ?, ?, ?, ?)",
+                        (nome, limite, dia_fechamento, dia_vencimento, id_conta, uid),
+                    )
+                    conn.commit()
+                    flash("Cartão cadastrado com sucesso.", "success")
+                    return redirect(url_for("config.index_contas"))
+
+                flash("Ação inválida para esta tela.", "warning")
+                return redirect(url_for("config.index_contas"))
+            except Exception as e:
+                _log.exception("[config.index_contas] Falha ao processar formulário %s: %s", tipo_form, e)
+                flash("Não foi possível salvar agora. Verifique os logs do sistema e tente novamente.", "danger")
+                return redirect(url_for("config.index_contas"))
+
+        contas = [dict(c) for c in conn.execute(
+            "SELECT * FROM contas WHERE usuario_id = ? ORDER BY nome",
+            (uid,),
+        ).fetchall()]
+        for conta in contas:
+            conta["saldo_inicial"] = _centavos_to_reais(conta.get("saldo_inicial"), 0.0)
+            conta["saldo_atual"] = _centavos_to_reais(conta.get("saldo_atual"), 0.0)
+
+        cartoes = [dict(c) for c in conn.execute(
+            "SELECT c.*, ct.nome AS conta_nome FROM cartoes c LEFT JOIN contas ct ON ct.id = c.id_conta WHERE c.usuario_id = ? ORDER BY c.nome",
+            (uid,),
+        ).fetchall()]
+        for cartao in cartoes:
+            cartao["limite"] = _centavos_to_reais(cartao.get("limite"), 0.0)
+
+        return render_template(
+            "index.html",
+            contas=contas,
+            cartoes=cartoes,
+            app_version=APP_VERSION,
+        )
+
+
 @bp.route("/config", methods=["GET", "POST"])
 @login_required
 def config():
