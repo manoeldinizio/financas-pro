@@ -150,6 +150,7 @@
                 <span class="badge bg-light border text-dark">Fecha dia {{ c.fechamento }}</span>
                 <span class="badge" style="background:var(--brand-lt);color:var(--brand);border:1px solid var(--brand-border);">Vence dia {{ c.vencimento }}</span>
                 <span class="badge bg-light border text-muted">{{ c.total_lancamentos }} lançamento(s)</span>
+                {% if c.usa_snapshot_implantacao %}<span class="badge bg-info-subtle text-info border">Implantação ativa</span>{% endif %}
               </div>
             </td>
             <td class="text-end fw-bold text-dark">{{ c.limite|brl }}</td>
@@ -170,7 +171,7 @@
                 <div class="text-muted mt-1" style="font-size:.68rem;">Pagamento {{ c.fatura_pago_valor|brl }} em {{ c.fatura_pago_data | dataBR }}</div>
               {% elif c.pendente > 0 %}
                 <span class="status-chip" style="background:var(--despesa-bg);color:var(--despesa);border:1px solid rgba(193,53,21,.15);"><i class="bi bi-exclamation-triangle-fill"></i>Em aberto</span>
-                <div class="text-muted mt-1" style="font-size:.68rem;">Pendência do ciclo atual</div>
+                <div class="text-muted mt-1" style="font-size:.68rem;">{% if c.implantada_fatura_aberta > 0 %}Inclui {{ c.implantada_fatura_aberta|brl }} trazido da implantação{% else %}Pendência do ciclo atual{% endif %}</div>
               {% else %}
                 <span class="status-chip" style="background:var(--surface-2);color:var(--text-2);border:1px solid var(--border);"><i class="bi bi-check2"></i>Livre</span>
                 <div class="text-muted mt-1" style="font-size:.68rem;">Sem pendências abertas</div>

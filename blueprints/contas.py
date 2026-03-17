@@ -24,6 +24,38 @@ from services import _ajustar_saldo_conta, _conta_id_from_meio, _cartao_id_from_
 bp = Blueprint("contas", __name__)
 
 
+def _load_implantacao_cartoes_map(conn: sqlite3.Connection, usuario_id: int) -> dict[int, dict]:
+    try:
+        rows = conn.execute(
+            "SELECT * FROM implantacao_cartoes_snapshot WHERE usuario_id = ? ORDER BY date(data_base) DESC, id DESC",
+            (usuario_id,),
+        ).fetchall()
+    except sqlite3.OperationalError:
+        return {}
+    out: dict[int, dict] = {}
+    for row in rows:
+        item = dict(row)
+        try:
+            cartao_id = int(item.get("cartao_id") or 0)
+        except (TypeError, ValueError):
+            cartao_id = 0
+        if cartao_id and cartao_id not in out:
+            out[cartao_id] = item
+    return out
+
+
+def _snapshot_fatura_aberta_cent(snapshot: dict | None, mes_ref: str) -> int:
+    if not snapshot:
+        return 0
+    mes_snapshot = str(snapshot.get("mes_fatura_aberta") or "")[:7]
+    if mes_snapshot != mes_ref:
+        return 0
+    try:
+        return max(0, int(snapshot.get("fatura_aberta") or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
 def _safe_int(value, default: int = 0, *, min_value: int | None = None, max_value: int | None = None) -> int:
     try:
         result = int(str(value).strip())
@@ -113,6 +145,7 @@ def conta_cartao():
                 "compartilhada": int(c.get("compartilhada") or 0),
             })
 
+        cartoes_implantados = _load_implantacao_cartoes_map(conn, uid)
         cartoes_view = []
         for ca in cartoes:
             meio = f"cartao_{ca['id']}"
@@ -135,9 +168,22 @@ def conta_cartao():
                 (uid, meio, mes),
             ).fetchone()["total"] or 0)
 
-            total_ciclo_cent = max(0, -raw_total_ciclo_cent)
-            pendente_ciclo_cent = max(0, -raw_pendente_ciclo_cent)
-            pendente_global_cent = max(0, -raw_pendente_global_cent)
+            snapshot = cartoes_implantados.get(int(ca["id"]))
+            limite_utilizado_implantado_cent = 0
+            fatura_implantada_cent = 0
+            if snapshot:
+                try:
+                    limite_utilizado_implantado_cent = max(
+                        int(snapshot.get("limite_utilizado") or 0),
+                        int(snapshot.get("fatura_aberta") or 0),
+                    )
+                except (TypeError, ValueError):
+                    limite_utilizado_implantado_cent = 0
+                fatura_implantada_cent = _snapshot_fatura_aberta_cent(snapshot, mes)
+
+            total_ciclo_cent = max(0, -raw_total_ciclo_cent) + fatura_implantada_cent
+            pendente_ciclo_cent = max(0, -raw_pendente_ciclo_cent) + fatura_implantada_cent
+            pendente_global_cent = max(0, -raw_pendente_global_cent) + limite_utilizado_implantado_cent
 
             limite_reais = float(ca["limite"] or 0.0)
             pendente_global_reais = _centavos_to_reais(pendente_global_cent, 0.0)
@@ -165,6 +211,10 @@ def conta_cartao():
                 "fatura_pago_data": pf["data_pagamento"] if pf else None,
                 "pct_uso": pct_uso,
                 "total_lancamentos": total_lancamentos,
+                "implantado_limite_utilizado": _centavos_to_reais(limite_utilizado_implantado_cent, 0.0),
+                "implantada_fatura_aberta": _centavos_to_reais(fatura_implantada_cent, 0.0),
+                "usa_snapshot_implantacao": bool(snapshot and (limite_utilizado_implantado_cent > 0 or fatura_implantada_cent > 0)),
+                "mes_fatura_implantada": (snapshot or {}).get("mes_fatura_aberta"),
             })
 
         resumo = {
@@ -213,10 +263,13 @@ def faturas():
             if not conn.execute("SELECT id FROM cartoes WHERE id = ? AND usuario_id = ?", (cartao_id, uid)).fetchone():
                 flash("Cartão inválido.", "warning")
                 return redirect(url_for("contas.faturas", mes=mes))
-            if not conn.execute("SELECT id FROM contas WHERE id = ? AND usuario_id = ?", (conta_id, uid)).fetchone():
+            conta_row = conn.execute("SELECT id, nome FROM contas WHERE id = ? AND usuario_id = ?", (conta_id, uid)).fetchone()
+            if not conta_row:
                 flash("Conta inválida.", "warning")
                 return redirect(url_for("contas.faturas", mes=mes))
 
+            snapshot = _load_implantacao_cartoes_map(conn, uid).get(cartao_id)
+            fatura_implantada_cent = _snapshot_fatura_aberta_cent(snapshot, mes_fatura)
             ciclo_expr = "COALESCE(ano_mes_ciclo, ano_mes_fatura, strftime('%Y-%m', data_competencia))"
             total_real = int(
                 conn.execute(
@@ -229,37 +282,50 @@ def faturas():
                     (uid, meio, mes_fatura),
                 ).fetchone()["total"] or 0
             )
+            oper_due_cent = max(0, -total_real)
+            total_due_cent = oper_due_cent + fatura_implantada_cent
 
             ja_pago = conn.execute(
                 "SELECT 1 FROM pagamentos_fatura WHERE cartao_id = ? AND ano_mes = ? AND usuario_id = ?",
                 (cartao_id, mes_fatura, uid),
             ).fetchone()
 
-            if ja_pago:
-                flash("Esta fatura já foi paga anteriormente.", "warning")
-            elif total_real == 0:
-                flash("Nenhum lançamento pendente encontrado para este ciclo.", "info")
-            elif total_real > 0:
+            if ja_pago and total_due_cent > 0:
+                flash("Já existe um pagamento registrado para esta fatura. Revise o ciclo antes de pagar novamente.", "warning")
+            elif total_due_cent == 0:
+                flash("Nenhuma pendência encontrada para este ciclo.", "info")
+            elif total_real > 0 and fatura_implantada_cent == 0:
                 flash("Esta fatura está com crédito líquido no ciclo. Não há valor a pagar agora.", "info")
             else:
                 try:
-                    _ajustar_saldo_conta(conn, conta_id, total_real, uid)
-                    conn.execute(
-                        f"UPDATE lancamentos "
-                        f"SET realizado = 'SIM', data_pagamento = ? "
-                        f"WHERE usuario_id = ? "
-                        f"  AND meio_pagamento = ? "
-                        f"  AND {ciclo_expr} = ? "
-                        f"  AND COALESCE(realizado,'SIM') = 'NAO'",
-                        (data_pag, uid, meio, mes_fatura),
-                    )
+                    _ajustar_saldo_conta(conn, conta_id, -total_due_cent, uid)
+                    if oper_due_cent > 0:
+                        conn.execute(
+                            f"UPDATE lancamentos "
+                            f"SET realizado = 'SIM', data_pagamento = ? "
+                            f"WHERE usuario_id = ? "
+                            f"  AND meio_pagamento = ? "
+                            f"  AND {ciclo_expr} = ? "
+                            f"  AND COALESCE(realizado,'SIM') = 'NAO'",
+                            (data_pag, uid, meio, mes_fatura),
+                        )
                     conn.execute(
                         "INSERT INTO pagamentos_fatura (cartao_id, ano_mes, conta_id, valor, data_pagamento, tag, usuario_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                        (cartao_id, mes_fatura, conta_id, abs(total_real), data_pag, f"FAT-{uuid.uuid4().hex[:10]}", uid),
+                        (cartao_id, mes_fatura, conta_id, total_due_cent, data_pag, f"FAT-{uuid.uuid4().hex[:10]}", uid),
                     )
+                    if snapshot and fatura_implantada_cent > 0:
+                        limite_implantado_atual = max(
+                            int(snapshot.get("limite_utilizado") or 0),
+                            int(snapshot.get("fatura_aberta") or 0),
+                        )
+                        limite_implantado_novo = max(0, limite_implantado_atual - fatura_implantada_cent)
+                        conn.execute(
+                            "UPDATE implantacao_cartoes_snapshot SET fatura_aberta = 0, limite_utilizado = ?, conta_id = ?, conta_nome = ?, created_at = datetime('now') WHERE usuario_id = ? AND cartao_id = ?",
+                            (limite_implantado_novo, conta_id, conta_row["nome"], uid, cartao_id),
+                        )
                     conn.commit()
                     flash("Fatura paga com sucesso! Saldo da conta atualizado.", "success")
-                except Exception as _e:
+                except Exception:
                     conn.rollback()
                     log.exception("Erro ao registrar pagamento")
                     flash("Erro ao registrar pagamento. Tente novamente.", "danger")
@@ -267,24 +333,33 @@ def faturas():
 
         faturas_calc = []
         ciclo_expr = "COALESCE(ano_mes_ciclo, ano_mes_fatura, strftime('%Y-%m', data_competencia))"
+        cartoes_implantados = _load_implantacao_cartoes_map(conn, uid)
         cartoes_rows = conn.execute(
             "SELECT c.*, ct.nome AS conta_nome, COALESCE(ct.saldo_atual,0) AS saldo_conta_pagamento FROM cartoes c LEFT JOIN contas ct ON ct.id = c.id_conta AND ct.usuario_id = c.usuario_id WHERE c.usuario_id = ? ORDER BY c.nome",
             (uid,),
         ).fetchall()
+        qtd_implantadas = 0
+        total_implantado_reais = 0.0
         for c in cartoes_rows:
             meio = f"cartao_{c['id']}"
             raw_pendente_cent = int(conn.execute(
                 f"SELECT COALESCE(SUM(valor), 0) AS total FROM lancamentos WHERE usuario_id = ? AND meio_pagamento = ? AND {ciclo_expr} = ? AND COALESCE(realizado,'SIM') = 'NAO'",
                 (uid, meio, mes),
             ).fetchone()["total"] or 0)
-            if raw_pendente_cent >= 0:
+            snapshot = cartoes_implantados.get(int(c['id']))
+            fatura_implantada_cent = _snapshot_fatura_aberta_cent(snapshot, mes)
+            if raw_pendente_cent >= 0 and fatura_implantada_cent <= 0:
                 continue
 
             qtd_pendentes = int(conn.execute(
                 f"SELECT COUNT(*) AS total FROM lancamentos WHERE usuario_id = ? AND meio_pagamento = ? AND {ciclo_expr} = ? AND COALESCE(realizado,'SIM') = 'NAO'",
                 (uid, meio, mes),
             ).fetchone()["total"] or 0)
-            total_pendente = _centavos_to_reais(abs(raw_pendente_cent), 0.0)
+            if fatura_implantada_cent > 0:
+                qtd_implantadas += 1
+                total_implantado_reais += _centavos_to_reais(fatura_implantada_cent, 0.0)
+                qtd_pendentes += 1
+            total_pendente = _centavos_to_reais(abs(min(raw_pendente_cent, 0)), 0.0) + _centavos_to_reais(fatura_implantada_cent, 0.0)
             cycle_info = _card_cycle_info(mes, int(c["dia_fechamento"] or 1), int(c["dia_vencimento"] or 10))
             saldo_conta = _centavos_to_reais(c.get("saldo_conta_pagamento"), 0.0)
             cd = dict(c)
@@ -296,6 +371,8 @@ def faturas():
                 "saldo_conta_pagamento": saldo_conta,
                 "qtd_pendentes": qtd_pendentes,
                 "saldo_suficiente": bool(c["id_conta"]) and saldo_conta >= total_pendente,
+                "usa_snapshot_implantacao": fatura_implantada_cent > 0,
+                "implantada_fatura_aberta": _centavos_to_reais(fatura_implantada_cent, 0.0),
             })
             cd.update(cycle_info)
             faturas_calc.append(cd)
@@ -320,6 +397,8 @@ def faturas():
             "total_pendente": round(sum(float(f.get("total_pendente") or 0.0) for f in faturas_calc), 2),
             "contas_disponiveis": len(contas),
             "saldo_contas": round(sum(float(c.get("saldo_atual") or 0.0) for c in contas), 2),
+            "qtd_implantadas": qtd_implantadas,
+            "total_implantado": round(total_implantado_reais, 2),
         }
         return render_template("faturas.html", faturas=faturas_calc, contas=contas, mes=mes, resumo=resumo, pagamentos_recentes=pagamentos_recentes)
 

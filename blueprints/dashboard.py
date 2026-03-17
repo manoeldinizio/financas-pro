@@ -651,9 +651,83 @@ def auditoria():
 
         check_cartoes.sort(key=lambda x: (x["ok"], x["cartao"]))
 
+        implantacao_contas = []
+        implantacao_cartoes = []
+        try:
+            contas_impl = conn.execute(
+                "SELECT s.conta_id, s.conta_nome, s.saldo_disponivel, s.is_principal, c.id AS conta_atual_id, COALESCE(c.saldo_atual,0) AS saldo_atual "
+                "FROM implantacao_contas_snapshot s "
+                "LEFT JOIN contas c ON c.id = s.conta_id AND c.usuario_id = s.usuario_id "
+                "WHERE s.usuario_id = ? ORDER BY s.is_principal DESC, s.conta_nome",
+                (uid,),
+            ).fetchall()
+            for row in contas_impl:
+                snap_cent = int(row['saldo_disponivel'] or 0)
+                atual_cent = int(row['saldo_atual'] or 0)
+                implantacao_contas.append({
+                    'conta': row['conta_nome'],
+                    'principal': bool(row['is_principal']),
+                    'saldo_implantado': _centavos_to_reais(snap_cent, 0.0),
+                    'saldo_atual': _centavos_to_reais(atual_cent, 0.0),
+                    'delta': _centavos_to_reais(atual_cent - snap_cent, 0.0),
+                    'ok': bool(row['conta_atual_id']),
+                })
+        except Exception as e:
+            _log.warning('[auditoria] contas implantação: %s', e)
+
+        try:
+            cartoes_impl = conn.execute(
+                "SELECT s.cartao_id, s.cartao_nome, s.mes_fatura_aberta, s.limite_utilizado, s.fatura_aberta, c.id AS cartao_atual_id "
+                "FROM implantacao_cartoes_snapshot s "
+                "LEFT JOIN cartoes c ON c.id = s.cartao_id AND c.usuario_id = s.usuario_id "
+                "WHERE s.usuario_id = ? ORDER BY s.cartao_nome",
+                (uid,),
+            ).fetchall()
+            for row in cartoes_impl:
+                cartao_id = int(row['cartao_id'])
+                mes_impl = str(row['mes_fatura_aberta'] or '')[:7]
+                meio = f'cartao_{cartao_id}'
+                raw_pendente = 0
+                total_pago_cent = 0
+                if row['cartao_atual_id'] and mes_impl:
+                    raw_pendente = int(conn.execute(
+                        f"SELECT COALESCE(SUM(valor),0) AS total FROM lancamentos WHERE usuario_id = ? AND meio_pagamento = ? AND COALESCE(realizado,'SIM') = 'NAO' AND COALESCE(ano_mes_ciclo, ano_mes_fatura, strftime('%Y-%m', data_competencia)) = ?",
+                        (uid, meio, mes_impl),
+                    ).fetchone()['total'] or 0)
+                    total_pago_cent = int((conn.execute(
+                        "SELECT COALESCE(SUM(valor),0) AS total FROM pagamentos_fatura WHERE usuario_id = ? AND cartao_id = ? AND ano_mes = ?",
+                        (uid, cartao_id, mes_impl),
+                    ).fetchone() or {'total': 0})['total'] or 0)
+                fatura_impl_cent = int(row['fatura_aberta'] or 0)
+                fatura_aberta_agora_cent = max(0, -raw_pendente) + fatura_impl_cent
+                if not row['cartao_atual_id']:
+                    status = 'Cartão removido'
+                    ok = False
+                elif fatura_impl_cent <= 0:
+                    status = 'Sem saldo implantado'
+                    ok = True
+                elif total_pago_cent >= fatura_impl_cent:
+                    status = 'Liquidada'
+                    ok = True
+                else:
+                    status = 'Em aberto'
+                    ok = False
+                implantacao_cartoes.append({
+                    'cartao': row['cartao_nome'],
+                    'ano_mes': mes_impl or mes_chk,
+                    'limite_utilizado': _centavos_to_reais(int(row['limite_utilizado'] or 0), 0.0),
+                    'fatura_implantada': _centavos_to_reais(fatura_impl_cent, 0.0),
+                    'fatura_aberta_agora': _centavos_to_reais(fatura_aberta_agora_cent, 0.0),
+                    'status': status,
+                    'ok': ok,
+                })
+        except Exception as e:
+            _log.warning('[auditoria] cartoes implantação: %s', e)
+
         return render_template(
             'auditoria.html', mes=mes_chk, sem_cat=sem_cat, vencidos=vencidos,
             duplicados=[dict(r) for r in duplicados], check_cartoes=check_cartoes,
+            implantacao_contas=implantacao_contas, implantacao_cartoes=implantacao_cartoes,
             explicacao_vencidos='Mostra apenas contas, pix e saídas diretas pendentes já vencidas. Compras no cartão ficam em Faturas.',
             app_version=APP_VERSION,
         )
