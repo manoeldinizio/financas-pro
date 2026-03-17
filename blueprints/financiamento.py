@@ -269,14 +269,26 @@ def financiamentos():
                             (nova_pagas, novo_status, fid, uid),
                         )
                         meio = f"conta_{row['id_conta']}" if row["id_conta"] else "pix"
-                        conn.execute(
-                            "INSERT INTO lancamentos (valor,descricao,data_competencia,id_categoria,meio_pagamento,ano_mes_ciclo,usuario_id,realizado) VALUES (?,?,?,?,?,?,?,?)",
-                            (-abs(prest_cents),
-                             f"Prestação {nova_pagas}/{prazo} — {row['nome']}",
-                             date.today().isoformat(),
-                             row["id_categoria"], meio,
-                             date.today().isoformat()[:7], uid, "SIM"),
-                        )
+                        competencia_atual = date.today().isoformat()[:7]
+                        tag_impl = f"implantacao-financiamento:{fid}:{competencia_atual}"
+                        pend = conn.execute(
+                            "SELECT id FROM lancamentos WHERE usuario_id = ? AND tags LIKE ? AND substr(COALESCE(ano_mes_ciclo, ano_mes_fatura, data_competencia),1,7) = ? AND COALESCE(realizado,'NAO') = 'NAO' ORDER BY id DESC LIMIT 1",
+                            (uid, f'%{tag_impl}%', competencia_atual),
+                        ).fetchone()
+                        if pend:
+                            conn.execute(
+                                "UPDATE lancamentos SET valor=?, descricao=?, data_competencia=?, vencimento=?, data_pagamento=?, id_categoria=?, meio_pagamento=?, ano_mes_ciclo=?, realizado='SIM', tags=? WHERE id=? AND usuario_id=?",
+                                (-abs(prest_cents), f"Prestação {nova_pagas}/{prazo} — {row['nome']}", date.today().isoformat(), date.today().isoformat(), date.today().isoformat(), row["id_categoria"], meio, competencia_atual, tag_impl, int(pend['id']), uid),
+                            )
+                        else:
+                            conn.execute(
+                                "INSERT INTO lancamentos (valor,descricao,data_competencia,vencimento,data_pagamento,id_categoria,meio_pagamento,ano_mes_ciclo,usuario_id,realizado,tags) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                                (-abs(prest_cents),
+                                 f"Prestação {nova_pagas}/{prazo} — {row['nome']}",
+                                 date.today().isoformat(), date.today().isoformat(), date.today().isoformat(),
+                                 row["id_categoria"], meio,
+                                 competencia_atual, uid, "SIM", tag_impl),
+                            )
                         saldo_cents = 0
                         if nova_pagas < len(tabela):
                             saldo_cents = int(round(tabela[nova_pagas]["saldo"] * 100))

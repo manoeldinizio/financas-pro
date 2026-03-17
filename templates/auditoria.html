@@ -190,6 +190,86 @@
   </div>
   {% endif %}
 
+  {% if implantacao_recorrencias_aud or implantacao_contratos_aud %}
+  <div class="col-12">
+    <div class="card p-0 shadow-sm border-0" style="border-radius:var(--r-xl);overflow:hidden;border-top:5px solid var(--info)!important;">
+      <div class="card-header bg-white p-4 border-bottom">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+          <div>
+            <h5 class="fw-bold text-dark mb-0"><i class="bi bi-diagram-3-fill me-2 text-info"></i>Auditoria de coerência da implantação</h5>
+            <div class="text-muted small mt-1">Compara o snapshot da implantação com o reflexo real no operacional do mês-base.</div>
+          </div>
+          <div class="d-flex gap-2 flex-wrap">
+            <span class="badge rounded-pill" style="background:var(--surface-2);color:var(--text);border:1px solid var(--border);">Mês-base: {{ implantacao_resumo.mes_base | mesBR if implantacao_resumo.mes_base else '—' }}</span>
+            <span class="badge rounded-pill" style="background:var(--warning-bg);color:var(--warning);border:1px solid rgba(202,138,4,.18);">Alertas recorrências: {{ implantacao_resumo.recorrencias_alertas or 0 }}</span>
+            <span class="badge rounded-pill" style="background:var(--warning-bg);color:var(--warning);border:1px solid rgba(202,138,4,.18);">Alertas contratos: {{ implantacao_resumo.contratos_alertas or 0 }}</span>
+          </div>
+        </div>
+      </div>
+      <div class="row g-0">
+        <div class="col-12 col-xl-6 border-end">
+          <div class="table-responsive bg-light h-100">
+            <table class="table table-hover align-middle mb-0" style="min-width: 680px;">
+              <thead style="background:var(--surface-2);">
+                <tr>
+                  <th class="ps-4 text-muted small fw-bold py-3">RECORRÊNCIA</th>
+                  <th class="text-muted small fw-bold py-3">ESPERADO</th>
+                  <th class="text-muted small fw-bold py-3">REFLEXO NO MÊS-BASE</th>
+                  <th class="pe-4 text-center text-muted small fw-bold py-3">VEREDITO</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for r in implantacao_recorrencias_aud %}
+                  <tr style="border-left:3px solid {% if r.ok %}var(--receita){% else %}var(--warning){% endif %};">
+                    <td class="ps-4">
+                      <div class="fw-bold text-dark">{{ r.descricao }}</div>
+                      <div class="small text-muted">{{ r.meio_label }} · {{ r.valor|brl }} · {{ r.mes_base|mesBR }}</div>
+                    </td>
+                    <td><span class="badge rounded-pill" style="background:var(--surface-2);color:var(--text);border:1px solid var(--border);">{{ r.esperado }}</span></td>
+                    <td class="text-muted small">{{ r.reflexo }}</td>
+                    <td class="pe-4 text-center">{% if r.ok %}<span class="badge" style="background:var(--receita-bg);color:var(--receita);">OK</span>{% else %}<span class="badge" style="background:var(--warning-bg);color:var(--warning);border:1px solid rgba(202,138,4,.18);">REVISAR</span>{% endif %}</td>
+                  </tr>
+                {% else %}
+                  <tr><td colspan="4" class="text-center text-muted py-4">Nenhuma recorrência implantada encontrada para auditoria.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="col-12 col-xl-6">
+          <div class="table-responsive bg-light h-100">
+            <table class="table table-hover align-middle mb-0" style="min-width: 680px;">
+              <thead style="background:var(--surface-2);">
+                <tr>
+                  <th class="ps-4 text-muted small fw-bold py-3">CONTRATO</th>
+                  <th class="text-muted small fw-bold py-3">STATUS</th>
+                  <th class="text-muted small fw-bold py-3">REFLEXO NO MÊS-BASE</th>
+                  <th class="pe-4 text-center text-muted small fw-bold py-3">VEREDITO</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for c in implantacao_contratos_aud %}
+                  <tr style="border-left:3px solid {% if c.ok %}var(--receita){% else %}var(--warning){% endif %};">
+                    <td class="ps-4">
+                      <div class="fw-bold text-dark">{{ c.nome }}</div>
+                      <div class="small text-muted">{{ c.tipo }} · {{ c.mes_base|mesBR }}</div>
+                    </td>
+                    <td><span class="badge rounded-pill" style="background:var(--surface-2);color:var(--text);border:1px solid var(--border);">{{ c.status.replace('_',' ') }}</span></td>
+                    <td class="text-muted small">{{ c.reflexo }}</td>
+                    <td class="pe-4 text-center">{% if c.ok %}<span class="badge" style="background:var(--receita-bg);color:var(--receita);">OK</span>{% else %}<span class="badge" style="background:var(--warning-bg);color:var(--warning);border:1px solid rgba(202,138,4,.18);">REVISAR</span>{% endif %}</td>
+                  </tr>
+                {% else %}
+                  <tr><td colspan="4" class="text-center text-muted py-4">Nenhum contrato implantado encontrado para auditoria.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
   <div class="col-12 col-xl-7">
     <div class="card p-0 shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;border-top:5px solid var(--purple)!important;">
       <div class="card-header bg-white p-4 border-bottom">

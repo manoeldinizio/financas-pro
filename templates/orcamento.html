@@ -66,6 +66,15 @@
       </div>
       <div class="mt-3 d-flex flex-wrap gap-2 align-items-center">
         <span class="badge rounded-pill text-bg-light border px-3 py-2">Comprometimento fixo: {{ planejamento_resumo.comprometimento_pct }}% da renda média</span>
+        {% if planejamento_resumo.contratos_mensais %}
+        <span class="badge rounded-pill text-bg-light border px-3 py-2">Contratos em andamento: {{ planejamento_resumo.contratos_mensais | brl }}/mês</span>
+        {% endif %}
+        {% if planejamento_resumo.faturas_implantadas %}
+        <span class="badge rounded-pill text-bg-warning-subtle border px-3 py-2">Faturas trazidas da implantação: {{ planejamento_resumo.faturas_implantadas | brl }}</span>
+        {% endif %}
+        {% if planejamento_resumo.usa_implantacao and planejamento_resumo.saldo_base_implantacao %}
+        <span class="badge rounded-pill text-bg-light border px-3 py-2">Saldo-base da implantação: {{ planejamento_resumo.saldo_base_implantacao | brl }}</span>
+        {% endif %}
         <span class="small text-muted">Dica: comece pelas saídas fixas e deixe a IA sugerir o restante.</span>
       </div>
     </div>
@@ -84,7 +93,7 @@
           </div>
           <div class="text-end">
             <div class="fw-black {% if item.saldo >= 0 %}text-success{% else %}text-danger{% endif %}">{{ item.saldo | brl }}</div>
-            <div class="small text-muted">saldo projetado</div>
+            <div class="small text-muted">saldo projetado{% if item.inclui_fatura_implantada %} • inclui fatura implantada{% endif %}</div>
           </div>
         </div>
         {% endfor %}

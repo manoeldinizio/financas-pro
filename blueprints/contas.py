@@ -44,11 +44,24 @@ def _load_implantacao_cartoes_map(conn: sqlite3.Connection, usuario_id: int) -> 
     return out
 
 
-def _snapshot_fatura_aberta_cent(snapshot: dict | None, mes_ref: str) -> int:
+def _snapshot_mes_competencia(snapshot: dict | None, *, dia_fechamento: int | None = None, dia_vencimento: int | None = None) -> str:
+    if not snapshot:
+        return ''
+    mes_snapshot = str(snapshot.get("mes_fatura_aberta") or "").strip()[:7]
+    if len(mes_snapshot) == 7 and mes_snapshot[4] == '-':
+        return mes_snapshot
+    data_base = _safe_ymd(snapshot.get('data_base')) or date.today().isoformat()
+    try:
+        return _calcular_ano_mes_fatura(data_base, int(dia_fechamento or 1), int(dia_vencimento or 10))
+    except Exception:
+        return data_base[:7]
+
+
+def _snapshot_fatura_aberta_cent(snapshot: dict | None, mes_ref: str, *, dia_fechamento: int | None = None, dia_vencimento: int | None = None) -> int:
     if not snapshot:
         return 0
-    mes_snapshot = str(snapshot.get("mes_fatura_aberta") or "")[:7]
-    if mes_snapshot != mes_ref:
+    mes_snapshot = _snapshot_mes_competencia(snapshot, dia_fechamento=dia_fechamento, dia_vencimento=dia_vencimento)
+    if not mes_snapshot or mes_ref < mes_snapshot:
         return 0
     try:
         return max(0, int(snapshot.get("fatura_aberta") or 0))
@@ -179,7 +192,7 @@ def conta_cartao():
                     )
                 except (TypeError, ValueError):
                     limite_utilizado_implantado_cent = 0
-                fatura_implantada_cent = _snapshot_fatura_aberta_cent(snapshot, mes)
+                fatura_implantada_cent = _snapshot_fatura_aberta_cent(snapshot, mes, dia_fechamento=int(ca.get('dia_fechamento') or 1), dia_vencimento=int(ca.get('dia_vencimento') or 10))
 
             total_ciclo_cent = max(0, -raw_total_ciclo_cent) + fatura_implantada_cent
             pendente_ciclo_cent = max(0, -raw_pendente_ciclo_cent) + fatura_implantada_cent
@@ -214,7 +227,7 @@ def conta_cartao():
                 "implantado_limite_utilizado": _centavos_to_reais(limite_utilizado_implantado_cent, 0.0),
                 "implantada_fatura_aberta": _centavos_to_reais(fatura_implantada_cent, 0.0),
                 "usa_snapshot_implantacao": bool(snapshot and (limite_utilizado_implantado_cent > 0 or fatura_implantada_cent > 0)),
-                "mes_fatura_implantada": (snapshot or {}).get("mes_fatura_aberta"),
+                "mes_fatura_implantada": _snapshot_mes_competencia(snapshot, dia_fechamento=int(ca.get('dia_fechamento') or 1), dia_vencimento=int(ca.get('dia_vencimento') or 10)),
             })
 
         resumo = {
@@ -268,8 +281,11 @@ def faturas():
                 flash("Conta inválida.", "warning")
                 return redirect(url_for("contas.faturas", mes=mes))
 
+            cartao_row = conn.execute("SELECT dia_fechamento, dia_vencimento FROM cartoes WHERE id = ? AND usuario_id = ?", (cartao_id, uid)).fetchone()
+            dia_fechamento = int((cartao_row['dia_fechamento'] if cartao_row else 1) or 1)
+            dia_vencimento = int((cartao_row['dia_vencimento'] if cartao_row else 10) or 10)
             snapshot = _load_implantacao_cartoes_map(conn, uid).get(cartao_id)
-            fatura_implantada_cent = _snapshot_fatura_aberta_cent(snapshot, mes_fatura)
+            fatura_implantada_cent = _snapshot_fatura_aberta_cent(snapshot, mes_fatura, dia_fechamento=dia_fechamento, dia_vencimento=dia_vencimento)
             ciclo_expr = "COALESCE(ano_mes_ciclo, ano_mes_fatura, strftime('%Y-%m', data_competencia))"
             total_real = int(
                 conn.execute(
@@ -347,7 +363,7 @@ def faturas():
                 (uid, meio, mes),
             ).fetchone()["total"] or 0)
             snapshot = cartoes_implantados.get(int(c['id']))
-            fatura_implantada_cent = _snapshot_fatura_aberta_cent(snapshot, mes)
+            fatura_implantada_cent = _snapshot_fatura_aberta_cent(snapshot, mes, dia_fechamento=int(ca.get('dia_fechamento') or 1), dia_vencimento=int(ca.get('dia_vencimento') or 10))
             if raw_pendente_cent >= 0 and fatura_implantada_cent <= 0:
                 continue
 

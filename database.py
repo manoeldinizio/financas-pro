@@ -1212,6 +1212,89 @@ def iniciar_banco_automatico() -> None:
         conn.execute("CREATE INDEX IF NOT EXISTS idx_impl_div_uid ON implantacao_dividas_snapshot(usuario_id)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_impl_pat_uid ON implantacao_patrimonio_snapshot(usuario_id)")
 
+        _schema_patches = {
+            'cartoes': {
+                'ativo': 'INTEGER DEFAULT 1',
+            },
+            'implantacao_contas_snapshot': {
+                'conta_nome': 'TEXT',
+                'data_base': 'TEXT',
+                'saldo_inicial': 'INTEGER NOT NULL DEFAULT 0',
+                'saldo_disponivel': 'INTEGER NOT NULL DEFAULT 0',
+                'is_principal': 'INTEGER NOT NULL DEFAULT 0',
+                'created_at': "TEXT NOT NULL DEFAULT (datetime('now'))",
+            },
+            'implantacao_cartoes_snapshot': {
+                'cartao_nome': 'TEXT',
+                'conta_id': 'INTEGER',
+                'conta_nome': 'TEXT',
+                'data_base': 'TEXT',
+                'mes_fatura_aberta': 'TEXT',
+                'limite_total': 'INTEGER NOT NULL DEFAULT 0',
+                'limite_utilizado': 'INTEGER NOT NULL DEFAULT 0',
+                'fatura_aberta': 'INTEGER NOT NULL DEFAULT 0',
+                'created_at': "TEXT NOT NULL DEFAULT (datetime('now'))",
+            },
+            'implantacao_recorrentes_snapshot': {
+                'descricao': 'TEXT',
+                'valor': 'INTEGER NOT NULL DEFAULT 0',
+                'natureza': 'TEXT',
+                'frequencia': 'TEXT',
+                'proxima_execucao': 'TEXT',
+                'meio_pagamento': 'TEXT',
+                'meio_label': 'TEXT',
+                'categoria_nome': 'TEXT',
+                'subcategoria_nome': 'TEXT',
+                'status_mes': 'TEXT',
+                'data_base': 'TEXT',
+                'created_at': "TEXT NOT NULL DEFAULT (datetime('now'))",
+            },
+            'implantacao_financiamentos_snapshot': {
+                'nome': 'TEXT',
+                'data_base': 'TEXT',
+                'parcela_atual': 'INTEGER NOT NULL DEFAULT 0',
+                'parcelas_total': 'INTEGER NOT NULL DEFAULT 0',
+                'saldo_devedor_snapshot': 'INTEGER NOT NULL DEFAULT 0',
+                'status': 'TEXT',
+                'created_at': "TEXT NOT NULL DEFAULT (datetime('now'))",
+            },
+            'implantacao_consorcios_snapshot': {
+                'nome': 'TEXT',
+                'data_base': 'TEXT',
+                'parcela_atual': 'INTEGER NOT NULL DEFAULT 0',
+                'total_parcelas': 'INTEGER NOT NULL DEFAULT 0',
+                'valor_credito': 'INTEGER NOT NULL DEFAULT 0',
+                'contemplado': 'INTEGER NOT NULL DEFAULT 0',
+                'status': 'TEXT',
+                'created_at': "TEXT NOT NULL DEFAULT (datetime('now'))",
+            },
+            'implantacao_dividas_snapshot': {
+                'descricao': 'TEXT',
+                'instituicao': 'TEXT',
+                'saldo_devedor': 'INTEGER NOT NULL DEFAULT 0',
+                'status': 'TEXT',
+                'data_base': 'TEXT',
+                'created_at': "TEXT NOT NULL DEFAULT (datetime('now'))",
+            },
+            'implantacao_patrimonio_snapshot': {
+                'tipo': 'TEXT',
+                'descricao': 'TEXT',
+                'instituicao': 'TEXT',
+                'valor_referencia': 'INTEGER NOT NULL DEFAULT 0',
+                'acumulado': 'INTEGER NOT NULL DEFAULT 0',
+                'ano_alvo': 'INTEGER',
+                'data_base': 'TEXT',
+                'created_at': "TEXT NOT NULL DEFAULT (datetime('now'))",
+            },
+        }
+        for _table, _cols in _schema_patches.items():
+            for _col, _sqltype in _cols.items():
+                if not _col_exists(conn, _table, _col):
+                    try:
+                        conn.execute(f"ALTER TABLE {_table} ADD COLUMN {_col} {_sqltype}")
+                    except Exception as _e:
+                        _log.warning('[database] migration %s.%s: %s', _table, _col, _e)
+
         conn.commit()
 
 # ── v37-patch: Garantir colunas críticas de telegram_usuarios ─────────────────

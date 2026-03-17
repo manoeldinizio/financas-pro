@@ -18,7 +18,7 @@ from common import (
     _orcamento_total_por_categoria,
     _visao_where,
 )
-from services import _add_months, _parse_centavos
+from services import _add_months, _parse_centavos, _safe_ymd, _calcular_ano_mes_fatura
 
 
 bp = Blueprint("orcamento", __name__)
@@ -53,25 +53,191 @@ def _media_movimento_3m(conn, uid: int, sinal: str, mes_ref: str) -> float:
     return round(sum(float(mapa.get(m, 0.0) or 0.0) for m in meses) / 3.0, 2)
 
 
+def _snapshot_cols(conn, table: str) -> set[str]:
+    try:
+        return {str(r['name']) for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+    except Exception:
+        return set()
+
+
+def _sum_implantacao_recorrentes_cents(conn, uid: int) -> dict:
+    cols = _snapshot_cols(conn, 'implantacao_recorrentes_snapshot')
+    if not {'valor', 'status_mes'}.issubset(cols):
+        return {'entradas': 0, 'saidas': 0, 'debito_auto': 0}
+    entradas = saidas = debito_auto = 0
+    try:
+        rows = conn.execute(
+            "SELECT valor, natureza, meio_pagamento, status_mes FROM implantacao_recorrentes_snapshot WHERE usuario_id = ?",
+            (uid,),
+        ).fetchall()
+        for r in rows:
+            status = str(r['status_mes'] or 'pendente').strip().lower()
+            if status == 'pausado':
+                continue
+            valor = int(r['valor'] or 0)
+            if valor > 0:
+                entradas += valor
+            elif valor < 0:
+                saidas += abs(valor)
+                if str(r['meio_pagamento'] or '').startswith('conta_'):
+                    debito_auto += abs(valor)
+    except Exception as e:
+        _log.warning('[orcamento] snapshot recorrentes uid=%s: %s', uid, e)
+    return {'entradas': entradas, 'saidas': saidas, 'debito_auto': debito_auto}
+
+
+def _sum_contratos_mensais_cents(conn, uid: int) -> int:
+    total = 0
+    try:
+        fin_cols = _snapshot_cols(conn, 'implantacao_financiamentos_snapshot')
+        if 'financiamento_id' in fin_cols:
+            rows = conn.execute(
+                "SELECT f.id, f.pv, f.taxa_mes, f.prazo, f.sistema, f.data_inicio, f.parcelas_pagas, COALESCE(s.status, f.status, 'EM_ANDAMENTO') AS status FROM financiamentos f LEFT JOIN implantacao_financiamentos_snapshot s ON s.financiamento_id = f.id AND s.usuario_id = f.usuario_id WHERE f.usuario_id = ?",
+                (uid,),
+            ).fetchall()
+            for r in rows:
+                status = str(r['status'] or 'EM_ANDAMENTO').upper()
+                if status in {'PAUSADO', 'QUITADO'}:
+                    continue
+                pv = int(r['pv'] or 0) / 100.0
+                taxa = float(r['taxa_mes'] or 0)
+                prazo = int(r['prazo'] or 0)
+                if pv <= 0 or prazo <= 0:
+                    continue
+                sistema = str(r['sistema'] or 'PRICE').upper()
+                if sistema == 'SAC':
+                    amort = pv / prazo
+                    prestacao = amort + (pv * (taxa / 100.0))
+                elif taxa <= 0:
+                    prestacao = pv / prazo
+                else:
+                    rtx = taxa / 100.0
+                    prestacao = pv * (rtx * (1 + rtx) ** prazo) / ((1 + rtx) ** prazo - 1)
+                total += int(round(max(0.0, prestacao) * 100))
+    except Exception as e:
+        _log.warning('[orcamento] contratos financiamento uid=%s: %s', uid, e)
+    try:
+        rows = conn.execute(
+            "SELECT parcela_valor, COALESCE(status,'EM_ANDAMENTO') AS status, COALESCE(id_recorrente,0) AS id_recorrente FROM consorcios WHERE usuario_id = ?",
+            (uid,),
+        ).fetchall()
+        for r in rows:
+            status = str(r['status'] or 'EM_ANDAMENTO').upper()
+            if status in {'PAUSADO', 'QUITADO'}:
+                continue
+            if int(r['id_recorrente'] or 0) > 0:
+                continue
+            total += abs(int(r['parcela_valor'] or 0))
+    except Exception as e:
+        _log.warning('[orcamento] contratos consorcio uid=%s: %s', uid, e)
+    try:
+        div_cols = _snapshot_cols(conn, 'implantacao_dividas_snapshot')
+        if {'patrimonio_id', 'status'}.issubset(div_cols):
+            rows = conn.execute(
+                "SELECT p.valor, COALESCE(s.status,'EM_ANDAMENTO') AS status FROM implantacao_dividas_snapshot s JOIN patrimonio p ON p.id = s.patrimonio_id AND p.usuario_id = s.usuario_id WHERE s.usuario_id = ?",
+                (uid,),
+            ).fetchall()
+            for r in rows:
+                if str(r['status'] or 'EM_ANDAMENTO').upper() in {'PAUSADO', 'QUITADO'}:
+                    continue
+                total += max(0, int(r['valor'] or 0))
+    except Exception as e:
+        _log.warning('[orcamento] contratos dividas uid=%s: %s', uid, e)
+    return int(total)
+
+
+def _implantacao_contexto(conn, uid: int, mes_ref: str) -> dict:
+    ctx = {
+        'usa_implantacao': False,
+        'saldo_base_implantacao': 0.0,
+        'faturas_implantadas': 0.0,
+        'contratos_mensais': 0.0,
+        'entradas_snapshot': 0.0,
+        'saidas_snapshot': 0.0,
+        'debito_auto_snapshot': 0.0,
+    }
+    try:
+        if not _snapshot_cols(conn, 'implantacao_inicial'):
+            return ctx
+        base = conn.execute("SELECT data_base FROM implantacao_inicial WHERE usuario_id = ?", (uid,)).fetchone()
+        if not base or not base['data_base']:
+            return ctx
+        ctx['usa_implantacao'] = True
+        conta_cols = _snapshot_cols(conn, 'implantacao_contas_snapshot')
+        saldo_expr = 'COALESCE(saldo_disponivel, saldo_inicial, 0)' if 'saldo_disponivel' in conta_cols else 'COALESCE(saldo_inicial,0)'
+        row = conn.execute(f"SELECT COALESCE(SUM({saldo_expr}),0) AS total FROM implantacao_contas_snapshot WHERE usuario_id = ?", (uid,)).fetchone()
+        ctx['saldo_base_implantacao'] = round((int(row['total'] or 0) / 100.0), 2) if row else 0.0
+        cart_cols = _snapshot_cols(conn, 'implantacao_cartoes_snapshot')
+        if 'fatura_aberta' in cart_cols:
+            total_impl = 0
+            rows = conn.execute(
+                "SELECT s.*, c.dia_fechamento, c.dia_vencimento FROM implantacao_cartoes_snapshot s LEFT JOIN cartoes c ON c.id = s.cartao_id AND c.usuario_id = s.usuario_id WHERE s.usuario_id = ?",
+                (uid,),
+            ).fetchall()
+            for r in rows:
+                try:
+                    bruto = max(0, int(r['fatura_aberta'] or 0))
+                except Exception:
+                    bruto = 0
+                if bruto <= 0:
+                    continue
+                mes_snapshot = str(r['mes_fatura_aberta'] or '').strip()[:7]
+                if not (len(mes_snapshot) == 7 and mes_snapshot[4] == '-'):
+                    data_base_cartao = _safe_ymd(r['data_base']) or (base['data_base'][:10] if base and base['data_base'] else date.today().isoformat())
+                    try:
+                        mes_snapshot = _calcular_ano_mes_fatura(data_base_cartao, int(r['dia_fechamento'] or 1), int(r['dia_vencimento'] or 10))
+                    except Exception:
+                        mes_snapshot = data_base_cartao[:7]
+                if mes_ref >= mes_snapshot:
+                    total_impl += bruto
+            ctx['faturas_implantadas'] = round(total_impl / 100.0, 2)
+        rec = _sum_implantacao_recorrentes_cents(conn, uid)
+        ctx['entradas_snapshot'] = round(rec['entradas'] / 100.0, 2)
+        ctx['saidas_snapshot'] = round(rec['saidas'] / 100.0, 2)
+        ctx['debito_auto_snapshot'] = round(rec['debito_auto'] / 100.0, 2)
+        ctx['contratos_mensais'] = round(_sum_contratos_mensais_cents(conn, uid) / 100.0, 2)
+    except Exception as e:
+        _log.warning('[orcamento] contexto implantacao uid=%s: %s', uid, e)
+    return ctx
+
+
 def _calcular_planejamento_resumo(conn, uid: int, mes_ref: str) -> dict:
     media_entradas = _media_movimento_3m(conn, uid, "entrada", mes_ref)
     media_saidas = _media_movimento_3m(conn, uid, "saida", mes_ref)
+    implantacao_ctx = _implantacao_contexto(conn, uid, mes_ref)
 
     recorrentes_fixos = 0.0
+    entradas_recorrentes = 0.0
     debito_automatico = 0.0
     try:
         rows = conn.execute(
-            "SELECT valor, frequencia, debito_automatico FROM recorrentes WHERE usuario_id = ? AND ativo = 1",
+            "SELECT valor, frequencia, debito_automatico FROM recorrentes WHERE usuario_id = ? AND COALESCE(ativo,1) = 1",
             (uid,),
         ).fetchall()
         for r in rows:
             valor_mes = _valor_mensal_recorrente_cents(int(r['valor'] or 0), r['frequencia'] if 'frequencia' in r.keys() else 'mensal') / 100
+            if float(r['valor'] or 0) > 0:
+                entradas_recorrentes += abs(valor_mes)
             if float(r['valor'] or 0) < 0:
                 recorrentes_fixos += abs(valor_mes)
                 if int(r['debito_automatico'] or 0) == 1:
                     debito_automatico += abs(valor_mes)
     except Exception as e:
         _log.warning('[orcamento] resumo recorrentes uid=%s: %s', uid, e)
+
+    if media_entradas <= 0 and entradas_recorrentes > 0:
+        media_entradas = round(entradas_recorrentes, 2)
+    if media_entradas <= 0 and implantacao_ctx['entradas_snapshot'] > 0:
+        media_entradas = implantacao_ctx['entradas_snapshot']
+
+    recorrentes_fixos = round(recorrentes_fixos + float(implantacao_ctx['contratos_mensais'] or 0.0), 2)
+    if recorrentes_fixos <= 0 and implantacao_ctx['saidas_snapshot'] > 0:
+        recorrentes_fixos = round(float(implantacao_ctx['saidas_snapshot']) + float(implantacao_ctx['contratos_mensais'] or 0.0), 2)
+
+    debito_automatico = round(debito_automatico + float(implantacao_ctx['debito_auto_snapshot'] or 0.0), 2)
+    media_saidas = max(media_saidas, recorrentes_fixos)
+    if media_saidas <= 0 and implantacao_ctx['saidas_snapshot'] > 0:
+        media_saidas = round(float(implantacao_ctx['saidas_snapshot']) + float(implantacao_ctx['contratos_mensais'] or 0.0), 2)
 
     folga = round(media_entradas - recorrentes_fixos, 2)
     gasto_semanal = round(max(0.0, folga) / 4.35, 2)
@@ -81,6 +247,10 @@ def _calcular_planejamento_resumo(conn, uid: int, mes_ref: str) -> dict:
         'media_saidas': round(media_saidas, 2),
         'recorrentes_fixos': round(recorrentes_fixos, 2),
         'debito_automatico': round(debito_automatico, 2),
+        'contratos_mensais': round(float(implantacao_ctx['contratos_mensais'] or 0.0), 2),
+        'faturas_implantadas': round(float(implantacao_ctx['faturas_implantadas'] or 0.0), 2),
+        'saldo_base_implantacao': round(float(implantacao_ctx['saldo_base_implantacao'] or 0.0), 2),
+        'usa_implantacao': bool(implantacao_ctx['usa_implantacao']),
         'folga_planejada': folga,
         'gasto_semanal_sugerido': gasto_semanal,
         'comprometimento_pct': comprometimento_pct,
@@ -91,16 +261,18 @@ def _calcular_projecao_trimestral(conn, uid: int, mes_ref: str, resumo: dict | N
     resumo = resumo or _calcular_planejamento_resumo(conn, uid, mes_ref)
     media_entradas = float(resumo.get('media_entradas') or 0.0)
     media_saidas = max(float(resumo.get('media_saidas') or 0.0), float(resumo.get('recorrentes_fixos') or 0.0))
+    faturas_implantadas = float(resumo.get('faturas_implantadas') or 0.0)
     proj = []
     for i in range(0, 3):
         ym = _add_months(mes_ref + '-01', i)[:7]
         entradas = round(media_entradas, 2)
-        saidas = round(media_saidas, 2)
+        saidas = round(media_saidas + (faturas_implantadas if i == 0 else 0.0), 2)
         proj.append({
             'mes': ym,
             'entradas': entradas,
             'saidas': saidas,
             'saldo': round(entradas - saidas, 2),
+            'inclui_fatura_implantada': bool(i == 0 and faturas_implantadas > 0),
         })
     return proj
 

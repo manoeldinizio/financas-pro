@@ -208,9 +208,21 @@ def consorcios():
                     novo_status = "QUITADO" if proxima >= row["total_parcelas"] else _normalizar_status(row["status"] if "status" in row.keys() else "EM_ANDAMENTO")
                     conn.execute("UPDATE consorcios SET parcela_atual=?, status=? WHERE id=? AND usuario_id=?", (proxima, novo_status, cid, uid))
                     meio = f"conta_{row['id_conta']}" if row["id_conta"] else "pix"
-                    _lancar(conn, uid, -abs(row["parcela_valor"]),
-                            f"Parcela {proxima}/{row['total_parcelas']} — {row['nome']}",
-                            date.today().isoformat(), row["id_categoria"], meio)
+                    competencia_atual = date.today().isoformat()[:7]
+                    tag_impl = f"implantacao-consorcio:{cid}:{competencia_atual}"
+                    pend = conn.execute(
+                        "SELECT id FROM lancamentos WHERE usuario_id = ? AND tags LIKE ? AND substr(COALESCE(ano_mes_ciclo, ano_mes_fatura, data_competencia),1,7) = ? AND COALESCE(realizado,'NAO') = 'NAO' ORDER BY id DESC LIMIT 1",
+                        (uid, f'%{tag_impl}%', competencia_atual),
+                    ).fetchone()
+                    if pend:
+                        conn.execute(
+                            "UPDATE lancamentos SET valor=?, descricao=?, data_competencia=?, vencimento=?, data_pagamento=?, id_categoria=?, meio_pagamento=?, ano_mes_ciclo=?, realizado='SIM', tags=? WHERE id=? AND usuario_id=?",
+                            (-abs(row["parcela_valor"]), f"Parcela {proxima}/{row['total_parcelas']} — {row['nome']}", date.today().isoformat(), date.today().isoformat(), date.today().isoformat(), row["id_categoria"], meio, competencia_atual, tag_impl, int(pend['id']), uid),
+                        )
+                    else:
+                        _lancar(conn, uid, -abs(row["parcela_valor"]),
+                                f"Parcela {proxima}/{row['total_parcelas']} — {row['nome']}",
+                                date.today().isoformat(), row["id_categoria"], meio)
                     acumulado = int(proxima * int(row['parcela_valor'] or 0))
                     projeto_id, bem_id = _upsert_patrimonio_consorcio(
                         conn,

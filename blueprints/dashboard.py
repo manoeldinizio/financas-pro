@@ -40,6 +40,14 @@ def _6_meses_anteriores(mes_atual_ym: str):
 
 
 
+
+
+def _table_cols_dashboard(conn, table: str) -> set[str]:
+    try:
+        return {str(r['name']) for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+    except Exception:
+        return set()
+
 def _montar_onboarding(conn, uid: int, mes_ref: str) -> dict:
     contas = int((conn.execute("SELECT COUNT(*) AS c FROM contas WHERE usuario_id = ?", (uid,)).fetchone() or {'c': 0})['c'] or 0)
     cartoes = int((conn.execute("SELECT COUNT(*) AS c FROM cartoes WHERE usuario_id = ?", (uid,)).fetchone() or {'c': 0})['c'] or 0)
@@ -653,19 +661,35 @@ def auditoria():
 
         implantacao_contas = []
         implantacao_cartoes = []
+        implantacao_recorrencias_aud = []
+        implantacao_contratos_aud = []
+        implantacao_resumo = {'mes_base': None, 'recorrencias_alertas': 0, 'contratos_alertas': 0}
         try:
+            impl_base = conn.execute("SELECT data_base FROM implantacao_inicial WHERE usuario_id=?", (uid,)).fetchone()
+            implantacao_resumo['mes_base'] = str((impl_base or {}).get('data_base') if hasattr(impl_base, 'get') else (impl_base['data_base'] if impl_base and 'data_base' in impl_base.keys() else ''))[:7] or None
+        except Exception:
+            implantacao_resumo['mes_base'] = None
+        try:
+            impl_contas_cols = _table_cols_dashboard(conn, 'implantacao_contas_snapshot')
+            conta_nome_expr = 's.conta_nome' if 'conta_nome' in impl_contas_cols else "('Conta #' || s.conta_id)"
+            saldo_disp_expr = 'COALESCE(s.saldo_disponivel, s.saldo_inicial, 0)' if 'saldo_disponivel' in impl_contas_cols else 'COALESCE(s.saldo_inicial, 0)'
+            is_principal_expr = 'COALESCE(s.is_principal,0)' if 'is_principal' in impl_contas_cols else '0'
+            order_impl = []
+            if 'is_principal' in impl_contas_cols:
+                order_impl.append('COALESCE(s.is_principal,0) DESC')
+            order_impl.append('conta')
             contas_impl = conn.execute(
-                "SELECT s.conta_id, s.conta_nome, s.saldo_disponivel, s.is_principal, c.id AS conta_atual_id, COALESCE(c.saldo_atual,0) AS saldo_atual "
-                "FROM implantacao_contas_snapshot s "
-                "LEFT JOIN contas c ON c.id = s.conta_id AND c.usuario_id = s.usuario_id "
-                "WHERE s.usuario_id = ? ORDER BY s.is_principal DESC, s.conta_nome",
+                f"SELECT s.conta_id, {conta_nome_expr} AS conta, {saldo_disp_expr} AS saldo_disponivel, {is_principal_expr} AS is_principal, c.id AS conta_atual_id, COALESCE(c.saldo_atual,0) AS saldo_atual "
+                f"FROM implantacao_contas_snapshot s "
+                f"LEFT JOIN contas c ON c.id = s.conta_id AND c.usuario_id = s.usuario_id "
+                f"WHERE s.usuario_id = ? ORDER BY {', '.join(order_impl)}",
                 (uid,),
             ).fetchall()
             for row in contas_impl:
                 snap_cent = int(row['saldo_disponivel'] or 0)
                 atual_cent = int(row['saldo_atual'] or 0)
                 implantacao_contas.append({
-                    'conta': row['conta_nome'],
+                    'conta': row['conta'],
                     'principal': bool(row['is_principal']),
                     'saldo_implantado': _centavos_to_reais(snap_cent, 0.0),
                     'saldo_atual': _centavos_to_reais(atual_cent, 0.0),
@@ -676,11 +700,16 @@ def auditoria():
             _log.warning('[auditoria] contas implantação: %s', e)
 
         try:
+            impl_cartoes_cols = _table_cols_dashboard(conn, 'implantacao_cartoes_snapshot')
+            cartao_nome_expr = 's.cartao_nome' if 'cartao_nome' in impl_cartoes_cols else "('Cartão #' || s.cartao_id)"
+            mes_expr = 's.mes_fatura_aberta' if 'mes_fatura_aberta' in impl_cartoes_cols else "''"
+            limite_expr = 'COALESCE(s.limite_utilizado,0)' if 'limite_utilizado' in impl_cartoes_cols else '0'
+            fatura_expr = 'COALESCE(s.fatura_aberta,0)' if 'fatura_aberta' in impl_cartoes_cols else '0'
             cartoes_impl = conn.execute(
-                "SELECT s.cartao_id, s.cartao_nome, s.mes_fatura_aberta, s.limite_utilizado, s.fatura_aberta, c.id AS cartao_atual_id "
-                "FROM implantacao_cartoes_snapshot s "
-                "LEFT JOIN cartoes c ON c.id = s.cartao_id AND c.usuario_id = s.usuario_id "
-                "WHERE s.usuario_id = ? ORDER BY s.cartao_nome",
+                f"SELECT s.cartao_id, {cartao_nome_expr} AS cartao, {mes_expr} AS mes_fatura_aberta, {limite_expr} AS limite_utilizado, {fatura_expr} AS fatura_aberta, c.id AS cartao_atual_id "
+                f"FROM implantacao_cartoes_snapshot s "
+                f"LEFT JOIN cartoes c ON c.id = s.cartao_id AND c.usuario_id = s.usuario_id "
+                f"WHERE s.usuario_id = ? ORDER BY cartao",
                 (uid,),
             ).fetchall()
             for row in cartoes_impl:
@@ -713,7 +742,7 @@ def auditoria():
                     status = 'Em aberto'
                     ok = False
                 implantacao_cartoes.append({
-                    'cartao': row['cartao_nome'],
+                    'cartao': row['cartao'],
                     'ano_mes': mes_impl or mes_chk,
                     'limite_utilizado': _centavos_to_reais(int(row['limite_utilizado'] or 0), 0.0),
                     'fatura_implantada': _centavos_to_reais(fatura_impl_cent, 0.0),
@@ -724,10 +753,137 @@ def auditoria():
         except Exception as e:
             _log.warning('[auditoria] cartoes implantação: %s', e)
 
+        try:
+            impl_rec_cols = _table_cols_dashboard(conn, 'implantacao_recorrentes_snapshot')
+            if impl_rec_cols:
+                desc_expr = 'descricao' if 'descricao' in impl_rec_cols else "('Recorrência #' || recorrente_id)"
+                if 'meio_label' in impl_rec_cols and 'meio_pagamento' in impl_rec_cols:
+                    meio_expr = "COALESCE(meio_label, meio_pagamento, 'Dinheiro')"
+                elif 'meio_label' in impl_rec_cols:
+                    meio_expr = "COALESCE(meio_label, 'Dinheiro')"
+                elif 'meio_pagamento' in impl_rec_cols:
+                    meio_expr = "COALESCE(meio_pagamento, 'Dinheiro')"
+                else:
+                    meio_expr = "'Dinheiro'"
+                status_expr = "LOWER(COALESCE(status_mes,'pendente'))" if 'status_mes' in impl_rec_cols else "'pendente'"
+                valor_expr = 'COALESCE(valor,0)' if 'valor' in impl_rec_cols else '0'
+                data_expr = 'COALESCE(data_base,'')' if 'data_base' in impl_rec_cols else "''"
+                rec_rows = conn.execute(
+                    f"SELECT recorrente_id, {desc_expr} AS descricao, {meio_expr} AS meio_label, {status_expr} AS status_mes, {valor_expr} AS valor, {data_expr} AS data_base FROM implantacao_recorrentes_snapshot WHERE usuario_id=? ORDER BY descricao",
+                    (uid,),
+                ).fetchall()
+                for row in rec_rows:
+                    mes_base = str(row['data_base'] or implantacao_resumo.get('mes_base') or mes_chk)[:7]
+                    exec_rows = conn.execute(
+                        "SELECT COALESCE(l.realizado,'SIM') AS realizado FROM recorrentes_execucoes e JOIN lancamentos l ON l.id=e.lancamento_id WHERE e.usuario_id=? AND e.recorrente_id=? AND (e.ano_mes=? OR e.ano_mes LIKE ?) ORDER BY l.id DESC",
+                        (uid, int(row['recorrente_id']), mes_base, f'{mes_base}%'),
+                    ).fetchall()
+                    has_gen = bool(exec_rows)
+                    has_paid = any(str(r['realizado'] or 'SIM').upper() == 'SIM' for r in exec_rows)
+                    has_pending = any(str(r['realizado'] or 'SIM').upper() != 'SIM' for r in exec_rows)
+                    esperado = str(row['status_mes'] or 'pendente').lower()
+                    if esperado == 'pago':
+                        reflexo = 'Gerada e paga no mês-base' if has_paid else ('Gerada e pendente no mês-base' if has_gen else 'Sem lançamento gerado no mês-base')
+                        ok = has_paid
+                    elif esperado == 'pausado':
+                        reflexo = 'Sem lançamento gerado no mês-base' if not has_gen else ('Gerada e paga no mês-base' if has_paid else 'Gerada e pendente no mês-base')
+                        ok = not has_gen
+                    else:
+                        reflexo = 'Gerada e pendente no mês-base' if has_pending else ('Gerada e paga no mês-base' if has_paid else 'Sem lançamento gerado no mês-base')
+                        ok = has_pending
+                    implantacao_recorrencias_aud.append({
+                        'descricao': row['descricao'],
+                        'meio_label': row['meio_label'],
+                        'valor': _centavos_to_reais(int(row['valor'] or 0), 0.0),
+                        'mes_base': mes_base,
+                        'esperado': 'Pago' if esperado == 'pago' else ('Pausado' if esperado == 'pausado' else 'Pendente'),
+                        'reflexo': reflexo,
+                        'ok': ok,
+                    })
+                implantacao_resumo['recorrencias_alertas'] = sum(1 for r in implantacao_recorrencias_aud if not r['ok'])
+        except Exception as e:
+            _log.warning('[auditoria] recorrencias implantação: %s', e)
+
+        try:
+            impl_fin_cols = _table_cols_dashboard(conn, 'implantacao_financiamentos_snapshot')
+            if impl_fin_cols:
+                fin_rows = conn.execute(
+                    "SELECT financiamento_id, COALESCE(nome, 'Financiamento') AS nome, COALESCE(data_base,'') AS data_base, COALESCE(status,'EM_ANDAMENTO') AS status FROM implantacao_financiamentos_snapshot WHERE usuario_id=? ORDER BY nome",
+                    (uid,),
+                ).fetchall()
+                for row in fin_rows:
+                    mes_base = str(row['data_base'] or implantacao_resumo.get('mes_base') or mes_chk)[:7]
+                    fin = conn.execute("SELECT id, nome, COALESCE(status,'EM_ANDAMENTO') AS status, ativo FROM financiamentos WHERE id=? AND usuario_id=?", (int(row['financiamento_id']), uid)).fetchone()
+                    existe = bool(fin)
+                    status_atual = str((fin['status'] if fin else row['status']) or 'EM_ANDAMENTO').upper()
+                    ativo = bool(fin and int(fin['ativo'] or 0) == 1)
+                    obrig = conn.execute(
+                        "SELECT COUNT(*) AS c FROM lancamentos WHERE usuario_id=? AND (COALESCE(ano_mes_ciclo, ano_mes_fatura, strftime('%Y-%m', data_competencia))=? OR substr(COALESCE(data_competencia,''),1,7)=?) AND descricao LIKE ?",
+                        (uid, mes_base, mes_base, f'%{row['nome']}%'),
+                    ).fetchone()
+                    tem_obrig = int((obrig or {'c': 0})['c'] or 0) > 0
+                    if not existe:
+                        reflexo = 'Contrato não encontrado no módulo operacional'
+                        ok = False
+                    elif status_atual in {'PAUSADO', 'QUITADO'} or not ativo:
+                        reflexo = 'Contrato pausado/quitado sem obrigação do mês' if not tem_obrig else 'Contrato pausado/quitado com obrigação do mês'
+                        ok = not tem_obrig
+                    else:
+                        reflexo = 'Contrato ativo com obrigação do mês refletida' if tem_obrig else 'Contrato ativo sem obrigação do mês'
+                        ok = tem_obrig
+                    implantacao_contratos_aud.append({
+                        'tipo': 'Financiamento',
+                        'nome': row['nome'],
+                        'mes_base': mes_base,
+                        'status': status_atual,
+                        'reflexo': reflexo,
+                        'ok': ok,
+                    })
+            impl_con_cols = _table_cols_dashboard(conn, 'implantacao_consorcios_snapshot')
+            if impl_con_cols:
+                con_rows = conn.execute(
+                    "SELECT consorcio_id, COALESCE(nome, 'Consórcio') AS nome, COALESCE(data_base,'') AS data_base, COALESCE(status,'EM_ANDAMENTO') AS status FROM implantacao_consorcios_snapshot WHERE usuario_id=? ORDER BY nome",
+                    (uid,),
+                ).fetchall()
+                for row in con_rows:
+                    mes_base = str(row['data_base'] or implantacao_resumo.get('mes_base') or mes_chk)[:7]
+                    con = conn.execute("SELECT id, nome, COALESCE(status,'EM_ANDAMENTO') AS status, ativo FROM consorcios WHERE id=? AND usuario_id=?", (int(row['consorcio_id']), uid)).fetchone()
+                    existe = bool(con)
+                    status_atual = str((con['status'] if con else row['status']) or 'EM_ANDAMENTO').upper()
+                    ativo = bool(con and int(con['ativo'] or 0) == 1)
+                    obrig = conn.execute(
+                        "SELECT COUNT(*) AS c FROM lancamentos WHERE usuario_id=? AND (COALESCE(ano_mes_ciclo, ano_mes_fatura, strftime('%Y-%m', data_competencia))=? OR substr(COALESCE(data_competencia,''),1,7)=?) AND descricao LIKE ?",
+                        (uid, mes_base, mes_base, f'%{row['nome']}%'),
+                    ).fetchone()
+                    tem_obrig = int((obrig or {'c': 0})['c'] or 0) > 0
+                    if not existe:
+                        reflexo = 'Contrato não encontrado no módulo operacional'
+                        ok = False
+                    elif status_atual in {'PAUSADO', 'QUITADO'} or not ativo:
+                        reflexo = 'Contrato pausado/quitado sem obrigação do mês' if not tem_obrig else 'Contrato pausado/quitado com obrigação do mês'
+                        ok = not tem_obrig
+                    else:
+                        reflexo = 'Contrato ativo com obrigação do mês refletida' if tem_obrig else 'Contrato ativo sem obrigação do mês'
+                        ok = tem_obrig
+                    implantacao_contratos_aud.append({
+                        'tipo': 'Consórcio',
+                        'nome': row['nome'],
+                        'mes_base': mes_base,
+                        'status': status_atual,
+                        'reflexo': reflexo,
+                        'ok': ok,
+                    })
+                implantacao_resumo['contratos_alertas'] = sum(1 for r in implantacao_contratos_aud if not r['ok'])
+        except Exception as e:
+            _log.warning('[auditoria] contratos implantação: %s', e)
+
         return render_template(
             'auditoria.html', mes=mes_chk, sem_cat=sem_cat, vencidos=vencidos,
             duplicados=[dict(r) for r in duplicados], check_cartoes=check_cartoes,
             implantacao_contas=implantacao_contas, implantacao_cartoes=implantacao_cartoes,
+            implantacao_recorrencias_aud=implantacao_recorrencias_aud,
+            implantacao_contratos_aud=implantacao_contratos_aud,
+            implantacao_resumo=implantacao_resumo,
             explicacao_vencidos='Mostra apenas contas, pix e saídas diretas pendentes já vencidas. Compras no cartão ficam em Faturas.',
             app_version=APP_VERSION,
         )

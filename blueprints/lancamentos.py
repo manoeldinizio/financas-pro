@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 import re
 import uuid
+from urllib.parse import urlencode
 
 _log = logging.getLogger(__name__)
 

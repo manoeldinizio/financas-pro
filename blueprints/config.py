@@ -13,10 +13,10 @@ from flask_login import current_user, login_required
 from database import get_db_connection, _ensure_user_config
 from settings import APP_VERSION
 from common import _visao_where, _fetch_categorias_com_subs, _validar_categoria_subcategoria, gerar_recorrentes_do_mes
-from services import _parse_centavos, _centavos_to_reais, _add_months, _apply_regras, _sugerir_categoria_por_historico, _safe_ymd, _normalizar_valor_por_categoria
+from services import _parse_centavos, _centavos_to_reais, _add_months, _apply_regras, _sugerir_categoria_por_historico, _safe_ymd, _normalizar_valor_por_categoria, _conta_id_from_meio, _ajustar_saldo_conta, _calcular_ano_mes_fatura
 from flow_utils import criar_recorrencia, dia_referencia_para_recorrencia, resumo_meio_pagamento
-from financiamento import _ensure_table as _ensure_financiamentos_table, _upsert_patrimonio_financiamento, _label_status as _label_status_financiamento
-from consorcio import _ensure_table as _ensure_consorcios_table, _upsert_patrimonio_consorcio, _label_status as _label_status_consorcio
+from financiamento import _ensure_table as _ensure_financiamentos_table, _upsert_patrimonio_financiamento, _label_status as _label_status_financiamento, _enrich as _enrich_financiamento
+from consorcio import _ensure_table as _ensure_consorcios_table, _upsert_patrimonio_consorcio, _label_status as _label_status_consorcio, _enrich as _enrich_consorcio
 
 bp = Blueprint("config", __name__)
 
@@ -31,6 +31,37 @@ def _safe_int(value, default: int, *, min_value: int | None = None, max_value: i
     if max_value is not None:
         result = min(max_value, result)
     return result
+
+
+def _table_cols(conn, table: str) -> set[str]:
+    try:
+        return {str(r['name']) for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+    except Exception:
+        return set()
+
+
+def _compute_db_perf(conn) -> dict:
+    perf = {"page_count": 0, "freelist_count": 0, "fragment_pct": 0, "wal_size_mb": 0.0}
+    try:
+        page_count = int((conn.execute("PRAGMA page_count").fetchone() or [0])[0] or 0)
+        freelist = int((conn.execute("PRAGMA freelist_count").fetchone() or [0])[0] or 0)
+        perf["page_count"] = page_count
+        perf["freelist_count"] = freelist
+        perf["fragment_pct"] = round((freelist / page_count) * 100, 1) if page_count > 0 else 0.0
+    except Exception as e:
+        _log.warning("[config] db_perf pragmas: %s", e)
+    try:
+        wal_mode = str((conn.execute("PRAGMA journal_mode").fetchone() or [""])[0] or "").lower()
+        if wal_mode == 'wal':
+            db_info = conn.execute("PRAGMA database_list").fetchone()
+            db_path = db_info[2] if db_info and len(db_info) >= 3 else ""
+            if db_path:
+                from pathlib import Path as _Path
+                wal_file = _Path(str(db_path) + '-wal')
+                perf['wal_size_mb'] = round((wal_file.stat().st_size / (1024 * 1024)), 2) if wal_file.exists() else 0.0
+    except Exception as e:
+        _log.warning("[config] db_perf wal: %s", e)
+    return perf
 
 
 @bp.route("/configuracoes", methods=["GET", "POST"])
@@ -271,6 +302,35 @@ def _ensure_implantacao_schema(conn) -> None:
             FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
         )
     """)
+    missing_impl_cols = {
+        "implantacao_contas_snapshot": {
+            "conta_nome": "TEXT",
+            "data_base": "TEXT",
+            "saldo_inicial": "INTEGER NOT NULL DEFAULT 0",
+            "saldo_disponivel": "INTEGER NOT NULL DEFAULT 0",
+            "is_principal": "INTEGER NOT NULL DEFAULT 0",
+            "created_at": "TEXT",
+        },
+        "implantacao_cartoes_snapshot": {
+            "cartao_nome": "TEXT",
+            "conta_nome": "TEXT",
+            "data_base": "TEXT",
+            "mes_fatura_aberta": "TEXT",
+            "limite_total": "INTEGER NOT NULL DEFAULT 0",
+            "limite_utilizado": "INTEGER NOT NULL DEFAULT 0",
+            "fatura_aberta": "INTEGER NOT NULL DEFAULT 0",
+            "created_at": "TEXT",
+        },
+    }
+    for table, cols in missing_impl_cols.items():
+        existing = _table_cols(conn, table)
+        for col, col_sql in cols.items():
+            if col not in existing:
+                try:
+                    conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {col_sql}")
+                except Exception as e:
+                    _log.warning("[config] migrate %s.%s: %s", table, col, e)
+
     for idx_sql in [
         "CREATE INDEX IF NOT EXISTS idx_impl_contas_uid ON implantacao_contas_snapshot(usuario_id)",
         "CREATE INDEX IF NOT EXISTS idx_impl_cartoes_uid ON implantacao_cartoes_snapshot(usuario_id)",
@@ -290,6 +350,84 @@ def _upsert_implantacao_base(conn, uid: int) -> dict:
         conn.execute("INSERT INTO implantacao_inicial (usuario_id, data_base) VALUES (?, ?)", (uid, date.today().isoformat()))
         row = conn.execute("SELECT * FROM implantacao_inicial WHERE usuario_id = ?", (uid,)).fetchone()
     return dict(row)
+
+
+def _competencia_snapshot_cartao(snapshot: dict | None, *, data_base: str | None = None, dia_fechamento: int | None = None, dia_vencimento: int | None = None) -> str:
+    raw = str((snapshot or {}).get("mes_fatura_aberta") or "").strip()[:7]
+    if len(raw) == 7 and raw[4] == '-':
+        return raw
+    base = _safe_ymd((snapshot or {}).get("data_base") or data_base) or date.today().isoformat()
+    try:
+        return _calcular_ano_mes_fatura(base, int(dia_fechamento or 1), int(dia_vencimento or 10))
+    except Exception:
+        return base[:7]
+
+
+def _resetar_execucoes_recorrente_mes(conn, uid: int, recorrente_id: int, competencia: str) -> None:
+    rows = conn.execute(
+        "SELECT e.id AS exec_id, l.id AS lanc_id, l.valor, l.meio_pagamento, l.realizado FROM recorrentes_execucoes e JOIN lancamentos l ON l.id = e.lancamento_id WHERE e.recorrente_id = ? AND e.usuario_id = ? AND substr(e.ano_mes,1,7) = ?",
+        (recorrente_id, uid, competencia),
+    ).fetchall()
+    for row in rows:
+        try:
+            meio = str(row['meio_pagamento'] or '')
+            if meio.startswith('conta_') and str(row['realizado'] or 'NAO').upper() == 'SIM':
+                conta_id = _conta_id_from_meio(meio)
+                if conta_id:
+                    _ajustar_saldo_conta(conn, conta_id, -int(row['valor'] or 0), uid)
+        except Exception as e:
+            _log.warning('[implantacao] reset recorrencia saldo uid=%s rec=%s: %s', uid, recorrente_id, e)
+        conn.execute("DELETE FROM recorrentes_execucoes WHERE id = ?", (int(row['exec_id']),))
+        conn.execute("DELETE FROM lancamentos WHERE id = ? AND usuario_id = ?", (int(row['lanc_id']), uid))
+
+
+def _garantir_lancamento_contrato_mes(conn, uid: int, *, tipo: str, contrato_id: int, competencia: str, descricao: str, valor_centavos: int, data_base: str, meio: str, id_categoria: int | None) -> None:
+    valor_centavos = abs(int(valor_centavos or 0))
+    if valor_centavos <= 0:
+        return
+    tag = f'implantacao-{tipo}:{contrato_id}:{competencia}'
+    try:
+        dia = int((_safe_ymd(data_base) or date.today().isoformat())[8:10])
+    except Exception:
+        dia = 10
+    y, m = (int(x) for x in competencia.split('-'))
+    import calendar as _cal
+    data_comp = f"{y:04d}-{m:02d}-{max(1, min(dia, _cal.monthrange(y, m)[1])):02d}"
+    row = conn.execute(
+        "SELECT id FROM lancamentos WHERE usuario_id = ? AND tags LIKE ? AND substr(COALESCE(ano_mes_ciclo, ano_mes_fatura, data_competencia),1,7) = ? ORDER BY id DESC LIMIT 1",
+        (uid, f'%{tag}%', competencia),
+    ).fetchone()
+    if row:
+        conn.execute(
+            "UPDATE lancamentos SET valor = ?, descricao = ?, id_categoria = ?, meio_pagamento = ?, data_competencia = ?, vencimento = ?, ano_mes_ciclo = ?, tags = ? WHERE id = ? AND usuario_id = ? AND COALESCE(realizado,'NAO') = 'NAO'",
+            (-valor_centavos, descricao, id_categoria, meio, data_comp, data_comp, competencia, tag, int(row['id']), uid),
+        )
+        return
+    conn.execute(
+        "INSERT INTO lancamentos (valor, descricao, data_competencia, vencimento, id_categoria, meio_pagamento, ano_mes_ciclo, usuario_id, realizado, tags) VALUES (?,?,?,?,?,?,?,?,?,?)",
+        (-valor_centavos, descricao, data_comp, data_comp, id_categoria, meio, competencia, uid, 'NAO', tag),
+    )
+
+
+def _remover_lancamento_contrato_mes(conn, uid: int, *, tipo: str, contrato_id: int, competencia: str) -> None:
+    tag = f'implantacao-{tipo}:{contrato_id}:{competencia}'
+    conn.execute(
+        "DELETE FROM lancamentos WHERE usuario_id = ? AND tags LIKE ? AND substr(COALESCE(ano_mes_ciclo, ano_mes_fatura, data_competencia),1,7) = ? AND COALESCE(realizado,'NAO') = 'NAO'",
+        (uid, f'%{tag}%', competencia),
+    )
+
+
+def _status_obrigacao_contrato_mes(conn, uid: int, *, tipo: str, contrato_id: int, competencia: str) -> tuple[str, str]:
+    tag = f'implantacao-{tipo}:{contrato_id}:{competencia}'
+    row = conn.execute(
+        "SELECT realizado FROM lancamentos WHERE usuario_id = ? AND tags LIKE ? AND substr(COALESCE(ano_mes_ciclo, ano_mes_fatura, data_competencia),1,7) = ? ORDER BY id DESC LIMIT 1",
+        (uid, f'%{tag}%', competencia),
+    ).fetchone()
+    if not row:
+        return 'sem_obrigacao', 'Obrigação do mês ainda não refletida'
+    if str(row['realizado'] or 'NAO').upper() == 'SIM':
+        return 'obrigacao_paga', 'Obrigação do mês já baixada'
+    return 'obrigacao_pendente', 'Obrigação do mês gerada e pendente'
 
 
 def _proxima_execucao_implantacao(data_base: str, frequencia: str, dia_vencimento: int, dia_semana: int | None = None, mes_vencimento: int | None = None) -> str | None:
@@ -333,6 +471,57 @@ def _tipo_label_patrimonio(tipo: str | None) -> str:
         'divida': 'Dívida',
     }
     return mapa.get(str(tipo or '').lower(), 'Patrimônio')
+
+
+def _status_implantacao_recorrente_mes(conn, uid: int, recorrente_id: int, competencia: str) -> tuple[str, str]:
+    try:
+        row = conn.execute(
+            "SELECT l.realizado, l.id FROM recorrentes_execucoes e JOIN lancamentos l ON l.id = e.lancamento_id WHERE e.recorrente_id = ? AND e.usuario_id = ? AND substr(e.ano_mes,1,7) = ? ORDER BY e.id DESC LIMIT 1",
+            (recorrente_id, uid, competencia),
+        ).fetchone()
+        if not row:
+            return 'nao_gerado', 'Ainda não gerada no mês'
+        if str(row['realizado'] or 'SIM').upper() == 'SIM':
+            return 'pago', 'Gerada e baixada no mês'
+        return 'pendente', 'Gerada e pendente no mês'
+    except Exception:
+        return 'erro', 'Não foi possível validar o reflexo'
+
+
+def _status_implantacao_financiamento(conn, uid: int, financiamento_id: int, snapshot_saldo: int, competencia: str) -> tuple[str, str, float]:
+    try:
+        row = conn.execute("SELECT * FROM financiamentos WHERE id = ? AND usuario_id = ?", (financiamento_id, uid)).fetchone()
+        if not row:
+            return 'ausente', 'Financiamento não encontrado no módulo operacional', 0.0
+        info = _enrich_financiamento(row)
+        saldo_atual = float(info.get('saldo_devedor') or 0.0)
+        delta = round((_centavos_to_reais(snapshot_saldo, 0.0) - saldo_atual), 2)
+        obrig_key, obrig_label = _status_obrigacao_contrato_mes(conn, uid, tipo='financiamento', contrato_id=financiamento_id, competencia=competencia)
+        if delta > 0:
+            return 'evoluiu', f'Saldo devedor já reduziu desde a implantação • {obrig_label}', delta
+        if delta < 0:
+            return 'divergente', f'Saldo atual ficou maior que o snapshot inicial • {obrig_label}', delta
+        return ('alinhado' if obrig_key != 'sem_obrigacao' else 'alerta'), f'Saldo operacional alinhado ao snapshot • {obrig_label}', delta
+    except Exception:
+        return 'erro', 'Não foi possível validar o financiamento', 0.0
+
+
+def _status_implantacao_consorcio(conn, uid: int, consorcio_id: int, parcela_snapshot: int, competencia: str) -> tuple[str, str, int]:
+    try:
+        row = conn.execute("SELECT * FROM consorcios WHERE id = ? AND usuario_id = ?", (consorcio_id, uid)).fetchone()
+        if not row:
+            return 'ausente', 'Consórcio não encontrado no módulo operacional', 0
+        info = _enrich_consorcio(row)
+        parcela_atual = int(info.get('parcela_atual') or 0)
+        delta = parcela_atual - int(parcela_snapshot or 0)
+        obrig_key, obrig_label = _status_obrigacao_contrato_mes(conn, uid, tipo='consorcio', contrato_id=consorcio_id, competencia=competencia)
+        if delta > 0:
+            return 'evoluiu', f'Parcela atual avançou desde a implantação • {obrig_label}', delta
+        if delta < 0:
+            return 'divergente', f'Parcela atual ficou menor que a implantada • {obrig_label}', delta
+        return ('alinhado' if obrig_key != 'sem_obrigacao' else 'alerta'), f'Parcela atual alinhada ao snapshot • {obrig_label}', delta
+    except Exception:
+        return 'erro', 'Não foi possível validar o consórcio', 0
 
 
 @bp.route("/implantacao-inicial", methods=["GET", "POST"])
@@ -398,7 +587,7 @@ def implantacao_inicial():
                 fatura_aberta = max(0, _parse_centavos(request.form.get('fatura_aberta')))
                 dia_fechamento = _safe_int(request.form.get('dia_fechamento') or 1, 1, min_value=1, max_value=28)
                 dia_vencimento = _safe_int(request.form.get('dia_vencimento') or 10, 10, min_value=1, max_value=28)
-                mes_fatura_aberta = (request.form.get('mes_fatura_aberta') or data_base[:7]).strip()[:7]
+                mes_fatura_aberta = _competencia_snapshot_cartao({'mes_fatura_aberta': request.form.get('mes_fatura_aberta'), 'data_base': data_base}, data_base=data_base, dia_fechamento=dia_fechamento, dia_vencimento=dia_vencimento)
                 if cartao_id > 0:
                     row = conn.execute("SELECT id, nome FROM cartoes WHERE id=? AND usuario_id=?", (cartao_id, uid)).fetchone()
                     if not row:
@@ -457,6 +646,7 @@ def implantacao_inicial():
                     descricao_final = descricao
                     if status_mes == 'pausado':
                         conn.execute("UPDATE recorrentes SET ativo=0 WHERE id=? AND usuario_id=?", (recorrente_id, uid))
+                _resetar_execucoes_recorrente_mes(conn, uid, recorrente_id, competencia)
                 try:
                     gerar_recorrentes_do_mes(conn, uid, competencia)
                 except Exception as e:
@@ -532,6 +722,17 @@ def implantacao_inicial():
                     "ON CONFLICT(usuario_id, financiamento_id) DO UPDATE SET nome=excluded.nome, data_base=excluded.data_base, parcela_atual=excluded.parcela_atual, parcelas_total=excluded.parcelas_total, saldo_devedor_snapshot=excluded.saldo_devedor_snapshot, status=excluded.status, created_at=datetime('now')",
                     (uid, financiamento_id, nome, data_base, parcelas_pagas, prazo, saldo_devedor, status),
                 )
+                try:
+                    fin_row = conn.execute("SELECT * FROM financiamentos WHERE id=? AND usuario_id=?", (financiamento_id, uid)).fetchone()
+                    fin_info = _enrich_financiamento(fin_row) if fin_row else {}
+                    prest_cent = int(round(float(fin_info.get('prestacao_atual') or 0.0) * 100))
+                    meio_fin = f"conta_{id_conta}" if id_conta else 'pix'
+                    if status in {'PAUSADO', 'QUITADO'}:
+                        _remover_lancamento_contrato_mes(conn, uid, tipo='financiamento', contrato_id=financiamento_id, competencia=competencia)
+                    else:
+                        _garantir_lancamento_contrato_mes(conn, uid, tipo='financiamento', contrato_id=financiamento_id, competencia=competencia, descricao=f"Parcela financiamento — {nome}", valor_centavos=prest_cent, data_base=data_base, meio=meio_fin, id_categoria=id_categoria)
+                except Exception as e:
+                    _log.warning('[implantacao] obrigacao financiamento %s/%s: %s', uid, financiamento_id, e)
                 conn.execute("UPDATE implantacao_inicial SET etapa_contratos_concluida=1, updated_at=datetime('now') WHERE usuario_id=?", (uid,))
                 flash('Financiamento sincronizado na implantação.', 'success')
             elif acao == 'salvar_consorcio_inicial':
@@ -571,6 +772,14 @@ def implantacao_inicial():
                     "ON CONFLICT(usuario_id, consorcio_id) DO UPDATE SET nome=excluded.nome, data_base=excluded.data_base, parcela_atual=excluded.parcela_atual, total_parcelas=excluded.total_parcelas, valor_credito=excluded.valor_credito, contemplado=excluded.contemplado, status=excluded.status, created_at=datetime('now')",
                     (uid, consorcio_id, nome, data_base, parcela_atual, total_parcelas, valor_credito, contemplado, status),
                 )
+                try:
+                    meio_con = f"conta_{id_conta}" if id_conta else 'pix'
+                    if status in {'PAUSADO', 'QUITADO'} or parcela_atual >= total_parcelas:
+                        _remover_lancamento_contrato_mes(conn, uid, tipo='consorcio', contrato_id=consorcio_id, competencia=competencia)
+                    else:
+                        _garantir_lancamento_contrato_mes(conn, uid, tipo='consorcio', contrato_id=consorcio_id, competencia=competencia, descricao=f"Parcela consórcio — {nome}", valor_centavos=parcela_valor, data_base=data_base, meio=meio_con, id_categoria=id_categoria)
+                except Exception as e:
+                    _log.warning('[implantacao] obrigacao consorcio %s/%s: %s', uid, consorcio_id, e)
                 conn.execute("UPDATE implantacao_inicial SET etapa_contratos_concluida=1, updated_at=datetime('now') WHERE usuario_id=?", (uid,))
                 flash('Consórcio sincronizado na implantação.', 'success')
             elif acao == 'salvar_divida_inicial':
@@ -651,25 +860,37 @@ def implantacao_inicial():
             'etapa_patrimonio_concluida': int(resumo_row.get('etapa_patrimonio_concluida') or 0) == 1,
             'revisao_concluida': int(resumo_row.get('revisao_concluida') or 0) == 1,
         }
+        competencia_implantacao = resumo['data_base'][:7]
         contas_rows = [dict(r) for r in conn.execute("SELECT id, nome, saldo_atual FROM contas WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall()]
         for r in contas_rows:
             r['saldo_atual'] = _centavos_to_reais(r.get('saldo_atual'), 0.0)
         cartoes_rows = [dict(r) for r in conn.execute("SELECT c.*, co.nome AS conta_nome FROM cartoes c LEFT JOIN contas co ON co.id=c.id_conta AND co.usuario_id=c.usuario_id WHERE c.usuario_id=? ORDER BY c.nome", (uid,)).fetchall()]
         for r in cartoes_rows:
             r['limite'] = _centavos_to_reais(r.get('limite'), 0.0)
-        snapshots = [dict(r) for r in conn.execute("SELECT * FROM implantacao_contas_snapshot WHERE usuario_id=? ORDER BY is_principal DESC, conta_nome", (uid,)).fetchall()]
+        contas_impl_cols = _table_cols(conn, 'implantacao_contas_snapshot')
+        order_impl_contas = []
+        if 'is_principal' in contas_impl_cols:
+            order_impl_contas.append('COALESCE(is_principal,0) DESC')
+        if 'conta_nome' in contas_impl_cols:
+            order_impl_contas.append('conta_nome')
+        else:
+            order_impl_contas.append('conta_id')
+        snapshots = [dict(r) for r in conn.execute(f"SELECT * FROM implantacao_contas_snapshot WHERE usuario_id=? ORDER BY {', '.join(order_impl_contas)}", (uid,)).fetchall()]
         saldo_total_c = 0
         for r in snapshots:
             saldo_total_c += int(r.get('saldo_disponivel') or 0)
             r['saldo_inicial'] = _centavos_to_reais(r.get('saldo_inicial'), 0.0)
             r['saldo_disponivel'] = _centavos_to_reais(r.get('saldo_disponivel'), 0.0)
-        cartao_snapshots = [dict(r) for r in conn.execute("SELECT * FROM implantacao_cartoes_snapshot WHERE usuario_id=? ORDER BY cartao_nome", (uid,)).fetchall()]
+        cart_cols = _table_cols(conn, 'implantacao_cartoes_snapshot')
+        order_impl_cartoes = 'cartao_nome' if 'cartao_nome' in cart_cols else 'cartao_id'
+        cartao_snapshots = [dict(r) for r in conn.execute(f"SELECT * FROM implantacao_cartoes_snapshot WHERE usuario_id=? ORDER BY {order_impl_cartoes}", (uid,)).fetchall()]
         limite_utilizado_total = 0
         fatura_aberta_total = 0
         for r in cartao_snapshots:
             lt = int(r.get('limite_total') or 0)
             lu = int(r.get('limite_utilizado') or 0)
             fa = int(r.get('fatura_aberta') or 0)
+            r['mes_fatura_aberta'] = _competencia_snapshot_cartao(r)
             limite_utilizado_total += lu
             fatura_aberta_total += fa
             r['limite_utilizado'] = _centavos_to_reais(lu, 0.0)
@@ -679,53 +900,91 @@ def implantacao_inicial():
         recorrentes_existentes = [dict(r) for r in conn.execute("SELECT id, descricao, valor FROM recorrentes WHERE usuario_id=? ORDER BY descricao", (uid,)).fetchall()]
         for r in recorrentes_existentes:
             r['valor'] = _centavos_to_reais(r.get('valor'), 0.0)
-        recorrente_snapshots = [dict(r) for r in conn.execute("SELECT * FROM implantacao_recorrentes_snapshot WHERE usuario_id=? ORDER BY descricao", (uid,)).fetchall()]
+        rec_cols = _table_cols(conn, 'implantacao_recorrentes_snapshot')
+        order_impl_rec = 'descricao' if 'descricao' in rec_cols else 'recorrente_id'
+        recorrente_snapshots = [dict(r) for r in conn.execute(f"SELECT * FROM implantacao_recorrentes_snapshot WHERE usuario_id=? ORDER BY {order_impl_rec}", (uid,)).fetchall()]
         for r in recorrente_snapshots:
             r['valor'] = _centavos_to_reais(r.get('valor'), 0.0)
             r['frequencia_label'] = {'mensal': 'Mensal', 'semanal': 'Semanal', 'anual': 'Anual'}.get((r.get('frequencia') or 'mensal').lower(), 'Mensal')
             r['meio_label'] = r.get('meio_label') or 'Dinheiro'
+            reflexo_key, reflexo_label = _status_implantacao_recorrente_mes(conn, uid, int(r.get('recorrente_id') or 0), competencia_implantacao)
+            r['reflexo_key'] = reflexo_key
+            r['reflexo_label'] = reflexo_label
         financiamentos_existentes = []
         for r in conn.execute("SELECT id, nome, valor_total FROM financiamentos WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall():
             d = dict(r)
             d['valor_total'] = _centavos_to_reais(d.get('valor_total'), 0.0)
             financiamentos_existentes.append(d)
-        financiamento_snapshots = [dict(r) for r in conn.execute("SELECT * FROM implantacao_financiamentos_snapshot WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall()]
+        fin_snap_cols = _table_cols(conn, 'implantacao_financiamentos_snapshot')
+        order_impl_fin = 'nome' if 'nome' in fin_snap_cols else 'financiamento_id'
+        financiamento_snapshots = [dict(r) for r in conn.execute(f"SELECT * FROM implantacao_financiamentos_snapshot WHERE usuario_id=? ORDER BY {order_impl_fin}", (uid,)).fetchall()]
         saldo_devedor_total_c = 0
         for r in financiamento_snapshots:
-            saldo_devedor_total_c += int(r.get('saldo_devedor_snapshot') or 0)
-            r['saldo_devedor_snapshot'] = _centavos_to_reais(r.get('saldo_devedor_snapshot'), 0.0)
+            saldo_snapshot_cent = int(r.get('saldo_devedor_snapshot') or 0)
+            saldo_devedor_total_c += saldo_snapshot_cent
+            status_key, status_reflexo, delta_saldo = _status_implantacao_financiamento(conn, uid, int(r.get('financiamento_id') or 0), saldo_snapshot_cent, competencia_implantacao)
+            r['saldo_devedor_snapshot'] = _centavos_to_reais(saldo_snapshot_cent, 0.0)
             r['status_label'] = _label_status_financiamento(r.get('status') or 'EM_ANDAMENTO')
+            r['reflexo_key'] = status_key
+            r['reflexo_label'] = status_reflexo
+            r['delta_saldo'] = delta_saldo
         consorcios_existentes = []
         for r in conn.execute("SELECT id, nome, valor_credito FROM consorcios WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall():
             d = dict(r)
             d['valor_credito'] = _centavos_to_reais(d.get('valor_credito'), 0.0)
             consorcios_existentes.append(d)
-        consorcio_snapshots = [dict(r) for r in conn.execute("SELECT * FROM implantacao_consorcios_snapshot WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall()]
+        cons_snap_cols = _table_cols(conn, 'implantacao_consorcios_snapshot')
+        order_impl_cons = 'nome' if 'nome' in cons_snap_cols else 'consorcio_id'
+        consorcio_snapshots = [dict(r) for r in conn.execute(f"SELECT * FROM implantacao_consorcios_snapshot WHERE usuario_id=? ORDER BY {order_impl_cons}", (uid,)).fetchall()]
         for r in consorcio_snapshots:
+            status_key, status_reflexo, delta_parcelas = _status_implantacao_consorcio(conn, uid, int(r.get('consorcio_id') or 0), int(r.get('parcela_atual') or 0), competencia_implantacao)
             r['valor_credito'] = _centavos_to_reais(r.get('valor_credito'), 0.0)
             r['status_label'] = _label_status_consorcio(r.get('status') or 'EM_ANDAMENTO')
+            r['reflexo_key'] = status_key
+            r['reflexo_label'] = status_reflexo
+            r['delta_parcelas'] = delta_parcelas
         dividas_existentes = []
         for r in conn.execute("SELECT id, descricao, saldo_devedor FROM patrimonio WHERE usuario_id=? AND lower(tipo)='divida' ORDER BY descricao", (uid,)).fetchall():
             d = dict(r)
             d['saldo_devedor'] = _centavos_to_reais(d.get('saldo_devedor'), 0.0)
             dividas_existentes.append(d)
-        divida_snapshots = [dict(r) for r in conn.execute("SELECT * FROM implantacao_dividas_snapshot WHERE usuario_id=? ORDER BY descricao", (uid,)).fetchall()]
+        div_snap_cols = _table_cols(conn, 'implantacao_dividas_snapshot')
+        order_impl_div = 'descricao' if 'descricao' in div_snap_cols else 'patrimonio_id'
+        divida_snapshots = [dict(r) for r in conn.execute(f"SELECT * FROM implantacao_dividas_snapshot WHERE usuario_id=? ORDER BY {order_impl_div}", (uid,)).fetchall()]
         for r in divida_snapshots:
-            saldo_devedor_total_c += int(r.get('saldo_devedor') or 0)
-            r['saldo_devedor'] = _centavos_to_reais(r.get('saldo_devedor'), 0.0)
+            saldo_cent = int(r.get('saldo_devedor') or 0)
+            saldo_devedor_total_c += saldo_cent
+            atual = conn.execute("SELECT saldo_devedor, valor FROM patrimonio WHERE id = ? AND usuario_id = ?", (int(r.get('patrimonio_id') or 0), uid)).fetchone()
+            saldo_atual = int((atual['saldo_devedor'] if atual else 0) or 0)
+            r['saldo_devedor'] = _centavos_to_reais(saldo_cent, 0.0)
+            r['saldo_atual'] = _centavos_to_reais(saldo_atual, 0.0)
+            r['delta_saldo'] = _centavos_to_reais(saldo_cent - saldo_atual, 0.0)
             r['status_label'] = _label_status_financiamento(r.get('status') or 'EM_ANDAMENTO')
         patrimonio_rows = [dict(r) for r in conn.execute("SELECT id, tipo, descricao, instituicao, valor, acumulado, ano_alvo FROM patrimonio WHERE usuario_id=? AND lower(tipo) IN ('bem','investimento','reserva','projeto') ORDER BY descricao", (uid,)).fetchall()]
         patrimonio_existentes = []
         for d in patrimonio_rows:
             d['valor'] = _centavos_to_reais(d.get('valor'), 0.0)
             patrimonio_existentes.append(d)
-        patrimonio_snapshots = [dict(r) for r in conn.execute("SELECT * FROM implantacao_patrimonio_snapshot WHERE usuario_id=? ORDER BY descricao", (uid,)).fetchall()]
+        pat_snap_cols = _table_cols(conn, 'implantacao_patrimonio_snapshot')
+        order_impl_pat = 'descricao' if 'descricao' in pat_snap_cols else 'patrimonio_id'
+        patrimonio_snapshots = [dict(r) for r in conn.execute(f"SELECT * FROM implantacao_patrimonio_snapshot WHERE usuario_id=? ORDER BY {order_impl_pat}", (uid,)).fetchall()]
         ativos_iniciais_c = 0
         for r in patrimonio_snapshots:
-            ativos_iniciais_c += int(r.get('valor_referencia') or 0) + int(r.get('acumulado') or 0)
-            r['valor_referencia'] = _centavos_to_reais(r.get('valor_referencia'), 0.0)
-            r['acumulado'] = _centavos_to_reais(r.get('acumulado'), 0.0)
+            valor_ref_cent = int(r.get('valor_referencia') or 0)
+            acum_cent = int(r.get('acumulado') or 0)
+            ativos_iniciais_c += valor_ref_cent + acum_cent
+            atual = conn.execute("SELECT valor, acumulado FROM patrimonio WHERE id = ? AND usuario_id = ?", (int(r.get('patrimonio_id') or 0), uid)).fetchone()
+            valor_atual_cent = int((atual['valor'] if atual else 0) or 0)
+            acum_atual_cent = int((atual['acumulado'] if atual else 0) or 0)
+            r['valor_referencia'] = _centavos_to_reais(valor_ref_cent, 0.0)
+            r['acumulado'] = _centavos_to_reais(acum_cent, 0.0)
+            r['valor_atual'] = _centavos_to_reais(valor_atual_cent, 0.0)
+            r['acumulado_atual'] = _centavos_to_reais(acum_atual_cent, 0.0)
             r['tipo_label'] = _tipo_label_patrimonio(r.get('tipo'))
+        recorrencias_pagas_mes = sum(1 for r in recorrente_snapshots if str(r.get('status_mes') or '').lower() == 'pago')
+        recorrencias_refletidas = sum(1 for r in recorrente_snapshots if r.get('reflexo_key') in {'pago', 'pendente'})
+        financiamentos_evoluidos = sum(1 for r in financiamento_snapshots if r.get('reflexo_key') == 'evoluiu')
+        consorcios_evoluidos = sum(1 for r in consorcio_snapshots if r.get('reflexo_key') == 'evoluiu')
         resumo.update({
             'contas_sincronizadas': len(snapshots),
             'saldo_total': _centavos_to_reais(saldo_total_c, 0.0),
@@ -733,6 +992,7 @@ def implantacao_inicial():
             'limite_utilizado': _centavos_to_reais(limite_utilizado_total, 0.0),
             'fatura_aberta_total': _centavos_to_reais(fatura_aberta_total, 0.0),
             'recorrencias_sincronizadas': len(recorrente_snapshots),
+            'recorrencias_pagas_mes': recorrencias_pagas_mes,
             'financiamentos_sincronizados': len(financiamento_snapshots),
             'consorcios_sincronizados': len(consorcio_snapshots),
             'dividas_sincronizadas': len(divida_snapshots),
@@ -740,8 +1000,10 @@ def implantacao_inicial():
             'ativos_iniciais': _centavos_to_reais(ativos_iniciais_c, 0.0),
             'saldo_devedor_total': _centavos_to_reais(saldo_devedor_total_c, 0.0),
             'patrimonio_liquido_inicial': _centavos_to_reais(ativos_iniciais_c - saldo_devedor_total_c - fatura_aberta_total, 0.0),
+            'recorrencias_refletidas': recorrencias_refletidas,
+            'financiamentos_evoluidos': financiamentos_evoluidos,
+            'consorcios_evoluidos': consorcios_evoluidos,
         })
-        competencia_implantacao = resumo['data_base'][:7]
         alertas = []
         if not snapshots:
             alertas.append('Sincronize ao menos a conta principal e o saldo real da data-base.')
@@ -940,6 +1202,24 @@ def config():
     with get_db_connection() as conn:
         cfg = _ensure_user_config(conn, uid)
         if request.method == "POST":
+            acao = (request.form.get('acao') or '').strip().lower()
+            if acao in {'otimizar_banco', 'otimizar_banco_profundo'}:
+                try:
+                    conn.execute('PRAGMA optimize')
+                    conn.execute('ANALYZE')
+                    try:
+                        conn.execute('PRAGMA wal_checkpoint(TRUNCATE)')
+                    except Exception:
+                        pass
+                    if acao == 'otimizar_banco_profundo':
+                        conn.execute('VACUUM')
+                    conn.commit()
+                    flash('Otimização do banco concluída com sucesso.', 'success')
+                except Exception as e:
+                    conn.rollback()
+                    _log.error('[config] otimização banco: %s', e)
+                    flash('Não foi possível concluir a otimização do banco.', 'warning')
+                return redirect(url_for('config.config'))
             # ── IA (Assistente) ───────────────────────────────────────────────
             ai_provider = (request.form.get("ai_provider") or "off").strip().lower()
             if ai_provider not in ("off", "openai", "gemini", "local", "anthropic"):
@@ -996,7 +1276,8 @@ def config():
         if casa:
             membros = conn.execute("SELECT nome, email FROM usuarios WHERE casa_id = ? ORDER BY nome", (casa["id"],)).fetchall()
 
-        return render_template("config.html", cfg=cfg, media_despesas=media, reserva_alvo=alvo, reserva_atual=atual, reserva_pct=(atual/alvo*100.0) if alvo > 0 else 0.0, app_version=APP_VERSION, casa=(dict(casa) if casa else None), membros=[dict(m) for m in membros])
+        db_perf = _compute_db_perf(conn)
+        return render_template("config.html", cfg=cfg, media_despesas=media, reserva_alvo=alvo, reserva_atual=atual, reserva_pct=(atual/alvo*100.0) if alvo > 0 else 0.0, app_version=APP_VERSION, casa=(dict(casa) if casa else None), membros=[dict(m) for m in membros], db_perf=db_perf)
 
 
 @bp.route("/regras", methods=["GET", "POST"])

@@ -40,10 +40,12 @@ def assistente():
             snapshot = {"mes": mes, "kpis": {}}
 
         try:
+            cartoes_cols = {r["name"] for r in conn.execute("PRAGMA table_info(cartoes)").fetchall()}
+            where_ativo = " AND COALESCE(ativo, 1) = 1" if "ativo" in cartoes_cols else ""
             cartoes_rows = conn.execute(
-                """SELECT nome, dia_fechamento, dia_vencimento
+                f"""SELECT nome, dia_fechamento, dia_vencimento
                    FROM   cartoes
-                   WHERE  usuario_id = ? AND COALESCE(ativo, 1) = 1
+                   WHERE  usuario_id = ?{where_ativo}
                    ORDER  BY nome""",
                 (uid,),
             ).fetchall()
