@@ -20,7 +20,7 @@ from flask_login import current_user, login_required
 from database import get_db_connection, ensure_defensive_schema_compatibility
 from settings import APP_VERSION
 from services import _parse_centavos, _centavos_to_reais
-from common import _inserir_lancamento, _lancamentos_sql_ctx
+from common import _inserir_lancamento, _lancamentos_sql_ctx, _fetch_categorias_visiveis
 from implantacao_snapshots import table_cols
 
 bp = Blueprint("consorcio", __name__)
@@ -283,10 +283,7 @@ def consorcios():
             "SELECT c.*, cat.nome AS cat_nome FROM consorcios c LEFT JOIN categorias cat ON cat.id=c.id_categoria WHERE c.usuario_id=? AND COALESCE(c.ativo,1)=1 ORDER BY c.id DESC",
             (uid,),
         ).fetchall()
-        categorias = conn.execute(
-            "SELECT id, nome FROM categorias WHERE (usuario_id=? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1 ORDER BY nome",
-            (uid,),
-        ).fetchall()
+        categorias = _fetch_categorias_visiveis(conn, uid)
         contas = conn.execute("SELECT id, nome FROM contas WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall()
 
     return render_template(

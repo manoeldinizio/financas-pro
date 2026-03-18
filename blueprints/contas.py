@@ -141,7 +141,7 @@ def conta_cartao():
                     )
                 except (TypeError, ValueError):
                     limite_utilizado_implantado_cent = 0
-                fatura_implantada_cent = fatura_aberta_snapshot_cartao(snapshot, mes, dia_fechamento=int(c.get('dia_fechamento') or 1), dia_vencimento=int(c.get('dia_vencimento') or 10), contexto='contas:faturas:lista_fatura_implantada')
+                fatura_implantada_cent = fatura_aberta_snapshot_cartao(snapshot, mes, dia_fechamento=int(ca.get('dia_fechamento') or 1), dia_vencimento=int(ca.get('dia_vencimento') or 10), contexto='contas:conta_cartao:fatura_implantada')
 
             total_ciclo_cent = max(0, -raw_total_ciclo_cent) + fatura_implantada_cent
             pendente_ciclo_cent = max(0, -raw_pendente_ciclo_cent) + fatura_implantada_cent
@@ -325,13 +325,14 @@ def faturas():
         qtd_implantadas = 0
         total_implantado_reais = 0.0
         for c in cartoes_rows:
-            meio = f"cartao_{c['id']}"
+            cd = dict(c)
+            meio = f"cartao_{cd['id']}"
             raw_pendente_cent = int(conn.execute(
                 f"SELECT COALESCE(SUM(valor), 0) AS total FROM lancamentos WHERE usuario_id = ? AND meio_pagamento = ? AND {ciclo_expr} = ? AND COALESCE({lanc_expr['realizado']},'SIM') = 'NAO'",
                 (uid, meio, mes),
             ).fetchone()["total"] or 0)
-            snapshot = cartoes_implantados.get(int(c['id']))
-            fatura_implantada_cent = fatura_aberta_snapshot_cartao(snapshot, mes, dia_fechamento=int(c.get('dia_fechamento') or 1), dia_vencimento=int(c.get('dia_vencimento') or 10), contexto='contas:faturas:lista_fatura_implantada')
+            snapshot = cartoes_implantados.get(int(cd['id']))
+            fatura_implantada_cent = fatura_aberta_snapshot_cartao(snapshot, mes, dia_fechamento=int(cd.get('dia_fechamento') or 1), dia_vencimento=int(cd.get('dia_vencimento') or 10), contexto='contas:faturas:lista_fatura_implantada')
             if raw_pendente_cent >= 0 and fatura_implantada_cent <= 0:
                 continue
 
@@ -344,17 +345,16 @@ def faturas():
                 total_implantado_reais += _centavos_to_reais(fatura_implantada_cent, 0.0)
                 qtd_pendentes += 1
             total_pendente = _centavos_to_reais(abs(min(raw_pendente_cent, 0)), 0.0) + _centavos_to_reais(fatura_implantada_cent, 0.0)
-            cycle_info = _card_cycle_info(mes, int(c["dia_fechamento"] or 1), int(c["dia_vencimento"] or 10))
-            saldo_conta = _centavos_to_reais(c.get("saldo_conta_pagamento"), 0.0)
-            cd = dict(c)
+            cycle_info = _card_cycle_info(mes, int(cd["dia_fechamento"] or 1), int(cd["dia_vencimento"] or 10))
+            saldo_conta = _centavos_to_reais(cd.get("saldo_conta_pagamento"), 0.0)
             cd.update({
                 "mes_fatura": mes,
                 "total_pendente": total_pendente,
-                "id_conta_pagamento": c["id_conta"],
-                "conta_nome": c["conta_nome"] or "Sem conta vinculada",
+                "id_conta_pagamento": cd["id_conta"],
+                "conta_nome": cd.get("conta_nome") or "Sem conta vinculada",
                 "saldo_conta_pagamento": saldo_conta,
                 "qtd_pendentes": qtd_pendentes,
-                "saldo_suficiente": bool(c["id_conta"]) and saldo_conta >= total_pendente,
+                "saldo_suficiente": bool(cd["id_conta"]) and saldo_conta >= total_pendente,
                 "usa_snapshot_implantacao": fatura_implantada_cent > 0,
                 "implantada_fatura_aberta": _centavos_to_reais(fatura_implantada_cent, 0.0),
             })

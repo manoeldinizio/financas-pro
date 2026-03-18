@@ -89,10 +89,7 @@ def acertos():
         # Totais do mês
         total_despesas = sum(float(d.get("valor_total") or 0.0) for d in despesas)
 
-        categorias = [dict(c) for c in conn.execute(
-            "SELECT id, nome FROM categorias WHERE (usuario_id=? OR usuario_id IS NULL) AND tipo='Despesa' AND COALESCE(ativo,1)=1 ORDER BY nome",
-            (uid,)
-        ).fetchall()]
+        categorias = [dict(c) for c in _fetch_categorias_visiveis(conn, uid) if c.get("tipo") == "Despesa"]
 
         return render_template(
             "acertos.html",

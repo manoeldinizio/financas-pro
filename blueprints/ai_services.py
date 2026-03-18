@@ -14,7 +14,7 @@ try:
 except Exception:  # pragma: no cover
     requests = None  # type: ignore
 
-from common import _visao_where, _lancamentos_sql_ctx
+from common import _visao_where, _lancamentos_sql_ctx, _fetch_categorias_visiveis
 from financial_queries import resumo_fluxo_mes, transacoes_recentes, media_movimento_3m
 from patrimonio_snapshots import investido_total_cent
 from services import _centavos_to_reais, _score_saude_financeira, _add_months, _normalizar_valor_por_categoria
@@ -111,7 +111,7 @@ def build_ai_snapshot(conn, uid: int, mes: str, cfg: dict, casa_id: Optional[str
 
     lista_contas = [dict(r) for r in conn.execute("SELECT id, nome FROM contas WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall()]
     lista_cartoes = [dict(r) for r in conn.execute("SELECT id, nome FROM cartoes WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall()]
-    lista_categorias = [dict(r) for r in conn.execute("SELECT id, nome, tipo FROM categorias WHERE (usuario_id=? OR usuario_id IS NULL) AND ativo=1 ORDER BY nome", (uid,)).fetchall()]
+    lista_categorias = [dict(r) for r in _fetch_categorias_visiveis(conn, uid)]
 
     snap: Dict[str, Any] = {
         "mes": mes,

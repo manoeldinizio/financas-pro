@@ -4,6 +4,7 @@ from datetime import date
 from flask import Blueprint, jsonify, request, render_template
 from flask_login import current_user, login_required
 from database import get_db_connection
+from common import _fetch_categorias_visiveis
 from common import _inserir_lancamento, _validar_categoria_subcategoria
 from services import _centavos_to_reais, _safe_ymd, _normalizar_valor_por_categoria
 
@@ -85,7 +86,7 @@ def _extrair_dados_recibo(img_bytes: bytes, conn=None, uid: int=0) -> dict:
 def analisar():
     uid = int(current_user.id)
     with get_db_connection() as conn:
-        cats = conn.execute("SELECT id, nome, tipo FROM categorias WHERE (usuario_id=? OR usuario_id IS NULL) AND ativo=1 ORDER BY nome", (uid,)).fetchall()
+        cats = _fetch_categorias_visiveis(conn, uid)
         contas = conn.execute("SELECT id, nome FROM contas WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall()
     return render_template("ocr_recibo.html", categorias=[dict(c) for c in cats], contas=[dict(c) for c in contas])
 

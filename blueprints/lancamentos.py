@@ -15,6 +15,7 @@ from flask_login import current_user, login_required
 from database import get_db_connection, ensure_defensive_schema_compatibility, registrar_fallback_colunas
 from settings import APP_VERSION
 from common import (
+    _fetch_categorias_visiveis,
     _get_user_casa_id,
     _visao_where,
     _validar_categoria_subcategoria,
@@ -560,10 +561,7 @@ def lancamentos():
         query += f" LIMIT {per_page} OFFSET {offset}"
 
         extrato_raw = conn.execute(query, params).fetchall()
-        categorias = conn.execute(
-            "SELECT * FROM categorias WHERE (usuario_id = ? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1",
-            (uid,),
-        ).fetchall()
+        categorias = _fetch_categorias_visiveis(conn, uid)
         contas = [dict(c) for c in conn.execute("SELECT * FROM contas WHERE usuario_id = ?", (uid,)).fetchall()]
         for c in contas:
             c["saldo_inicial"] = _centavos_to_reais(c.get("saldo_inicial"), 0.0)
@@ -747,10 +745,7 @@ def lancar():
                 return redirect(url_for('lancamentos.lancamentos', scope='ALL', highlight=str(result['duplicate_id'])))
             return redirect(url_for('lancamentos.lancar'))
 
-        categorias = conn.execute(
-            "SELECT * FROM categorias WHERE (usuario_id = ? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1",
-            (uid,),
-        ).fetchall()
+        categorias = _fetch_categorias_visiveis(conn, uid)
 
         contas = [dict(c) for c in conn.execute("SELECT * FROM contas WHERE usuario_id = ?", (uid,)).fetchall()]
         for c in contas:
@@ -967,7 +962,7 @@ def editar_lancamento(id: int):
             flash("Lançamento atualizado.", "success")
             return redirect(url_for("lancamentos.lancamentos", highlight=str(id), **_list_redirect_args()))
 
-        categorias = conn.execute("SELECT * FROM categorias WHERE (usuario_id = ? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1", (uid,)).fetchall()
+        categorias = _fetch_categorias_visiveis(conn, uid)
         contas = [dict(c) for c in conn.execute("SELECT * FROM contas WHERE usuario_id = ?", (uid,)).fetchall()]
         for c in contas:
             c["saldo_inicial"] = _centavos_to_reais(c.get("saldo_inicial"), 0.0)

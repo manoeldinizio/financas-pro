@@ -12,7 +12,7 @@ from flask_login import current_user, login_required
 
 from database import get_db_connection, _ensure_user_config, ensure_defensive_schema_compatibility, registrar_fallback_schema
 from settings import APP_VERSION
-from common import _visao_where, _fetch_categorias_com_subs, _validar_categoria_subcategoria, gerar_recorrentes_do_mes
+from common import _visao_where, _fetch_categorias_com_subs, _fetch_categorias_visiveis, _fetch_subcategorias_visiveis, _nome_norm, _validar_categoria_subcategoria, gerar_recorrentes_do_mes
 from services import _parse_centavos, _centavos_to_reais, _add_months, _apply_regras, _sugerir_categoria_por_historico, _safe_ymd, _normalizar_valor_por_categoria, _conta_id_from_meio, _ajustar_saldo_conta, _calcular_ano_mes_fatura
 from flow_utils import criar_recorrencia, dia_referencia_para_recorrencia, resumo_meio_pagamento
 from financiamento import _ensure_table as _ensure_financiamentos_table, _upsert_patrimonio_financiamento, _label_status as _label_status_financiamento, _enrich as _enrich_financiamento
@@ -1100,6 +1100,25 @@ def categorias():
                     flash("Tipo inválido. Use Receita ou Despesa.", "warning")
                     return redirect(url_for("config.categorias"))
 
+                existente = conn.execute(
+                    """SELECT id, usuario_id, COALESCE(ativo,1) AS ativo
+                           FROM categorias
+                          WHERE tipo = ?
+                            AND lower(trim(nome)) = lower(trim(?))
+                            AND (usuario_id = ? OR usuario_id IS NULL)
+                       ORDER BY CASE WHEN usuario_id = ? THEN 0 ELSE 1 END, id
+                          LIMIT 1""",
+                    (tipo, nome, uid, uid),
+                ).fetchone()
+                if existente:
+                    if int(existente["ativo"] or 1) != 1:
+                        conn.execute("UPDATE categorias SET ativo = 1 WHERE id = ?", (int(existente["id"]),))
+                        flash("Categoria reativada com sucesso.", "success")
+                    else:
+                        flash("Já existe uma categoria ativa com esse nome.", "warning")
+                    conn.commit()
+                    return redirect(url_for("config.categorias"))
+
                 conn.execute(
                     "INSERT INTO categorias (nome, tipo, usuario_id) VALUES (?, ?, ?)",
                     (nome, tipo, uid),
@@ -1116,6 +1135,25 @@ def categorias():
                     flash("Categoria inválida para criar subcategoria.", "warning")
                     return redirect(url_for("config.categorias"))
 
+                existente = conn.execute(
+                    """SELECT id, COALESCE(ativo,1) AS ativo
+                           FROM subcategorias
+                          WHERE id_categoria = ?
+                            AND lower(trim(nome)) = lower(trim(?))
+                            AND (usuario_id = ? OR usuario_id IS NULL)
+                       ORDER BY CASE WHEN usuario_id = ? THEN 0 ELSE 1 END, id
+                          LIMIT 1""",
+                    (int(cat_id), nome_sub, uid, uid),
+                ).fetchone()
+                if existente:
+                    if int(existente["ativo"] or 1) != 1:
+                        conn.execute("UPDATE subcategorias SET ativo = 1 WHERE id = ?", (int(existente["id"]),))
+                        flash("Subcategoria reativada com sucesso.", "success")
+                    else:
+                        flash("Já existe uma subcategoria ativa com esse nome nessa categoria.", "warning")
+                    conn.commit()
+                    return redirect(url_for("config.categorias"))
+
                 conn.execute(
                     "INSERT INTO subcategorias (nome, id_categoria, usuario_id) VALUES (?, ?, ?)",
                     (nome_sub, int(cat_id), uid),
@@ -1128,15 +1166,23 @@ def categorias():
             conn.commit()
             return redirect(url_for("config.categorias"))
         
-        categorias = conn.execute("SELECT * FROM categorias WHERE (usuario_id = ? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1 ORDER BY tipo, nome", (uid,)).fetchall()
-        subcategorias = conn.execute("SELECT s.*, c.nome as cat_nome, c.tipo FROM subcategorias s JOIN categorias c ON s.id_categoria = c.id WHERE (s.usuario_id = ? OR s.usuario_id IS NULL) AND COALESCE(s.ativo,1)=1 ORDER BY c.nome, s.nome", (uid,)).fetchall()
-        return render_template("categorias.html", categorias=[dict(c) for c in categorias], subcategorias=[dict(s) for s in subcategorias])
+        categorias = _fetch_categorias_visiveis(conn, uid)
+        subcategorias_map = _fetch_subcategorias_visiveis(conn, uid, categorias)
+        subcategorias = []
+        for cat in categorias:
+            for sub in subcategorias_map.get(int(cat["id"]), []):
+                subcategorias.append(dict(sub))
+        return render_template("categorias.html", categorias=categorias, subcategorias=subcategorias)
 
 
 @bp.route("/api/subcategorias/<int:id_cat>")
 @login_required
 def api_subcategorias(id_cat: int):
-    with get_db_connection() as conn: return jsonify([dict(s) for s in conn.execute("SELECT id, nome FROM subcategorias WHERE id_categoria = ? AND (usuario_id = ? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1 ORDER BY nome", (id_cat, int(current_user.id))).fetchall()])
+    uid = int(current_user.id)
+    with get_db_connection() as conn:
+        categorias = _fetch_categorias_visiveis(conn, uid)
+        subs_map = _fetch_subcategorias_visiveis(conn, uid, categorias)
+        return jsonify([{"id": int(s["id"]), "nome": s["nome"]} for s in subs_map.get(int(id_cat), [])])
 
 
 @bp.route("/api/fornecedores")
@@ -1374,8 +1420,8 @@ def regras():
             return redirect(url_for("config.regras"))
         
         regras_rows = conn.execute("SELECT * FROM regras_categorizacao WHERE usuario_id = ? ORDER BY prioridade ASC, id ASC", (uid,)).fetchall()
-        categorias = conn.execute("SELECT id, nome, tipo FROM categorias WHERE (usuario_id = ? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1 ORDER BY tipo, nome", (uid,)).fetchall()
-        
+        categorias = _fetch_categorias_visiveis(conn, uid)
+
         return render_template("regras.html", regras=[dict(r) for r in regras_rows], categorias=[dict(c) for c in categorias], app_version=APP_VERSION)
 
 

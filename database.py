@@ -663,6 +663,133 @@ def _ensure_column_logged(conn: sqlite3.Connection, table: str, col: str, defini
             _logger_db.warning('[schema-legacy] Erro ao adicionar coluna %s.%s: %s', table, col, e)
 
 
+
+
+def _nome_norm_dedupe(value: Any) -> str:
+    return " ".join(str(value or "").strip().lower().split())
+
+
+def _merge_orcamentos_categoria(conn: sqlite3.Connection, old_id: int, new_id: int) -> None:
+    if old_id == new_id or not _table_exists(conn, 'orcamentos') or not _col_exists(conn, 'orcamentos', 'id_categoria'):
+        return
+    rows = conn.execute(
+        "SELECT id, usuario_id, ano_mes, id_subcategoria, valor FROM orcamentos WHERE id_categoria = ?",
+        (old_id,),
+    ).fetchall()
+    for row in rows:
+        row_id = int(row['id'])
+        uid = int(row['usuario_id'])
+        ano_mes = str(row['ano_mes'])
+        sub_id = row['id_subcategoria']
+        valor = int(row['valor'] or 0)
+        if sub_id is None:
+            existing = conn.execute(
+                "SELECT id, valor FROM orcamentos WHERE usuario_id = ? AND ano_mes = ? AND id_categoria = ? AND id_subcategoria IS NULL AND id <> ?",
+                (uid, ano_mes, new_id, row_id),
+            ).fetchone()
+        else:
+            existing = conn.execute(
+                "SELECT id, valor FROM orcamentos WHERE usuario_id = ? AND ano_mes = ? AND id_categoria = ? AND id_subcategoria = ? AND id <> ?",
+                (uid, ano_mes, new_id, int(sub_id), row_id),
+            ).fetchone()
+        if existing:
+            conn.execute("UPDATE orcamentos SET valor = ? WHERE id = ?", (int(existing['valor'] or 0) + valor, int(existing['id'])))
+            conn.execute("DELETE FROM orcamentos WHERE id = ?", (row_id,))
+        else:
+            conn.execute("UPDATE orcamentos SET id_categoria = ? WHERE id = ?", (new_id, row_id))
+
+
+def _merge_orcamentos_subcategoria(conn: sqlite3.Connection, old_id: int, new_id: int) -> None:
+    if old_id == new_id or not _table_exists(conn, 'orcamentos') or not _col_exists(conn, 'orcamentos', 'id_subcategoria'):
+        return
+    rows = conn.execute(
+        "SELECT id, usuario_id, ano_mes, id_categoria, valor FROM orcamentos WHERE id_subcategoria = ?",
+        (old_id,),
+    ).fetchall()
+    for row in rows:
+        row_id = int(row['id'])
+        uid = int(row['usuario_id'])
+        ano_mes = str(row['ano_mes'])
+        cat_id = int(row['id_categoria'])
+        valor = int(row['valor'] or 0)
+        existing = conn.execute(
+            "SELECT id, valor FROM orcamentos WHERE usuario_id = ? AND ano_mes = ? AND id_categoria = ? AND id_subcategoria = ? AND id <> ?",
+            (uid, ano_mes, cat_id, new_id, row_id),
+        ).fetchone()
+        if existing:
+            conn.execute("UPDATE orcamentos SET valor = ? WHERE id = ?", (int(existing['valor'] or 0) + valor, int(existing['id'])))
+            conn.execute("DELETE FROM orcamentos WHERE id = ?", (row_id,))
+        else:
+            conn.execute("UPDATE orcamentos SET id_subcategoria = ? WHERE id = ?", (new_id, row_id))
+
+
+def _remap_categoria_refs(conn: sqlite3.Connection, old_id: int, new_id: int) -> None:
+    if old_id == new_id:
+        return
+    for table in ['lancamentos', 'recorrentes', 'regras_categorizacao', 'extrato_itens', 'financiamentos', 'consorcios']:
+        if _table_exists(conn, table) and _col_exists(conn, table, 'id_categoria'):
+            conn.execute(f"UPDATE {table} SET id_categoria = ? WHERE id_categoria = ?", (new_id, old_id))
+    if _table_exists(conn, 'subcategorias') and _col_exists(conn, 'subcategorias', 'id_categoria'):
+        conn.execute("UPDATE subcategorias SET id_categoria = ? WHERE id_categoria = ?", (new_id, old_id))
+    _merge_orcamentos_categoria(conn, old_id, new_id)
+
+
+def _remap_subcategoria_refs(conn: sqlite3.Connection, old_id: int, new_id: int) -> None:
+    if old_id == new_id:
+        return
+    for table in ['lancamentos', 'recorrentes', 'regras_categorizacao', 'extrato_itens']:
+        if _table_exists(conn, table) and _col_exists(conn, table, 'id_subcategoria'):
+            conn.execute(f"UPDATE {table} SET id_subcategoria = ? WHERE id_subcategoria = ?", (new_id, old_id))
+    _merge_orcamentos_subcategoria(conn, old_id, new_id)
+
+
+def _dedupe_categorias_subcategorias(conn: sqlite3.Connection) -> None:
+    if not _table_exists(conn, 'categorias') or not _table_exists(conn, 'subcategorias'):
+        return
+
+    cat_rows = conn.execute(
+        "SELECT id, nome, tipo, usuario_id FROM categorias WHERE COALESCE(ativo,1)=1 ORDER BY COALESCE(usuario_id,-1), tipo, nome, id"
+    ).fetchall()
+    seen_cat: Dict[Tuple[int, str, str], int] = {}
+    for row in cat_rows:
+        owner_key = int(row['usuario_id']) if row['usuario_id'] is not None else -1
+        key = (owner_key, str(row['tipo'] or ''), _nome_norm_dedupe(row['nome']))
+        cat_id = int(row['id'])
+        canonical = seen_cat.get(key)
+        if canonical is None:
+            seen_cat[key] = cat_id
+            continue
+        _remap_categoria_refs(conn, cat_id, canonical)
+        if _col_exists(conn, 'categorias', 'ativo'):
+            conn.execute("UPDATE categorias SET ativo = 0 WHERE id = ?", (cat_id,))
+        registrar_fallback_schema(
+            f"dedupe-categoria:{owner_key}:{key[1]}:{key[2]}",
+            f"Categoria duplicada consolidada automaticamente: categorias {cat_id} -> {canonical}",
+            level='info',
+        )
+
+    sub_rows = conn.execute(
+        "SELECT id, nome, id_categoria, usuario_id FROM subcategorias WHERE COALESCE(ativo,1)=1 ORDER BY COALESCE(usuario_id,-1), id_categoria, nome, id"
+    ).fetchall()
+    seen_sub: Dict[Tuple[int, int, str], int] = {}
+    for row in sub_rows:
+        owner_key = int(row['usuario_id']) if row['usuario_id'] is not None else -1
+        cat_id = int(row['id_categoria'])
+        key = (owner_key, cat_id, _nome_norm_dedupe(row['nome']))
+        sub_id = int(row['id'])
+        canonical = seen_sub.get(key)
+        if canonical is None:
+            seen_sub[key] = sub_id
+            continue
+        _remap_subcategoria_refs(conn, sub_id, canonical)
+        if _col_exists(conn, 'subcategorias', 'ativo'):
+            conn.execute("UPDATE subcategorias SET ativo = 0 WHERE id = ?", (sub_id,))
+        registrar_fallback_schema(
+            f"dedupe-subcategoria:{owner_key}:{cat_id}:{key[2]}",
+            f"Subcategoria duplicada consolidada automaticamente: subcategorias {sub_id} -> {canonical}",
+            level='info',
+        )
+
 def ensure_defensive_schema_compatibility(conn: sqlite3.Connection) -> None:
     priority_tables_sql = {
         'financiamentos': """
@@ -1056,6 +1183,20 @@ def ensure_defensive_schema_compatibility(conn: sqlite3.Connection) -> None:
         conn.execute("UPDATE consorcios SET ativo=1 WHERE ativo IS NULL")
     except Exception:
         pass
+
+    try:
+        _dedupe_categorias_subcategorias(conn)
+    except Exception as e:
+        _logger_db.warning('[schema-legacy] Erro ao consolidar categorias/subcategorias duplicadas: %s', e)
+
+    for sql in [
+        "CREATE UNIQUE INDEX IF NOT EXISTS uq_categorias_owner_tipo_nome_ativo ON categorias(COALESCE(usuario_id,-1), tipo, lower(trim(nome))) WHERE COALESCE(ativo,1)=1",
+        "CREATE UNIQUE INDEX IF NOT EXISTS uq_subcategorias_owner_cat_nome_ativo ON subcategorias(COALESCE(usuario_id,-1), id_categoria, lower(trim(nome))) WHERE COALESCE(ativo,1)=1",
+    ]:
+        try:
+            conn.execute(sql)
+        except Exception as e:
+            _logger_db.warning('[schema-legacy] Erro ao criar índice único defensivo: %s', e)
 
     idx_sqls = [
         "CREATE INDEX IF NOT EXISTS idx_impl_contas_uid ON implantacao_contas_snapshot(usuario_id)",

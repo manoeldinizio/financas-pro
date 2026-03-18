@@ -10,7 +10,7 @@ from flask_login import current_user, login_required
 
 from database import get_db_connection
 from settings import APP_VERSION
-from common import _visao_where, gerar_recorrentes_do_mes, _validar_categoria_subcategoria
+from common import _visao_where, gerar_recorrentes_do_mes, _validar_categoria_subcategoria, _fetch_categorias_visiveis
 from patrimonio_snapshots import list_patrimonio_snapshots, patrimonio_totais_atuais, save_patrimonio_snapshot
 from services import _parse_centavos, _centavos_to_reais, _normalizar_valor_por_categoria
 
@@ -236,7 +236,7 @@ def recorrentes():
             recs.append(d)
 
         recs.sort(key=lambda item: (item.get("proxima_execucao_iso") or "9999-12-31", item.get("descricao") or ""))
-        categorias = conn.execute("SELECT id, nome, tipo FROM categorias WHERE (usuario_id = ? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1 ORDER BY tipo, nome", (uid,)).fetchall()
+        categorias = _fetch_categorias_visiveis(conn, uid)
         contas = conn.execute("SELECT id, nome FROM contas WHERE usuario_id = ? ORDER BY nome", (uid,)).fetchall()
         cartoes = conn.execute("SELECT id, nome FROM cartoes WHERE usuario_id = ? ORDER BY nome", (uid,)).fetchall()
 

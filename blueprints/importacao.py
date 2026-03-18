@@ -13,6 +13,7 @@ from typing import Any, Dict, List, Optional
 import pandas as pd
 from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required
+from common import _fetch_categorias_visiveis
 from werkzeug.utils import secure_filename
 
 import logging
@@ -502,7 +503,7 @@ def importar_revisar(importacao_id: int):
                     _log.warning('[importacao] Erro silenciado (linha ~375): %s', _e)  # auto-logged
                     pass
 
-        categorias = conn.execute("SELECT id, nome FROM categorias WHERE (usuario_id = ? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1 ORDER BY tipo, nome", (uid,)).fetchall()
+        categorias = _fetch_categorias_visiveis(conn, uid)
         
         pagination_base_qs = urlencode({"per_page": per_page})
         return render_template("importar_revisar.html", cfg=_ensure_user_config(conn, uid), importacao=imp_dict, itens=itens, categorias=[dict(c) for c in categorias], page=page, per_page=per_page, total=total, total_pages=total_pages, pagination_base_qs=pagination_base_qs, stats=dict(conn.execute("SELECT SUM(CASE WHEN duplicado=1 THEN 1 ELSE 0 END) AS dups, SUM(CASE WHEN ignorado=1 THEN 1 ELSE 0 END) AS ign, SUM(CASE WHEN duplicado=0 AND ignorado=0 AND aplicado=0 THEN 1 ELSE 0 END) AS pend, SUM(CASE WHEN duplicado=0 AND ignorado=0 AND aplicado=0 AND id_categoria IS NULL THEN 1 ELSE 0 END) AS semcat FROM extrato_itens WHERE importacao_id = ? AND usuario_id = ?", (importacao_id, uid)).fetchone()), app_version=APP_VERSION)

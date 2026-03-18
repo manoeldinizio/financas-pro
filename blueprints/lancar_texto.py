@@ -16,6 +16,7 @@ from flask_login import current_user, login_required
 
 from database import get_db_connection, ensure_defensive_schema_compatibility, registrar_fallback_schema
 from services import _centavos_to_reais, _safe_ymd, _parse_centavos, _normalizar_valor_por_categoria, _add_months
+from common import _fetch_categorias_visiveis
 from common import _inserir_lancamento, _validar_categoria_subcategoria, registrar_auditoria
 from flow_utils import normalizar_meio_pagamento, criar_recorrencia, dia_referencia_para_recorrencia
 from settings import APP_VERSION
@@ -368,10 +369,7 @@ def lancar_texto():
         for h in historico:
             h["valor"] = _centavos_to_reais(h.get("valor"), 0.0)
 
-        categorias = [dict(c) for c in conn.execute(
-            "SELECT id, nome, tipo FROM categorias WHERE (usuario_id=? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1 ORDER BY tipo, nome",
-            (uid,)
-        ).fetchall()]
+        categorias = [dict(c) for c in _fetch_categorias_visiveis(conn, uid)]
 
         contas = [dict(c) for c in conn.execute("SELECT id, nome FROM contas WHERE usuario_id=?", (uid,)).fetchall()]
         cartoes = [dict(c) for c in conn.execute("SELECT id, nome FROM cartoes WHERE usuario_id=?", (uid,)).fetchall()]

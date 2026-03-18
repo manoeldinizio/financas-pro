@@ -423,7 +423,7 @@ def dashboard():
                 })
 
             row_rec = conn.execute(
-                """
+                f"""
                 SELECT COUNT(*) AS c
                   FROM recorrentes r
              LEFT JOIN contas co ON r.meio_pagamento = ('conta_' || co.id) AND co.usuario_id = ?

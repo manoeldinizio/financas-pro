@@ -128,12 +128,85 @@ def _gerar_codigo_casa(conn: sqlite3.Connection) -> str:
 # FUNÇÕES AUXILIARES DE ORÇAMENTO E LANÇAMENTO
 # =============================================================================
 
-def _fetch_categorias_com_subs(conn: sqlite3.Connection, uid: int) -> List[Dict[str, Any]]:
-    cats = conn.execute("SELECT id, nome, tipo FROM categorias WHERE (usuario_id = ? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1 ORDER BY tipo, nome", (uid,)).fetchall()
-    subs = conn.execute("SELECT s.id, s.nome, s.id_categoria FROM subcategorias s JOIN categorias c ON c.id = s.id_categoria WHERE (s.usuario_id = ? OR s.usuario_id IS NULL) AND COALESCE(s.ativo,1)=1 AND COALESCE(c.ativo,1)=1 ORDER BY s.nome", (uid,)).fetchall()
+def _nome_norm(value: Any) -> str:
+    return " ".join(str(value or "").strip().lower().split())
+
+
+def _fetch_categorias_visiveis(conn: sqlite3.Connection, uid: int) -> List[Dict[str, Any]]:
+    rows = [dict(r) for r in conn.execute(
+        "SELECT id, nome, tipo, usuario_id FROM categorias WHERE (usuario_id = ? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1 ORDER BY tipo, nome, id",
+        (uid,),
+    ).fetchall()]
+    escolhidas: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    for row in rows:
+        key = (str(row.get("tipo") or ""), _nome_norm(row.get("nome")))
+        atual = escolhidas.get(key)
+        if atual is None:
+            escolhidas[key] = row
+            continue
+        atual_user = int(atual.get("usuario_id") or 0) == uid
+        row_user = int(row.get("usuario_id") or 0) == uid
+        if row_user and not atual_user:
+            escolhidas[key] = row
+        elif row_user == atual_user and int(row.get("id") or 0) < int(atual.get("id") or 0):
+            escolhidas[key] = row
+    out = list(escolhidas.values())
+    out.sort(key=lambda r: (str(r.get("tipo") or ""), str(r.get("nome") or "").lower(), int(r.get("id") or 0)))
+    return out
+
+
+def _fetch_subcategorias_visiveis(conn: sqlite3.Connection, uid: int, categorias_visiveis: Optional[List[Dict[str, Any]]] = None) -> Dict[int, List[Dict[str, Any]]]:
+    categorias_visiveis = categorias_visiveis or _fetch_categorias_visiveis(conn, uid)
+    cats_by_id = {int(c["id"]): dict(c) for c in categorias_visiveis}
+    if not cats_by_id:
+        return {}
+
+    rows = [dict(r) for r in conn.execute(
+        """SELECT s.id, s.nome, s.id_categoria, s.usuario_id, c.nome AS cat_nome, c.tipo AS cat_tipo
+               FROM subcategorias s
+               JOIN categorias c ON c.id = s.id_categoria
+              WHERE (s.usuario_id = ? OR s.usuario_id IS NULL)
+                AND COALESCE(s.ativo,1)=1
+                AND COALESCE(c.ativo,1)=1
+           ORDER BY c.nome, s.nome, s.id""",
+        (uid,),
+    ).fetchall()]
+    escolhidas: Dict[Tuple[int, str], Dict[str, Any]] = {}
+    for row in rows:
+        cat_id = int(row.get("id_categoria") or 0)
+        if cat_id not in cats_by_id:
+            continue
+        key = (cat_id, _nome_norm(row.get("nome")))
+        atual = escolhidas.get(key)
+        if atual is None:
+            escolhidas[key] = row
+            continue
+        atual_user = int(atual.get("usuario_id") or 0) == uid
+        row_user = int(row.get("usuario_id") or 0) == uid
+        if row_user and not atual_user:
+            escolhidas[key] = row
+        elif row_user == atual_user and int(row.get("id") or 0) < int(atual.get("id") or 0):
+            escolhidas[key] = row
+
     subs_by_cat: Dict[int, List[Dict[str, Any]]] = {}
-    for s in subs:
-        subs_by_cat.setdefault(int(s["id_categoria"]), []).append({"id": int(s["id"]), "nome": s["nome"]})
+    for row in escolhidas.values():
+        cat_id = int(row.get("id_categoria") or 0)
+        subs_by_cat.setdefault(cat_id, []).append({
+            "id": int(row["id"]),
+            "nome": row.get("nome") or "",
+            "id_categoria": cat_id,
+            "usuario_id": row.get("usuario_id"),
+            "cat_nome": row.get("cat_nome") or "",
+            "tipo": row.get("cat_tipo") or "",
+        })
+    for itens in subs_by_cat.values():
+        itens.sort(key=lambda r: (str(r.get("nome") or "").lower(), int(r.get("id") or 0)))
+    return subs_by_cat
+
+
+def _fetch_categorias_com_subs(conn: sqlite3.Connection, uid: int) -> List[Dict[str, Any]]:
+    cats = _fetch_categorias_visiveis(conn, uid)
+    subs_by_cat = _fetch_subcategorias_visiveis(conn, uid, cats)
     return [{"id": int(c["id"]), "nome": c["nome"], "tipo": c["tipo"], "subs": subs_by_cat.get(int(c["id"]), [])} for c in cats]
 
 def _validar_categoria_subcategoria(conn: sqlite3.Connection, uid: int, id_categoria_raw: Any, id_subcategoria_raw: Any) -> Tuple[Optional[int], Optional[int]]:
