@@ -12,6 +12,7 @@ from flask_login import current_user, login_required
 from database import get_db_connection, _ensure_user_config, ensure_defensive_schema_compatibility
 from common import _visao_where
 from ai_services import build_ai_snapshot, gerar_resposta_assistente
+from implantacao_snapshots import table_cols
 
 bp = Blueprint("assistente", __name__)
 
@@ -41,7 +42,7 @@ def assistente():
             snapshot = {"mes": mes, "kpis": {}}
 
         try:
-            cartoes_cols = {r["name"] for r in conn.execute("PRAGMA table_info(cartoes)").fetchall()}
+            cartoes_cols = table_cols(conn, 'cartoes', contexto='assistente:cartoes_sim')
             where_ativo = " AND COALESCE(ativo, 1) = 1" if "ativo" in cartoes_cols else ""
             cartoes_rows = conn.execute(
                 f"""SELECT nome, dia_fechamento, dia_vencimento

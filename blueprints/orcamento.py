@@ -7,7 +7,7 @@ from datetime import date, datetime
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
-from database import _ensure_user_config, get_db_connection, registrar_fallback_schema
+from database import _ensure_user_config, get_db_connection
 from settings import APP_VERSION
 
 _log = logging.getLogger(__name__)
@@ -18,7 +18,9 @@ from common import (
     _orcamento_total_por_categoria,
     _visao_where,
 )
-from services import _add_months, _parse_centavos, _safe_ymd, _calcular_ano_mes_fatura
+from services import _add_months, _parse_centavos
+from financial_queries import media_movimento_3m, estatisticas_despesa_categorias_meses
+from implantacao_snapshots import mes_base_implantacao, patrimonio_implantado_resumo, snapshot_cols, total_faturas_implantadas_mes
 
 
 bp = Blueprint("orcamento", __name__)
@@ -34,46 +36,11 @@ def _valor_mensal_recorrente_cents(valor_cents: int, frequencia: str) -> int:
 
 
 def _media_movimento_3m(conn, uid: int, sinal: str, mes_ref: str) -> float:
-    meses = [_add_months(mes_ref + "-01", -i)[:7] for i in range(0, 3)]
-    expr = "valor > 0" if sinal == "entrada" else "valor < 0"
-    rows = conn.execute(
-        f"""
-        SELECT strftime('%Y-%m', COALESCE(data_pagamento, data_competencia)) AS ym,
-               COALESCE(SUM(ABS(valor)),0) AS total
-          FROM lancamentos
-         WHERE usuario_id = ?
-           AND COALESCE(realizado,'SIM') = 'SIM'
-           AND {expr}
-           AND strftime('%Y-%m', COALESCE(data_pagamento, data_competencia)) IN (?, ?, ?)
-         GROUP BY ym
-        """,
-        (uid, meses[0], meses[1], meses[2]),
-    ).fetchall()
-    mapa = {r['ym']: (r['total'] or 0) / 100 for r in rows}
-    return round(sum(float(mapa.get(m, 0.0) or 0.0) for m in meses) / 3.0, 2)
+    return media_movimento_3m(conn, uid, sinal, mes_ref, contexto='orcamento:media_3m')
 
 
 def _snapshot_cols(conn, table: str) -> set[str]:
-    try:
-        cols = {str(r['name']) for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
-        expected = {
-            'implantacao_inicial': {'data_base'},
-            'implantacao_contas_snapshot': {'saldo_inicial', 'saldo_disponivel'},
-            'implantacao_cartoes_snapshot': {'fatura_aberta', 'mes_fatura_aberta'},
-            'implantacao_recorrentes_snapshot': {'valor', 'natureza', 'meio_pagamento', 'status_mes'},
-            'implantacao_financiamentos_snapshot': {'financiamento_id', 'status'},
-            'implantacao_dividas_snapshot': {'patrimonio_id', 'status'},
-        }.get(table)
-        if expected and cols:
-            missing = sorted(expected - cols)
-            if missing:
-                registrar_fallback_schema(
-                    f'orcamento:{table}:{"|".join(missing)}',
-                    f'Fallback de schema antigo no orçamento para {table}: colunas ausentes {", ".join(missing)}',
-                )
-        return cols
-    except Exception:
-        return set()
+    return snapshot_cols(conn, table, contexto='orcamento')
 
 
 def _sum_implantacao_recorrentes_cents(conn, uid: int) -> dict:
@@ -173,39 +140,15 @@ def _implantacao_contexto(conn, uid: int, mes_ref: str) -> dict:
         'debito_auto_snapshot': 0.0,
     }
     try:
-        if not _snapshot_cols(conn, 'implantacao_inicial'):
-            return ctx
-        base = conn.execute("SELECT data_base FROM implantacao_inicial WHERE usuario_id = ?", (uid,)).fetchone()
-        if not base or not base['data_base']:
+        mes_base = mes_base_implantacao(conn, uid, contexto='orcamento:mes_base')
+        if not mes_base:
             return ctx
         ctx['usa_implantacao'] = True
-        conta_cols = _snapshot_cols(conn, 'implantacao_contas_snapshot')
-        saldo_expr = 'COALESCE(saldo_disponivel, saldo_inicial, 0)' if 'saldo_disponivel' in conta_cols else 'COALESCE(saldo_inicial,0)'
-        row = conn.execute(f"SELECT COALESCE(SUM({saldo_expr}),0) AS total FROM implantacao_contas_snapshot WHERE usuario_id = ?", (uid,)).fetchone()
-        ctx['saldo_base_implantacao'] = round((int(row['total'] or 0) / 100.0), 2) if row else 0.0
+        resumo_patr = patrimonio_implantado_resumo(conn, uid, contexto='orcamento:patrimonio_implantado')
+        ctx['saldo_base_implantacao'] = round((int(resumo_patr.get('contas_cent') or 0) / 100.0), 2)
         cart_cols = _snapshot_cols(conn, 'implantacao_cartoes_snapshot')
         if 'fatura_aberta' in cart_cols:
-            total_impl = 0
-            rows = conn.execute(
-                "SELECT s.*, c.dia_fechamento, c.dia_vencimento FROM implantacao_cartoes_snapshot s LEFT JOIN cartoes c ON c.id = s.cartao_id AND c.usuario_id = s.usuario_id WHERE s.usuario_id = ?",
-                (uid,),
-            ).fetchall()
-            for r in rows:
-                try:
-                    bruto = max(0, int(r['fatura_aberta'] or 0))
-                except Exception:
-                    bruto = 0
-                if bruto <= 0:
-                    continue
-                mes_snapshot = str(r['mes_fatura_aberta'] or '').strip()[:7]
-                if not (len(mes_snapshot) == 7 and mes_snapshot[4] == '-'):
-                    data_base_cartao = _safe_ymd(r['data_base']) or (base['data_base'][:10] if base and base['data_base'] else date.today().isoformat())
-                    try:
-                        mes_snapshot = _calcular_ano_mes_fatura(data_base_cartao, int(r['dia_fechamento'] or 1), int(r['dia_vencimento'] or 10))
-                    except Exception:
-                        mes_snapshot = data_base_cartao[:7]
-                if mes_ref >= mes_snapshot:
-                    total_impl += bruto
+            total_impl = total_faturas_implantadas_mes(conn, uid, mes_ref, contexto='orcamento:faturas')
             ctx['faturas_implantadas'] = round(total_impl / 100.0, 2)
         rec = _sum_implantacao_recorrentes_cents(conn, uid)
         ctx['entradas_snapshot'] = round(rec['entradas'] / 100.0, 2)
@@ -537,64 +480,31 @@ def _gerar_projecao_orcamento_ia(conn, uid: int, mes_alvo: str):
     cfg = _ensure_user_config(conn, uid)
     hoje = datetime.now()
     meses = [_add_months(hoje.strftime("%Y-%m") + "-01", -i)[:7] for i in range(1, 4)]
-    rows = conn.execute(
-        """
-        SELECT c.id AS cat_id,
-               c.nome AS cat_nome,
-               COUNT(DISTINCT sub.ym) AS meses_com_dados,
-               AVG(sub.total_mes) AS media_mensal,
-               MAX(sub.total_mes) AS max_mes,
-               MIN(sub.total_mes) AS min_mes
-          FROM categorias c
-          JOIN (
-                SELECT id_categoria,
-                       strftime('%Y-%m', COALESCE(data_pagamento, data_competencia)) AS ym,
-                       SUM(ABS(valor)) AS total_mes
-                  FROM lancamentos
-                 WHERE usuario_id = ?
-                   AND strftime('%Y-%m', COALESCE(data_pagamento, data_competencia)) IN (?, ?, ?)
-                   AND valor < 0
-                 GROUP BY id_categoria, ym
-          ) sub ON sub.id_categoria = c.id
-         WHERE c.tipo = 'Despesa' AND (c.usuario_id = ? OR c.usuario_id IS NULL)
-         GROUP BY c.id, c.nome
-         ORDER BY media_mensal DESC
-        """,
-        (uid, meses[0], meses[1], meses[2], uid),
-    ).fetchall()
-
-    historico_rows = conn.execute(
-        """
-        SELECT id_categoria, strftime('%Y-%m', COALESCE(data_pagamento, data_competencia)) AS ym, SUM(ABS(valor)) AS total_mes
-          FROM lancamentos
-         WHERE usuario_id = ?
-           AND strftime('%Y-%m', COALESCE(data_pagamento, data_competencia)) IN (?, ?, ?)
-           AND valor < 0
-         GROUP BY id_categoria, ym
-        """,
-        (uid, meses[0], meses[1], meses[2]),
-    ).fetchall()
-    historico_map = {}
-    for r in historico_rows:
-        historico_map.setdefault(int(r['id_categoria']), {})[r['ym']] = round((r['total_mes'] or 0) / 100, 2)
+    rows = estatisticas_despesa_categorias_meses(
+        conn,
+        uid,
+        meses,
+        contexto='orcamento:sugestoes_automaticas',
+    )
 
     sugestoes = []
     total_sugerido = 0
     for r in rows:
-        media_cents = int(r['media_mensal'] or 0)
+        media_cents = int(r.get('media_mensal_cent') or 0)
         valor_sug = int(round(media_cents * 1.05))
         total_sugerido += valor_sug
-        hist = historico_map.get(int(r['cat_id']), {})
+        hist_cent = dict(r.get('historico_cent') or {})
+        hist = {ym: round((cent or 0) / 100, 2) for ym, cent in hist_cent.items()}
         sugestoes.append({
-            'id_categoria': r['cat_id'],
-            'categoria': r['cat_nome'],
-            'nome': r['cat_nome'],
+            'id_categoria': r.get('id_categoria'),
+            'categoria': r.get('categoria'),
+            'nome': r.get('categoria'),
             'media_3m_cents': media_cents,
             'media_3m_reais': round(media_cents / 100, 2),
             'sugestao_cents': valor_sug,
             'sugestao_reais': round(valor_sug / 100, 2),
-            'confianca': min(100, int((r['meses_com_dados'] or 0) / 3 * 100)),
-            'variacao_cents': int((r['max_mes'] or 0) - (r['min_mes'] or 0)),
+            'confianca': min(100, int((r.get('meses_com_dados') or 0) / 3 * 100)),
+            'variacao_cents': int((r.get('max_mes_cent') or 0) - (r.get('min_mes_cent') or 0)),
             'historico_3m': [hist.get(m, 0.0) for m in meses],
         })
 

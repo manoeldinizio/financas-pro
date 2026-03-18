@@ -3,6 +3,7 @@
 {% block page_key %}implantacao-inicial{% endblock %}
 
 {% block content %}
+{% set patrimonio_ativos_existentes = patrimonio_ativos_existentes|default(patrimonio_existentes|default([]), true) %}
 <div class="page-shell py-3 py-lg-4">
   {% set etapas_concluidas = (1 if resumo.data_base else 0) + (1 if resumo.etapa_contas_concluida else 0) + (1 if resumo.etapa_cartoes_concluida else 0) + (1 if resumo.etapa_recorrencias_concluida else 0) + (1 if resumo.etapa_contratos_concluida else 0) + (1 if resumo.etapa_patrimonio_concluida else 0) + (1 if resumo.revisao_concluida else 0) %}
   {% set next_step = 1 %}

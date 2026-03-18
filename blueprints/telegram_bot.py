@@ -39,6 +39,8 @@ from flask import Blueprint, jsonify, request, url_for
 from flask_login import current_user, login_required
 
 from database import get_db_connection
+from common import _lancamentos_sql_ctx
+from financial_queries import resumo_fluxo_mes, top_categorias_despesa, transacoes_recentes, resumo_fluxo_intervalo
 from settings import TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, APP_BASE_URL, APP_VERSION
 
 log = logging.getLogger(__name__)
@@ -200,26 +202,13 @@ def _get_usuario_id(chat_id: str) -> Optional[int]:
 
 def _kpis_mes(conn, uid: int, mes_ym: str) -> dict:
     """Retorna KPIs do mês: receitas, despesas, saldo."""
-    from common import _visao_where
-    where_v, params_v, _, _ = _visao_where(conn, uid)
-    date_expr = "COALESCE(data_pagamento, data_competencia)"
-    
-    rec = conn.execute(
-        f"SELECT COALESCE(SUM(valor),0) AS t FROM lancamentos "
-        f"WHERE {where_v} AND strftime('%Y-%m',{date_expr})=? AND valor>0",
-        (*params_v, mes_ym)
-    ).fetchone()["t"]
-    
-    desp = conn.execute(
-        f"SELECT COALESCE(SUM(valor),0) AS t FROM lancamentos "
-        f"WHERE {where_v} AND strftime('%Y-%m',{date_expr})=? AND valor<0",
-        (*params_v, mes_ym)
-    ).fetchone()["t"]
-    
+    fluxo = resumo_fluxo_mes(conn, uid, mes_ym, contexto='telegram:_kpis_mes')
+    receitas = float(fluxo['entradas_cent'] or 0) / 100.0
+    despesas = float(fluxo['saidas_cent'] or 0) / 100.0
     return {
-        "receitas": float(rec or 0) / 100,
-        "despesas": abs(float(desp or 0) / 100),
-        "saldo": (float(rec or 0) + float(desp or 0)) / 100,
+        "receitas": receitas,
+        "despesas": despesas,
+        "saldo": receitas - despesas,
     }
 
 
@@ -317,14 +306,15 @@ def cmd_saldo(chat_id: str, uid: int) -> None:
                     
             contas = conn.execute("SELECT nome, saldo_atual FROM contas WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall()
             mes_ym_atual = date.today().strftime("%Y-%m")
+            _, lanc_expr = _lancamentos_sql_ctx(conn, "telegram:cmd_saldo", alias="l")
             cartoes = conn.execute(
-                """SELECT c.nome, c.limite,
+                f"""SELECT c.nome, c.limite,
                           COALESCE((
                               SELECT ABS(SUM(l.valor))
                               FROM lancamentos l
                               WHERE l.meio_pagamento = 'cartao_' || CAST(c.id AS TEXT)
                                 AND l.usuario_id = c.usuario_id
-                                AND l.ano_mes_fatura = ?
+                                AND {lanc_expr['ciclo_ref']} = ?
                           ), 0) AS gasto_atual
                    FROM cartoes c WHERE c.usuario_id=?""",
                 (mes_ym_atual, uid,)
@@ -367,17 +357,7 @@ def cmd_resumo(chat_id: str, uid: int, args: str = "") -> None:
                 
         with get_db_connection() as conn:
             kpis = _kpis_mes(conn, uid, mes_ym)
-            top_cats = conn.execute(
-                """SELECT c.nome AS cat, ABS(SUM(l.valor)) AS total
-                   FROM lancamentos l
-                   LEFT JOIN categorias c ON c.id = l.id_categoria
-                   WHERE l.usuario_id=?
-                     AND strftime('%Y-%m', COALESCE(l.data_pagamento,l.data_competencia))=?
-                     AND l.valor < 0
-                   GROUP BY l.id_categoria
-                   ORDER BY total DESC LIMIT 3""",
-                (uid, mes_ym)
-            ).fetchall()
+            top_cats = top_categorias_despesa(conn, uid, contexto='telegram:cmd_resumo', mes_ref=mes_ym, limit=3)
             
             score_row = conn.execute("SELECT score, nivel FROM score_historico WHERE usuario_id=? ORDER BY ano_mes DESC LIMIT 1", (uid,)).fetchone()
 
@@ -395,7 +375,7 @@ def cmd_resumo(chat_id: str, uid: int, args: str = "") -> None:
         if top_cats:
             linhas.append("\n📉 <b>Concentração de Saídas (Top 3)</b>")
             for i, c in enumerate(top_cats, 1):
-                linhas.append(f"  {i}. {c['cat'] or 'Não Classificado'}: {_brl(c['total'])}")
+                linhas.append(f"  {i}. {c.get('cat') or 'Não Classificado'}: {_brl(c.get('total_cent'))}")
                 
         if score_row:
             linhas.append(f"\n⭐ Health Score: <b>{score_row['score']}/100</b> ({score_row['nivel']})")
@@ -477,11 +457,12 @@ def cmd_lancar(chat_id: str, uid: int, texto: str) -> None:
 def cmd_pendentes(chat_id: str, uid: int) -> None:
     try:
         with get_db_connection() as conn:
+            _, lanc_expr = _lancamentos_sql_ctx(conn, "telegram:cmd_pendentes", alias="l")
             rows = conn.execute(
-                """SELECT l.descricao, l.valor, l.vencimento, c.nome AS cat
+                f"""SELECT l.descricao, l.valor, COALESCE({lanc_expr['vencimento']}, l.data_competencia) AS vencimento, c.nome AS cat
                    FROM lancamentos l LEFT JOIN categorias c ON c.id = l.id_categoria
-                   WHERE l.usuario_id=? AND COALESCE(l.realizado,'SIM') = 'NAO'
-                   ORDER BY l.vencimento ASC LIMIT 10""", (uid,)
+                   WHERE l.usuario_id=? AND COALESCE({lanc_expr['realizado']},'SIM') = 'NAO'
+                   ORDER BY COALESCE({lanc_expr['vencimento']}, l.data_competencia) ASC LIMIT 10""", (uid,)
             ).fetchall()
 
         if not rows:
@@ -531,16 +512,28 @@ def cmd_orcamento(chat_id: str, uid: int) -> None:
     try:
         mes_ym = date.today().strftime("%Y-%m")
         with get_db_connection() as conn:
-            orcamentos = conn.execute(
-                """SELECT o.valor AS valor_limite,
-                          COALESCE((
-                              SELECT ABS(SUM(l.valor)) FROM lancamentos l
-                              WHERE l.id_categoria = o.id_categoria AND l.usuario_id = o.usuario_id
-                                AND strftime('%Y-%m', COALESCE(l.data_pagamento, l.data_competencia)) = o.ano_mes AND l.valor < 0
-                          ), 0) AS valor_atual, c.nome AS cat
-                   FROM orcamentos o LEFT JOIN categorias c ON c.id = o.id_categoria
-                   WHERE o.usuario_id=? AND o.ano_mes=? ORDER BY valor_atual DESC LIMIT 8""", (uid, mes_ym)
+            orc_rows = conn.execute(
+                """SELECT o.id_categoria, o.valor AS valor_limite, c.nome AS cat
+                   FROM orcamentos o
+                   LEFT JOIN categorias c ON c.id = o.id_categoria
+                   WHERE o.usuario_id=? AND o.ano_mes=?""",
+                (uid, mes_ym),
             ).fetchall()
+            gasto_map = {
+                int(r['id_categoria']): int(r['total_cent'] or 0)
+                for r in top_categorias_despesa(conn, uid, contexto='telegram:cmd_orcamento:gastos', mes_ref=mes_ym, limit=None)
+                if r.get('id_categoria') is not None
+            }
+            orcamentos = []
+            for r in orc_rows:
+                cid = int(r['id_categoria']) if r['id_categoria'] not in (None, '') else None
+                orcamentos.append({
+                    'valor_limite': int(r['valor_limite'] or 0),
+                    'valor_atual': int(gasto_map.get(cid, 0)),
+                    'cat': r['cat'],
+                })
+            orcamentos.sort(key=lambda r: int(r.get('valor_atual') or 0), reverse=True)
+            orcamentos = orcamentos[:8]
             kpis = _kpis_mes(conn, uid, mes_ym)
 
         if not orcamentos:
@@ -554,12 +547,11 @@ def cmd_orcamento(chat_id: str, uid: int) -> None:
             pct = (gasto / lim * 100) if lim > 0 else 0
             status = "🔴" if pct >= 100 else "🟠" if pct >= 80 else "🟢"
             linhas.append(f"{status} <b>{o['cat'] or 'Global'}</b>\n   {_barra(pct, 8)}\n   Consumo: {_brl_r(gasto)} de {_brl_r(lim)}")
-            
+
         enviar_mensagem(chat_id, "\n".join(linhas))
     except Exception:
         _log.warning('[telegram_bot] Erro silencioso em: enviar_mensagem(chat_id, n.join(linhas))')
         enviar_mensagem(chat_id, f"❌ Falha ao consolidar parâmetros orçamentários.")
-
 
 def cmd_alertas(chat_id: str, uid: int) -> None:
     try:
@@ -588,43 +580,57 @@ def cmd_extrato(chat_id: str, uid: int, args: str = "") -> None:
     try:
         n = min(int(args.strip()) if args.strip().isdigit() else 7, 15)
         with get_db_connection() as conn:
-            rows = conn.execute(
-                """SELECT l.descricao, l.valor, l.data_competencia, c.nome AS cat
-                   FROM lancamentos l LEFT JOIN categorias c ON c.id = l.id_categoria
-                   WHERE l.usuario_id=? ORDER BY date(COALESCE(l.data_pagamento,l.data_competencia)) DESC LIMIT ?""", (uid, n)
-            ).fetchall()
-            
+            rows = transacoes_recentes(conn, uid, contexto='telegram:cmd_extrato', limite=n)
+
         if not rows:
             enviar_mensagem(chat_id, "🧾 Nenhum registro encontrado no seu Livro Caixa.")
             return
-            
+
         linhas = [f"🧾 <b>Extrato Recente ({n} registros)</b>\n"]
         for r in rows:
-            emoji = "📤" if r["valor"] < 0 else "📥"
-            linhas.append(f"{emoji} {(r['data_competencia'] or '')[:10]} · {(r['descricao'] or '')[:25]} · <b>{_brl(abs(r['valor']))}</b>")
-            
+            emoji = "📤" if int(r.get("valor_cent") or 0) < 0 else "📥"
+            linhas.append(f"{emoji} {(r.get('data') or '')[:10]} · {str(r.get('descricao') or '')[:25]} · <b>{_brl(abs(int(r.get('valor_cent') or 0)))}</b>")
+
         enviar_mensagem(chat_id, "\n".join(linhas))
     except Exception:
         _log.warning('[telegram_bot] Erro silencioso em: enviar_mensagem(chat_id, n.join(linhas))')
         enviar_mensagem(chat_id, "❌ Falha de comunicação com a base de dados.")
 
-
 def cmd_categorias(chat_id: str, uid: int) -> None:
     try:
         mes_ym = date.today().strftime("%Y-%m")
         with get_db_connection() as conn:
-            rows = conn.execute(
-                """SELECT c.nome, ABS(COALESCE((SELECT SUM(l.valor) FROM lancamentos l
-                   WHERE l.id_categoria=c.id AND l.usuario_id=c.usuario_id AND strftime('%Y-%m', COALESCE(l.data_pagamento,l.data_competencia))=? AND l.valor<0), 0)) AS gasto_cent,
-                   COALESCE((SELECT o.valor FROM orcamentos o WHERE o.id_categoria=c.id AND o.usuario_id=c.usuario_id AND o.ano_mes=?), 0) AS orc_cent
-                   FROM categorias c WHERE c.usuario_id=? AND c.ativo=1 AND c.tipo='Despesa' ORDER BY gasto_cent DESC LIMIT 12""",
-                (mes_ym, mes_ym, uid)
+            gastos_map = {
+                int(r['id_categoria']): int(r['total_cent'] or 0)
+                for r in top_categorias_despesa(conn, uid, contexto='telegram:cmd_categorias:gastos', mes_ref=mes_ym, limit=None)
+                if r.get('id_categoria') is not None
+            }
+            budget_rows = conn.execute(
+                "SELECT id_categoria, valor FROM orcamentos WHERE usuario_id=? AND ano_mes=?",
+                (uid, mes_ym),
             ).fetchall()
-            
+            budget_map = {int(r['id_categoria']): int(r['valor'] or 0) for r in budget_rows if r['id_categoria'] not in (None, '')}
+            cats = conn.execute(
+                """SELECT id, nome FROM categorias
+                   WHERE usuario_id=? AND COALESCE(ativo,1)=1 AND tipo='Despesa'
+                   ORDER BY nome""",
+                (uid,),
+            ).fetchall()
+            rows = []
+            for c in cats:
+                cid = int(c['id'])
+                rows.append({
+                    'nome': c['nome'],
+                    'gasto_cent': int(gastos_map.get(cid, 0)),
+                    'orc_cent': int(budget_map.get(cid, 0)),
+                })
+            rows.sort(key=lambda r: int(r.get('gasto_cent') or 0), reverse=True)
+            rows = rows[:12]
+
         if not rows:
             enviar_mensagem(chat_id, "📂 Tabela de centros de custo vazia para o período.")
             return
-            
+
         linhas = [f"📂 <b>Análise de Centros de Custo — {mes_ym}</b>\n"]
         for r in rows:
             gasto = float(r["gasto_cent"]) / 100
@@ -635,12 +641,11 @@ def cmd_categorias(chat_id: str, uid: int) -> None:
                 linhas.append(f"{status} {r['nome']}: {_barra(pct, 7)} {_brl_r(gasto)} / {_brl_r(orc)}")
             elif gasto > 0:
                 linhas.append(f"⚪ {r['nome']}: {_brl_r(gasto)}")
-                
+
         enviar_mensagem(chat_id, "\n".join(linhas))
     except Exception:
         _log.warning('[telegram_bot] Erro silencioso em: enviar_mensagem(chat_id, n.join(linhas))')
         enviar_mensagem(chat_id, "❌ Falha ao compilar análise de categorias.")
-
 
 def _html_para_texto(html: str) -> str:
     import re as _re
@@ -1306,10 +1311,11 @@ def notificar_vencimentos_telegram() -> None:
             links = conn.execute("SELECT usuario_id, chat_id FROM telegram_usuarios WHERE ativo=1 AND notif_vencimentos=1").fetchall()
             for link in links:
                 uid, chat_id = link["usuario_id"], link["chat_id"]
+                _, lanc_expr = _lancamentos_sql_ctx(conn, "telegram:notificar_vencimentos")
                 pend = conn.execute(
-                    """SELECT descricao, valor, vencimento FROM lancamentos
-                       WHERE usuario_id=? AND COALESCE(realizado,'SIM')='NAO' AND vencimento BETWEEN ? AND ?
-                       ORDER BY vencimento ASC LIMIT 5""", (uid, hoje, em3)
+                    f"""SELECT descricao, valor, COALESCE({lanc_expr['vencimento']}, data_competencia) AS vencimento FROM lancamentos
+                       WHERE usuario_id=? AND COALESCE({lanc_expr['realizado']},'SIM')='NAO' AND COALESCE({lanc_expr['vencimento']}, data_competencia) BETWEEN ? AND ?
+                       ORDER BY COALESCE({lanc_expr['vencimento']}, data_competencia) ASC LIMIT 5""", (uid, hoje, em3)
                 ).fetchall()
                 
                 if not pend:
@@ -1344,17 +1350,20 @@ def notificar_resumo_semanal_telegram() -> None:
             links = conn.execute("SELECT usuario_id, chat_id FROM telegram_usuarios WHERE ativo=1 AND notif_semanal=1").fetchall()
             for link in links:
                 uid, chat_id = link["usuario_id"], link["chat_id"]
-                row = conn.execute(
-                    """SELECT COALESCE(SUM(CASE WHEN valor>0 THEN valor ELSE 0 END),0)/100.0 AS rec,
-                              COALESCE(SUM(CASE WHEN valor<0 THEN ABS(valor) ELSE 0 END),0)/100.0 AS desp
-                       FROM lancamentos WHERE usuario_id=? AND data_competencia BETWEEN ? AND ?""",
-                    (uid, inicio, fim)
-                ).fetchone()
-                
-                if not row or (row["rec"] == 0 and row["desp"] == 0):
+                row = resumo_fluxo_intervalo(
+                    conn,
+                    uid,
+                    inicio,
+                    fim,
+                    contexto='telegram:notificar_resumo_semanal',
+                )
+                rec = float(row.get('entradas_cent') or 0) / 100.0
+                desp = float(row.get('saidas_cent') or 0) / 100.0
+
+                if rec == 0 and desp == 0:
                     continue
                     
-                saldo = row["rec"] - row["desp"]
+                saldo = rec - desp
                 enviar_mensagem(chat_id, (
                     f"📅 <b>Balanço Semanal</b> ({inicio} → {fim})\n\n"
                     f"📥 Volume de Entradas:  {_brl_r(row['rec'])}\n"

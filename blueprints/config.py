@@ -17,6 +17,7 @@ from services import _parse_centavos, _centavos_to_reais, _add_months, _apply_re
 from flow_utils import criar_recorrencia, dia_referencia_para_recorrencia, resumo_meio_pagamento
 from financiamento import _ensure_table as _ensure_financiamentos_table, _upsert_patrimonio_financiamento, _label_status as _label_status_financiamento, _enrich as _enrich_financiamento
 from consorcio import _ensure_table as _ensure_consorcios_table, _upsert_patrimonio_consorcio, _label_status as _label_status_consorcio, _enrich as _enrich_consorcio
+from implantacao_snapshots import competencia_snapshot_cartao, fetch_snapshot_rows, snapshot_cols
 
 bp = Blueprint("config", __name__)
 
@@ -34,27 +35,7 @@ def _safe_int(value, default: int, *, min_value: int | None = None, max_value: i
 
 
 def _table_cols(conn, table: str) -> set[str]:
-    try:
-        cols = {str(r['name']) for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
-        expected = {
-            'implantacao_contas_snapshot': {'conta_nome', 'saldo_disponivel', 'is_principal'},
-            'implantacao_cartoes_snapshot': {'cartao_nome', 'mes_fatura_aberta', 'limite_utilizado', 'fatura_aberta'},
-            'implantacao_recorrentes_snapshot': {'descricao', 'valor', 'frequencia', 'meio_label', 'status_mes', 'data_base'},
-            'implantacao_financiamentos_snapshot': {'nome', 'data_base', 'saldo_devedor_snapshot', 'status'},
-            'implantacao_consorcios_snapshot': {'nome', 'data_base', 'parcela_atual', 'valor_credito', 'status'},
-            'implantacao_dividas_snapshot': {'descricao', 'saldo_devedor', 'status', 'data_base'},
-            'implantacao_patrimonio_snapshot': {'tipo', 'descricao', 'valor_referencia', 'acumulado', 'data_base'},
-        }.get(table)
-        if expected and cols:
-            missing = sorted(expected - cols)
-            if missing:
-                registrar_fallback_schema(
-                    f'config:{table}:{"|".join(missing)}',
-                    f'Fallback de schema antigo em {table}: colunas ausentes {", ".join(missing)}',
-                )
-        return cols
-    except Exception:
-        return set()
+    return snapshot_cols(conn, table, contexto='config')
 
 
 def _compute_db_perf(conn) -> dict:
@@ -371,18 +352,13 @@ def _upsert_implantacao_base(conn, uid: int) -> dict:
 
 
 def _competencia_snapshot_cartao(snapshot: dict | None, *, data_base: str | None = None, dia_fechamento: int | None = None, dia_vencimento: int | None = None) -> str:
-    raw = str((snapshot or {}).get("mes_fatura_aberta") or "").strip()[:7]
-    if len(raw) == 7 and raw[4] == '-':
-        return raw
-    registrar_fallback_schema(
-        'config:implantacao_cartoes_snapshot:mes_fatura_aberta',
-        'Fallback de schema antigo em implantacao_cartoes_snapshot: competência da fatura recalculada por ausência de mes_fatura_aberta válido.',
-    )
-    base = _safe_ymd((snapshot or {}).get("data_base") or data_base) or date.today().isoformat()
-    try:
-        return _calcular_ano_mes_fatura(base, int(dia_fechamento or 1), int(dia_vencimento or 10))
-    except Exception:
-        return base[:7]
+    return competencia_snapshot_cartao(
+        snapshot,
+        data_base=data_base,
+        dia_fechamento=dia_fechamento,
+        dia_vencimento=dia_vencimento,
+        contexto='config:implantacao_cartoes_snapshot',
+    ) or ((data_base or date.today().isoformat())[:7])
 
 
 def _resetar_execucoes_recorrente_mes(conn, uid: int, recorrente_id: int, competencia: str) -> None:
@@ -897,7 +873,17 @@ def implantacao_inicial():
             order_impl_contas.append('conta_nome')
         else:
             order_impl_contas.append('conta_id')
-        snapshots = [dict(r) for r in conn.execute(f"SELECT * FROM implantacao_contas_snapshot WHERE usuario_id=? ORDER BY {', '.join(order_impl_contas)}", (uid,)).fetchall()]
+        snapshots = fetch_snapshot_rows(
+            conn,
+            uid,
+            'implantacao_contas_snapshot',
+            order_candidates=[
+                ('is_principal', 'COALESCE(is_principal,0) DESC'),
+                ('conta_nome', 'conta_nome'),
+                ('conta_id', 'conta_id'),
+            ],
+            contexto='config:implantacao_contas_snapshot:list',
+        )
         saldo_total_c = 0
         for r in snapshots:
             saldo_total_c += int(r.get('saldo_disponivel') or 0)
@@ -905,7 +891,13 @@ def implantacao_inicial():
             r['saldo_disponivel'] = _centavos_to_reais(r.get('saldo_disponivel'), 0.0)
         cart_cols = _table_cols(conn, 'implantacao_cartoes_snapshot')
         order_impl_cartoes = 'cartao_nome' if 'cartao_nome' in cart_cols else 'cartao_id'
-        cartao_snapshots = [dict(r) for r in conn.execute(f"SELECT * FROM implantacao_cartoes_snapshot WHERE usuario_id=? ORDER BY {order_impl_cartoes}", (uid,)).fetchall()]
+        cartao_snapshots = fetch_snapshot_rows(
+            conn,
+            uid,
+            'implantacao_cartoes_snapshot',
+            order_candidates=[('cartao_nome', 'cartao_nome'), ('cartao_id', 'cartao_id')],
+            contexto='config:implantacao_cartoes_snapshot:list',
+        )
         limite_utilizado_total = 0
         fatura_aberta_total = 0
         for r in cartao_snapshots:
@@ -924,7 +916,13 @@ def implantacao_inicial():
             r['valor'] = _centavos_to_reais(r.get('valor'), 0.0)
         rec_cols = _table_cols(conn, 'implantacao_recorrentes_snapshot')
         order_impl_rec = 'descricao' if 'descricao' in rec_cols else 'recorrente_id'
-        recorrente_snapshots = [dict(r) for r in conn.execute(f"SELECT * FROM implantacao_recorrentes_snapshot WHERE usuario_id=? ORDER BY {order_impl_rec}", (uid,)).fetchall()]
+        recorrente_snapshots = fetch_snapshot_rows(
+            conn,
+            uid,
+            'implantacao_recorrentes_snapshot',
+            order_candidates=[('descricao', 'descricao'), ('recorrente_id', 'recorrente_id')],
+            contexto='config:implantacao_recorrentes_snapshot:list',
+        )
         for r in recorrente_snapshots:
             r['valor'] = _centavos_to_reais(r.get('valor'), 0.0)
             r['frequencia_label'] = {'mensal': 'Mensal', 'semanal': 'Semanal', 'anual': 'Anual'}.get((r.get('frequencia') or 'mensal').lower(), 'Mensal')
@@ -939,7 +937,13 @@ def implantacao_inicial():
             financiamentos_existentes.append(d)
         fin_snap_cols = _table_cols(conn, 'implantacao_financiamentos_snapshot')
         order_impl_fin = 'nome' if 'nome' in fin_snap_cols else 'financiamento_id'
-        financiamento_snapshots = [dict(r) for r in conn.execute(f"SELECT * FROM implantacao_financiamentos_snapshot WHERE usuario_id=? ORDER BY {order_impl_fin}", (uid,)).fetchall()]
+        financiamento_snapshots = fetch_snapshot_rows(
+            conn,
+            uid,
+            'implantacao_financiamentos_snapshot',
+            order_candidates=[('nome', 'nome'), ('financiamento_id', 'financiamento_id')],
+            contexto='config:implantacao_financiamentos_snapshot:list',
+        )
         saldo_devedor_total_c = 0
         for r in financiamento_snapshots:
             saldo_snapshot_cent = int(r.get('saldo_devedor_snapshot') or 0)
@@ -957,7 +961,13 @@ def implantacao_inicial():
             consorcios_existentes.append(d)
         cons_snap_cols = _table_cols(conn, 'implantacao_consorcios_snapshot')
         order_impl_cons = 'nome' if 'nome' in cons_snap_cols else 'consorcio_id'
-        consorcio_snapshots = [dict(r) for r in conn.execute(f"SELECT * FROM implantacao_consorcios_snapshot WHERE usuario_id=? ORDER BY {order_impl_cons}", (uid,)).fetchall()]
+        consorcio_snapshots = fetch_snapshot_rows(
+            conn,
+            uid,
+            'implantacao_consorcios_snapshot',
+            order_candidates=[('nome', 'nome'), ('consorcio_id', 'consorcio_id')],
+            contexto='config:implantacao_consorcios_snapshot:list',
+        )
         for r in consorcio_snapshots:
             status_key, status_reflexo, delta_parcelas = _status_implantacao_consorcio(conn, uid, int(r.get('consorcio_id') or 0), int(r.get('parcela_atual') or 0), competencia_implantacao)
             r['valor_credito'] = _centavos_to_reais(r.get('valor_credito'), 0.0)
@@ -972,7 +982,13 @@ def implantacao_inicial():
             dividas_existentes.append(d)
         div_snap_cols = _table_cols(conn, 'implantacao_dividas_snapshot')
         order_impl_div = 'descricao' if 'descricao' in div_snap_cols else 'patrimonio_id'
-        divida_snapshots = [dict(r) for r in conn.execute(f"SELECT * FROM implantacao_dividas_snapshot WHERE usuario_id=? ORDER BY {order_impl_div}", (uid,)).fetchall()]
+        divida_snapshots = fetch_snapshot_rows(
+            conn,
+            uid,
+            'implantacao_dividas_snapshot',
+            order_candidates=[('descricao', 'descricao'), ('patrimonio_id', 'patrimonio_id')],
+            contexto='config:implantacao_dividas_snapshot:list',
+        )
         for r in divida_snapshots:
             saldo_cent = int(r.get('saldo_devedor') or 0)
             saldo_devedor_total_c += saldo_cent
@@ -989,7 +1005,13 @@ def implantacao_inicial():
             patrimonio_existentes.append(d)
         pat_snap_cols = _table_cols(conn, 'implantacao_patrimonio_snapshot')
         order_impl_pat = 'descricao' if 'descricao' in pat_snap_cols else 'patrimonio_id'
-        patrimonio_snapshots = [dict(r) for r in conn.execute(f"SELECT * FROM implantacao_patrimonio_snapshot WHERE usuario_id=? ORDER BY {order_impl_pat}", (uid,)).fetchall()]
+        patrimonio_snapshots = fetch_snapshot_rows(
+            conn,
+            uid,
+            'implantacao_patrimonio_snapshot',
+            order_candidates=[('descricao', 'descricao'), ('patrimonio_id', 'patrimonio_id')],
+            contexto='config:implantacao_patrimonio_snapshot:list',
+        )
         ativos_iniciais_c = 0
         for r in patrimonio_snapshots:
             valor_ref_cent = int(r.get('valor_referencia') or 0)
@@ -1053,6 +1075,7 @@ def implantacao_inicial():
             dividas_existentes=dividas_existentes,
             divida_snapshots=divida_snapshots,
             patrimonio_existentes=patrimonio_existentes,
+            patrimonio_ativos_existentes=patrimonio_existentes,
             patrimonio_snapshots=patrimonio_snapshots,
             competencia_implantacao=competencia_implantacao,
             app_version=APP_VERSION,

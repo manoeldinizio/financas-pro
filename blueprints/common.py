@@ -10,6 +10,10 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from flask import session
 
+from database import ensure_defensive_schema_compatibility, registrar_fallback_colunas
+
+from implantacao_snapshots import table_cols
+
 from services import (
     _normalizar_valor_por_categoria,
     _conta_id_from_meio,
@@ -26,6 +30,53 @@ from services import (
 )
 
 _log = logging.getLogger(__name__)
+
+
+
+def _sql_col_common(alias: Optional[str], cols: set[str], col: str, fallback: str) -> str:
+    prefix = f"{alias}." if alias else ""
+    return f"{prefix}{col}" if col in cols else fallback
+
+
+def _ensure_runtime_schema_common(conn: sqlite3.Connection, contexto: str, table: str = "lancamentos", required: Optional[List[str]] = None) -> set[str]:
+    required = required or []
+    cols_before = table_cols(conn, table, contexto=f'{contexto}:pre') if table else set()
+    missing = [c for c in required if c not in cols_before]
+    if missing:
+        registrar_fallback_colunas(contexto, table, missing, level='warning')
+    ensure_defensive_schema_compatibility(conn)
+    return table_cols(conn, table, contexto=contexto) if table else cols_before
+
+
+def _lancamentos_sql_ctx(conn: sqlite3.Connection, contexto: str, alias: Optional[str] = None, required: Optional[List[str]] = None) -> Tuple[set[str], Dict[str, str]]:
+    base_required = [
+        "cliente_fornecedor", "notas", "tags", "realizado", "vencimento",
+        "data_pagamento", "ano_mes_fatura", "ano_mes_ciclo", "recorrente",
+        "compartilhada", "casa_id", "periodicidade",
+    ]
+    wanted = list(dict.fromkeys(base_required + list(required or [])))
+    cols = _ensure_runtime_schema_common(conn, contexto, table="lancamentos", required=wanted)
+    prefix = f"{alias}." if alias else ""
+    data_comp = f"{prefix}data_competencia"
+
+    exprs: Dict[str, str] = {
+        "data_competencia": data_comp,
+        "cliente_fornecedor": _sql_col_common(alias, cols, "cliente_fornecedor", "''"),
+        "notas": _sql_col_common(alias, cols, "notas", "''"),
+        "tags": _sql_col_common(alias, cols, "tags", "''"),
+        "realizado": _sql_col_common(alias, cols, "realizado", "'SIM'"),
+        "vencimento": _sql_col_common(alias, cols, "vencimento", "NULL"),
+        "data_pagamento": _sql_col_common(alias, cols, "data_pagamento", "NULL"),
+        "recorrente": _sql_col_common(alias, cols, "recorrente", "0"),
+        "periodicidade": _sql_col_common(alias, cols, "periodicidade", "''"),
+        "compartilhada": _sql_col_common(alias, cols, "compartilhada", "0"),
+        "casa_id": _sql_col_common(alias, cols, "casa_id", "NULL"),
+    }
+    exprs["ano_mes_fatura"] = _sql_col_common(alias, cols, "ano_mes_fatura", f"strftime('%Y-%m', {data_comp})")
+    exprs["ano_mes_ciclo"] = _sql_col_common(alias, cols, "ano_mes_ciclo", exprs["ano_mes_fatura"])
+    exprs["date_ref"] = f"COALESCE({exprs['data_pagamento']}, {data_comp})"
+    exprs["ciclo_ref"] = f"COALESCE({exprs['ano_mes_ciclo']}, {exprs['ano_mes_fatura']}, strftime('%Y-%m', {data_comp}))"
+    return cols, exprs
 
 # =============================================================================
 # MODO CASA (ISOLAMENTO POR CASA_ID)
@@ -49,6 +100,7 @@ def _visao_where(conn: sqlite3.Connection, uid: int, alias: Optional[str] = None
     BUG-009 FIX: session.get() pode falhar fora de contexto de request (ex: scheduler).
     Usamos try/except para degradar graciosamente sem modo_casa nesse caso.
     """
+    ensure_defensive_schema_compatibility(conn)
     try:
         from flask import has_request_context
         modo_casa = bool(session.get("modo_casa", False)) if has_request_context() else False
@@ -135,9 +187,20 @@ def _fetch_orcamentos_map(conn: sqlite3.Connection, uid: int, ano_mes: str) -> D
     }
 
 def _fetch_realizado_map(conn: sqlite3.Connection, uid: int, ano_mes: str, incluir_pendentes: bool, casa_id: Optional[str]) -> Dict[Tuple[int, Optional[int]], float]:
-    extra = "" if incluir_pendentes else " AND COALESCE(realizado,'SIM') = 'SIM' "
+    lanc_cols = _ensure_runtime_schema_common(
+        conn,
+        "common:_fetch_realizado_map",
+        table="lancamentos",
+        required=["realizado", "data_pagamento", "compartilhada", "casa_id"],
+    )
+    realizado_expr = _sql_col_common(None, lanc_cols, "realizado", "'SIM'")
+    data_pag_expr = _sql_col_common(None, lanc_cols, "data_pagamento", "NULL")
+    compartilhada_expr = _sql_col_common(None, lanc_cols, "compartilhada", "0")
+    casa_expr = _sql_col_common(None, lanc_cols, "casa_id", "NULL")
+
+    extra = "" if incluir_pendentes else f" AND COALESCE({realizado_expr},'SIM') = 'SIM' "
     if casa_id:
-        where = "(usuario_id = ? OR (compartilhada = 1 AND casa_id = ?))"
+        where = f"(usuario_id = ? OR ({compartilhada_expr} = 1 AND {casa_expr} = ?))"
         params = (uid, casa_id, ano_mes)
     else:
         where = "usuario_id = ?"
@@ -148,7 +211,7 @@ def _fetch_realizado_map(conn: sqlite3.Connection, uid: int, ano_mes: str, inclu
     rows = conn.execute(
         f"SELECT id_categoria, id_subcategoria, SUM(valor) AS total FROM lancamentos "
         f"WHERE {where} AND id_categoria IS NOT NULL "
-        f"AND strftime('%Y-%m', COALESCE(data_pagamento, data_competencia)) = ? {extra} "
+        f"AND strftime('%Y-%m', COALESCE({data_pag_expr}, data_competencia)) = ? {extra} "
         f"GROUP BY id_categoria, id_subcategoria",
         params
     ).fetchall()
@@ -176,6 +239,12 @@ def _orcamento_total_por_categoria(categorias: List[Dict[str, Any]], orc_map: Di
     return out
 
 def _inserir_lancamento(conn, usuario_id, valor_centavos, descricao, cliente_fornecedor, id_categoria, id_subcategoria, meio_pagamento, data_competencia, vencimento, data_pagamento, realizado, compartilhada=0, grupo_parcelas=None, parcela_atual=None, parcelas_total=None, notas=None, tags=None):
+    _ensure_runtime_schema_common(
+        conn,
+        "common:_inserir_lancamento",
+        table="lancamentos",
+        required=["cliente_fornecedor", "ano_mes_fatura", "ano_mes_ciclo", "vencimento", "data_pagamento", "realizado", "compartilhada", "parcelas", "grupo_parcelas", "parcela_atual", "parcelas_total", "notas", "tags", "fingerprint", "casa_id"],
+    )
     cartao_id = _cartao_id_from_meio(meio_pagamento)
     # BUG-012 FIX: para cartão, o sistema mantém realizado=NAO por padrão,
     # mas preserva data_pagamento se o chamador a informou explicitamente
@@ -287,6 +356,8 @@ def _card_cycle_info(ano_mes_fatura: str, dia_fechamento: int, dia_vencimento: i
     }
 
 def gerar_recorrentes_do_mes(conn: sqlite3.Connection, usuario_id: int, ano_mes: str) -> int:
+    _ensure_runtime_schema_common(conn, "common:gerar_recorrentes:lancamentos", table="lancamentos", required=["realizado", "data_pagamento", "recorrente", "periodicidade", "tags"])
+    _ensure_runtime_schema_common(conn, "common:gerar_recorrentes:recorrentes", table="recorrentes", required=["ativo", "debito_automatico", "frequencia", "dia_semana", "mes_vencimento"])
     """
     Gera lançamentos recorrentes para o mês dado.
     NOVO-RECORR-001 (v50): suporte completo a frequências mensal, semanal e anual.

@@ -6,8 +6,8 @@ from datetime import datetime
 from flask import Blueprint, render_template, request, jsonify
 from flask_login import current_user, login_required
 from database import get_db_connection
-from common import _visao_where
 from services import _centavos_to_reais
+from financial_queries import serie_fluxo_ano, top_categorias_despesa, anos_disponiveis_lancamentos
 from settings import APP_VERSION
 
 bp = Blueprint("relatorio_anual", __name__)
@@ -19,68 +19,35 @@ def relatorio_anual():
     uid = int(current_user.id)
     ano = int(request.args.get("ano") or datetime.now().year)
     with get_db_connection() as conn:
-        # BUGFIX: Forçando o uso do alias "l" em todas as queries para evitar erros de ambiguidade
-        where_sql, params, _, _ = _visao_where(conn, uid, alias="l")
-        
-        # Dados mensais do ano
+        serie = serie_fluxo_ano(conn, uid, ano, contexto="relatorio_anual:serie")
         meses_data = []
         meses_ativos = 0
-        
-        for m in range(1, 13):
-            mes_ym = f"{ano}-{m:02d}"
-            row = conn.execute(
-                f"""SELECT
-                    COALESCE(SUM(CASE WHEN l.valor > 0 THEN l.valor ELSE 0 END),0) AS rec,
-                    COALESCE(SUM(CASE WHEN l.valor < 0 THEN ABS(l.valor) ELSE 0 END),0) AS desp
-                   FROM lancamentos l WHERE {where_sql}
-                   AND strftime('%Y-%m', l.data_competencia)=?""",
-                params + [mes_ym]
-            ).fetchone()
-            
-            rec  = _centavos_to_reais(row["rec"], 0.0)
-            desp = _centavos_to_reais(row["desp"], 0.0)
-            
-            # Conta apenas os meses que tiveram movimentação para uma média mais realista
+
+        for idx, item in enumerate(serie, start=1):
+            rec = _centavos_to_reais(item["entradas_cent"], 0.0)
+            desp = _centavos_to_reais(item["saidas_cent"], 0.0)
             if rec > 0 or desp > 0:
                 meses_ativos += 1
-                
             meses_data.append({
-                "mes": mes_ym,
-                "mes_nome": ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"][m-1],
+                "mes": item["mes"],
+                "mes_nome": ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"][idx-1],
                 "receitas": rec,
                 "despesas": desp,
                 "saldo": rec - desp,
             })
 
-        top_cats = conn.execute(
-            f"""SELECT c.nome AS cat, ABS(SUM(l.valor)) AS total
-               FROM lancamentos l
-               LEFT JOIN categorias c ON c.id = l.id_categoria
-               WHERE {where_sql}
-               AND strftime('%Y', l.data_competencia)=?
-               AND l.valor < 0
-               GROUP BY l.id_categoria ORDER BY total DESC LIMIT 8""",
-            params + [str(ano)]
-        ).fetchall()
+        top_cats = top_categorias_despesa(conn, uid, contexto="relatorio_anual:top_cats", ano=ano, limit=8)
 
-        # Totais e KPI Anual de Sobrevivência (Savings Rate)
         total_rec  = sum(m["receitas"] for m in meses_data)
         total_desp = sum(m["despesas"] for m in meses_data)
         saldo_anual = total_rec - total_desp
-        
-        # Melhoria: Média baseada em meses ativos em vez de 12 meses cegos
+
         divisor_media = max(1, meses_ativos if ano == datetime.now().year else 12)
         media_rec  = total_rec / divisor_media
         media_desp = total_desp / divisor_media
-        
-        # 🚀 NOVIDADE: Taxa de Poupança Anual
         taxa_poupanca_anual = (saldo_anual / total_rec * 100.0) if total_rec > 0 else 0.0
 
-        anos_disponiveis = [r["ano"] for r in conn.execute(
-            f"""SELECT DISTINCT strftime('%Y', l.data_competencia) AS ano
-               FROM lancamentos l WHERE {where_sql} ORDER BY ano DESC""",
-            params
-        ).fetchall()]
+        anos_disponiveis = anos_disponiveis_lancamentos(conn, uid, contexto="relatorio_anual:anos")
 
     export = (request.args.get("export") or "").strip().lower()
     if export == "pdf":
@@ -162,7 +129,7 @@ def relatorio_anual():
                         c.showPage(); y = h - 18*mm; c.setFont("Helvetica", 9)
                     nome = str(r.get("cat") or "Sem categoria")[:50]
                     c.drawString(18*mm, y, nome)
-                    c.drawRightString(w-18*mm, y, brl(abs(float(r.get("total") or 0)) / 100))
+                    c.drawRightString(w-18*mm, y, brl(abs(float(r.get("total_cent") or 0)) / 100))
                     y -= 5*mm
 
             c.showPage()
@@ -178,7 +145,7 @@ def relatorio_anual():
         "relatorio_anual.html",
         ano=ano,
         meses_data=meses_data,
-        top_cats=[dict(r) for r in top_cats],
+        top_cats=[{"cat": r.get("cat"), "total": float(r.get("total_cent") or 0)} for r in top_cats],
         total_rec=total_rec,
         total_desp=total_desp,
         media_rec=media_rec,

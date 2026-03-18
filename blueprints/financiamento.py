@@ -19,6 +19,8 @@ from flask_login import current_user, login_required
 from database import get_db_connection, ensure_defensive_schema_compatibility
 from settings import APP_VERSION
 from services import _parse_centavos, _centavos_to_reais
+from common import _inserir_lancamento, _lancamentos_sql_ctx
+from implantacao_snapshots import table_cols
 
 bp = Blueprint("financiamento", __name__)
 
@@ -64,7 +66,7 @@ def _ensure_table(conn) -> None:
         ("status", "TEXT NOT NULL DEFAULT 'EM_ANDAMENTO'"),
     ]:
         try:
-            cols = [r[1] for r in conn.execute("PRAGMA table_info(financiamentos)").fetchall()]
+            cols = table_cols(conn, 'financiamentos', contexto='financiamento:ensure_table')
             if col not in cols:
                 conn.execute(f"ALTER TABLE financiamentos ADD COLUMN {col} {typedef}")
         except Exception:
@@ -216,15 +218,15 @@ def financiamentos():
                     # Lança entrada do bem adquirido no patrimônio (ativo)
                     if valor_total > 0:
                         meio = f"conta_{id_conta}" if id_conta else "financiamento"
-                        conn.execute(
-                            "INSERT INTO lancamentos (valor,descricao,data_competencia,id_categoria,meio_pagamento,ano_mes_ciclo,usuario_id,realizado) VALUES (?,?,?,?,?,?,?,?)",
-                            (valor_total, f"Bem financiado: {nome}", data_inicio, id_cat, meio, data_inicio[:7], uid, "SIM"),
+                        _inserir_lancamento(
+                            conn, uid, int(valor_total), f"Bem financiado: {nome}", None,
+                            int(id_cat) if id_cat else None, None, meio, data_inicio, None, data_inicio, "SIM", 0
                         )
                         # Lança saída da entrada paga
                         if valor_entrada > 0:
-                            conn.execute(
-                                "INSERT INTO lancamentos (valor,descricao,data_competencia,id_categoria,meio_pagamento,ano_mes_ciclo,usuario_id,realizado) VALUES (?,?,?,?,?,?,?,?)",
-                                (-abs(valor_entrada), f"Entrada financiamento: {nome}", data_inicio, id_cat, meio, data_inicio[:7], uid, "SIM"),
+                            _inserir_lancamento(
+                                conn, uid, -abs(int(valor_entrada)), f"Entrada financiamento: {nome}", None,
+                                int(id_cat) if id_cat else None, None, meio, data_inicio, data_inicio, data_inicio, "SIM", 0
                             )
                     cur_fin = conn.execute(
                         "INSERT INTO financiamentos (usuario_id,nome,pv,taxa_mes,prazo,sistema,data_inicio,id_categoria,id_conta,valor_total,valor_entrada,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -272,8 +274,9 @@ def financiamentos():
                         meio = f"conta_{row['id_conta']}" if row["id_conta"] else "pix"
                         competencia_atual = date.today().isoformat()[:7]
                         tag_impl = f"implantacao-financiamento:{fid}:{competencia_atual}"
+                        _, lanc_expr = _lancamentos_sql_ctx(conn, "financiamento:pagar")
                         pend = conn.execute(
-                            "SELECT id FROM lancamentos WHERE usuario_id = ? AND tags LIKE ? AND substr(COALESCE(ano_mes_ciclo, ano_mes_fatura, data_competencia),1,7) = ? AND COALESCE(realizado,'NAO') = 'NAO' ORDER BY id DESC LIMIT 1",
+                            f"SELECT id FROM lancamentos WHERE usuario_id = ? AND COALESCE({lanc_expr['tags']},'') LIKE ? AND substr({lanc_expr['ciclo_ref']},1,7) = ? AND COALESCE({lanc_expr['realizado']},'NAO') = 'NAO' ORDER BY id DESC LIMIT 1",
                             (uid, f'%{tag_impl}%', competencia_atual),
                         ).fetchone()
                         if pend:
@@ -282,13 +285,10 @@ def financiamentos():
                                 (-abs(prest_cents), f"Prestação {nova_pagas}/{prazo} — {row['nome']}", date.today().isoformat(), date.today().isoformat(), date.today().isoformat(), row["id_categoria"], meio, competencia_atual, tag_impl, int(pend['id']), uid),
                             )
                         else:
-                            conn.execute(
-                                "INSERT INTO lancamentos (valor,descricao,data_competencia,vencimento,data_pagamento,id_categoria,meio_pagamento,ano_mes_ciclo,usuario_id,realizado,tags) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                                (-abs(prest_cents),
-                                 f"Prestação {nova_pagas}/{prazo} — {row['nome']}",
-                                 date.today().isoformat(), date.today().isoformat(), date.today().isoformat(),
-                                 row["id_categoria"], meio,
-                                 competencia_atual, uid, "SIM", tag_impl),
+                            _inserir_lancamento(
+                                conn, uid, -abs(int(prest_cents)), f"Prestação {nova_pagas}/{prazo} — {row['nome']}", None,
+                                row["id_categoria"], None, meio, date.today().isoformat(), date.today().isoformat(),
+                                date.today().isoformat(), "SIM", 0, tags=tag_impl
                             )
                         saldo_cents = 0
                         if nova_pagas < len(tabela):
@@ -312,11 +312,11 @@ def financiamentos():
             return redirect(url_for("financiamento.financiamentos"))
 
         rows = conn.execute(
-            "SELECT f.*, c.nome AS cat_nome FROM financiamentos f LEFT JOIN categorias c ON c.id=f.id_categoria WHERE f.usuario_id=? AND f.ativo=1 ORDER BY f.id DESC",
+            "SELECT f.*, c.nome AS cat_nome FROM financiamentos f LEFT JOIN categorias c ON c.id=f.id_categoria WHERE f.usuario_id=? AND COALESCE(f.ativo,1)=1 ORDER BY f.id DESC",
             (uid,),
         ).fetchall()
         categorias = conn.execute(
-            "SELECT id, nome FROM categorias WHERE (usuario_id=? OR usuario_id IS NULL) AND ativo=1 ORDER BY nome",
+            "SELECT id, nome FROM categorias WHERE (usuario_id=? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1 ORDER BY nome",
             (uid,),
         ).fetchall()
         contas = conn.execute("SELECT id, nome FROM contas WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall()

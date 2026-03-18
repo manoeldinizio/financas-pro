@@ -14,7 +14,9 @@ try:
 except Exception:  # pragma: no cover
     requests = None  # type: ignore
 
-from common import _visao_where
+from common import _visao_where, _lancamentos_sql_ctx
+from financial_queries import resumo_fluxo_mes, transacoes_recentes, media_movimento_3m
+from patrimonio_snapshots import investido_total_cent
 from services import _centavos_to_reais, _score_saude_financeira, _add_months, _normalizar_valor_por_categoria
 from flow_utils import resolver_categoria, resolver_meio_pagamento, criar_lancamento_simples, criar_recorrencia, dia_referencia_para_recorrencia
 from services_v21_additions import burn_rate_info
@@ -32,26 +34,15 @@ def _limpar_var(v: Any) -> str:
 # Snapshot financeiro (contexto para a IA)
 # ─────────────────────────────────────────────────────────────────────────────
 def build_ai_snapshot(conn, uid: int, mes: str, cfg: dict, casa_id: Optional[str] = None) -> Dict[str, Any]:
-    date_expr = "COALESCE(data_pagamento, data_competencia)"
+    _, lanc_expr = _lancamentos_sql_ctx(conn, "ai_services:build_ai_snapshot")
+    date_expr = lanc_expr["date_ref"]
+    realizado_expr = lanc_expr["realizado"]
     where_visao, params_visao, modo_casa_eff, casa_id_eff = _visao_where(conn, uid)
     casa_id_use = casa_id_eff if casa_id is None else casa_id
 
-    receitas = _centavos_to_reais(
-        conn.execute(
-            f"SELECT COALESCE(SUM(valor),0) AS total FROM lancamentos "
-            f"WHERE {where_visao} AND strftime('%Y-%m', {date_expr}) = ? AND valor > 0",
-            (*params_visao, mes),
-        ).fetchone()["total"],
-        0.0,
-    )
-    despesas = abs(_centavos_to_reais(
-        conn.execute(
-            f"SELECT COALESCE(SUM(valor),0) AS total FROM lancamentos "
-            f"WHERE {where_visao} AND strftime('%Y-%m', {date_expr}) = ? AND valor < 0",
-            (*params_visao, mes),
-        ).fetchone()["total"],
-        0.0,
-    ))
+    fluxo_mes = resumo_fluxo_mes(conn, uid, mes, contexto='ai_services:build_ai_snapshot:fluxo')
+    receitas = _centavos_to_reais(fluxo_mes['entradas_cent'], 0.0)
+    despesas = _centavos_to_reais(fluxo_mes['saidas_cent'], 0.0)
     saldo = round(receitas - despesas, 2)
     taxa_poupanca = round(((receitas - despesas) / receitas * 100.0), 1) if receitas > 0 else 0.0
 
@@ -60,34 +51,14 @@ def build_ai_snapshot(conn, uid: int, mes: str, cfg: dict, casa_id: Optional[str
 
     investido = 0.0
     try:
-        last_snap = conn.execute(
-            "SELECT total_fixa, total_variavel FROM patrimonio_snapshots WHERE usuario_id = ? ORDER BY ano_mes DESC LIMIT 1",
-            (uid,),
-        ).fetchone()
-        if last_snap:
-            investido_cent = int(last_snap["total_fixa"] or 0) + int(last_snap["total_variavel"] or 0)
-            investido = round(_centavos_to_reais(investido_cent, 0.0), 2)
-        else:
-            row_inv = conn.execute(
-                "SELECT COALESCE(SUM(valor),0) AS total FROM patrimonio WHERE usuario_id = ? AND classe_investimento IN ('Fixa','Variável')",
-                (uid,),
-            ).fetchone()
-            investido = round(_centavos_to_reais(row_inv["total"], 0.0), 2)
+        investido = round(_centavos_to_reais(investido_total_cent(conn, uid, contexto='ai_services:investido_total'), 0.0), 2)
     except Exception as _e:
         _log.warning("[ai_services] patrimônio investido indisponível: %s", _e)
         investido = 0.0
 
     hoje = date.today()
     m1 = (hoje.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
-    m2 = _add_months(m1 + "-01", -1)[:7]
-    m3 = _add_months(m1 + "-01", -2)[:7]
-    rows = conn.execute(
-        f"SELECT strftime('%Y-%m', {date_expr}) AS ym, COALESCE(SUM(valor),0) AS total "
-        f"FROM lancamentos WHERE {where_visao} AND valor < 0 AND COALESCE(realizado,'SIM') = 'SIM' "
-        f"AND strftime('%Y-%m', {date_expr}) IN (?, ?, ?) GROUP BY ym",
-        (*params_visao, m1, m2, m3),
-    ).fetchall()
-    media = sum(abs(_centavos_to_reais(r["total"], 0.0)) for r in rows) / 3.0 if rows else 0.0
+    media = media_movimento_3m(conn, uid, 'saida', m1, contexto='ai_services:build_ai_snapshot:media')
     reserva_alvo = round(media * int(cfg.get("reserva_meses", 6)), 2)
     reserva_atual = _centavos_to_reais(
         conn.execute(
@@ -109,12 +80,12 @@ def build_ai_snapshot(conn, uid: int, mes: str, cfg: dict, casa_id: Optional[str
         0.0,
     )
     incluir_pendentes = bool(int(cfg.get("incluir_pendentes_orcamento", 1)) == 1)
-    filtro_real = "" if incluir_pendentes else " AND COALESCE(realizado,'SIM') = 'SIM' "
+    filtro_real = "" if incluir_pendentes else f" AND COALESCE({realizado_expr},'SIM') = 'SIM' "
 
     where_casa = ""
     params_casa: List[Any] = []
     if casa_id_use:
-        where_casa = " AND (casa_id = ? OR compartilhada = 1)"
+        where_casa = f" AND ({lanc_expr['casa_id']} = ? OR {lanc_expr['compartilhada']} = 1)"
         params_casa = [str(casa_id_use)]
 
     total_real_desp = abs(_centavos_to_reais(
@@ -159,12 +130,8 @@ def build_ai_snapshot(conn, uid: int, mes: str, cfg: dict, casa_id: Optional[str
         "contas_disponiveis": lista_contas, "cartoes_disponiveis": lista_cartoes, "categorias_disponiveis": lista_categorias[:30],
     }
 
-    where_visao_ctx, params_visao_ctx, _, _ = _visao_where(conn, uid, alias="l")
-    rows_ult = conn.execute(
-        f"SELECT l.data_competencia, l.descricao, l.valor, c.nome AS categoria FROM lancamentos l LEFT JOIN categorias c ON l.id_categoria = c.id WHERE {where_visao_ctx} ORDER BY date(COALESCE(l.data_pagamento, l.data_competencia)) DESC LIMIT 10",
-        params_visao_ctx,
-    ).fetchall()
-    snap["ultimas_transacoes"] = [{"data": (r["data_competencia"] or "")[:10], "descricao": (r["descricao"] or "")[:80], "valor": round(_centavos_to_reais(r["valor"], 0.0), 2), "categoria": (r["categoria"] or "Sem categoria")[:60]} for r in rows_ult]
+    rows_ult = transacoes_recentes(conn, uid, contexto='ai_services:build_ai_snapshot:ultimas', limite=10)
+    snap["ultimas_transacoes"] = [{"data": r["data"], "descricao": r["descricao"][:80], "valor": round(_centavos_to_reais(r["valor_cent"], 0.0), 2), "categoria": r["categoria"][:60]} for r in rows_ult]
 
     # Metas financeiras
     try:
@@ -180,7 +147,7 @@ def build_ai_snapshot(conn, uid: int, mes: str, cfg: dict, casa_id: Optional[str
     # Assinaturas recorrentes ativas
     try:
         rows_rec = conn.execute(
-            "SELECT descricao, valor, dia_vencimento FROM recorrentes WHERE usuario_id=? AND ativo=1 ORDER BY dia_vencimento LIMIT 15",
+            "SELECT descricao, valor, dia_vencimento FROM recorrentes WHERE usuario_id=? AND COALESCE(ativo,1)=1 ORDER BY dia_vencimento LIMIT 15",
             (uid,)
         ).fetchall()
         snap["assinaturas"] = [{"descricao": r["descricao"], "valor": round(_centavos_to_reais(r["valor"], 0.0), 2), "dia": r["dia_vencimento"]} for r in rows_rec]
@@ -192,12 +159,8 @@ def build_ai_snapshot(conn, uid: int, mes: str, cfg: dict, casa_id: Optional[str
     if scope in ("transactions_last_30", "transactions_last_90"):
         dias = 30 if scope == "transactions_last_30" else 90
         desde = (date.today() - timedelta(days=dias)).strftime("%Y-%m-%d")
-        where_visao_l, params_visao_l, _, _ = _visao_where(conn, uid, alias="l")
-        rows_tx = conn.execute(
-            f"SELECT l.data_competencia, l.descricao, l.valor, c.nome AS categoria FROM lancamentos l LEFT JOIN categorias c ON l.id_categoria = c.id WHERE {where_visao_l} AND date(COALESCE(l.data_pagamento, l.data_competencia)) >= date(?) ORDER BY date(COALESCE(l.data_pagamento, l.data_competencia)) DESC LIMIT 60",
-            (*params_visao_l, desde),
-        ).fetchall()
-        snap["transacoes_recentes"] = [{"data": (r["data_competencia"] or "")[:10], "descricao": (r["descricao"] or "")[:120], "valor": round(_centavos_to_reais(r["valor"], 0.0), 2), "categoria": (r["categoria"] or "Sem categoria")[:60]} for r in rows_tx]
+        rows_tx = transacoes_recentes(conn, uid, contexto='ai_services:build_ai_snapshot:tx', limite=60, desde=desde)
+        snap["transacoes_recentes"] = [{"data": r["data"], "descricao": r["descricao"][:120], "valor": round(_centavos_to_reais(r["valor_cent"], 0.0), 2), "categoria": r["categoria"][:60]} for r in rows_tx]
 
     return snap
 
@@ -279,6 +242,7 @@ def _detectar_intencao(texto: str, snapshot: Dict[str, Any]) -> Optional[Dict[st
 
 def executar_acao_ia(intencao: Dict[str, Any], conn, uid: int) -> Dict[str, Any]:
     acao, params = intencao.get("acao"), intencao.get("params", {})
+    _, lanc_expr = _lancamentos_sql_ctx(conn, f"ai_services:acao:{acao or 'desconhecida'}")
     try:
         if acao == "excluir_lancamento":
             hint = (params.get("descricao_hint") or "").strip()
@@ -307,7 +271,7 @@ def executar_acao_ia(intencao: Dict[str, Any], conn, uid: int) -> Dict[str, Any]
 
         elif acao == "marcar_pago":
             hint = (params.get("descricao_hint") or "").strip()
-            rows = conn.execute("SELECT id, descricao, valor FROM lancamentos WHERE usuario_id=? AND COALESCE(realizado,'SIM')='NAO' AND descricao LIKE ? ORDER BY vencimento ASC LIMIT 1", (uid, f"%{hint[:40]}%")).fetchall() or conn.execute("SELECT id, descricao, valor FROM lancamentos WHERE usuario_id=? AND COALESCE(realizado,'SIM')='NAO' ORDER BY vencimento ASC LIMIT 1", (uid,)).fetchall()
+            rows = conn.execute(f"SELECT id, descricao, valor FROM lancamentos WHERE usuario_id=? AND COALESCE({lanc_expr['realizado']},'SIM')='NAO' AND descricao LIKE ? ORDER BY COALESCE({lanc_expr['vencimento']}, data_competencia) ASC LIMIT 1", (uid, f"%{hint[:40]}%")).fetchall() or conn.execute(f"SELECT id, descricao, valor FROM lancamentos WHERE usuario_id=? AND COALESCE({lanc_expr['realizado']},'SIM')='NAO' ORDER BY COALESCE({lanc_expr['vencimento']}, data_competencia) ASC LIMIT 1", (uid,)).fetchall()
             if not rows: return {"ok": False, "mensagem": "⚠️ Nenhum lançamento pendente."}
             conn.execute("UPDATE lancamentos SET realizado='SIM', data_pagamento=? WHERE id=? AND usuario_id=?", (date.today().isoformat(), rows[0]["id"], uid))
             conn.commit()

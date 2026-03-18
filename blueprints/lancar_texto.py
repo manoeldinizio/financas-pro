@@ -19,6 +19,7 @@ from services import _centavos_to_reais, _safe_ymd, _parse_centavos, _normalizar
 from common import _inserir_lancamento, _validar_categoria_subcategoria, registrar_auditoria
 from flow_utils import normalizar_meio_pagamento, criar_recorrencia, dia_referencia_para_recorrencia
 from settings import APP_VERSION
+from implantacao_snapshots import table_cols
 
 _log = logging.getLogger(__name__)
 
@@ -26,10 +27,7 @@ bp = Blueprint("lancar_texto", __name__)
 
 
 def _cartoes_ativos_where(conn, *, alias: str = '') -> str:
-    try:
-        cols = {str(r["name"]) for r in conn.execute("PRAGMA table_info(cartoes)").fetchall()}
-    except Exception:
-        cols = set()
+    cols = table_cols(conn, 'cartoes', contexto='lancar_texto:cartoes_ativos')
     prefix = f"{alias}." if alias else ""
     if 'ativo' in cols:
         return f"COALESCE({prefix}ativo,1)=1"

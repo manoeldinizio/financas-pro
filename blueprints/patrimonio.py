@@ -8,67 +8,13 @@ from datetime import datetime, date, timedelta
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
-from database import get_db_connection, registrar_fallback_schema
+from database import get_db_connection
 from settings import APP_VERSION
 from common import _visao_where, gerar_recorrentes_do_mes, _validar_categoria_subcategoria
+from patrimonio_snapshots import list_patrimonio_snapshots, patrimonio_totais_atuais, save_patrimonio_snapshot
 from services import _parse_centavos, _centavos_to_reais, _normalizar_valor_por_categoria
 
 bp = Blueprint("patrimonio", __name__)
-
-
-def _table_cols_patrimonio(conn, table: str) -> set[str]:
-    try:
-        return {str(r['name']) for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
-    except Exception:
-        return set()
-
-
-def _build_snapshot_upsert_sql(cols: list[str]) -> str:
-    placeholders = ", ".join(["?"] * len(cols))
-    updates = ", ".join([f"{col}=excluded.{col}" for col in cols if col not in {"usuario_id", "ano_mes"}])
-    return (
-        f"INSERT INTO patrimonio_snapshots ({', '.join(cols)}) VALUES ({placeholders}) "
-        f"ON CONFLICT(usuario_id, ano_mes) DO UPDATE SET {updates}"
-    )
-
-
-def _normalizar_snapshots_patrimonio(rows, cols: set[str]) -> list[dict]:
-    legacy_cols = {'total_bens', 'total_investimentos', 'total_reserva', 'total_dividas', 'saldo_contas'}
-    if legacy_cols.intersection(cols):
-        registrar_fallback_schema(
-            'patrimonio:snapshots:legacy-load',
-            'Fallback de schema antigo em patrimonio_snapshots: leitura compatível com colunas antigas e novas.',
-        )
-    snaps = []
-    for row in rows:
-        d = dict(row)
-        total_fixa = int(d.get('total_fixa') or 0)
-        total_variavel = int(d.get('total_variavel') or 0)
-        patrimonio_liquido = int(d.get('patrimonio_liquido') or 0)
-        if not patrimonio_liquido and legacy_cols.intersection(cols):
-            patrimonio_liquido = (
-                int(d.get('saldo_contas') or 0)
-                + int(d.get('total_bens') or 0)
-                + int(d.get('total_investimentos') or 0)
-                + int(d.get('total_reserva') or 0)
-                - int(d.get('total_dividas') or 0)
-            )
-        pct_variavel = d.get('pct_variavel')
-        if pct_variavel in (None, ''):
-            base = total_fixa + total_variavel
-            pct_variavel = round((total_variavel / base) * 100.0, 1) if base > 0 else 0.0
-        else:
-            try:
-                pct_variavel = round(float(pct_variavel), 1)
-            except Exception:
-                pct_variavel = 0.0
-        d['patrimonio_liquido'] = _centavos_to_reais(patrimonio_liquido, 0.0)
-        d['total_fixa'] = _centavos_to_reais(total_fixa, 0.0)
-        d['total_variavel'] = _centavos_to_reais(total_variavel, 0.0)
-        d['pct_variavel'] = pct_variavel
-        snaps.append(d)
-    return snaps
-
 @bp.route("/patrimonio", methods=["GET", "POST"])
 @login_required
 def patrimonio_ultimate():
@@ -90,56 +36,7 @@ def patrimonio_ultimate():
                 flash("Item adicionado ao patrimônio.", "success")
             elif acao == "snapshot":
                 ano_mes = (request.form.get("ano_mes") or datetime.now().strftime("%Y-%m")).strip()
-                patr_rows = conn.execute("SELECT * FROM patrimonio WHERE usuario_id = ?", (uid,)).fetchall()
-                total_bens = total_investimentos = total_dividas = total_reserva = total_fixa = total_variavel = 0
-                for p in patr_rows:
-                    val = p["valor"] or 0
-                    acum = p["acumulado"] or 0
-                    sd = p["saldo_devedor"] or 0
-                    t = str(p["tipo"]).lower()
-                    cl = str(p["classe_investimento"] or "").lower()
-                    if t == "bem": total_bens += val
-                    elif t == "investimento":
-                        total_investimentos += val
-                        if cl == "fixa": total_fixa += val
-                        elif cl in ("variável", "variavel"): total_variavel += val
-                    elif t == "divida": total_dividas += sd
-                    elif t == "projeto": total_reserva += acum
-                contas = conn.execute("SELECT saldo_atual FROM contas WHERE usuario_id = ?", (uid,)).fetchall()
-                saldo_contas = sum(int(c["saldo_atual"] or 0) for c in contas)
-                pl = saldo_contas + total_bens + total_investimentos + total_reserva - total_dividas
-                snap_cols = _table_cols_patrimonio(conn, 'patrimonio_snapshots')
-                if {'total_ativos', 'total_passivos', 'pct_variavel'} - snap_cols:
-                    registrar_fallback_schema(
-                        'patrimonio:snapshots:legacy-save',
-                        'Fallback de schema antigo em patrimonio_snapshots: salvando snapshot com compatibilidade entre colunas antigas e novas.',
-                    )
-                pct_variavel = round((total_variavel / (total_fixa + total_variavel) * 100.0), 1) if (total_fixa + total_variavel) > 0 else 0.0
-                payload = {
-                    'usuario_id': uid,
-                    'ano_mes': ano_mes,
-                    'patrimonio_liquido': pl,
-                    'total_fixa': total_fixa,
-                    'total_variavel': total_variavel,
-                }
-                if 'total_ativos' in snap_cols:
-                    payload['total_ativos'] = saldo_contas + total_bens + total_investimentos + total_reserva
-                if 'total_passivos' in snap_cols:
-                    payload['total_passivos'] = total_dividas
-                if 'pct_variavel' in snap_cols:
-                    payload['pct_variavel'] = pct_variavel
-                legacy_payload = {
-                    'total_bens': total_bens,
-                    'total_investimentos': total_investimentos,
-                    'total_reserva': total_reserva,
-                    'total_dividas': total_dividas,
-                    'saldo_contas': saldo_contas,
-                }
-                for col, value in legacy_payload.items():
-                    if col in snap_cols:
-                        payload[col] = value
-                ordered_cols = list(payload.keys())
-                conn.execute(_build_snapshot_upsert_sql(ordered_cols), tuple(payload[col] for col in ordered_cols))
+                save_patrimonio_snapshot(conn, uid, ano_mes, contexto='patrimonio')
                 conn.commit()
                 flash(f"Snapshot de {ano_mes} salvo com sucesso!", "success")
             return redirect(url_for("patrimonio.patrimonio_ultimate"))
@@ -179,24 +76,22 @@ def patrimonio_ultimate():
         contas = conn.execute("SELECT saldo_atual FROM contas WHERE usuario_id = ?", (uid,)).fetchall()
         saldo_contas = sum(int(c["saldo_atual"] or 0) for c in contas)
         
-        total_ativos_cents = saldo_contas + total_bens + total_investimentos + total_reserva
+        totals = patrimonio_totais_atuais(conn, uid)
         resumo = {
-            "ativos": _centavos_to_reais(total_ativos_cents, 0.0),
-            "passivos": _centavos_to_reais(total_dividas, 0.0),
-            "liquido": _centavos_to_reais(total_ativos_cents - total_dividas, 0.0),
-            "fixa": _centavos_to_reais(total_fixa, 0.0),
-            "variavel": _centavos_to_reais(total_variavel, 0.0),
-            "pct_variavel": (total_variavel / (total_fixa + total_variavel) * 100.0) if (total_fixa + total_variavel) > 0 else 0.0
+            "ativos": _centavos_to_reais(totals['ativos_cent'], 0.0),
+            "passivos": _centavos_to_reais(totals['passivos_cent'], 0.0),
+            "liquido": _centavos_to_reais(totals['liquido_cent'], 0.0),
+            "fixa": _centavos_to_reais(totals['total_fixa_cent'], 0.0),
+            "variavel": _centavos_to_reais(totals['total_variavel_cent'], 0.0),
+            "pct_variavel": float(totals.get('pct_variavel') or 0.0),
         }
-        
-        snap_cols = _table_cols_patrimonio(conn, 'patrimonio_snapshots')
-        snaps_rows = conn.execute("SELECT * FROM patrimonio_snapshots WHERE usuario_id = ? ORDER BY ano_mes DESC LIMIT 12", (uid,)).fetchall()
-        snaps = _normalizar_snapshots_patrimonio(snaps_rows, snap_cols)
+
+        snaps = list_patrimonio_snapshots(conn, uid, limit=12, order='DESC', contexto='patrimonio')
 
         return render_template(
             "patrimonio.html", 
             itens=itens, bens=bens, investimentos=investimentos, dividas=dividas, 
-            projetos=projetos, resumo=resumo, snapshots=snaps, 
+            projetos=projetos, resumo=resumo, snapshots=snaps, snaps=snaps, 
             app_version=APP_VERSION
         )
 

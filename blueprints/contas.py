@@ -18,55 +18,12 @@ from flask_login import current_user, login_required
 
 from database import get_db_connection
 from settings import APP_VERSION
-from common import _visao_where, _card_cycle_info, _balance_conta_ate, sanitize_excel_dataframe
-from services import _ajustar_saldo_conta, _conta_id_from_meio, _cartao_id_from_meio, _parse_centavos, _centavos_to_reais, _safe_ymd, _calcular_ano_mes_fatura
+from common import _visao_where, _card_cycle_info, _balance_conta_ate, sanitize_excel_dataframe, _lancamentos_sql_ctx
+from financial_queries import resumo_fluxo_mes
+from implantacao_snapshots import cartoes_snapshot_map, competencia_snapshot_cartao, fatura_aberta_snapshot_cartao, snapshot_cols
+from services import _ajustar_saldo_conta, _conta_id_from_meio, _cartao_id_from_meio, _parse_centavos, _centavos_to_reais, _safe_ymd
 
 bp = Blueprint("contas", __name__)
-
-
-def _load_implantacao_cartoes_map(conn: sqlite3.Connection, usuario_id: int) -> dict[int, dict]:
-    try:
-        rows = conn.execute(
-            "SELECT * FROM implantacao_cartoes_snapshot WHERE usuario_id = ? ORDER BY date(data_base) DESC, id DESC",
-            (usuario_id,),
-        ).fetchall()
-    except sqlite3.OperationalError:
-        return {}
-    out: dict[int, dict] = {}
-    for row in rows:
-        item = dict(row)
-        try:
-            cartao_id = int(item.get("cartao_id") or 0)
-        except (TypeError, ValueError):
-            cartao_id = 0
-        if cartao_id and cartao_id not in out:
-            out[cartao_id] = item
-    return out
-
-
-def _snapshot_mes_competencia(snapshot: dict | None, *, dia_fechamento: int | None = None, dia_vencimento: int | None = None) -> str:
-    if not snapshot:
-        return ''
-    mes_snapshot = str(snapshot.get("mes_fatura_aberta") or "").strip()[:7]
-    if len(mes_snapshot) == 7 and mes_snapshot[4] == '-':
-        return mes_snapshot
-    data_base = _safe_ymd(snapshot.get('data_base')) or date.today().isoformat()
-    try:
-        return _calcular_ano_mes_fatura(data_base, int(dia_fechamento or 1), int(dia_vencimento or 10))
-    except Exception:
-        return data_base[:7]
-
-
-def _snapshot_fatura_aberta_cent(snapshot: dict | None, mes_ref: str, *, dia_fechamento: int | None = None, dia_vencimento: int | None = None) -> int:
-    if not snapshot:
-        return 0
-    mes_snapshot = _snapshot_mes_competencia(snapshot, dia_fechamento=dia_fechamento, dia_vencimento=dia_vencimento)
-    if not mes_snapshot or mes_ref < mes_snapshot:
-        return 0
-    try:
-        return max(0, int(snapshot.get("fatura_aberta") or 0))
-    except (TypeError, ValueError):
-        return 0
 
 
 def _safe_int(value, default: int = 0, *, min_value: int | None = None, max_value: int | None = None) -> int:
@@ -95,6 +52,7 @@ def conta_cartao():
     dt_fim = f"{mes}-{calendar.monthrange(y, m)[1]:02d}"
 
     with get_db_connection() as conn:
+        _, lanc_expr = _lancamentos_sql_ctx(conn, "contas:conta_cartao")
         _, _, modo_casa_eff, casa_id = _visao_where(conn, uid)
         casa_id_view = casa_id if modo_casa_eff else None
 
@@ -113,24 +71,15 @@ def conta_cartao():
         contas_view = []
         for c in contas:
             cid = int(c["id"])
-            if casa_id_view:
-                row_mov = conn.execute(
-                    "SELECT COALESCE(SUM(CASE WHEN valor>0 THEN valor ELSE 0 END),0) AS entradas, "
-                    "COALESCE(SUM(CASE WHEN valor<0 THEN valor ELSE 0 END),0) AS saidas "
-                    "FROM lancamentos WHERE (usuario_id = ? OR (compartilhada = 1 AND casa_id = ?)) "
-                    "AND meio_pagamento = ? AND COALESCE(realizado,'SIM') = 'SIM' "
-                    "AND strftime('%Y-%m', COALESCE(data_pagamento, data_competencia)) = ?",
-                    (uid, casa_id_view, f"conta_{cid}", mes)
-                ).fetchone()
-            else:
-                row_mov = conn.execute(
-                    "SELECT COALESCE(SUM(CASE WHEN valor>0 THEN valor ELSE 0 END),0) AS entradas, "
-                    "COALESCE(SUM(CASE WHEN valor<0 THEN valor ELSE 0 END),0) AS saidas "
-                    "FROM lancamentos WHERE usuario_id = ? "
-                    "AND meio_pagamento = ? AND COALESCE(realizado,'SIM') = 'SIM' "
-                    "AND strftime('%Y-%m', COALESCE(data_pagamento, data_competencia)) = ?",
-                    (uid, f"conta_{cid}", mes)
-                ).fetchone()
+            row_mov = resumo_fluxo_mes(
+                conn,
+                uid,
+                mes,
+                contexto='contas:conta_cartao:movimento',
+                extra_where_sql='AND l.meio_pagamento = ?',
+                extra_params=(f'conta_{cid}',),
+                somente_realizados=True,
+            )
 
             trf_row = conn.execute(
                 "SELECT "
@@ -144,8 +93,8 @@ def conta_cartao():
                 "WHERE usuario_id=? AND conta_id=? AND strftime('%Y-%m', data_pagamento)=?",
                 (uid, cid, mes)
             ).fetchone()
-            entradas = _centavos_to_reais(row_mov["entradas"], 0.0) + _centavos_to_reais(trf_row["trf_entrada"], 0.0)
-            saidas = abs(_centavos_to_reais(row_mov["saidas"], 0.0)) + _centavos_to_reais(trf_row["trf_saida"], 0.0) + _centavos_to_reais(pag_row["total"], 0.0)
+            entradas = _centavos_to_reais(row_mov["entradas_cent"], 0.0) + _centavos_to_reais(trf_row["trf_entrada"], 0.0)
+            saidas = _centavos_to_reais(row_mov["saidas_cent"], 0.0) + _centavos_to_reais(trf_row["trf_saida"], 0.0) + _centavos_to_reais(pag_row["total"], 0.0)
 
             contas_view.append({
                 "id": cid,
@@ -158,22 +107,22 @@ def conta_cartao():
                 "compartilhada": int(c.get("compartilhada") or 0),
             })
 
-        cartoes_implantados = _load_implantacao_cartoes_map(conn, uid)
+        cartoes_implantados = cartoes_snapshot_map(conn, uid, contexto='contas:cartoes_snapshot')
         cartoes_view = []
         for ca in cartoes:
             meio = f"cartao_{ca['id']}"
-            ciclo_expr = "COALESCE(ano_mes_ciclo, ano_mes_fatura, strftime('%Y-%m', data_competencia))"
+            ciclo_expr = lanc_expr["ciclo_ref"]
 
             raw_total_ciclo_cent = int(conn.execute(
                 f"SELECT COALESCE(SUM(valor),0) AS total FROM lancamentos WHERE usuario_id = ? AND meio_pagamento = ? AND {ciclo_expr} = ?",
                 (uid, meio, mes),
             ).fetchone()["total"] or 0)
             raw_pendente_ciclo_cent = int(conn.execute(
-                f"SELECT COALESCE(SUM(valor),0) AS total FROM lancamentos WHERE usuario_id = ? AND meio_pagamento = ? AND {ciclo_expr} = ? AND COALESCE(realizado,'SIM') = 'NAO'",
+                f"SELECT COALESCE(SUM(valor),0) AS total FROM lancamentos WHERE usuario_id = ? AND meio_pagamento = ? AND {ciclo_expr} = ? AND COALESCE({lanc_expr['realizado']},'SIM') = 'NAO'",
                 (uid, meio, mes),
             ).fetchone()["total"] or 0)
             raw_pendente_global_cent = int(conn.execute(
-                f"SELECT COALESCE(SUM(valor),0) AS total FROM lancamentos WHERE usuario_id = ? AND meio_pagamento = ? AND COALESCE(realizado,'SIM') = 'NAO'",
+                f"SELECT COALESCE(SUM(valor),0) AS total FROM lancamentos WHERE usuario_id = ? AND meio_pagamento = ? AND COALESCE({lanc_expr['realizado']},'SIM') = 'NAO'",
                 (uid, meio),
             ).fetchone()["total"] or 0)
             total_lancamentos = int(conn.execute(
@@ -192,7 +141,7 @@ def conta_cartao():
                     )
                 except (TypeError, ValueError):
                     limite_utilizado_implantado_cent = 0
-                fatura_implantada_cent = _snapshot_fatura_aberta_cent(snapshot, mes, dia_fechamento=int(ca.get('dia_fechamento') or 1), dia_vencimento=int(ca.get('dia_vencimento') or 10))
+                fatura_implantada_cent = fatura_aberta_snapshot_cartao(snapshot, mes, dia_fechamento=int(c.get('dia_fechamento') or 1), dia_vencimento=int(c.get('dia_vencimento') or 10), contexto='contas:faturas:lista_fatura_implantada')
 
             total_ciclo_cent = max(0, -raw_total_ciclo_cent) + fatura_implantada_cent
             pendente_ciclo_cent = max(0, -raw_pendente_ciclo_cent) + fatura_implantada_cent
@@ -227,7 +176,7 @@ def conta_cartao():
                 "implantado_limite_utilizado": _centavos_to_reais(limite_utilizado_implantado_cent, 0.0),
                 "implantada_fatura_aberta": _centavos_to_reais(fatura_implantada_cent, 0.0),
                 "usa_snapshot_implantacao": bool(snapshot and (limite_utilizado_implantado_cent > 0 or fatura_implantada_cent > 0)),
-                "mes_fatura_implantada": _snapshot_mes_competencia(snapshot, dia_fechamento=int(ca.get('dia_fechamento') or 1), dia_vencimento=int(ca.get('dia_vencimento') or 10)),
+                "mes_fatura_implantada": competencia_snapshot_cartao(snapshot, dia_fechamento=int(ca.get('dia_fechamento') or 1), dia_vencimento=int(ca.get('dia_vencimento') or 10), contexto='contas:conta_cartao:mes_implantado'),
             })
 
         resumo = {
@@ -262,6 +211,7 @@ def faturas():
     import re as _re
     mes = mes_raw if _re.fullmatch(r"\d{4}-\d{2}", mes_raw) else datetime.now().strftime("%Y-%m")
     with get_db_connection() as conn:
+        _, lanc_expr = _lancamentos_sql_ctx(conn, "contas:faturas")
         if request.method == "POST":
             cartao_id = _safe_int(request.form.get("id_cartao"), 0)
             conta_id = _safe_int(request.form.get("id_conta"), 0)
@@ -284,9 +234,9 @@ def faturas():
             cartao_row = conn.execute("SELECT dia_fechamento, dia_vencimento FROM cartoes WHERE id = ? AND usuario_id = ?", (cartao_id, uid)).fetchone()
             dia_fechamento = int((cartao_row['dia_fechamento'] if cartao_row else 1) or 1)
             dia_vencimento = int((cartao_row['dia_vencimento'] if cartao_row else 10) or 10)
-            snapshot = _load_implantacao_cartoes_map(conn, uid).get(cartao_id)
-            fatura_implantada_cent = _snapshot_fatura_aberta_cent(snapshot, mes_fatura, dia_fechamento=dia_fechamento, dia_vencimento=dia_vencimento)
-            ciclo_expr = "COALESCE(ano_mes_ciclo, ano_mes_fatura, strftime('%Y-%m', data_competencia))"
+            snapshot = cartoes_snapshot_map(conn, uid, contexto='contas:faturas:snapshot').get(cartao_id)
+            fatura_implantada_cent = fatura_aberta_snapshot_cartao(snapshot, mes_fatura, dia_fechamento=dia_fechamento, dia_vencimento=dia_vencimento, contexto='contas:faturas:fatura_implantada')
+            ciclo_expr = lanc_expr["ciclo_ref"]
             total_real = int(
                 conn.execute(
                     f"SELECT COALESCE(SUM(valor), 0) AS total "
@@ -294,7 +244,7 @@ def faturas():
                     f"WHERE usuario_id = ? "
                     f"  AND meio_pagamento = ? "
                     f"  AND {ciclo_expr} = ? "
-                    f"  AND COALESCE(realizado,'SIM') = 'NAO'",
+                    f"  AND COALESCE({lanc_expr['realizado']},'SIM') = 'NAO'",
                     (uid, meio, mes_fatura),
                 ).fetchone()["total"] or 0
             )
@@ -322,7 +272,7 @@ def faturas():
                             f"WHERE usuario_id = ? "
                             f"  AND meio_pagamento = ? "
                             f"  AND {ciclo_expr} = ? "
-                            f"  AND COALESCE(realizado,'SIM') = 'NAO'",
+                            f"  AND COALESCE({lanc_expr['realizado']},'SIM') = 'NAO'",
                             (data_pag, uid, meio, mes_fatura),
                         )
                     conn.execute(
@@ -335,10 +285,28 @@ def faturas():
                             int(snapshot.get("fatura_aberta") or 0),
                         )
                         limite_implantado_novo = max(0, limite_implantado_atual - fatura_implantada_cent)
-                        conn.execute(
-                            "UPDATE implantacao_cartoes_snapshot SET fatura_aberta = 0, limite_utilizado = ?, conta_id = ?, conta_nome = ?, created_at = datetime('now') WHERE usuario_id = ? AND cartao_id = ?",
-                            (limite_implantado_novo, conta_id, conta_row["nome"], uid, cartao_id),
-                        )
+                        snap_cols = snapshot_cols(conn, 'implantacao_cartoes_snapshot', contexto='contas:faturas:pay_snapshot')
+                        set_parts = []
+                        params_upd = []
+                        if 'fatura_aberta' in snap_cols:
+                            set_parts.append("fatura_aberta = 0")
+                        if 'limite_utilizado' in snap_cols:
+                            set_parts.append("limite_utilizado = ?")
+                            params_upd.append(limite_implantado_novo)
+                        if 'conta_id' in snap_cols:
+                            set_parts.append("conta_id = ?")
+                            params_upd.append(conta_id)
+                        if 'conta_nome' in snap_cols:
+                            set_parts.append("conta_nome = ?")
+                            params_upd.append(conta_row["nome"])
+                        if 'created_at' in snap_cols:
+                            set_parts.append("created_at = datetime('now')")
+                        if set_parts:
+                            params_upd.extend([uid, cartao_id])
+                            conn.execute(
+                                f"UPDATE implantacao_cartoes_snapshot SET {', '.join(set_parts)} WHERE usuario_id = ? AND cartao_id = ?",
+                                params_upd,
+                            )
                     conn.commit()
                     flash("Fatura paga com sucesso! Saldo da conta atualizado.", "success")
                 except Exception:
@@ -348,8 +316,8 @@ def faturas():
             return redirect(url_for("contas.faturas", mes=mes))
 
         faturas_calc = []
-        ciclo_expr = "COALESCE(ano_mes_ciclo, ano_mes_fatura, strftime('%Y-%m', data_competencia))"
-        cartoes_implantados = _load_implantacao_cartoes_map(conn, uid)
+        ciclo_expr = lanc_expr["ciclo_ref"]
+        cartoes_implantados = cartoes_snapshot_map(conn, uid, contexto='contas:cartoes_snapshot')
         cartoes_rows = conn.execute(
             "SELECT c.*, ct.nome AS conta_nome, COALESCE(ct.saldo_atual,0) AS saldo_conta_pagamento FROM cartoes c LEFT JOIN contas ct ON ct.id = c.id_conta AND ct.usuario_id = c.usuario_id WHERE c.usuario_id = ? ORDER BY c.nome",
             (uid,),
@@ -359,16 +327,16 @@ def faturas():
         for c in cartoes_rows:
             meio = f"cartao_{c['id']}"
             raw_pendente_cent = int(conn.execute(
-                f"SELECT COALESCE(SUM(valor), 0) AS total FROM lancamentos WHERE usuario_id = ? AND meio_pagamento = ? AND {ciclo_expr} = ? AND COALESCE(realizado,'SIM') = 'NAO'",
+                f"SELECT COALESCE(SUM(valor), 0) AS total FROM lancamentos WHERE usuario_id = ? AND meio_pagamento = ? AND {ciclo_expr} = ? AND COALESCE({lanc_expr['realizado']},'SIM') = 'NAO'",
                 (uid, meio, mes),
             ).fetchone()["total"] or 0)
             snapshot = cartoes_implantados.get(int(c['id']))
-            fatura_implantada_cent = _snapshot_fatura_aberta_cent(snapshot, mes, dia_fechamento=int(ca.get('dia_fechamento') or 1), dia_vencimento=int(ca.get('dia_vencimento') or 10))
+            fatura_implantada_cent = fatura_aberta_snapshot_cartao(snapshot, mes, dia_fechamento=int(c.get('dia_fechamento') or 1), dia_vencimento=int(c.get('dia_vencimento') or 10), contexto='contas:faturas:lista_fatura_implantada')
             if raw_pendente_cent >= 0 and fatura_implantada_cent <= 0:
                 continue
 
             qtd_pendentes = int(conn.execute(
-                f"SELECT COUNT(*) AS total FROM lancamentos WHERE usuario_id = ? AND meio_pagamento = ? AND {ciclo_expr} = ? AND COALESCE(realizado,'SIM') = 'NAO'",
+                f"SELECT COUNT(*) AS total FROM lancamentos WHERE usuario_id = ? AND meio_pagamento = ? AND {ciclo_expr} = ? AND COALESCE({lanc_expr['realizado']},'SIM') = 'NAO'",
                 (uid, meio, mes),
             ).fetchone()["total"] or 0)
             if fatura_implantada_cent > 0:
@@ -429,6 +397,7 @@ def faturas():
 def transferencias():
     uid = int(current_user.id)
     with get_db_connection() as conn:
+        _, lanc_expr = _lancamentos_sql_ctx(conn, "contas:faturas")
         if request.method == "POST":
             origem = _safe_int(request.form.get("conta_origem"), 0)
             destino = _safe_int(request.form.get("conta_destino"), 0)
@@ -617,6 +586,7 @@ def editar_cartao(id: int):
 def exportar_relatorio():
     uid = int(current_user.id)
     with get_db_connection() as conn:
+        _, lanc_expr = _lancamentos_sql_ctx(conn, "contas:exportar_relatorio", alias="l")
         # BUGFIX: Utiliza _visao_where para incluir lançamentos do Modo Casa na exportação,
         # garantindo que o Excel reflita o que o usuário vê em tela.
         where_sql, params, _, _ = _visao_where(conn, uid, alias="l")
@@ -625,10 +595,10 @@ def exportar_relatorio():
             f"""
             SELECT
               l.data_competencia AS 'Data Competência',
-              COALESCE(l.data_pagamento,'') AS 'Data Pagamento',
-              COALESCE(l.vencimento,'') AS 'Vencimento',
+              COALESCE({lanc_expr['data_pagamento']},'') AS 'Data Pagamento',
+              COALESCE({lanc_expr['vencimento']},'') AS 'Vencimento',
               l.descricao AS 'Descrição',
-              COALESCE(l.cliente_fornecedor,'') AS 'Fornecedor/Cliente',
+              COALESCE({lanc_expr['cliente_fornecedor']},'') AS 'Fornecedor/Cliente',
               COALESCE(c.nome,'') AS 'Categoria',
               COALESCE(s.nome,'') AS 'Subcategoria',
               CASE
@@ -636,14 +606,14 @@ def exportar_relatorio():
                 WHEN l.meio_pagamento LIKE 'cartao_%' THEN (SELECT nome FROM cartoes ca WHERE ca.usuario_id = l.usuario_id AND ('cartao_'||ca.id)=l.meio_pagamento)
                 ELSE l.meio_pagamento
               END AS 'Meio',
-              COALESCE(l.ano_mes_fatura,'') AS 'Ano-Mês Fatura',
-              COALESCE(l.realizado,'SIM') AS 'Realizado',
+              COALESCE({lanc_expr['ano_mes_fatura']},'') AS 'Ano-Mês Fatura',
+              COALESCE({lanc_expr['realizado']},'SIM') AS 'Realizado',
               l.valor AS 'Valor'
             FROM lancamentos l
             LEFT JOIN categorias c ON c.id = l.id_categoria
             LEFT JOIN subcategorias s ON s.id = l.id_subcategoria
             WHERE {where_sql}
-            ORDER BY DATE(COALESCE(l.data_pagamento,l.data_competencia)) ASC, l.id ASC
+            ORDER BY DATE({lanc_expr['date_ref']}) ASC, l.id ASC
             """,
             conn,
             params=params,

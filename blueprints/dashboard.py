@@ -19,6 +19,15 @@ from common import (
     _balance_conta_ate,
 )
 from services import _safe_ymd, _ym_from_date, _add_months
+from financial_queries import resumo_fluxo_mes, serie_fluxo_ano, serie_fluxo_meses, top_categorias_despesa, media_movimento_3m
+from financial_coherence import (
+    montar_auditoria_implantacao,
+    piso_obrigacoes_mes,
+    resumo_relatorio_anual_mes,
+    total_orcamento_mes,
+)
+from implantacao_snapshots import patrimonio_implantado_resumo, table_cols
+from patrimonio_snapshots import investido_total_cent, list_patrimonio_snapshots
 from config import (
     _ensure_implantacao_schema,
     _resetar_execucoes_recorrente_mes,
@@ -51,25 +60,8 @@ def _6_meses_anteriores(mes_atual_ym: str):
 
 
 def _table_cols_dashboard(conn, table: str) -> set[str]:
-    try:
-        cols = {str(r['name']) for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
-        expected = {
-            'implantacao_contas_snapshot': {'conta_nome', 'saldo_disponivel', 'is_principal'},
-            'implantacao_cartoes_snapshot': {'cartao_nome', 'mes_fatura_aberta', 'limite_utilizado', 'fatura_aberta'},
-            'implantacao_recorrentes_snapshot': {'descricao', 'valor', 'frequencia', 'meio_label', 'status_mes', 'data_base'},
-            'implantacao_financiamentos_snapshot': {'nome', 'data_base', 'saldo_devedor_snapshot', 'status'},
-            'implantacao_consorcios_snapshot': {'nome', 'data_base', 'parcela_atual', 'valor_credito', 'status'},
-        }.get(table)
-        if expected and cols:
-            missing = sorted(expected - cols)
-            if missing:
-                registrar_fallback_schema(
-                    f'dashboard:{table}:{"|".join(missing)}',
-                    f'Fallback de schema antigo na auditoria para {table}: colunas ausentes {", ".join(missing)}',
-                )
-        return cols
-    except Exception:
-        return set()
+    return table_cols(conn, table, contexto='dashboard')
+
 
 def _expr_col_dashboard(cols: set[str], coluna: str, *, alias: str = '', default_sql: str = 'NULL', contexto: str = 'dashboard') -> str:
     if coluna in cols:
@@ -106,6 +98,27 @@ def _ativo_filter_dashboard(conn, table: str, *, alias: str = '', default_sql: s
         f'Fallback de schema antigo em {contexto or table}: coluna ausente {table}.ativo; removendo filtro de ativos.',
     )
     return default_sql
+
+
+def _resumo_fluxo_mes_dashboard(conn, uid: int, mes_ref: str) -> dict[str, float]:
+    return resumo_fluxo_mes(conn, uid, mes_ref, contexto='dashboard:resumo_mes')
+
+
+def _resumo_relatorio_anual_mes_dashboard(conn, uid: int, mes_ref: str) -> dict[str, float]:
+    return resumo_relatorio_anual_mes(conn, uid, mes_ref, contexto='dashboard:resumo_anual')
+
+
+def _total_orcamento_mes_dashboard(conn, uid: int, mes_ref: str) -> tuple[int, int]:
+    return total_orcamento_mes(conn, uid, mes_ref)
+
+
+def _piso_obrigacoes_mes_dashboard(conn, uid: int, mes_ref: str) -> dict[str, int]:
+    return piso_obrigacoes_mes(conn, uid, mes_ref, contexto='dashboard:piso', enrich_financiamento=_cfg_enrich_financiamento)
+
+
+def _patrimonio_implantado_dashboard(conn, uid: int) -> dict[str, int]:
+    return patrimonio_implantado_resumo(conn, uid, contexto='dashboard:patrimonio')
+
 
 def _montar_onboarding(conn, uid: int, mes_ref: str) -> dict:
     contas = int((conn.execute("SELECT COUNT(*) AS c FROM contas WHERE usuario_id = ?", (uid,)).fetchone() or {'c': 0})['c'] or 0)
@@ -231,16 +244,9 @@ def dashboard():
             where_visao_l = "l.usuario_id = ?"
             params_visao_l = [uid]
 
-        receitas_mes = _centavos_to_reais(conn.execute(
-            f"SELECT COALESCE(SUM(valor),0) AS total FROM lancamentos WHERE {where_visao} AND strftime('%Y-%m', {date_expr}) = ? AND valor > 0",
-            (*params_visao, mes_atual)
-        ).fetchone()["total"], 0.0)
-
-        despesas_mes = abs(_centavos_to_reais(conn.execute(
-            f"SELECT COALESCE(SUM(valor),0) AS total FROM lancamentos WHERE {where_visao} AND strftime('%Y-%m', {date_expr}) = ? AND valor < 0",
-            (*params_visao, mes_atual)
-        ).fetchone()["total"], 0.0))
-
+        fluxo_mes_dashboard = resumo_fluxo_mes(conn, uid, mes_atual, contexto='dashboard:index:fluxo_mes')
+        receitas_mes = _centavos_to_reais(fluxo_mes_dashboard['entradas_cent'], 0.0)
+        despesas_mes = _centavos_to_reais(fluxo_mes_dashboard['saidas_cent'], 0.0)
         saldo_mes = receitas_mes - despesas_mes
 
         # === NOVOS KPIs v1.5 ===
@@ -252,15 +258,18 @@ def dashboard():
         m1 = (hoje.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
         m2 = _add_months(m1 + "-01", -1)[:7]
         m3 = _add_months(m1 + "-01", -2)[:7]
-        rows_custo = conn.execute(
-            f"SELECT strftime('%Y-%m', {date_expr}) AS ym, COALESCE(SUM(valor),0) AS total "
-            f"FROM lancamentos WHERE {where_visao} AND valor < 0 AND COALESCE({lanc_exprs['realizado']},'SIM') = 'SIM' "
-            f"AND strftime('%Y-%m', {date_expr}) IN (?, ?, ?) GROUP BY ym",
-            (*params_visao, m1, m2, m3)
-        ).fetchall()
-        custo_medio_3m = (
-            sum(abs(_centavos_to_reais(r["total"], 0.0)) for r in rows_custo) / max(len(rows_custo), 1)
-        ) if rows_custo else 0.0
+        serie_custo = serie_fluxo_meses(
+            conn,
+            uid,
+            [m1, m2, m3],
+            contexto='dashboard:index:custo_medio_3m',
+            somente_realizados=True,
+        )
+        meses_com_saida = [r for r in serie_custo if int(r.get('saidas_cent') or 0) > 0]
+        custo_medio_3m = round(
+            sum(_centavos_to_reais(r.get('saidas_cent'), 0.0) for r in meses_com_saida) / max(len(meses_com_saida), 1),
+            2,
+        ) if meses_com_saida else 0.0
 
         # Saldo projetado para fim do mês (saldo atual contas + receitas confirmadas - despesas confirmadas + recorrentes pendentes)
         saldo_total_contas = sum(c["saldo_atual"] for c in contas)
@@ -299,71 +308,30 @@ def dashboard():
         patrimonio_total = sum(float(p.get("valor") or 0.0) for p in patrimonio_raw)
 
         # Gráfico anual (receitas/despesas por mês)
-        rec_ano = conn.execute(
-            f"SELECT strftime('%m', {date_expr}) AS mm, SUM(valor) AS total FROM lancamentos WHERE {where_visao} AND strftime('%Y', {date_expr}) = ? AND valor > 0 GROUP BY mm",
-            (*params_visao, str(ano_int))
-        ).fetchall()
-        desp_ano = conn.execute(
-            f"SELECT strftime('%m', {date_expr}) AS mm, SUM(valor) AS total FROM lancamentos WHERE {where_visao} AND strftime('%Y', {date_expr}) = ? AND valor < 0 GROUP BY mm",
-            (*params_visao, str(ano_int))
-        ).fetchall()
-
-        rec_map = {int(r["mm"]): _centavos_to_reais(r["total"], 0.0) for r in rec_ano}
-        desp_map = {int(r["mm"]): abs(_centavos_to_reais(r["total"], 0.0)) for r in desp_ano}
-        receitas_meses = [rec_map.get(m, 0.0) for m in range(1, 13)]
-        despesas_meses = [desp_map.get(m, 0.0) for m in range(1, 13)]
+        serie_anual = serie_fluxo_ano(conn, uid, ano_int, contexto='dashboard:index:serie_anual')
+        receitas_meses = [_centavos_to_reais(r.get('entradas_cent'), 0.0) for r in serie_anual]
+        despesas_meses = [_centavos_to_reais(r.get('saidas_cent'), 0.0) for r in serie_anual]
 
         # === NOVO: Gráfico Donut - Despesas por categoria do mês atual ===
-        donut_rows = conn.execute(
-            f"SELECT c.nome AS cat, COALESCE(SUM(l.valor), 0) AS total "
-            f"FROM lancamentos l LEFT JOIN categorias c ON l.id_categoria = c.id "
-            f"WHERE {where_visao_l} AND strftime('%Y-%m', COALESCE({lanc_exprs_l['data_pagamento']}, l.data_competencia)) = ? AND l.valor < 0 "
-            f"GROUP BY l.id_categoria ORDER BY total ASC",
-            (*params_visao_l, mes_atual)
-        ).fetchall()
-        donut_labels = [r["cat"] or "Sem categoria" for r in donut_rows]
-        donut_values = [round(abs(_centavos_to_reais(r["total"], 0.0)), 2) for r in donut_rows]
+        donut_rows = top_categorias_despesa(conn, uid, contexto='dashboard:index:donut', mes_ref=mes_atual, limit=None)
+        donut_rows = list(reversed(donut_rows))
+        donut_labels = [r.get('cat') or 'Sem categoria' for r in donut_rows]
+        donut_values = [round(_centavos_to_reais(r.get('total_cent'), 0.0), 2) for r in donut_rows]
 
         # === NOVO: Tendência 6 meses ===
         seis_meses = _6_meses_anteriores(mes_atual)
-        trend_rec = []
-        trend_desp = []
-        for ym in seis_meses:
-            r_v = conn.execute(
-                f"SELECT COALESCE(SUM(valor),0) AS t FROM lancamentos WHERE {where_visao} AND strftime('%Y-%m', {date_expr}) = ? AND valor > 0",
-                (*params_visao, ym)
-            ).fetchone()["t"]
-            d_v = conn.execute(
-                f"SELECT COALESCE(SUM(valor),0) AS t FROM lancamentos WHERE {where_visao} AND strftime('%Y-%m', {date_expr}) = ? AND valor < 0",
-                (*params_visao, ym)
-            ).fetchone()["t"]
-            trend_rec.append(round(_centavos_to_reais(r_v, 0.0), 2))
-            trend_desp.append(round(abs(_centavos_to_reais(d_v, 0.0)), 2))
+        trend_rows = serie_fluxo_meses(conn, uid, seis_meses, contexto='dashboard:index:tendencia')
+        trend_rec = [round(_centavos_to_reais(r.get('entradas_cent'), 0.0), 2) for r in trend_rows]
+        trend_desp = [round(_centavos_to_reais(r.get('saidas_cent'), 0.0), 2) for r in trend_rows]
 
         # === NOVO: Evolução patrimônio líquido (últimos 12 snapshots) ===
-        snaps = conn.execute(
-            "SELECT ano_mes, patrimonio_liquido FROM patrimonio_snapshots WHERE usuario_id = ? ORDER BY ano_mes ASC LIMIT 12",
-            (uid,)
-        ).fetchall()
+        snaps = list_patrimonio_snapshots(conn, uid, limit=12, order='ASC', contexto='dashboard:patrimonio_serie')
         patr_labels = [s["ano_mes"] for s in snaps]
-        patr_values = [round(_centavos_to_reais(s["patrimonio_liquido"], 0.0), 2) for s in snaps]
+        patr_values = [round(float(s.get("patrimonio_liquido") or 0.0), 2) for s in snaps]
 
         # KPI: Investido (usa o último snapshot; fallback para tabela patrimônio)
-        investido_total = 0.0
         try:
-            last_snap = conn.execute(
-                "SELECT total_fixa, total_variavel FROM patrimonio_snapshots WHERE usuario_id = ? ORDER BY ano_mes DESC LIMIT 1",
-                (uid,)
-            ).fetchone()
-            if last_snap:
-                investido_cent = int(last_snap["total_fixa"] or 0) + int(last_snap["total_variavel"] or 0)
-                investido_total = round(_centavos_to_reais(investido_cent, 0.0), 2)
-            else:
-                row_inv = conn.execute(
-                    "SELECT COALESCE(SUM(valor),0) AS total FROM patrimonio WHERE usuario_id = ? AND classe_investimento IN ('Fixa', 'Variável')",
-                    (uid,)
-                ).fetchone()
-                investido_total = round(_centavos_to_reais(row_inv["total"], 0.0), 2)
+            investido_total = round(_centavos_to_reais(investido_total_cent(conn, uid, contexto='dashboard:investido_total'), 0.0), 2)
         except Exception as _e:
             _log.warning("[dashboard] investido_total fallback: %s", _e)
             investido_total = 0.0
@@ -392,13 +360,7 @@ def dashboard():
 
             meses_reserva = int(cfg.get("reserva_meses", 6))
             last3 = [m1, m2, m3]
-            rows2 = conn.execute(
-                f"SELECT strftime('%Y-%m', data_competencia) AS ym, COALESCE(SUM(valor),0) AS total "
-                f"FROM lancamentos WHERE usuario_id = ? AND valor < 0 AND COALESCE({lanc_exprs['realizado']},'SIM') = 'SIM' "
-                f"AND strftime('%Y-%m', data_competencia) IN (?, ?, ?) GROUP BY ym",
-                (uid, last3[0], last3[1], last3[2])
-            ).fetchall()
-            media_desp = sum(abs(_centavos_to_reais(r["total"], 0.0)) for r in rows2) / 3.0 if rows2 else 0.0
+            media_desp = media_movimento_3m(conn, uid, 'saida', m1, contexto='dashboard:index:reserva_media')
             reserva_alvo = media_desp * meses_reserva
             reserva_atual = _centavos_to_reais(conn.execute(
                 "SELECT COALESCE(SUM(COALESCE(acumulado,0)),0) AS total FROM patrimonio "
@@ -729,12 +691,17 @@ def auditoria():
         implantacao_cartoes = []
         implantacao_recorrencias_aud = []
         implantacao_contratos_aud = []
-        implantacao_resumo = {'mes_base': None, 'recorrencias_alertas': 0, 'contratos_alertas': 0}
-        try:
-            impl_base = conn.execute("SELECT data_base FROM implantacao_inicial WHERE usuario_id=?", (uid,)).fetchone()
-            implantacao_resumo['mes_base'] = str((impl_base or {}).get('data_base') if hasattr(impl_base, 'get') else (impl_base['data_base'] if impl_base and 'data_base' in impl_base.keys() else ''))[:7] or None
-        except Exception:
-            implantacao_resumo['mes_base'] = None
+        implantacao_coerencia_extra = []
+        implantacao_resumo = {
+            'mes_base': None,
+            'recorrencias_alertas': 0,
+            'contratos_alertas': 0,
+            'orcamento_alertas': 0,
+            'patrimonio_alertas': 0,
+            'faturas_alertas': 0,
+            'relatorios_alertas': 0,
+            'coerencia_alertas_total': 0,
+        }
         try:
             impl_contas_cols = _table_cols_dashboard(conn, 'implantacao_contas_snapshot')
             conta_nome_expr = 's.conta_nome' if 'conta_nome' in impl_contas_cols else "('Conta #' || s.conta_id)"
@@ -766,185 +733,20 @@ def auditoria():
             _log.warning('[auditoria] contas implantação: %s', e)
 
         try:
-            impl_cartoes_cols = _table_cols_dashboard(conn, 'implantacao_cartoes_snapshot')
-            cartao_nome_expr = 's.cartao_nome' if 'cartao_nome' in impl_cartoes_cols else "('Cartão #' || s.cartao_id)"
-            mes_expr = 's.mes_fatura_aberta' if 'mes_fatura_aberta' in impl_cartoes_cols else "''"
-            limite_expr = 'COALESCE(s.limite_utilizado,0)' if 'limite_utilizado' in impl_cartoes_cols else '0'
-            fatura_expr = 'COALESCE(s.fatura_aberta,0)' if 'fatura_aberta' in impl_cartoes_cols else '0'
-            cartoes_impl = conn.execute(
-                f"SELECT s.cartao_id, {cartao_nome_expr} AS cartao, {mes_expr} AS mes_fatura_aberta, {limite_expr} AS limite_utilizado, {fatura_expr} AS fatura_aberta, c.id AS cartao_atual_id "
-                f"FROM implantacao_cartoes_snapshot s "
-                f"LEFT JOIN cartoes c ON c.id = s.cartao_id AND c.usuario_id = s.usuario_id "
-                f"WHERE s.usuario_id = ? ORDER BY cartao",
-                (uid,),
-            ).fetchall()
-            for row in cartoes_impl:
-                cartao_id = int(row['cartao_id'])
-                mes_impl = str(row['mes_fatura_aberta'] or '')[:7]
-                meio = f'cartao_{cartao_id}'
-                raw_pendente = 0
-                total_pago_cent = 0
-                if row['cartao_atual_id'] and mes_impl:
-                    raw_pendente = int(conn.execute(
-                        f"SELECT COALESCE(SUM(valor),0) AS total FROM lancamentos WHERE usuario_id = ? AND meio_pagamento = ? AND COALESCE({lanc_exprs_plain['realizado']},'SIM') = 'NAO' AND COALESCE({lanc_exprs_plain['ano_mes_ciclo']}, ano_mes_fatura, strftime('%Y-%m', data_competencia)) = ?",
-                        (uid, meio, mes_impl),
-                    ).fetchone()['total'] or 0)
-                    total_pago_cent = int((conn.execute(
-                        "SELECT COALESCE(SUM(valor),0) AS total FROM pagamentos_fatura WHERE usuario_id = ? AND cartao_id = ? AND ano_mes = ?",
-                        (uid, cartao_id, mes_impl),
-                    ).fetchone() or {'total': 0})['total'] or 0)
-                fatura_impl_cent = int(row['fatura_aberta'] or 0)
-                fatura_aberta_agora_cent = max(0, -raw_pendente) + fatura_impl_cent
-                if not row['cartao_atual_id']:
-                    status = 'Cartão removido'
-                    ok = False
-                elif fatura_impl_cent <= 0:
-                    status = 'Sem saldo implantado'
-                    ok = True
-                elif total_pago_cent >= fatura_impl_cent:
-                    status = 'Liquidada'
-                    ok = True
-                else:
-                    status = 'Em aberto'
-                    ok = False
-                implantacao_cartoes.append({
-                    'cartao': row['cartao'],
-                    'ano_mes': mes_impl or mes_chk,
-                    'limite_utilizado': _centavos_to_reais(int(row['limite_utilizado'] or 0), 0.0),
-                    'fatura_implantada': _centavos_to_reais(fatura_impl_cent, 0.0),
-                    'fatura_aberta_agora': _centavos_to_reais(fatura_aberta_agora_cent, 0.0),
-                    'status': status,
-                    'ok': ok,
-                })
+            bundle = montar_auditoria_implantacao(
+                conn,
+                uid,
+                mes_chk,
+                enrich_financiamento=_cfg_enrich_financiamento,
+            )
+            implantacao_cartoes = list(bundle.get('implantacao_cartoes') or [])
+            implantacao_recorrencias_aud = list(bundle.get('implantacao_recorrencias_aud') or [])
+            implantacao_contratos_aud = list(bundle.get('implantacao_contratos_aud') or [])
+            implantacao_coerencia_extra = list(bundle.get('implantacao_coerencia_extra') or [])
+            implantacao_resumo.update(bundle.get('implantacao_resumo') or {})
         except Exception as e:
-            _log.warning('[auditoria] cartoes implantação: %s', e)
+            _log.warning('[auditoria] auditoria transversal implantação: %s', e)
 
-        try:
-            impl_rec_cols = _table_cols_dashboard(conn, 'implantacao_recorrentes_snapshot')
-            if impl_rec_cols:
-                desc_expr = 'descricao' if 'descricao' in impl_rec_cols else "('Recorrência #' || recorrente_id)"
-                if 'meio_label' in impl_rec_cols and 'meio_pagamento' in impl_rec_cols:
-                    meio_expr = "COALESCE(meio_label, meio_pagamento, 'Dinheiro')"
-                elif 'meio_label' in impl_rec_cols:
-                    meio_expr = "COALESCE(meio_label, 'Dinheiro')"
-                elif 'meio_pagamento' in impl_rec_cols:
-                    meio_expr = "COALESCE(meio_pagamento, 'Dinheiro')"
-                else:
-                    meio_expr = "'Dinheiro'"
-                status_expr = "LOWER(COALESCE(status_mes,'pendente'))" if 'status_mes' in impl_rec_cols else "'pendente'"
-                valor_expr = 'COALESCE(valor,0)' if 'valor' in impl_rec_cols else '0'
-                data_expr = 'COALESCE(data_base,'')' if 'data_base' in impl_rec_cols else "''"
-                rec_rows = conn.execute(
-                    f"SELECT recorrente_id, {desc_expr} AS descricao, {meio_expr} AS meio_label, {status_expr} AS status_mes, {valor_expr} AS valor, {data_expr} AS data_base FROM implantacao_recorrentes_snapshot WHERE usuario_id=? ORDER BY descricao",
-                    (uid,),
-                ).fetchall()
-                for row in rec_rows:
-                    mes_base = str(row['data_base'] or implantacao_resumo.get('mes_base') or mes_chk)[:7]
-                    exec_rows = conn.execute(
-                        "SELECT COALESCE(l.realizado,'SIM') AS realizado FROM recorrentes_execucoes e JOIN lancamentos l ON l.id=e.lancamento_id WHERE e.usuario_id=? AND e.recorrente_id=? AND (e.ano_mes=? OR e.ano_mes LIKE ?) ORDER BY l.id DESC",
-                        (uid, int(row['recorrente_id']), mes_base, f'{mes_base}%'),
-                    ).fetchall()
-                    has_gen = bool(exec_rows)
-                    has_paid = any(str(r['realizado'] or 'SIM').upper() == 'SIM' for r in exec_rows)
-                    has_pending = any(str(r['realizado'] or 'SIM').upper() != 'SIM' for r in exec_rows)
-                    esperado = str(row['status_mes'] or 'pendente').lower()
-                    if esperado == 'pago':
-                        reflexo = 'Gerada e paga no mês-base' if has_paid else ('Gerada e pendente no mês-base' if has_gen else 'Sem lançamento gerado no mês-base')
-                        ok = has_paid
-                    elif esperado == 'pausado':
-                        reflexo = 'Sem lançamento gerado no mês-base' if not has_gen else ('Gerada e paga no mês-base' if has_paid else 'Gerada e pendente no mês-base')
-                        ok = not has_gen
-                    else:
-                        reflexo = 'Gerada e pendente no mês-base' if has_pending else ('Gerada e paga no mês-base' if has_paid else 'Sem lançamento gerado no mês-base')
-                        ok = has_pending
-                    implantacao_recorrencias_aud.append({
-                        'recorrente_id': int(row['recorrente_id'] or 0),
-                        'descricao': row['descricao'],
-                        'meio_label': row['meio_label'],
-                        'valor': _centavos_to_reais(int(row['valor'] or 0), 0.0),
-                        'mes_base': mes_base,
-                        'esperado': 'Pago' if esperado == 'pago' else ('Pausado' if esperado == 'pausado' else 'Pendente'),
-                        'reflexo': reflexo,
-                        'ok': ok,
-                    })
-                implantacao_resumo['recorrencias_alertas'] = sum(1 for r in implantacao_recorrencias_aud if not r['ok'])
-        except Exception as e:
-            _log.warning('[auditoria] recorrencias implantação: %s', e)
-
-        try:
-            impl_fin_cols = _table_cols_dashboard(conn, 'implantacao_financiamentos_snapshot')
-            if impl_fin_cols:
-                fin_rows = conn.execute(
-                    "SELECT financiamento_id, COALESCE(nome, 'Financiamento') AS nome, COALESCE(data_base,'') AS data_base, COALESCE(status,'EM_ANDAMENTO') AS status FROM implantacao_financiamentos_snapshot WHERE usuario_id=? ORDER BY nome",
-                    (uid,),
-                ).fetchall()
-                for row in fin_rows:
-                    mes_base = str(row['data_base'] or implantacao_resumo.get('mes_base') or mes_chk)[:7]
-                    fin = conn.execute("SELECT id, nome, COALESCE(status,'EM_ANDAMENTO') AS status, ativo FROM financiamentos WHERE id=? AND usuario_id=?", (int(row['financiamento_id']), uid)).fetchone()
-                    existe = bool(fin)
-                    status_atual = str((fin['status'] if fin else row['status']) or 'EM_ANDAMENTO').upper()
-                    ativo = bool(fin and int(fin['ativo'] or 0) == 1)
-                    obrig = conn.execute(
-                        f"SELECT COUNT(*) AS c FROM lancamentos WHERE usuario_id=? AND (COALESCE({lanc_exprs_plain['ano_mes_ciclo']}, ano_mes_fatura, strftime('%Y-%m', data_competencia))=? OR substr(COALESCE(data_competencia,''),1,7)=?) AND descricao LIKE ?",
-                        (uid, mes_base, mes_base, f"%{row['nome']}%"),
-                    ).fetchone()
-                    tem_obrig = int((obrig or {'c': 0})['c'] or 0) > 0
-                    if not existe:
-                        reflexo = 'Contrato não encontrado no módulo operacional'
-                        ok = False
-                    elif status_atual in {'PAUSADO', 'QUITADO'} or not ativo:
-                        reflexo = 'Contrato pausado/quitado sem obrigação do mês' if not tem_obrig else 'Contrato pausado/quitado com obrigação do mês'
-                        ok = not tem_obrig
-                    else:
-                        reflexo = 'Contrato ativo com obrigação do mês refletida' if tem_obrig else 'Contrato ativo sem obrigação do mês'
-                        ok = tem_obrig
-                    implantacao_contratos_aud.append({
-                        'tipo': 'Financiamento',
-                        'contrato_id': int(row['financiamento_id'] or 0),
-                        'nome': row['nome'],
-                        'mes_base': mes_base,
-                        'status': status_atual,
-                        'reflexo': reflexo,
-                        'ok': ok,
-                    })
-            impl_con_cols = _table_cols_dashboard(conn, 'implantacao_consorcios_snapshot')
-            if impl_con_cols:
-                con_rows = conn.execute(
-                    "SELECT consorcio_id, COALESCE(nome, 'Consórcio') AS nome, COALESCE(data_base,'') AS data_base, COALESCE(status,'EM_ANDAMENTO') AS status FROM implantacao_consorcios_snapshot WHERE usuario_id=? ORDER BY nome",
-                    (uid,),
-                ).fetchall()
-                for row in con_rows:
-                    mes_base = str(row['data_base'] or implantacao_resumo.get('mes_base') or mes_chk)[:7]
-                    con = conn.execute("SELECT id, nome, COALESCE(status,'EM_ANDAMENTO') AS status, ativo FROM consorcios WHERE id=? AND usuario_id=?", (int(row['consorcio_id']), uid)).fetchone()
-                    existe = bool(con)
-                    status_atual = str((con['status'] if con else row['status']) or 'EM_ANDAMENTO').upper()
-                    ativo = bool(con and int(con['ativo'] or 0) == 1)
-                    obrig = conn.execute(
-                        f"SELECT COUNT(*) AS c FROM lancamentos WHERE usuario_id=? AND (COALESCE({lanc_exprs_plain['ano_mes_ciclo']}, ano_mes_fatura, strftime('%Y-%m', data_competencia))=? OR substr(COALESCE(data_competencia,''),1,7)=?) AND descricao LIKE ?",
-                        (uid, mes_base, mes_base, f"%{row['nome']}%"),
-                    ).fetchone()
-                    tem_obrig = int((obrig or {'c': 0})['c'] or 0) > 0
-                    if not existe:
-                        reflexo = 'Contrato não encontrado no módulo operacional'
-                        ok = False
-                    elif status_atual in {'PAUSADO', 'QUITADO'} or not ativo:
-                        reflexo = 'Contrato pausado/quitado sem obrigação do mês' if not tem_obrig else 'Contrato pausado/quitado com obrigação do mês'
-                        ok = not tem_obrig
-                    else:
-                        reflexo = 'Contrato ativo com obrigação do mês refletida' if tem_obrig else 'Contrato ativo sem obrigação do mês'
-                        ok = tem_obrig
-                    implantacao_contratos_aud.append({
-                        'tipo': 'Consórcio',
-                        'contrato_id': int(row['consorcio_id'] or 0),
-                        'nome': row['nome'],
-                        'mes_base': mes_base,
-                        'status': status_atual,
-                        'reflexo': reflexo,
-                        'ok': ok,
-                    })
-                implantacao_resumo['contratos_alertas'] = sum(1 for r in implantacao_contratos_aud if not r['ok'])
-        except Exception as e:
-            _log.warning('[auditoria] contratos implantação: %s', e)
 
         return render_template(
             'auditoria.html', mes=mes_chk, sem_cat=sem_cat, vencidos=vencidos,
@@ -952,6 +754,8 @@ def auditoria():
             implantacao_contas=implantacao_contas, implantacao_cartoes=implantacao_cartoes,
             implantacao_recorrencias_aud=implantacao_recorrencias_aud,
             implantacao_contratos_aud=implantacao_contratos_aud,
+            implantacao_coerencia_extra=implantacao_coerencia_extra,
+            matriz_coerencia=implantacao_coerencia_extra,
             implantacao_resumo=implantacao_resumo,
             explicacao_vencidos='Mostra apenas contas, pix e saídas diretas pendentes já vencidas. Compras no cartão ficam em Faturas.',
             app_version=APP_VERSION,

@@ -14,29 +14,13 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import mm
 from reportlab.pdfgen import canvas
 
-from database import get_db_connection, _ensure_user_config, ensure_defensive_schema_compatibility, registrar_fallback_schema
+from database import get_db_connection, _ensure_user_config, ensure_defensive_schema_compatibility
 from settings import APP_VERSION
-from common import _visao_where, _fetch_categorias_com_subs, sanitize_excel_dataframe
+from common import _lancamentos_sql_ctx, _visao_where, _fetch_categorias_com_subs, sanitize_excel_dataframe
+from financial_queries import resumo_fluxo_mes, top_categorias_despesa
 from services import _centavos_to_reais, _add_months
 
 bp = Blueprint("relatorio", __name__)
-
-
-def _lancamentos_cols_relatorio(conn) -> set[str]:
-    try:
-        return {str(r["name"]) for r in conn.execute("PRAGMA table_info(lancamentos)").fetchall()}
-    except Exception:
-        return set()
-
-
-def _expr_lanc_relatorio(cols: set[str], coluna: str, *, alias: str = "l", default_sql: str = "NULL") -> str:
-    if coluna in cols:
-        return f"{alias}.{coluna}"
-    registrar_fallback_schema(
-        f"relatorio:lancamentos:{coluna}",
-        f"Fallback de schema antigo no relatório mensal: coluna ausente lancamentos.{coluna}; usando {default_sql}.",
-    )
-    return default_sql
 
 
 def _pdf_relatorio_mensal(mes: str, total_receitas: float, total_despesas: float, saldo: float, taxa_poupanca: float, receitas: list, despesas: list, por_categoria: list) -> BytesIO:
@@ -140,10 +124,10 @@ def relatorio_mes():
     with get_db_connection() as conn:
         ensure_defensive_schema_compatibility(conn)
         where_visao, params_visao, modo_casa, casa_id = _visao_where(conn, uid, alias="l")
-        lanc_cols = _lancamentos_cols_relatorio(conn)
-        cliente_expr = _expr_lanc_relatorio(lanc_cols, "cliente_fornecedor", alias="l", default_sql="NULL")
-        realizado_expr = _expr_lanc_relatorio(lanc_cols, "realizado", alias="l", default_sql="'SIM'")
-        data_pag_expr = _expr_lanc_relatorio(lanc_cols, "data_pagamento", alias="l", default_sql="l.data_competencia")
+        _, lanc_expr = _lancamentos_sql_ctx(conn, 'relatorio:linhas', alias='l', required=['cliente_fornecedor', 'realizado', 'data_pagamento'])
+        cliente_expr = lanc_expr['cliente_fornecedor']
+        realizado_expr = lanc_expr['realizado']
+        data_pag_expr = lanc_expr['data_pagamento']
 
         # Receitas
         receitas_rows = conn.execute(
@@ -207,38 +191,25 @@ def relatorio_mes():
             total_despesas += d["valor"]
             despesas.append(d)
 
+        fluxo_mes = resumo_fluxo_mes(conn, uid, mes, contexto='relatorio:resumo_mes')
+        total_receitas = _centavos_to_reais(fluxo_mes['entradas_cent'], 0.0)
+        total_despesas = _centavos_to_reais(fluxo_mes['saidas_cent'], 0.0)
         saldo = total_receitas - total_despesas
         taxa_poupanca = (saldo / total_receitas * 100.0) if total_receitas > 0 else 0.0
 
-        cat_rows = conn.execute(
-            f"SELECT c.nome AS cat_nome, COALESCE(SUM(l.valor), 0) AS total "
-            f"FROM lancamentos l LEFT JOIN categorias c ON l.id_categoria = c.id "
-            f"WHERE {where_visao} AND strftime('%Y-%m', COALESCE({data_pag_expr}, l.data_competencia)) = ? AND l.valor < 0 "
-            f"GROUP BY l.id_categoria ORDER BY total ASC",
-            (*params_visao, mes)
-        ).fetchall()
         por_categoria = [
-            {"cat": r["cat_nome"] or "Sem categoria", "valor": abs(_centavos_to_reais(r["total"], 0.0))}
-            for r in cat_rows
+            {"cat": r.get("cat") or "Sem categoria", "valor": abs(_centavos_to_reais(r.get("total_cent"), 0.0))}
+            for r in top_categorias_despesa(conn, uid, contexto='relatorio:top_cats', mes_ref=mes, limit=50)
         ]
 
         historico_meses = []
         for i in range(5, -1, -1):
             m_hist = _add_months(mes + "-01", -i)[:7]
-            r_hist = conn.execute(
-                f"SELECT COALESCE(SUM(l.valor),0) AS total FROM lancamentos l "
-                f"WHERE {where_visao} AND strftime('%Y-%m', COALESCE({data_pag_expr}, l.data_competencia)) = ? AND l.valor > 0",
-                (*params_visao, m_hist)
-            ).fetchone()
-            d_hist = conn.execute(
-                f"SELECT COALESCE(SUM(l.valor),0) AS total FROM lancamentos l "
-                f"WHERE {where_visao} AND strftime('%Y-%m', COALESCE({data_pag_expr}, l.data_competencia)) = ? AND l.valor < 0",
-                (*params_visao, m_hist)
-            ).fetchone()
+            hist = resumo_fluxo_mes(conn, uid, m_hist, contexto='relatorio:historico')
             historico_meses.append({
                 "mes": m_hist,
-                "receitas": _centavos_to_reais(r_hist["total"], 0.0),
-                "despesas": abs(_centavos_to_reais(d_hist["total"], 0.0)),
+                "receitas": _centavos_to_reais(hist['entradas_cent'], 0.0),
+                "despesas": _centavos_to_reais(hist['saidas_cent'], 0.0),
             })
 
         contas = conn.execute("SELECT nome, saldo_atual FROM contas WHERE usuario_id = ? ORDER BY nome", (uid,)).fetchall()

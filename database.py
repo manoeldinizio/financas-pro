@@ -28,6 +28,17 @@ def registrar_fallback_schema(chave: str, detalhe: str, *, level: str = "warning
     log_fn("[schema-legacy] %s", detalhe)
 
 
+def registrar_fallback_colunas(contexto: str, tabela: str, colunas: List[str] | Tuple[str, ...] | set[str], *, level: str = "warning") -> None:
+    faltantes = [str(c).strip() for c in (colunas or []) if str(c).strip()]
+    if not faltantes:
+        return
+    registrar_fallback_schema(
+        f"{contexto}:{tabela}",
+        f"Fallback de schema antigo usado em {contexto}: ausentes {tabela}." + ", ".join(faltantes),
+        level=level,
+    )
+
+
 def _validar_identificador(nome: str) -> bool:
     """FIX ERRO-001: Valida nomes de tabelas/colunas para prevenir SQL injection em ALTER TABLE."""
     return bool(re.match(r'^[a-zA-Z_][a-zA-Z0-9_]*$', nome))
@@ -605,6 +616,25 @@ def _col_exists(conn: sqlite3.Connection, table: str, col: str) -> bool:
     return rows is not None
 
 
+def _normalize_add_column_definition(definition: str, col: str) -> tuple[str, bool]:
+    raw = ' '.join(str(definition or '').split())
+    if "DEFAULT (datetime('now'))" in raw:
+        base_type = raw.split()[0] if raw else 'TEXT'
+        return base_type, True
+    return str(definition), False
+
+
+def _backfill_added_column(conn: sqlite3.Connection, table: str, col: str, definition: str) -> None:
+    if not (_validar_identificador(table) and _validar_identificador(col)):
+        return
+    normalized = ' '.join(str(definition or '').split()).lower()
+    if "datetime('now')" in normalized and col in {'created_at', 'updated_at'}:
+        try:
+            conn.execute(f"UPDATE {table} SET {col} = datetime('now') WHERE {col} IS NULL OR CAST({col} AS TEXT) = ''")
+        except Exception as e:
+            _logger_db.warning('[schema-legacy] Erro ao preencher coluna %s.%s após migração: %s', table, col, e)
+
+
 def _ensure_column_logged(conn: sqlite3.Connection, table: str, col: str, definition: str) -> None:
     if not _table_exists(conn, table):
         return
@@ -613,13 +643,21 @@ def _ensure_column_logged(conn: sqlite3.Connection, table: str, col: str, defini
     if not (_validar_identificador(table) and _validar_identificador(col)):
         _logger_db.warning('[schema-legacy] Identificador inválido ignorado em compatibilidade: %s.%s', table, col)
         return
+    sql_definition, used_legacy_default = _normalize_add_column_definition(definition, col)
     try:
-        conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {definition}")
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {sql_definition}")
+        _backfill_added_column(conn, table, col, definition)
         registrar_fallback_schema(
             f"auto-column:{table}.{col}",
             f"Coluna criada automaticamente: {table}.{col}",
             level="info",
         )
+        if used_legacy_default:
+            registrar_fallback_schema(
+                f"auto-column-legacy-default:{table}.{col}",
+                f"Fallback de schema antigo em {table}.{col}: default dinâmico ajustado para compatibilidade SQLite no ALTER TABLE.",
+                level="info",
+            )
     except sqlite3.OperationalError as e:
         if "duplicate column name" not in str(e).lower():
             _logger_db.warning('[schema-legacy] Erro ao adicionar coluna %s.%s: %s', table, col, e)
@@ -642,6 +680,22 @@ def ensure_defensive_schema_compatibility(conn: sqlite3.Connection) -> None:
                 parcelas_pagas  INTEGER NOT NULL DEFAULT 0,
                 ativo           INTEGER NOT NULL DEFAULT 1,
                 created_at      TEXT    NOT NULL DEFAULT (datetime('now'))
+            )
+        """,
+        'patrimonio_snapshots': """
+            CREATE TABLE IF NOT EXISTS patrimonio_snapshots (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                usuario_id INTEGER NOT NULL,
+                ano_mes TEXT NOT NULL,
+                total_ativos INTEGER NOT NULL DEFAULT 0,
+                total_passivos INTEGER NOT NULL DEFAULT 0,
+                patrimonio_liquido INTEGER NOT NULL DEFAULT 0,
+                total_fixa INTEGER NOT NULL DEFAULT 0,
+                total_variavel INTEGER NOT NULL DEFAULT 0,
+                pct_variavel REAL NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                UNIQUE(usuario_id, ano_mes),
+                FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
             )
         """,
         'consorcios': """
@@ -807,6 +861,8 @@ def ensure_defensive_schema_compatibility(conn: sqlite3.Connection) -> None:
     compatibility_cols = {
         'usuarios': {
             'casa_id': 'TEXT',
+            'is_admin': 'INTEGER NOT NULL DEFAULT 0',
+            'ativo': 'INTEGER NOT NULL DEFAULT 1',
         },
         'lancamentos': {
             'casa_id': 'TEXT',
@@ -1740,11 +1796,7 @@ def iniciar_banco_automatico() -> None:
         }
         for _table, _cols in _schema_patches.items():
             for _col, _sqltype in _cols.items():
-                if not _col_exists(conn, _table, _col):
-                    try:
-                        conn.execute(f"ALTER TABLE {_table} ADD COLUMN {_col} {_sqltype}")
-                    except Exception as _e:
-                        _log.warning('[database] migration %s.%s: %s', _table, _col, _e)
+                _ensure_column_logged(conn, _table, _col, _sqltype)
 
         conn.commit()
 

@@ -20,6 +20,8 @@ from flask_login import current_user, login_required
 from database import get_db_connection, ensure_defensive_schema_compatibility
 from settings import APP_VERSION
 from services import _parse_centavos, _centavos_to_reais
+from common import _inserir_lancamento, _lancamentos_sql_ctx
+from implantacao_snapshots import table_cols
 
 bp = Blueprint("consorcio", __name__)
 
@@ -65,7 +67,7 @@ def _ensure_table(conn) -> None:
         ("status", "TEXT NOT NULL DEFAULT 'EM_ANDAMENTO'"),
     ]:
         try:
-            cols = [r[1] for r in conn.execute(f"PRAGMA table_info(consorcios)").fetchall()]
+            cols = table_cols(conn, 'consorcios', contexto='consorcio:ensure_table')
             if col not in cols:
                 conn.execute(f"ALTER TABLE consorcios ADD COLUMN {col} {typedef}")
         except Exception:
@@ -223,7 +225,7 @@ def consorcios():
                     else:
                         _lancar(conn, uid, -abs(row["parcela_valor"]),
                                 f"Parcela {proxima}/{row['total_parcelas']} — {row['nome']}",
-                                date.today().isoformat(), row["id_categoria"], meio)
+                                date.today().isoformat(), row["id_categoria"], meio, tags=tag_impl)
                     acumulado = int(proxima * int(row['parcela_valor'] or 0))
                     projeto_id, bem_id = _upsert_patrimonio_consorcio(
                         conn,
@@ -278,11 +280,11 @@ def consorcios():
             return redirect(url_for("consorcio.consorcios"))
 
         rows = conn.execute(
-            "SELECT c.*, cat.nome AS cat_nome FROM consorcios c LEFT JOIN categorias cat ON cat.id=c.id_categoria WHERE c.usuario_id=? AND c.ativo=1 ORDER BY c.id DESC",
+            "SELECT c.*, cat.nome AS cat_nome FROM consorcios c LEFT JOIN categorias cat ON cat.id=c.id_categoria WHERE c.usuario_id=? AND COALESCE(c.ativo,1)=1 ORDER BY c.id DESC",
             (uid,),
         ).fetchall()
         categorias = conn.execute(
-            "SELECT id, nome FROM categorias WHERE (usuario_id=? OR usuario_id IS NULL) AND ativo=1 ORDER BY nome",
+            "SELECT id, nome FROM categorias WHERE (usuario_id=? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1 ORDER BY nome",
             (uid,),
         ).fetchall()
         contas = conn.execute("SELECT id, nome FROM contas WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall()

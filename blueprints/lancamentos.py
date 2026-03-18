@@ -12,7 +12,7 @@ from datetime import datetime, date, timedelta
 from flask import Blueprint, flash, jsonify, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required
 
-from database import get_db_connection
+from database import get_db_connection, ensure_defensive_schema_compatibility, registrar_fallback_colunas
 from settings import APP_VERSION
 from common import (
     _get_user_casa_id,
@@ -35,8 +35,29 @@ from services import (
     _ajustar_saldo_conta,
 )
 from flow_utils import normalizar_meio_pagamento, criar_recorrencia, dia_referencia_para_recorrencia
+from implantacao_snapshots import table_cols
 
 bp = Blueprint("lancamentos", __name__)
+
+
+
+def _expr_lanc(alias: str, cols: set[str], col: str, fallback: str) -> str:
+    return f"{alias}.{col}" if col in cols else fallback
+
+
+def _ensure_lancamentos_runtime(conn, contexto: str) -> set[str]:
+    cols_before = table_cols(conn, 'lancamentos', contexto=f'{contexto}:pre')
+    required = [
+        "cliente_fornecedor", "notas", "tags", "realizado", "vencimento",
+        "data_pagamento", "ano_mes_fatura", "ano_mes_ciclo", "recorrente",
+        "compartilhada", "casa_id", "parcelas", "grupo_parcelas",
+        "parcela_atual", "parcelas_total", "fingerprint", "periodicidade",
+    ]
+    missing = [c for c in required if c not in cols_before]
+    if missing:
+        registrar_fallback_colunas(contexto, 'lancamentos', missing, level='warning')
+    ensure_defensive_schema_compatibility(conn)
+    return table_cols(conn, 'lancamentos', contexto=contexto)
 
 
 def _list_redirect_args() -> dict:
@@ -95,6 +116,7 @@ def _detectar_lancamento_duplicado(conn, uid: int, valor_centavos: int, descrica
 
 
 def _estornar_efeito_exclusao(conn, uid: int, lanc) -> None:
+    lanc_cols = _ensure_lancamentos_runtime(conn, "lancamentos:_estornar_efeito_exclusao")
     meio = str(lanc["meio_pagamento"] or "")
     valor = int(lanc["valor"] or 0)
 
@@ -107,8 +129,9 @@ def _estornar_efeito_exclusao(conn, uid: int, lanc) -> None:
     elif meio.startswith("cartao_"):
         try:
             cartao_id = int(meio.split("_")[1])
+            ano_mes_expr = _expr_lanc("", lanc_cols, "ano_mes_ciclo", _expr_lanc("", lanc_cols, "ano_mes_fatura", "strftime('%Y-%m', data_competencia)"))
             ano_mes_lanc = conn.execute(
-                "SELECT COALESCE(ano_mes_ciclo, ano_mes_fatura, strftime('%Y-%m', data_competencia)) AS ym FROM lancamentos WHERE id = ? AND usuario_id = ?",
+                f"SELECT COALESCE({ano_mes_expr}, strftime('%Y-%m', data_competencia)) AS ym FROM lancamentos WHERE id = ? AND usuario_id = ?",
                 (int(lanc["id"]), uid),
             ).fetchone()
             if ano_mes_lanc and ano_mes_lanc["ym"]:
@@ -147,9 +170,10 @@ def _reaplicar_efeito_restauracao(conn, uid: int, data: dict) -> None:
 
 
 def _restaurar_lancamento(conn, uid: int, data: dict) -> int | None:
+    _ensure_lancamentos_runtime(conn, "lancamentos:_restaurar_lancamento")
     if not data:
         return None
-    cols_db = {r["name"] for r in conn.execute("PRAGMA table_info(lancamentos)").fetchall()}
+    cols_db = table_cols(conn, 'lancamentos', contexto='lancamentos:_restaurar_lancamento:cols')
     dados = {k: v for k, v in dict(data).items() if k in cols_db}
     if not dados:
         return None
@@ -182,6 +206,7 @@ def _restaurar_lancamento(conn, uid: int, data: dict) -> int | None:
 # ─────────────────────────────────────────────────────────────────────────────
 
 def _criar_lancamento_from_form(conn, uid: int) -> dict:
+    _ensure_lancamentos_runtime(conn, "lancamentos:_criar_lancamento_from_form")
     id_categoria_raw = request.form.get("id_categoria") or None
     sub_id_raw = request.form.get("id_subcategoria") or None
     id_categoria, sub_id = _validar_categoria_subcategoria(conn, uid, id_categoria_raw, sub_id_raw)
@@ -306,6 +331,7 @@ def _criar_lancamento_from_form(conn, uid: int) -> dict:
 def lancamentos():
     uid = int(current_user.id)
     with get_db_connection() as conn:
+        _ensure_lancamentos_runtime(conn, "lancamentos:lancamentos")
         if request.method == "POST":
             result = _criar_lancamento_from_form(conn, uid)
             conn.commit()
@@ -332,6 +358,17 @@ def lancamentos():
         mes_raw = (request.args.get("mes") or "").strip()
         ano_raw = (request.args.get("ano") or "").strip()
 
+        lanc_cols = _ensure_lancamentos_runtime(conn, "lancamentos:listagem")
+        expr_realizado = _expr_lanc("l", lanc_cols, "realizado", "'SIM'")
+        expr_data_pag = _expr_lanc("l", lanc_cols, "data_pagamento", "NULL")
+        expr_cliente = _expr_lanc("l", lanc_cols, "cliente_fornecedor", "''")
+        expr_notas = _expr_lanc("l", lanc_cols, "notas", "''")
+        expr_tags = _expr_lanc("l", lanc_cols, "tags", "''")
+        expr_recorrente = _expr_lanc("l", lanc_cols, "recorrente", "0")
+        expr_vencimento = _expr_lanc("l", lanc_cols, "vencimento", "l.data_competencia")
+        expr_ano_mes_fatura = _expr_lanc("l", lanc_cols, "ano_mes_fatura", "strftime('%Y-%m', l.data_competencia)")
+        expr_ano_mes_ciclo = _expr_lanc("l", lanc_cols, "ano_mes_ciclo", expr_ano_mes_fatura)
+
         # ── NOVO v21: Drill-down JSON para o dashboard ───────────────────
         if request.headers.get("X-Requested-With") == "XMLHttpRequest":
             cat_nome = (request.args.get("cat_nome") or "").strip()
@@ -343,7 +380,7 @@ def lancamentos():
                 f"FROM lancamentos l "
                 f"LEFT JOIN categorias c ON c.id = l.id_categoria "
                 f"WHERE {where_vis} "
-                f"AND strftime('%Y-%m', COALESCE(l.data_pagamento, l.data_competencia)) = ? "
+                f"AND strftime('%Y-%m', COALESCE({expr_data_pag}, l.data_competencia)) = ? "
                 f"AND l.valor < 0 "
             )
             params_list = list(params_vis) + [mes_json]
@@ -421,9 +458,9 @@ def lancamentos():
             busca_like = f"%{busca_txt}%"
             busca_clauses = [
                 "l.descricao LIKE ?",
-                "l.cliente_fornecedor LIKE ?",
-                "l.notas LIKE ?",
-                "l.tags LIKE ?",
+                f"COALESCE({expr_cliente},'') LIKE ?",
+                f"COALESCE({expr_notas},'') LIKE ?",
+                f"COALESCE({expr_tags},'') LIKE ?",
                 "COALESCE(c.nome,'') LIKE ?",
                 "COALESCE(s.nome,'') LIKE ?",
                 "COALESCE(ct.nome,'') LIKE ?",
@@ -468,26 +505,26 @@ def lancamentos():
                 params.append(meio_filtro)
 
         if recorrencia_filtro == "SIM":
-            query += " AND COALESCE(l.recorrente,0) = 1"
+            query += f" AND COALESCE({expr_recorrente},0) = 1"
         elif recorrencia_filtro == "NAO":
-            query += " AND COALESCE(l.recorrente,0) = 0"
+            query += f" AND COALESCE({expr_recorrente},0) = 0"
 
         if debito_auto_filtro == "1":
-            query += " AND (LOWER(COALESCE(l.tags,'')) LIKE '%débito automático%' OR LOWER(COALESCE(l.tags,'')) LIKE '%debito automatico%')"
+            query += f" AND (LOWER(COALESCE({expr_tags},'')) LIKE '%débito automático%' OR LOWER(COALESCE({expr_tags},'')) LIKE '%debito automatico%')"
 
         if request.args.get("sem_categoria"):
             query += " AND l.id_categoria IS NULL"
 
         if request.args.get("pendentes_vencidos"):
-            query += " AND COALESCE(l.realizado,'SIM') = 'NAO' AND COALESCE(l.vencimento, l.data_competencia) < ?"
+            query += f" AND COALESCE({expr_realizado},'SIM') = 'NAO' AND COALESCE({expr_vencimento}, l.data_competencia) < ?"
             params.append(date.today().isoformat())
 
         if request.args.get("estado"):
-            query += " AND COALESCE(l.realizado,'SIM') = ?"
+            query += f" AND COALESCE({expr_realizado},'SIM') = ?"
             params.append(request.args.get("estado"))
 
         if request.args.get("tag"):
-            query += " AND l.tags LIKE ?"
+            query += f" AND COALESCE({expr_tags},'') LIKE ?"
             params.append(f"%{request.args.get('tag')}%")
 
         query += " ORDER BY l.data_competencia DESC, l.id DESC"
@@ -693,6 +730,7 @@ def lancamentos():
 def lancar():
     uid = int(current_user.id)
     with get_db_connection() as conn:
+        _ensure_lancamentos_runtime(conn, "lancamentos:lancar")
         if request.method == "POST":
             result = _criar_lancamento_from_form(conn, uid)
             conn.commit()
@@ -828,6 +866,7 @@ def lancar():
 def editar_lancamento(id: int):
     uid = int(current_user.id)
     with get_db_connection() as conn:
+        _ensure_lancamentos_runtime(conn, "lancamentos:editar_lancamento")
         lanc = conn.execute("SELECT * FROM lancamentos WHERE id = ? AND usuario_id = ?", (id, uid)).fetchone()
 
         if not lanc:
@@ -957,6 +996,7 @@ def editar_lancamento(id: int):
 def deletar_lancamento(id: int):
     uid = int(current_user.id)
     with get_db_connection() as conn:
+        _ensure_lancamentos_runtime(conn, "lancamentos:deletar_lancamento")
         lanc = conn.execute("SELECT * FROM lancamentos WHERE id = ? AND usuario_id = ?", (id, uid)).fetchone()
         if not lanc:
             flash("Lançamento não encontrado.", "warning")
@@ -985,6 +1025,7 @@ def desfazer_ultima_acao():
     action = undo.get("action") or ""
     restored_id = None
     with get_db_connection() as conn:
+        _ensure_lancamentos_runtime(conn, "lancamentos:desfazer_ultima_acao")
         if action == "create_lancamentos":
             ids = [int(i) for i in payload.get("ids") or []]
             for lid in ids:
@@ -1085,6 +1126,7 @@ def atualizar_categoria_lote():
         return redirect(url_for("lancamentos.lancamentos", **_list_redirect_args()))
     ids = [int(i) for i in ids_raw if str(i).isdigit()]
     with get_db_connection() as conn:
+        _ensure_lancamentos_runtime(conn, "lancamentos:atualizar_categoria_lote")
         id_categoria, id_sub = _validar_categoria_subcategoria(conn, uid, request.form.get("id_categoria") or None, request.form.get("id_subcategoria") or None)
         rows = conn.execute(
             f"SELECT id, id_categoria, id_subcategoria FROM lancamentos WHERE usuario_id = ? AND id IN ({','.join(['?']*len(ids))})",
@@ -1112,6 +1154,7 @@ def deletar_lote():
         return redirect(url_for("lancamentos.lancamentos", **_list_redirect_args()))
     ids = [int(i) for i in ids_raw if str(i).isdigit()]
     with get_db_connection() as conn:
+        _ensure_lancamentos_runtime(conn, "lancamentos:deletar_lote")
         rows = conn.execute(
             f"SELECT * FROM lancamentos WHERE usuario_id = ? AND id IN ({','.join(['?']*len(ids))})",
             [uid, *ids],
@@ -1136,6 +1179,7 @@ def deletar_lote():
 def duplicar_lancamento(id: int):
     uid = int(current_user.id)
     with get_db_connection() as conn:
+        _ensure_lancamentos_runtime(conn, "lancamentos:duplicar_lancamento")
         lanc = conn.execute("SELECT * FROM lancamentos WHERE id = ? AND usuario_id = ?", (id, uid)).fetchone()
         if not lanc:
             flash("Lançamento não encontrado.", "warning")
@@ -1176,6 +1220,7 @@ def pagar_lancamento(id: int):
     """Marca lançamento como pago/recebido com a data de hoje."""
     uid = int(current_user.id)
     with get_db_connection() as conn:
+        _ensure_lancamentos_runtime(conn, "lancamentos:pagar_lancamento")
         lanc = conn.execute("SELECT * FROM lancamentos WHERE id = ? AND usuario_id = ?", (id, uid)).fetchone()
         if not lanc:
             flash("Lançamento não encontrado.", "warning")
@@ -1219,6 +1264,7 @@ def pagar_pendentes_lote():
     hoje = date.today().strftime("%Y-%m-%d")
     pagos = 0
     with get_db_connection() as conn:
+        _ensure_lancamentos_runtime(conn, "lancamentos:pagar_pendentes_lote")
         for id_str in ids_raw:
             try:
                 lid = int(id_str)
