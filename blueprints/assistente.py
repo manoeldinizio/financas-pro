@@ -9,7 +9,7 @@ from datetime import datetime
 from flask import Blueprint, jsonify, render_template, request
 from flask_login import current_user, login_required
 
-from database import get_db_connection, _ensure_user_config
+from database import get_db_connection, _ensure_user_config, ensure_defensive_schema_compatibility
 from common import _visao_where
 from ai_services import build_ai_snapshot, gerar_resposta_assistente
 
@@ -31,6 +31,7 @@ def assistente():
     q = (request.args.get("q") or "").strip()
 
     with get_db_connection() as conn:
+        ensure_defensive_schema_compatibility(conn)
         cfg = _ensure_user_config(conn, uid)
         try:
             _, _, modo_casa, casa_id = _visao_where(conn, uid)
@@ -71,6 +72,7 @@ def api_assistente():
         return jsonify({"error": "Mensagem vazia."}), 400
 
     with get_db_connection() as conn:
+        ensure_defensive_schema_compatibility(conn)
         cfg = _ensure_user_config(conn, uid)
         if not cfg.get("ai_habilitada"):
             return jsonify({"error": "O Motor de Inteligência Artificial está desativado nas Configurações."}), 403
@@ -125,6 +127,7 @@ def api_cabe_no_bolso():
         return jsonify({"error": "Insira um valor maior que zero."}), 400
 
     with get_db_connection() as conn:
+        ensure_defensive_schema_compatibility(conn)
         cfg = _ensure_user_config(conn, uid)
         _, _, modo_casa, casa_id = _visao_where(conn, uid)
         snapshot = build_ai_snapshot(conn, uid, mes, cfg, casa_id if modo_casa else None)

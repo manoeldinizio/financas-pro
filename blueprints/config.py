@@ -10,7 +10,7 @@ import regex
 from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
-from database import get_db_connection, _ensure_user_config
+from database import get_db_connection, _ensure_user_config, ensure_defensive_schema_compatibility, registrar_fallback_schema
 from settings import APP_VERSION
 from common import _visao_where, _fetch_categorias_com_subs, _validar_categoria_subcategoria, gerar_recorrentes_do_mes
 from services import _parse_centavos, _centavos_to_reais, _add_months, _apply_regras, _sugerir_categoria_por_historico, _safe_ymd, _normalizar_valor_por_categoria, _conta_id_from_meio, _ajustar_saldo_conta, _calcular_ano_mes_fatura
@@ -35,7 +35,24 @@ def _safe_int(value, default: int, *, min_value: int | None = None, max_value: i
 
 def _table_cols(conn, table: str) -> set[str]:
     try:
-        return {str(r['name']) for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+        cols = {str(r['name']) for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+        expected = {
+            'implantacao_contas_snapshot': {'conta_nome', 'saldo_disponivel', 'is_principal'},
+            'implantacao_cartoes_snapshot': {'cartao_nome', 'mes_fatura_aberta', 'limite_utilizado', 'fatura_aberta'},
+            'implantacao_recorrentes_snapshot': {'descricao', 'valor', 'frequencia', 'meio_label', 'status_mes', 'data_base'},
+            'implantacao_financiamentos_snapshot': {'nome', 'data_base', 'saldo_devedor_snapshot', 'status'},
+            'implantacao_consorcios_snapshot': {'nome', 'data_base', 'parcela_atual', 'valor_credito', 'status'},
+            'implantacao_dividas_snapshot': {'descricao', 'saldo_devedor', 'status', 'data_base'},
+            'implantacao_patrimonio_snapshot': {'tipo', 'descricao', 'valor_referencia', 'acumulado', 'data_base'},
+        }.get(table)
+        if expected and cols:
+            missing = sorted(expected - cols)
+            if missing:
+                registrar_fallback_schema(
+                    f'config:{table}:{"|".join(missing)}',
+                    f'Fallback de schema antigo em {table}: colunas ausentes {", ".join(missing)}',
+                )
+        return cols
     except Exception:
         return set()
 
@@ -167,6 +184,7 @@ def index_contas():
 
 
 def _ensure_implantacao_schema(conn) -> None:
+    ensure_defensive_schema_compatibility(conn)
     conn.execute("""
         CREATE TABLE IF NOT EXISTS implantacao_inicial (
             usuario_id INTEGER PRIMARY KEY,
@@ -356,6 +374,10 @@ def _competencia_snapshot_cartao(snapshot: dict | None, *, data_base: str | None
     raw = str((snapshot or {}).get("mes_fatura_aberta") or "").strip()[:7]
     if len(raw) == 7 and raw[4] == '-':
         return raw
+    registrar_fallback_schema(
+        'config:implantacao_cartoes_snapshot:mes_fatura_aberta',
+        'Fallback de schema antigo em implantacao_cartoes_snapshot: competência da fatura recalculada por ausência de mes_fatura_aberta válido.',
+    )
     base = _safe_ymd((snapshot or {}).get("data_base") or data_base) or date.today().isoformat()
     try:
         return _calcular_ano_mes_fatura(base, int(dia_fechamento or 1), int(dia_vencimento or 10))

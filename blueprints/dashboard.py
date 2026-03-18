@@ -7,7 +7,7 @@ from datetime import datetime, date, timedelta
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required
 
-from database import get_db_connection, _ensure_user_config
+from database import get_db_connection, _ensure_user_config, registrar_fallback_schema, ensure_defensive_schema_compatibility
 from settings import APP_VERSION
 from common import (
     _visao_where,
@@ -52,15 +52,67 @@ def _6_meses_anteriores(mes_atual_ym: str):
 
 def _table_cols_dashboard(conn, table: str) -> set[str]:
     try:
-        return {str(r['name']) for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+        cols = {str(r['name']) for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+        expected = {
+            'implantacao_contas_snapshot': {'conta_nome', 'saldo_disponivel', 'is_principal'},
+            'implantacao_cartoes_snapshot': {'cartao_nome', 'mes_fatura_aberta', 'limite_utilizado', 'fatura_aberta'},
+            'implantacao_recorrentes_snapshot': {'descricao', 'valor', 'frequencia', 'meio_label', 'status_mes', 'data_base'},
+            'implantacao_financiamentos_snapshot': {'nome', 'data_base', 'saldo_devedor_snapshot', 'status'},
+            'implantacao_consorcios_snapshot': {'nome', 'data_base', 'parcela_atual', 'valor_credito', 'status'},
+        }.get(table)
+        if expected and cols:
+            missing = sorted(expected - cols)
+            if missing:
+                registrar_fallback_schema(
+                    f'dashboard:{table}:{"|".join(missing)}',
+                    f'Fallback de schema antigo na auditoria para {table}: colunas ausentes {", ".join(missing)}',
+                )
+        return cols
     except Exception:
         return set()
+
+def _expr_col_dashboard(cols: set[str], coluna: str, *, alias: str = '', default_sql: str = 'NULL', contexto: str = 'dashboard') -> str:
+    if coluna in cols:
+        return f"{alias}{coluna}" if alias else coluna
+    registrar_fallback_schema(
+        f'{contexto}:col:{coluna}',
+        f'Fallback de schema antigo em {contexto}: coluna ausente {coluna}; usando {default_sql}.',
+    )
+    return default_sql
+
+
+def _lancamentos_exprs_dashboard(conn, *, alias: str = '') -> dict[str, str]:
+    cols = _table_cols_dashboard(conn, 'lancamentos')
+    prefix = f'{alias}.' if alias else ''
+    return {
+        'cols': cols,
+        'cliente_fornecedor': _expr_col_dashboard(cols, 'cliente_fornecedor', alias=prefix, default_sql='NULL', contexto='dashboard:lancamentos'),
+        'realizado': _expr_col_dashboard(cols, 'realizado', alias=prefix, default_sql="'SIM'", contexto='dashboard:lancamentos'),
+        'vencimento': _expr_col_dashboard(cols, 'vencimento', alias=prefix, default_sql=f'{prefix}data_competencia', contexto='dashboard:lancamentos'),
+        'data_pagamento': _expr_col_dashboard(cols, 'data_pagamento', alias=prefix, default_sql=f'{prefix}data_competencia', contexto='dashboard:lancamentos'),
+        'ano_mes_ciclo': _expr_col_dashboard(cols, 'ano_mes_ciclo', alias=prefix, default_sql=f'{prefix}ano_mes_fatura', contexto='dashboard:lancamentos'),
+        'casa_id': _expr_col_dashboard(cols, 'casa_id', alias=prefix, default_sql='NULL', contexto='dashboard:lancamentos'),
+        'compartilhada': _expr_col_dashboard(cols, 'compartilhada', alias=prefix, default_sql='0', contexto='dashboard:lancamentos'),
+    }
+
+
+def _ativo_filter_dashboard(conn, table: str, *, alias: str = '', default_sql: str = '1 = 1', contexto: str | None = None) -> str:
+    cols = _table_cols_dashboard(conn, table)
+    prefix = f'{alias}.' if alias else ''
+    if 'ativo' in cols:
+        return f'COALESCE({prefix}ativo, 1) = 1'
+    registrar_fallback_schema(
+        f'{contexto or table}:ativo',
+        f'Fallback de schema antigo em {contexto or table}: coluna ausente {table}.ativo; removendo filtro de ativos.',
+    )
+    return default_sql
 
 def _montar_onboarding(conn, uid: int, mes_ref: str) -> dict:
     contas = int((conn.execute("SELECT COUNT(*) AS c FROM contas WHERE usuario_id = ?", (uid,)).fetchone() or {'c': 0})['c'] or 0)
     cartoes = int((conn.execute("SELECT COUNT(*) AS c FROM cartoes WHERE usuario_id = ?", (uid,)).fetchone() or {'c': 0})['c'] or 0)
     entradas = int((conn.execute("SELECT COUNT(*) AS c FROM lancamentos WHERE usuario_id = ? AND valor > 0", (uid,)).fetchone() or {'c': 0})['c'] or 0)
-    recorrencias = int((conn.execute("SELECT COUNT(*) AS c FROM recorrentes WHERE usuario_id = ? AND ativo = 1", (uid,)).fetchone() or {'c': 0})['c'] or 0)
+    recorr_where = _ativo_filter_dashboard(conn, 'recorrentes', contexto='dashboard:onboarding:recorrentes')
+    recorrencias = int((conn.execute(f"SELECT COUNT(*) AS c FROM recorrentes WHERE usuario_id = ? AND {recorr_where}", (uid,)).fetchone() or {'c': 0})['c'] or 0)
     planejamento = int((conn.execute("SELECT COUNT(*) AS c FROM orcamentos WHERE usuario_id = ? AND ano_mes = ? AND COALESCE(valor,0) > 0", (uid, mes_ref)).fetchone() or {'c': 0})['c'] or 0)
     impl = None
     try:
@@ -145,6 +197,9 @@ def dashboard():
     mes_atual = request.args.get("mes") or datetime.now().strftime("%Y-%m")
 
     with get_db_connection() as conn:
+        ensure_defensive_schema_compatibility(conn)
+        lanc_exprs = _lancamentos_exprs_dashboard(conn)
+        lanc_exprs_l = _lancamentos_exprs_dashboard(conn, alias='l')
         try:
             criados = gerar_recorrentes_do_mes(conn, uid, mes_atual)
             if criados:
@@ -164,7 +219,7 @@ def dashboard():
         # KPI extra (estilo "Tudo em uma tela")
         disponivel_total = round(sum(float(c.get("saldo_atual") or 0.0) for c in contas), 2)
 
-        date_expr = "COALESCE(data_pagamento, data_competencia)"
+        date_expr = f"COALESCE({lanc_exprs['data_pagamento']}, data_competencia)"
         # FIX PERF-004: _visao_where faz query SQL interna; calculado UMA VEZ e reutilizado
         where_visao, params_visao, modo_casa, casa_id = _visao_where(conn, uid)
         # Variante com alias "l" derivada sem nova query SQL
@@ -199,7 +254,7 @@ def dashboard():
         m3 = _add_months(m1 + "-01", -2)[:7]
         rows_custo = conn.execute(
             f"SELECT strftime('%Y-%m', {date_expr}) AS ym, COALESCE(SUM(valor),0) AS total "
-            f"FROM lancamentos WHERE {where_visao} AND valor < 0 AND COALESCE(realizado,'SIM') = 'SIM' "
+            f"FROM lancamentos WHERE {where_visao} AND valor < 0 AND COALESCE({lanc_exprs['realizado']},'SIM') = 'SIM' "
             f"AND strftime('%Y-%m', {date_expr}) IN (?, ?, ?) GROUP BY ym",
             (*params_visao, m1, m2, m3)
         ).fetchall()
@@ -211,7 +266,7 @@ def dashboard():
         saldo_total_contas = sum(c["saldo_atual"] for c in contas)
         recorrentes_pend = conn.execute(
             "SELECT COALESCE(SUM(r.valor), 0) AS total FROM recorrentes r "
-            "WHERE r.usuario_id = ? AND COALESCE(r.ativo, 1) = 1 "
+            f"WHERE r.usuario_id = ? AND {_ativo_filter_dashboard(conn, 'recorrentes', alias='r', contexto='dashboard:saldo_projetado:recorrentes')} "
             "AND NOT EXISTS (SELECT 1 FROM recorrentes_execucoes e WHERE e.recorrente_id = r.id AND e.ano_mes = ? AND e.usuario_id = ?)",
             (uid, mes_atual, uid)
         ).fetchone()["total"]
@@ -221,7 +276,7 @@ def dashboard():
         # Pendentes
         pendentes = [dict(r) for r in conn.execute(
             f"SELECT l.*, c.nome as cat_nome FROM lancamentos l LEFT JOIN categorias c ON l.id_categoria = c.id "
-            f"WHERE {where_visao_l} AND COALESCE(l.realizado,'SIM') = 'NAO' ORDER BY l.vencimento ASC LIMIT 8",
+            f"WHERE {where_visao_l} AND COALESCE({lanc_exprs_l['realizado']},'SIM') = 'NAO' ORDER BY {lanc_exprs_l['vencimento']} ASC LIMIT 8",
             params_visao_l
         ).fetchall()]
         for p in pendentes:
@@ -262,7 +317,7 @@ def dashboard():
         donut_rows = conn.execute(
             f"SELECT c.nome AS cat, COALESCE(SUM(l.valor), 0) AS total "
             f"FROM lancamentos l LEFT JOIN categorias c ON l.id_categoria = c.id "
-            f"WHERE {where_visao_l} AND strftime('%Y-%m', COALESCE(l.data_pagamento, l.data_competencia)) = ? AND l.valor < 0 "
+            f"WHERE {where_visao_l} AND strftime('%Y-%m', COALESCE({lanc_exprs_l['data_pagamento']}, l.data_competencia)) = ? AND l.valor < 0 "
             f"GROUP BY l.id_categoria ORDER BY total ASC",
             (*params_visao_l, mes_atual)
         ).fetchall()
@@ -339,7 +394,7 @@ def dashboard():
             last3 = [m1, m2, m3]
             rows2 = conn.execute(
                 f"SELECT strftime('%Y-%m', data_competencia) AS ym, COALESCE(SUM(valor),0) AS total "
-                f"FROM lancamentos WHERE usuario_id = ? AND valor < 0 AND COALESCE(realizado,'SIM') = 'SIM' "
+                f"FROM lancamentos WHERE usuario_id = ? AND valor < 0 AND COALESCE({lanc_exprs['realizado']},'SIM') = 'SIM' "
                 f"AND strftime('%Y-%m', data_competencia) IN (?, ?, ?) GROUP BY ym",
                 (uid, last3[0], last3[1], last3[2])
             ).fetchall()
@@ -357,9 +412,9 @@ def dashboard():
             limite_ymd = (date.today() + timedelta(days=dias_alerta)).strftime("%Y-%m-%d")
 
             row_cnt = conn.execute(
-                f"SELECT COUNT(*) AS c FROM lancamentos l WHERE {where_visao_l} AND COALESCE(l.realizado,'SIM') = 'NAO' "
+                f"SELECT COUNT(*) AS c FROM lancamentos l WHERE {where_visao_l} AND COALESCE({lanc_exprs_l['realizado']},'SIM') = 'NAO' "
                 f"AND COALESCE(l.meio_pagamento,'') NOT LIKE 'cartao_%' "
-                f"AND date(COALESCE(l.vencimento, l.data_competencia)) BETWEEN date(?) AND date(?)",
+                f"AND date(COALESCE({lanc_exprs_l['vencimento']}, l.data_competencia)) BETWEEN date(?) AND date(?)",
                 (*params_visao_l, hoje_ymd, limite_ymd)
             ).fetchone()
             if int(row_cnt["c"] or 0) > 0:
@@ -383,9 +438,9 @@ def dashboard():
                         alertas.append({"tipo": "warning", "msg": f"Cartão {c['nome']}: {pct_cart:.0f}% do limite consumido na fatura {mes_atual}.", "url": url_for('contas.conta_cartao'), "acao": "Ver cartões"})
 
             row_overdue = conn.execute(
-                f"SELECT COUNT(*) AS c FROM lancamentos l WHERE {where_visao_l} AND COALESCE(l.realizado,'SIM')='NAO' "
+                f"SELECT COUNT(*) AS c FROM lancamentos l WHERE {where_visao_l} AND COALESCE({lanc_exprs_l['realizado']},'SIM')='NAO' "
                 f"AND COALESCE(l.meio_pagamento,'') NOT LIKE 'cartao_%' "
-                f"AND date(COALESCE(l.vencimento, l.data_competencia)) < date(?)",
+                f"AND date(COALESCE({lanc_exprs_l['vencimento']}, l.data_competencia)) < date(?)",
                 (*params_visao_l, hoje_ymd),
             ).fetchone()
             qtd_overdue = int(row_overdue['c'] or 0)
@@ -411,7 +466,7 @@ def dashboard():
                   FROM recorrentes r
              LEFT JOIN contas co ON r.meio_pagamento = ('conta_' || co.id) AND co.usuario_id = ?
              LEFT JOIN cartoes ca ON r.meio_pagamento = ('cartao_' || ca.id) AND ca.usuario_id = ?
-                 WHERE r.usuario_id = ? AND r.ativo = 1
+                 WHERE r.usuario_id = ? AND {_ativo_filter_dashboard(conn, 'recorrentes', alias='r', contexto='dashboard:alertas:recorrentes-invalidas')}
                    AND ((r.meio_pagamento LIKE 'conta_%' AND co.id IS NULL)
                     OR  (r.meio_pagamento LIKE 'cartao_%' AND ca.id IS NULL))
                 """,
@@ -590,10 +645,13 @@ def auditoria():
     mes = (request.args.get('mes') or datetime.now().strftime('%Y-%m')).strip()
 
     with get_db_connection() as conn:
-        where_visao, params_visao, modo_casa_eff, casa_id = _visao_where(conn, uid)
+        ensure_defensive_schema_compatibility(conn)
+        lanc_exprs = _lancamentos_exprs_dashboard(conn, alias='l')
+        lanc_exprs_plain = _lancamentos_exprs_dashboard(conn)
+        where_visao, params_visao, modo_casa_eff, casa_id = _visao_where(conn, uid, alias='l')
         sem_cat = [dict(r) for r in conn.execute(
-            f"SELECT id, data_competencia, vencimento, descricao, cliente_fornecedor, valor, meio_pagamento, realizado "
-            f"FROM lancamentos WHERE {where_visao} AND id_categoria IS NULL AND date(data_competencia) >= date('now','-60 day') "
+            f"SELECT id, data_competencia, {lanc_exprs['vencimento']} AS vencimento, descricao, {lanc_exprs['cliente_fornecedor']} AS cliente_fornecedor, valor, meio_pagamento, {lanc_exprs['realizado']} AS realizado "
+            f"FROM lancamentos l WHERE {where_visao} AND id_categoria IS NULL AND date(data_competencia) >= date('now','-60 day') "
             f"ORDER BY date(data_competencia) DESC LIMIT 200",
             params_visao
         ).fetchall()]
@@ -612,12 +670,12 @@ def auditoria():
                 r["meio_nome"] = mp
 
         vencidos = [dict(r) for r in conn.execute(
-            f"SELECT id, data_competencia, vencimento, descricao, cliente_fornecedor, valor, meio_pagamento "
-            f"FROM lancamentos WHERE {where_visao} AND COALESCE(realizado,'SIM') = 'NAO' "
-            f"AND COALESCE(meio_pagamento,'') NOT LIKE 'cartao_%' "
-            f"AND COALESCE(valor,0) < 0 "
-            f"AND date(COALESCE(vencimento,data_competencia)) < date('now') "
-            f"ORDER BY date(COALESCE(vencimento,data_competencia)) DESC LIMIT 200",
+            f"SELECT id, data_competencia, {lanc_exprs['vencimento']} AS vencimento, descricao, {lanc_exprs['cliente_fornecedor']} AS cliente_fornecedor, valor, meio_pagamento "
+            f"FROM lancamentos l WHERE {where_visao} AND COALESCE({lanc_exprs['realizado']},'SIM') = 'NAO' "
+            f"AND COALESCE(l.meio_pagamento,'') NOT LIKE 'cartao_%' "
+            f"AND COALESCE(l.valor,0) < 0 "
+            f"AND date(COALESCE({lanc_exprs['vencimento']}, l.data_competencia)) < date('now') "
+            f"ORDER BY date(COALESCE({lanc_exprs['vencimento']}, l.data_competencia)) DESC LIMIT 200",
             params_visao
         ).fetchall()]
         for r in vencidos:
@@ -642,7 +700,7 @@ def auditoria():
         for c in cartoes:
             cid = int(c["id"])
             meio = f"cartao_{cid}"
-            ciclo_expr = "COALESCE(ano_mes_ciclo, ano_mes_fatura, strftime('%Y-%m', data_competencia))"
+            ciclo_expr = f"COALESCE({lanc_exprs_plain['ano_mes_ciclo']}, ano_mes_fatura, strftime('%Y-%m', data_competencia))"
             total_fatura = abs(_centavos_to_reais(conn.execute(
                 f"SELECT COALESCE(SUM(valor),0) AS total FROM lancamentos "
                 f"WHERE usuario_id = ? AND meio_pagamento = ? AND {ciclo_expr} = ?",
@@ -728,7 +786,7 @@ def auditoria():
                 total_pago_cent = 0
                 if row['cartao_atual_id'] and mes_impl:
                     raw_pendente = int(conn.execute(
-                        f"SELECT COALESCE(SUM(valor),0) AS total FROM lancamentos WHERE usuario_id = ? AND meio_pagamento = ? AND COALESCE(realizado,'SIM') = 'NAO' AND COALESCE(ano_mes_ciclo, ano_mes_fatura, strftime('%Y-%m', data_competencia)) = ?",
+                        f"SELECT COALESCE(SUM(valor),0) AS total FROM lancamentos WHERE usuario_id = ? AND meio_pagamento = ? AND COALESCE({lanc_exprs_plain['realizado']},'SIM') = 'NAO' AND COALESCE({lanc_exprs_plain['ano_mes_ciclo']}, ano_mes_fatura, strftime('%Y-%m', data_competencia)) = ?",
                         (uid, meio, mes_impl),
                     ).fetchone()['total'] or 0)
                     total_pago_cent = int((conn.execute(
@@ -827,7 +885,7 @@ def auditoria():
                     status_atual = str((fin['status'] if fin else row['status']) or 'EM_ANDAMENTO').upper()
                     ativo = bool(fin and int(fin['ativo'] or 0) == 1)
                     obrig = conn.execute(
-                        "SELECT COUNT(*) AS c FROM lancamentos WHERE usuario_id=? AND (COALESCE(ano_mes_ciclo, ano_mes_fatura, strftime('%Y-%m', data_competencia))=? OR substr(COALESCE(data_competencia,''),1,7)=?) AND descricao LIKE ?",
+                        f"SELECT COUNT(*) AS c FROM lancamentos WHERE usuario_id=? AND (COALESCE({lanc_exprs_plain['ano_mes_ciclo']}, ano_mes_fatura, strftime('%Y-%m', data_competencia))=? OR substr(COALESCE(data_competencia,''),1,7)=?) AND descricao LIKE ?",
                         (uid, mes_base, mes_base, f"%{row['nome']}%"),
                     ).fetchone()
                     tem_obrig = int((obrig or {'c': 0})['c'] or 0) > 0
@@ -862,7 +920,7 @@ def auditoria():
                     status_atual = str((con['status'] if con else row['status']) or 'EM_ANDAMENTO').upper()
                     ativo = bool(con and int(con['ativo'] or 0) == 1)
                     obrig = conn.execute(
-                        "SELECT COUNT(*) AS c FROM lancamentos WHERE usuario_id=? AND (COALESCE(ano_mes_ciclo, ano_mes_fatura, strftime('%Y-%m', data_competencia))=? OR substr(COALESCE(data_competencia,''),1,7)=?) AND descricao LIKE ?",
+                        f"SELECT COUNT(*) AS c FROM lancamentos WHERE usuario_id=? AND (COALESCE({lanc_exprs_plain['ano_mes_ciclo']}, ano_mes_fatura, strftime('%Y-%m', data_competencia))=? OR substr(COALESCE(data_competencia,''),1,7)=?) AND descricao LIKE ?",
                         (uid, mes_base, mes_base, f"%{row['nome']}%"),
                     ).fetchone()
                     tem_obrig = int((obrig or {'c': 0})['c'] or 0) > 0

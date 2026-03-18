@@ -14,6 +14,19 @@ from pathlib import Path
 
 
 _logger_db = logging.getLogger(__name__)
+_AUTO_SCHEMA_LOGS: set[str] = set()
+
+
+def registrar_fallback_schema(chave: str, detalhe: str, *, level: str = "warning") -> None:
+    chave_norm = str(chave or detalhe or "schema").strip()
+    if not chave_norm:
+        chave_norm = "schema"
+    if chave_norm in _AUTO_SCHEMA_LOGS:
+        return
+    _AUTO_SCHEMA_LOGS.add(chave_norm)
+    log_fn = getattr(_logger_db, level, _logger_db.warning)
+    log_fn("[schema-legacy] %s", detalhe)
+
 
 def _validar_identificador(nome: str) -> bool:
     """FIX ERRO-001: Valida nomes de tabelas/colunas para prevenir SQL injection em ALTER TABLE."""
@@ -591,12 +604,441 @@ def _col_exists(conn: sqlite3.Connection, table: str, col: str) -> bool:
     ).fetchone()
     return rows is not None
 
+
+def _ensure_column_logged(conn: sqlite3.Connection, table: str, col: str, definition: str) -> None:
+    if not _table_exists(conn, table):
+        return
+    if _col_exists(conn, table, col):
+        return
+    if not (_validar_identificador(table) and _validar_identificador(col)):
+        _logger_db.warning('[schema-legacy] Identificador inválido ignorado em compatibilidade: %s.%s', table, col)
+        return
+    try:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {definition}")
+        registrar_fallback_schema(
+            f"auto-column:{table}.{col}",
+            f"Coluna criada automaticamente: {table}.{col}",
+            level="info",
+        )
+    except sqlite3.OperationalError as e:
+        if "duplicate column name" not in str(e).lower():
+            _logger_db.warning('[schema-legacy] Erro ao adicionar coluna %s.%s: %s', table, col, e)
+
+
+def ensure_defensive_schema_compatibility(conn: sqlite3.Connection) -> None:
+    priority_tables_sql = {
+        'financiamentos': """
+            CREATE TABLE IF NOT EXISTS financiamentos (
+                id              INTEGER PRIMARY KEY AUTOINCREMENT,
+                usuario_id      INTEGER NOT NULL,
+                nome            TEXT    NOT NULL,
+                pv              INTEGER NOT NULL DEFAULT 0,
+                taxa_mes        REAL    NOT NULL DEFAULT 0,
+                prazo           INTEGER NOT NULL DEFAULT 12,
+                sistema         TEXT    NOT NULL DEFAULT 'PRICE',
+                data_inicio     TEXT    NOT NULL,
+                id_categoria    INTEGER,
+                id_conta        INTEGER,
+                parcelas_pagas  INTEGER NOT NULL DEFAULT 0,
+                ativo           INTEGER NOT NULL DEFAULT 1,
+                created_at      TEXT    NOT NULL DEFAULT (datetime('now'))
+            )
+        """,
+        'consorcios': """
+            CREATE TABLE IF NOT EXISTS consorcios (
+                id                INTEGER PRIMARY KEY AUTOINCREMENT,
+                usuario_id        INTEGER NOT NULL,
+                nome              TEXT    NOT NULL,
+                valor_credito     INTEGER NOT NULL DEFAULT 0,
+                parcela_valor     INTEGER NOT NULL DEFAULT 0,
+                total_parcelas    INTEGER NOT NULL DEFAULT 1,
+                taxa_adm_pct      REAL    NOT NULL DEFAULT 0,
+                data_inicio       TEXT    NOT NULL,
+                id_categoria      INTEGER,
+                id_conta          INTEGER,
+                parcela_atual     INTEGER NOT NULL DEFAULT 0,
+                contemplado       INTEGER NOT NULL DEFAULT 0,
+                data_contemplacao TEXT,
+                lance_valor       INTEGER NOT NULL DEFAULT 0,
+                id_recorrente     INTEGER,
+                ativo             INTEGER NOT NULL DEFAULT 1,
+                created_at        TEXT    NOT NULL DEFAULT (datetime('now'))
+            )
+        """,
+        'implantacao_inicial': """
+            CREATE TABLE IF NOT EXISTS implantacao_inicial (
+                usuario_id INTEGER PRIMARY KEY,
+                data_base TEXT,
+                conta_principal_id INTEGER,
+                etapa_contas_concluida INTEGER NOT NULL DEFAULT 0,
+                etapa_cartoes_concluida INTEGER NOT NULL DEFAULT 0,
+                etapa_recorrencias_concluida INTEGER NOT NULL DEFAULT 0,
+                etapa_contratos_concluida INTEGER NOT NULL DEFAULT 0,
+                etapa_patrimonio_concluida INTEGER NOT NULL DEFAULT 0,
+                revisao_concluida INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+                FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+            )
+        """,
+        'implantacao_contas_snapshot': """
+            CREATE TABLE IF NOT EXISTS implantacao_contas_snapshot (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                usuario_id INTEGER NOT NULL,
+                conta_id INTEGER NOT NULL,
+                conta_nome TEXT NOT NULL,
+                data_base TEXT NOT NULL,
+                saldo_inicial INTEGER NOT NULL DEFAULT 0,
+                saldo_disponivel INTEGER NOT NULL DEFAULT 0,
+                is_principal INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                UNIQUE(usuario_id, conta_id),
+                FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+            )
+        """,
+        'implantacao_cartoes_snapshot': """
+            CREATE TABLE IF NOT EXISTS implantacao_cartoes_snapshot (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                usuario_id INTEGER NOT NULL,
+                cartao_id INTEGER NOT NULL,
+                cartao_nome TEXT NOT NULL,
+                conta_id INTEGER,
+                conta_nome TEXT,
+                data_base TEXT NOT NULL,
+                mes_fatura_aberta TEXT,
+                limite_total INTEGER NOT NULL DEFAULT 0,
+                limite_utilizado INTEGER NOT NULL DEFAULT 0,
+                fatura_aberta INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                UNIQUE(usuario_id, cartao_id),
+                FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+            )
+        """,
+        'implantacao_recorrentes_snapshot': """
+            CREATE TABLE IF NOT EXISTS implantacao_recorrentes_snapshot (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                usuario_id INTEGER NOT NULL,
+                recorrente_id INTEGER NOT NULL,
+                descricao TEXT NOT NULL,
+                valor INTEGER NOT NULL DEFAULT 0,
+                natureza TEXT,
+                frequencia TEXT,
+                proxima_execucao TEXT,
+                meio_pagamento TEXT,
+                meio_label TEXT,
+                categoria_nome TEXT,
+                subcategoria_nome TEXT,
+                status_mes TEXT,
+                data_base TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                UNIQUE(usuario_id, recorrente_id),
+                FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+            )
+        """,
+        'implantacao_financiamentos_snapshot': """
+            CREATE TABLE IF NOT EXISTS implantacao_financiamentos_snapshot (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                usuario_id INTEGER NOT NULL,
+                financiamento_id INTEGER NOT NULL,
+                nome TEXT NOT NULL,
+                data_base TEXT NOT NULL,
+                parcela_atual INTEGER NOT NULL DEFAULT 0,
+                parcelas_total INTEGER NOT NULL DEFAULT 0,
+                saldo_devedor_snapshot INTEGER NOT NULL DEFAULT 0,
+                status TEXT,
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                UNIQUE(usuario_id, financiamento_id),
+                FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+            )
+        """,
+        'implantacao_consorcios_snapshot': """
+            CREATE TABLE IF NOT EXISTS implantacao_consorcios_snapshot (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                usuario_id INTEGER NOT NULL,
+                consorcio_id INTEGER NOT NULL,
+                nome TEXT NOT NULL,
+                data_base TEXT NOT NULL,
+                parcela_atual INTEGER NOT NULL DEFAULT 0,
+                total_parcelas INTEGER NOT NULL DEFAULT 0,
+                valor_credito INTEGER NOT NULL DEFAULT 0,
+                contemplado INTEGER NOT NULL DEFAULT 0,
+                status TEXT,
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                UNIQUE(usuario_id, consorcio_id),
+                FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+            )
+        """,
+        'implantacao_dividas_snapshot': """
+            CREATE TABLE IF NOT EXISTS implantacao_dividas_snapshot (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                usuario_id INTEGER NOT NULL,
+                patrimonio_id INTEGER NOT NULL,
+                descricao TEXT NOT NULL,
+                instituicao TEXT,
+                saldo_devedor INTEGER NOT NULL DEFAULT 0,
+                status TEXT,
+                data_base TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                UNIQUE(usuario_id, patrimonio_id),
+                FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+            )
+        """,
+        'implantacao_patrimonio_snapshot': """
+            CREATE TABLE IF NOT EXISTS implantacao_patrimonio_snapshot (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                usuario_id INTEGER NOT NULL,
+                patrimonio_id INTEGER NOT NULL,
+                tipo TEXT NOT NULL,
+                descricao TEXT NOT NULL,
+                instituicao TEXT,
+                valor_referencia INTEGER NOT NULL DEFAULT 0,
+                acumulado INTEGER NOT NULL DEFAULT 0,
+                ano_alvo INTEGER,
+                data_base TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                UNIQUE(usuario_id, patrimonio_id),
+                FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+            )
+        """,
+    }
+    for create_sql in priority_tables_sql.values():
+        conn.execute(create_sql)
+
+    compatibility_cols = {
+        'usuarios': {
+            'casa_id': 'TEXT',
+        },
+        'lancamentos': {
+            'casa_id': 'TEXT',
+            'ano_mes_fatura': 'TEXT',
+            'ano_mes_ciclo': 'TEXT',
+            'compartilhada': 'INTEGER DEFAULT 0',
+            'parcelas': 'INTEGER DEFAULT 1',
+            'vencimento': 'TEXT',
+            'data_pagamento': 'TEXT',
+            "realizado": "TEXT DEFAULT 'SIM'",
+            'grupo_parcelas': 'TEXT',
+            'parcela_atual': 'INTEGER',
+            'parcelas_total': 'INTEGER',
+            'fingerprint': 'TEXT',
+            'cliente_fornecedor': 'TEXT',
+            'notas': 'TEXT',
+            'tags': 'TEXT',
+            'recorrente': 'INTEGER DEFAULT 0',
+            'periodicidade': 'TEXT',
+        },
+        'categorias': {
+            'ativo': 'INTEGER DEFAULT 1',
+        },
+        'subcategorias': {
+            'ativo': 'INTEGER DEFAULT 1',
+        },
+        'cartoes': {
+            'ativo': 'INTEGER DEFAULT 1',
+        },
+        'recorrentes': {
+            'ativo': 'INTEGER DEFAULT 1',
+            'debito_automatico': 'INTEGER NOT NULL DEFAULT 0',
+            'frequencia': "TEXT NOT NULL DEFAULT 'mensal'",
+            'mes_vencimento': 'INTEGER DEFAULT NULL',
+            'dia_semana': 'INTEGER DEFAULT NULL',
+        },
+        'financiamentos': {
+            'id_conta': 'INTEGER',
+            'parcelas_pagas': 'INTEGER NOT NULL DEFAULT 0',
+            'valor_total': 'INTEGER NOT NULL DEFAULT 0',
+            'valor_entrada': 'INTEGER NOT NULL DEFAULT 0',
+            'id_patrimonio_bem': 'INTEGER',
+            'id_patrimonio_divida': 'INTEGER',
+            'status': "TEXT NOT NULL DEFAULT 'EM_ANDAMENTO'",
+            'ativo': 'INTEGER NOT NULL DEFAULT 1',
+        },
+        'consorcios': {
+            'id_conta': 'INTEGER',
+            'id_recorrente': 'INTEGER',
+            'id_patrimonio_projeto': 'INTEGER',
+            'id_patrimonio_bem': 'INTEGER',
+            'status': "TEXT NOT NULL DEFAULT 'EM_ANDAMENTO'",
+            'ativo': 'INTEGER NOT NULL DEFAULT 1',
+        },
+        'patrimonio': {
+            'acumulado': 'INTEGER DEFAULT 0',
+            'classe_investimento': 'TEXT',
+            'saldo_devedor': 'INTEGER DEFAULT 0',
+            'data_atualizacao': 'TEXT',
+            'prazo_projeto': 'TEXT',
+            'ano_alvo': 'INTEGER',
+        },
+        'patrimonio_snapshots': {
+            'total_ativos': 'INTEGER NOT NULL DEFAULT 0',
+            'total_passivos': 'INTEGER NOT NULL DEFAULT 0',
+            'patrimonio_liquido': 'INTEGER NOT NULL DEFAULT 0',
+            'total_fixa': 'INTEGER NOT NULL DEFAULT 0',
+            'total_variavel': 'INTEGER NOT NULL DEFAULT 0',
+            'pct_variavel': 'REAL NOT NULL DEFAULT 0',
+            'created_at': "TEXT NOT NULL DEFAULT (datetime('now'))",
+        },
+        'implantacao_inicial': {
+            'data_base': 'TEXT',
+            'conta_principal_id': 'INTEGER',
+            'etapa_contas_concluida': 'INTEGER NOT NULL DEFAULT 0',
+            'etapa_cartoes_concluida': 'INTEGER NOT NULL DEFAULT 0',
+            'etapa_recorrencias_concluida': 'INTEGER NOT NULL DEFAULT 0',
+            'etapa_contratos_concluida': 'INTEGER NOT NULL DEFAULT 0',
+            'etapa_patrimonio_concluida': 'INTEGER NOT NULL DEFAULT 0',
+            'revisao_concluida': 'INTEGER NOT NULL DEFAULT 0',
+            'created_at': "TEXT NOT NULL DEFAULT (datetime('now'))",
+            'updated_at': "TEXT NOT NULL DEFAULT (datetime('now'))",
+        },
+        'implantacao_contas_snapshot': {
+            'conta_nome': 'TEXT',
+            'data_base': 'TEXT',
+            'saldo_inicial': 'INTEGER NOT NULL DEFAULT 0',
+            'saldo_disponivel': 'INTEGER NOT NULL DEFAULT 0',
+            'is_principal': 'INTEGER NOT NULL DEFAULT 0',
+            'created_at': "TEXT NOT NULL DEFAULT (datetime('now'))",
+        },
+        'implantacao_cartoes_snapshot': {
+            'cartao_nome': 'TEXT',
+            'conta_id': 'INTEGER',
+            'conta_nome': 'TEXT',
+            'data_base': 'TEXT',
+            'mes_fatura_aberta': 'TEXT',
+            'limite_total': 'INTEGER NOT NULL DEFAULT 0',
+            'limite_utilizado': 'INTEGER NOT NULL DEFAULT 0',
+            'fatura_aberta': 'INTEGER NOT NULL DEFAULT 0',
+            'created_at': "TEXT NOT NULL DEFAULT (datetime('now'))",
+        },
+        'implantacao_recorrentes_snapshot': {
+            'descricao': 'TEXT',
+            'valor': 'INTEGER NOT NULL DEFAULT 0',
+            'natureza': 'TEXT',
+            'frequencia': 'TEXT',
+            'proxima_execucao': 'TEXT',
+            'meio_pagamento': 'TEXT',
+            'meio_label': 'TEXT',
+            'categoria_nome': 'TEXT',
+            'subcategoria_nome': 'TEXT',
+            'status_mes': 'TEXT',
+            'data_base': 'TEXT',
+            'created_at': "TEXT NOT NULL DEFAULT (datetime('now'))",
+        },
+        'implantacao_financiamentos_snapshot': {
+            'nome': 'TEXT',
+            'data_base': 'TEXT',
+            'parcela_atual': 'INTEGER NOT NULL DEFAULT 0',
+            'parcelas_total': 'INTEGER NOT NULL DEFAULT 0',
+            'saldo_devedor_snapshot': 'INTEGER NOT NULL DEFAULT 0',
+            'status': 'TEXT',
+            'created_at': "TEXT NOT NULL DEFAULT (datetime('now'))",
+        },
+        'implantacao_consorcios_snapshot': {
+            'nome': 'TEXT',
+            'data_base': 'TEXT',
+            'parcela_atual': 'INTEGER NOT NULL DEFAULT 0',
+            'total_parcelas': 'INTEGER NOT NULL DEFAULT 0',
+            'valor_credito': 'INTEGER NOT NULL DEFAULT 0',
+            'contemplado': 'INTEGER NOT NULL DEFAULT 0',
+            'status': 'TEXT',
+            'created_at': "TEXT NOT NULL DEFAULT (datetime('now'))",
+        },
+        'implantacao_dividas_snapshot': {
+            'descricao': 'TEXT',
+            'instituicao': 'TEXT',
+            'saldo_devedor': 'INTEGER NOT NULL DEFAULT 0',
+            'status': 'TEXT',
+            'data_base': 'TEXT',
+            'created_at': "TEXT NOT NULL DEFAULT (datetime('now'))",
+        },
+        'implantacao_patrimonio_snapshot': {
+            'tipo': 'TEXT',
+            'descricao': 'TEXT',
+            'instituicao': 'TEXT',
+            'valor_referencia': 'INTEGER NOT NULL DEFAULT 0',
+            'acumulado': 'INTEGER NOT NULL DEFAULT 0',
+            'ano_alvo': 'INTEGER',
+            'data_base': 'TEXT',
+            'created_at': "TEXT NOT NULL DEFAULT (datetime('now'))",
+        },
+    }
+    for table, cols in compatibility_cols.items():
+        for col, definition in cols.items():
+            _ensure_column_logged(conn, table, col, definition)
+
+    try:
+        conn.execute("UPDATE categorias SET ativo = 1 WHERE ativo IS NULL")
+    except Exception:
+        pass
+    try:
+        conn.execute("UPDATE subcategorias SET ativo = 1 WHERE ativo IS NULL")
+    except Exception:
+        pass
+    try:
+        conn.execute("UPDATE cartoes SET ativo = 1 WHERE ativo IS NULL")
+    except Exception:
+        pass
+    try:
+        conn.execute("UPDATE lancamentos SET compartilhada = 0 WHERE compartilhada IS NULL")
+        conn.execute("UPDATE lancamentos SET parcelas = 1 WHERE parcelas IS NULL OR parcelas <= 0")
+        conn.execute("UPDATE lancamentos SET realizado = 'SIM' WHERE realizado IS NULL OR TRIM(realizado) = ''")
+        conn.execute("UPDATE lancamentos SET recorrente = 0 WHERE recorrente IS NULL")
+    except Exception:
+        pass
+    try:
+        conn.execute("UPDATE recorrentes SET ativo = 1 WHERE ativo IS NULL")
+        conn.execute("UPDATE recorrentes SET debito_automatico = 0 WHERE debito_automatico IS NULL")
+        conn.execute("UPDATE recorrentes SET frequencia = 'mensal' WHERE frequencia IS NULL OR TRIM(frequencia) = ''")
+    except Exception:
+        pass
+    try:
+        conn.execute("UPDATE financiamentos SET status='EM_ANDAMENTO' WHERE status IS NULL OR TRIM(status)=''")
+        conn.execute("UPDATE financiamentos SET ativo=1 WHERE ativo IS NULL")
+    except Exception:
+        pass
+    try:
+        conn.execute("UPDATE consorcios SET status='EM_ANDAMENTO' WHERE status IS NULL OR TRIM(status)=''")
+        conn.execute("UPDATE consorcios SET ativo=1 WHERE ativo IS NULL")
+    except Exception:
+        pass
+
+    idx_sqls = [
+        "CREATE INDEX IF NOT EXISTS idx_impl_contas_uid ON implantacao_contas_snapshot(usuario_id)",
+        "CREATE INDEX IF NOT EXISTS idx_impl_cartoes_uid ON implantacao_cartoes_snapshot(usuario_id)",
+        "CREATE INDEX IF NOT EXISTS idx_impl_rec_uid ON implantacao_recorrentes_snapshot(usuario_id)",
+        "CREATE INDEX IF NOT EXISTS idx_impl_fin_uid ON implantacao_financiamentos_snapshot(usuario_id)",
+        "CREATE INDEX IF NOT EXISTS idx_impl_con_uid ON implantacao_consorcios_snapshot(usuario_id)",
+        "CREATE INDEX IF NOT EXISTS idx_impl_div_uid ON implantacao_dividas_snapshot(usuario_id)",
+        "CREATE INDEX IF NOT EXISTS idx_impl_pat_uid ON implantacao_patrimonio_snapshot(usuario_id)",
+    ]
+    for sql in idx_sqls:
+        conn.execute(sql)
+
+
 def iniciar_banco_automatico() -> None:
     maybe_migrar_para_centavos()
     with get_db_connection() as conn:
         _ensure_meta(conn)
         if _get_schema_version(conn) < 2:
             _set_schema_version(conn, 2)
+        priority_tables_monitored = {
+            table: _table_exists(conn, table)
+            for table in [
+                'cartoes',
+                'recorrentes',
+                'financiamentos',
+                'consorcios',
+                'patrimonio',
+                'patrimonio_snapshots',
+                'implantacao_inicial',
+                'implantacao_contas_snapshot',
+                'implantacao_cartoes_snapshot',
+                'implantacao_recorrentes_snapshot',
+                'implantacao_financiamentos_snapshot',
+                'implantacao_consorcios_snapshot',
+                'implantacao_dividas_snapshot',
+                'implantacao_patrimonio_snapshot',
+            ]
+        }
             
         conn.execute("CREATE TABLE IF NOT EXISTS usuarios (id INTEGER PRIMARY KEY AUTOINCREMENT, nome TEXT NOT NULL, email TEXT UNIQUE NOT NULL, senha TEXT NOT NULL, casa_id TEXT);")
         conn.execute("CREATE TABLE IF NOT EXISTS casas (id TEXT PRIMARY KEY, nome TEXT, codigo TEXT UNIQUE NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')));")
@@ -629,6 +1071,15 @@ def iniciar_banco_automatico() -> None:
         conn.execute("CREATE TABLE IF NOT EXISTS extrato_itens (id INTEGER PRIMARY KEY AUTOINCREMENT, usuario_id INTEGER NOT NULL, importacao_id INTEGER NOT NULL, data TEXT NOT NULL, descricao TEXT NOT NULL, cliente_fornecedor TEXT, valor INTEGER NOT NULL, fingerprint TEXT NOT NULL, duplicado INTEGER NOT NULL DEFAULT 0, aplicado INTEGER NOT NULL DEFAULT 0, ignorado INTEGER NOT NULL DEFAULT 0, lancamento_id INTEGER, id_categoria INTEGER, id_subcategoria INTEGER, created_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE(usuario_id, fingerprint), FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE, FOREIGN KEY (importacao_id) REFERENCES importacoes(id) ON DELETE CASCADE, FOREIGN KEY (lancamento_id) REFERENCES lancamentos(id) ON DELETE SET NULL, FOREIGN KEY (id_categoria) REFERENCES categorias(id) ON DELETE SET NULL, FOREIGN KEY (id_subcategoria) REFERENCES subcategorias(id) ON DELETE SET NULL);")
         conn.execute("CREATE TABLE IF NOT EXISTS patrimonio_snapshots (id INTEGER PRIMARY KEY AUTOINCREMENT, usuario_id INTEGER NOT NULL, ano_mes TEXT NOT NULL, total_ativos INTEGER NOT NULL, total_passivos INTEGER NOT NULL, patrimonio_liquido INTEGER NOT NULL, total_fixa INTEGER NOT NULL, total_variavel INTEGER NOT NULL, pct_variavel REAL NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE(usuario_id, ano_mes), FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE);")
         conn.execute("CREATE TABLE IF NOT EXISTS patrimonio (id INTEGER PRIMARY KEY AUTOINCREMENT, tipo TEXT NOT NULL, descricao TEXT NOT NULL, instituicao TEXT, valor INTEGER NOT NULL, acumulado INTEGER DEFAULT 0, classe_investimento TEXT, saldo_devedor INTEGER DEFAULT 0, data_atualizacao TEXT, prazo_projeto TEXT, ano_alvo INTEGER, usuario_id INTEGER NOT NULL, FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE);")
+
+        ensure_defensive_schema_compatibility(conn)
+        for _tbl, _already_exists in priority_tables_monitored.items():
+            if not _already_exists and _table_exists(conn, _tbl):
+                registrar_fallback_schema(
+                    f"auto-table:{_tbl}",
+                    f"Tabela criada automaticamente: {_tbl}",
+                    level="info",
+                )
 
         conn.execute("CREATE INDEX IF NOT EXISTS idx_regras_user ON regras_categorizacao(usuario_id, ativo, prioridade);")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_imp_user ON importacoes(usuario_id, created_at);")

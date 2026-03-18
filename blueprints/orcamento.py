@@ -7,7 +7,7 @@ from datetime import date, datetime
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
-from database import _ensure_user_config, get_db_connection
+from database import _ensure_user_config, get_db_connection, registrar_fallback_schema
 from settings import APP_VERSION
 
 _log = logging.getLogger(__name__)
@@ -55,7 +55,23 @@ def _media_movimento_3m(conn, uid: int, sinal: str, mes_ref: str) -> float:
 
 def _snapshot_cols(conn, table: str) -> set[str]:
     try:
-        return {str(r['name']) for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+        cols = {str(r['name']) for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+        expected = {
+            'implantacao_inicial': {'data_base'},
+            'implantacao_contas_snapshot': {'saldo_inicial', 'saldo_disponivel'},
+            'implantacao_cartoes_snapshot': {'fatura_aberta', 'mes_fatura_aberta'},
+            'implantacao_recorrentes_snapshot': {'valor', 'natureza', 'meio_pagamento', 'status_mes'},
+            'implantacao_financiamentos_snapshot': {'financiamento_id', 'status'},
+            'implantacao_dividas_snapshot': {'patrimonio_id', 'status'},
+        }.get(table)
+        if expected and cols:
+            missing = sorted(expected - cols)
+            if missing:
+                registrar_fallback_schema(
+                    f'orcamento:{table}:{"|".join(missing)}',
+                    f'Fallback de schema antigo no orçamento para {table}: colunas ausentes {", ".join(missing)}',
+                )
+        return cols
     except Exception:
         return set()
 

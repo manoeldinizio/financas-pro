@@ -14,12 +14,29 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import mm
 from reportlab.pdfgen import canvas
 
-from database import get_db_connection, _ensure_user_config
+from database import get_db_connection, _ensure_user_config, ensure_defensive_schema_compatibility, registrar_fallback_schema
 from settings import APP_VERSION
 from common import _visao_where, _fetch_categorias_com_subs, sanitize_excel_dataframe
 from services import _centavos_to_reais, _add_months
 
 bp = Blueprint("relatorio", __name__)
+
+
+def _lancamentos_cols_relatorio(conn) -> set[str]:
+    try:
+        return {str(r["name"]) for r in conn.execute("PRAGMA table_info(lancamentos)").fetchall()}
+    except Exception:
+        return set()
+
+
+def _expr_lanc_relatorio(cols: set[str], coluna: str, *, alias: str = "l", default_sql: str = "NULL") -> str:
+    if coluna in cols:
+        return f"{alias}.{coluna}"
+    registrar_fallback_schema(
+        f"relatorio:lancamentos:{coluna}",
+        f"Fallback de schema antigo no relatório mensal: coluna ausente lancamentos.{coluna}; usando {default_sql}.",
+    )
+    return default_sql
 
 
 def _pdf_relatorio_mensal(mes: str, total_receitas: float, total_despesas: float, saldo: float, taxa_poupanca: float, receitas: list, despesas: list, por_categoria: list) -> BytesIO:
@@ -121,28 +138,33 @@ def relatorio_mes():
     mes = (request.args.get("mes") or datetime.now().strftime("%Y-%m")).strip()
 
     with get_db_connection() as conn:
+        ensure_defensive_schema_compatibility(conn)
         where_visao, params_visao, modo_casa, casa_id = _visao_where(conn, uid, alias="l")
+        lanc_cols = _lancamentos_cols_relatorio(conn)
+        cliente_expr = _expr_lanc_relatorio(lanc_cols, "cliente_fornecedor", alias="l", default_sql="NULL")
+        realizado_expr = _expr_lanc_relatorio(lanc_cols, "realizado", alias="l", default_sql="'SIM'")
+        data_pag_expr = _expr_lanc_relatorio(lanc_cols, "data_pagamento", alias="l", default_sql="l.data_competencia")
 
         # Receitas
         receitas_rows = conn.execute(
-            f"SELECT l.descricao, l.cliente_fornecedor, c.nome AS cat_nome, s.nome AS sub_nome, "
-            f"l.data_competencia, l.meio_pagamento, l.realizado, l.valor "
+            f"SELECT l.descricao, {cliente_expr} AS cliente_fornecedor, c.nome AS cat_nome, s.nome AS sub_nome, "
+            f"l.data_competencia, l.meio_pagamento, {realizado_expr} AS realizado, l.valor "
             f"FROM lancamentos l "
             f"LEFT JOIN categorias c ON l.id_categoria = c.id "
             f"LEFT JOIN subcategorias s ON l.id_subcategoria = s.id "
-            f"WHERE {where_visao} AND strftime('%Y-%m', COALESCE(l.data_pagamento, l.data_competencia)) = ? AND l.valor > 0 "
+            f"WHERE {where_visao} AND strftime('%Y-%m', COALESCE({data_pag_expr}, l.data_competencia)) = ? AND l.valor > 0 "
             f"ORDER BY l.data_competencia DESC",
             (*params_visao, mes)
         ).fetchall()
 
         # Despesas
         despesas_rows = conn.execute(
-            f"SELECT l.descricao, l.cliente_fornecedor, c.nome AS cat_nome, s.nome AS sub_nome, "
-            f"l.data_competencia, l.meio_pagamento, l.realizado, l.valor "
+            f"SELECT l.descricao, {cliente_expr} AS cliente_fornecedor, c.nome AS cat_nome, s.nome AS sub_nome, "
+            f"l.data_competencia, l.meio_pagamento, {realizado_expr} AS realizado, l.valor "
             f"FROM lancamentos l "
             f"LEFT JOIN categorias c ON l.id_categoria = c.id "
             f"LEFT JOIN subcategorias s ON l.id_subcategoria = s.id "
-            f"WHERE {where_visao} AND strftime('%Y-%m', COALESCE(l.data_pagamento, l.data_competencia)) = ? AND l.valor < 0 "
+            f"WHERE {where_visao} AND strftime('%Y-%m', COALESCE({data_pag_expr}, l.data_competencia)) = ? AND l.valor < 0 "
             f"ORDER BY l.data_competencia DESC",
             (*params_visao, mes)
         ).fetchall()
@@ -191,7 +213,7 @@ def relatorio_mes():
         cat_rows = conn.execute(
             f"SELECT c.nome AS cat_nome, COALESCE(SUM(l.valor), 0) AS total "
             f"FROM lancamentos l LEFT JOIN categorias c ON l.id_categoria = c.id "
-            f"WHERE {where_visao} AND strftime('%Y-%m', COALESCE(l.data_pagamento, l.data_competencia)) = ? AND l.valor < 0 "
+            f"WHERE {where_visao} AND strftime('%Y-%m', COALESCE({data_pag_expr}, l.data_competencia)) = ? AND l.valor < 0 "
             f"GROUP BY l.id_categoria ORDER BY total ASC",
             (*params_visao, mes)
         ).fetchall()
@@ -205,12 +227,12 @@ def relatorio_mes():
             m_hist = _add_months(mes + "-01", -i)[:7]
             r_hist = conn.execute(
                 f"SELECT COALESCE(SUM(l.valor),0) AS total FROM lancamentos l "
-                f"WHERE {where_visao} AND strftime('%Y-%m', COALESCE(l.data_pagamento, l.data_competencia)) = ? AND l.valor > 0",
+                f"WHERE {where_visao} AND strftime('%Y-%m', COALESCE({data_pag_expr}, l.data_competencia)) = ? AND l.valor > 0",
                 (*params_visao, m_hist)
             ).fetchone()
             d_hist = conn.execute(
                 f"SELECT COALESCE(SUM(l.valor),0) AS total FROM lancamentos l "
-                f"WHERE {where_visao} AND strftime('%Y-%m', COALESCE(l.data_pagamento, l.data_competencia)) = ? AND l.valor < 0",
+                f"WHERE {where_visao} AND strftime('%Y-%m', COALESCE({data_pag_expr}, l.data_competencia)) = ? AND l.valor < 0",
                 (*params_visao, m_hist)
             ).fetchone()
             historico_meses.append({

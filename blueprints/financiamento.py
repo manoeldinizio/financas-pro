@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional
 from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
-from database import get_db_connection
+from database import get_db_connection, ensure_defensive_schema_compatibility
 from settings import APP_VERSION
 from services import _parse_centavos, _centavos_to_reais
 
@@ -36,6 +36,7 @@ def _label_status(status: str) -> str:
 # ── Schema ───────────────────────────────────────────────────────────────────
 
 def _ensure_table(conn) -> None:
+    ensure_defensive_schema_compatibility(conn)
     conn.execute("""
         CREATE TABLE IF NOT EXISTS financiamentos (
             id              INTEGER PRIMARY KEY AUTOINCREMENT,

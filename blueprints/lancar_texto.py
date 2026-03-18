@@ -14,7 +14,7 @@ from typing import Optional, Dict, Any
 from flask import Blueprint, flash, jsonify, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required
 
-from database import get_db_connection
+from database import get_db_connection, ensure_defensive_schema_compatibility, registrar_fallback_schema
 from services import _centavos_to_reais, _safe_ymd, _parse_centavos, _normalizar_valor_por_categoria, _add_months
 from common import _inserir_lancamento, _validar_categoria_subcategoria, registrar_auditoria
 from flow_utils import normalizar_meio_pagamento, criar_recorrencia, dia_referencia_para_recorrencia
@@ -23,6 +23,21 @@ from settings import APP_VERSION
 _log = logging.getLogger(__name__)
 
 bp = Blueprint("lancar_texto", __name__)
+
+
+def _cartoes_ativos_where(conn, *, alias: str = '') -> str:
+    try:
+        cols = {str(r["name"]) for r in conn.execute("PRAGMA table_info(cartoes)").fetchall()}
+    except Exception:
+        cols = set()
+    prefix = f"{alias}." if alias else ""
+    if 'ativo' in cols:
+        return f"COALESCE({prefix}ativo,1)=1"
+    registrar_fallback_schema(
+        'lancar_texto:cartoes:ativo',
+        'Fallback de schema antigo em lançamento por texto: coluna ausente cartoes.ativo; buscando primeiro cartão sem filtrar ativo.',
+    )
+    return '1=1'
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -205,7 +220,7 @@ def _extrair_meio_pagamento(texto: str, conn, uid: int, cartoes_disponiveis=None
     if any(p in texto_lower for p in MEIOS_SINONIMOS["credito"]):
         # Busca primeiro cartão ativo
         cartao = conn.execute(
-            "SELECT id FROM cartoes WHERE usuario_id=? AND COALESCE(ativo,1)=1 ORDER BY id LIMIT 1",
+            f"SELECT id FROM cartoes WHERE usuario_id=? AND {_cartoes_ativos_where(conn)} ORDER BY id LIMIT 1",
             (uid,)
         ).fetchone()
         if cartao:
@@ -342,6 +357,7 @@ def lancar_texto():
     else:
         shared_text = (request.args.get("texto") or "").strip()
     with get_db_connection() as conn:
+        ensure_defensive_schema_compatibility(conn)
         historico = [dict(r) for r in conn.execute(
             """SELECT l.id, l.descricao, l.valor, l.data_competencia,
                       c.nome AS cat_nome, l.meio_pagamento
@@ -375,6 +391,7 @@ def api_analisar():
     if not texto: return jsonify({"erro": "Texto vazio."}), 400
 
     with get_db_connection() as conn:
+        ensure_defensive_schema_compatibility(conn)
         resultado = _parse_linguagem_natural(texto, conn, uid)
 
     return jsonify(resultado)
@@ -401,6 +418,7 @@ def api_salvar():
     if valor == 0: return jsonify({"erro": "Valor não pode ser zero."}), 400
 
     with get_db_connection() as conn:
+        ensure_defensive_schema_compatibility(conn)
         id_cat, sub_id = _validar_categoria_subcategoria(conn, uid, str(id_categoria) if id_categoria else None, None)
         
         # 🐛 BUGFIX: Garante que o sinal bate com o tipo da categoria no banco, evitando relatórios corrompidos
@@ -494,6 +512,7 @@ def api_salvar():
 def api_historico():
     uid = int(current_user.id)
     with get_db_connection() as conn:
+        ensure_defensive_schema_compatibility(conn)
         rows = [dict(r) for r in conn.execute(
             """SELECT l.id, l.descricao, l.valor, l.data_competencia, c.nome AS cat_nome
                FROM lancamentos l
