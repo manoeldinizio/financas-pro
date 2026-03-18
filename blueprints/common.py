@@ -13,6 +13,7 @@ from flask import session
 from database import ensure_defensive_schema_compatibility, registrar_fallback_colunas
 
 from implantacao_snapshots import table_cols
+from taxonomy import category_match_key, canonicalize_category_name, canonicalize_subcategory_name, subcategory_match_key
 
 from services import (
     _normalizar_valor_por_categoria,
@@ -128,10 +129,6 @@ def _gerar_codigo_casa(conn: sqlite3.Connection) -> str:
 # FUNÇÕES AUXILIARES DE ORÇAMENTO E LANÇAMENTO
 # =============================================================================
 
-def _nome_norm(value: Any) -> str:
-    return " ".join(str(value or "").strip().lower().split())
-
-
 def _fetch_categorias_visiveis(conn: sqlite3.Connection, uid: int) -> List[Dict[str, Any]]:
     rows = [dict(r) for r in conn.execute(
         "SELECT id, nome, tipo, usuario_id FROM categorias WHERE (usuario_id = ? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1 ORDER BY tipo, nome, id",
@@ -139,8 +136,10 @@ def _fetch_categorias_visiveis(conn: sqlite3.Connection, uid: int) -> List[Dict[
     ).fetchall()]
     escolhidas: Dict[Tuple[str, str], Dict[str, Any]] = {}
     for row in rows:
-        key = (str(row.get("tipo") or ""), _nome_norm(row.get("nome")))
+        tipo_key, nome_key = category_match_key(row.get("tipo"), row.get("nome"))
+        key = (tipo_key, nome_key)
         atual = escolhidas.get(key)
+        row["nome"] = canonicalize_category_name(row.get("tipo"), row.get("nome")) or (row.get("nome") or "")
         if atual is None:
             escolhidas[key] = row
             continue
@@ -176,7 +175,9 @@ def _fetch_subcategorias_visiveis(conn: sqlite3.Connection, uid: int, categorias
         cat_id = int(row.get("id_categoria") or 0)
         if cat_id not in cats_by_id:
             continue
-        key = (cat_id, _nome_norm(row.get("nome")))
+        _, _, nome_key = subcategory_match_key(row.get("cat_tipo"), row.get("cat_nome"), row.get("nome"))
+        key = (cat_id, nome_key)
+        row["nome"] = canonicalize_subcategory_name(row.get("cat_tipo"), row.get("cat_nome"), row.get("nome")) or (row.get("nome") or "")
         atual = escolhidas.get(key)
         if atual is None:
             escolhidas[key] = row

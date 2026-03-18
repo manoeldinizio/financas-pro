@@ -12,12 +12,13 @@ from flask_login import current_user, login_required
 
 from database import get_db_connection, _ensure_user_config, ensure_defensive_schema_compatibility, registrar_fallback_schema
 from settings import APP_VERSION
-from common import _visao_where, _fetch_categorias_com_subs, _fetch_categorias_visiveis, _fetch_subcategorias_visiveis, _nome_norm, _validar_categoria_subcategoria, gerar_recorrentes_do_mes
+from common import _visao_where, _fetch_categorias_com_subs, _fetch_categorias_visiveis, _fetch_subcategorias_visiveis, _validar_categoria_subcategoria, gerar_recorrentes_do_mes
 from services import _parse_centavos, _centavos_to_reais, _add_months, _apply_regras, _sugerir_categoria_por_historico, _safe_ymd, _normalizar_valor_por_categoria, _conta_id_from_meio, _ajustar_saldo_conta, _calcular_ano_mes_fatura
 from flow_utils import criar_recorrencia, dia_referencia_para_recorrencia, resumo_meio_pagamento
 from financiamento import _ensure_table as _ensure_financiamentos_table, _upsert_patrimonio_financiamento, _label_status as _label_status_financiamento, _enrich as _enrich_financiamento
 from consorcio import _ensure_table as _ensure_consorcios_table, _upsert_patrimonio_consorcio, _label_status as _label_status_consorcio, _enrich as _enrich_consorcio
 from implantacao_snapshots import competencia_snapshot_cartao, fetch_snapshot_rows, snapshot_cols
+from taxonomy import category_match_key, canonicalize_category_name, canonicalize_subcategory_name, subcategory_match_key
 
 bp = Blueprint("config", __name__)
 
@@ -1100,29 +1101,24 @@ def categorias():
                     flash("Tipo inválido. Use Receita ou Despesa.", "warning")
                     return redirect(url_for("config.categorias"))
 
-                existente = conn.execute(
-                    """SELECT id, usuario_id, COALESCE(ativo,1) AS ativo
-                           FROM categorias
-                          WHERE tipo = ?
-                            AND lower(trim(nome)) = lower(trim(?))
-                            AND (usuario_id = ? OR usuario_id IS NULL)
-                       ORDER BY CASE WHEN usuario_id = ? THEN 0 ELSE 1 END, id
-                          LIMIT 1""",
-                    (tipo, nome, uid, uid),
-                ).fetchone()
-                if existente:
-                    if int(existente["ativo"] or 1) != 1:
-                        conn.execute("UPDATE categorias SET ativo = 1 WHERE id = ?", (int(existente["id"]),))
-                        flash("Categoria reativada com sucesso.", "success")
-                    else:
-                        flash("Já existe uma categoria ativa com esse nome.", "warning")
-                    conn.commit()
+                nome = canonicalize_category_name(tipo, nome)
+                tipo_key, nome_key = category_match_key(tipo, nome)
+                existentes = [dict(r) for r in conn.execute(
+                    "SELECT id, nome, tipo, usuario_id, COALESCE(ativo,1) AS ativo FROM categorias WHERE tipo = ? AND (usuario_id = ? OR usuario_id IS NULL)",
+                    (tipo, uid),
+                ).fetchall()]
+                match = next((r for r in existentes if category_match_key(r.get("tipo"), r.get("nome")) == (tipo_key, nome_key)), None)
+                if match and int(match.get("ativo") or 1) == 1:
+                    flash(f"A categoria '{match.get('nome')}' já existe.", "warning")
                     return redirect(url_for("config.categorias"))
-
-                conn.execute(
-                    "INSERT INTO categorias (nome, tipo, usuario_id) VALUES (?, ?, ?)",
-                    (nome, tipo, uid),
-                )
+                if match and int(match.get("usuario_id") or 0) == uid:
+                    conn.execute("UPDATE categorias SET nome = ?, ativo = 1 WHERE id = ? AND usuario_id = ?", (nome, int(match["id"]), uid))
+                    flash("Categoria reativada e padronizada com sucesso.", "success")
+                else:
+                    conn.execute(
+                        "INSERT INTO categorias (nome, tipo, usuario_id) VALUES (?, ?, ?)",
+                        (nome, tipo, uid),
+                    )
 
             elif tipo_form == "subcategoria":
                 nome_sub = (request.form.get("nome_sub") or "").strip()
@@ -1135,29 +1131,25 @@ def categorias():
                     flash("Categoria inválida para criar subcategoria.", "warning")
                     return redirect(url_for("config.categorias"))
 
-                existente = conn.execute(
-                    """SELECT id, COALESCE(ativo,1) AS ativo
-                           FROM subcategorias
-                          WHERE id_categoria = ?
-                            AND lower(trim(nome)) = lower(trim(?))
-                            AND (usuario_id = ? OR usuario_id IS NULL)
-                       ORDER BY CASE WHEN usuario_id = ? THEN 0 ELSE 1 END, id
-                          LIMIT 1""",
-                    (int(cat_id), nome_sub, uid, uid),
-                ).fetchone()
-                if existente:
-                    if int(existente["ativo"] or 1) != 1:
-                        conn.execute("UPDATE subcategorias SET ativo = 1 WHERE id = ?", (int(existente["id"]),))
-                        flash("Subcategoria reativada com sucesso.", "success")
-                    else:
-                        flash("Já existe uma subcategoria ativa com esse nome nessa categoria.", "warning")
-                    conn.commit()
+                cat_row = conn.execute("SELECT id, nome, tipo FROM categorias WHERE id = ?", (int(cat_id),)).fetchone()
+                nome_sub = canonicalize_subcategory_name(cat_row["tipo"], cat_row["nome"], nome_sub)
+                _, _, sub_key = subcategory_match_key(cat_row["tipo"], cat_row["nome"], nome_sub)
+                existentes = [dict(r) for r in conn.execute(
+                    "SELECT s.id, s.nome, s.usuario_id, COALESCE(s.ativo,1) AS ativo, c.nome AS cat_nome, c.tipo AS cat_tipo FROM subcategorias s JOIN categorias c ON c.id = s.id_categoria WHERE s.id_categoria = ? AND (s.usuario_id = ? OR s.usuario_id IS NULL)",
+                    (int(cat_id), uid),
+                ).fetchall()]
+                match = next((r for r in existentes if subcategory_match_key(r.get("cat_tipo"), r.get("cat_nome"), r.get("nome"))[2] == sub_key), None)
+                if match and int(match.get("ativo") or 1) == 1:
+                    flash(f"A subcategoria '{match.get('nome')}' já existe nesta categoria.", "warning")
                     return redirect(url_for("config.categorias"))
-
-                conn.execute(
-                    "INSERT INTO subcategorias (nome, id_categoria, usuario_id) VALUES (?, ?, ?)",
-                    (nome_sub, int(cat_id), uid),
-                )
+                if match and int(match.get("usuario_id") or 0) == uid:
+                    conn.execute("UPDATE subcategorias SET nome = ?, ativo = 1 WHERE id = ? AND usuario_id = ?", (nome_sub, int(match["id"]), uid))
+                    flash("Subcategoria reativada e padronizada com sucesso.", "success")
+                else:
+                    conn.execute(
+                        "INSERT INTO subcategorias (nome, id_categoria, usuario_id) VALUES (?, ?, ?)",
+                        (nome_sub, int(cat_id), uid),
+                    )
 
             else:
                 flash("Ação inválida.", "warning")
@@ -1167,12 +1159,15 @@ def categorias():
             return redirect(url_for("config.categorias"))
         
         categorias = _fetch_categorias_visiveis(conn, uid)
-        subcategorias_map = _fetch_subcategorias_visiveis(conn, uid, categorias)
+        subs_by_cat = _fetch_subcategorias_visiveis(conn, uid, categorias)
         subcategorias = []
         for cat in categorias:
-            for sub in subcategorias_map.get(int(cat["id"]), []):
-                subcategorias.append(dict(sub))
-        return render_template("categorias.html", categorias=categorias, subcategorias=subcategorias)
+            for sub in subs_by_cat.get(int(cat["id"]), []):
+                item = dict(sub)
+                item["cat_nome"] = cat.get("nome") or ""
+                item["tipo"] = cat.get("tipo") or ""
+                subcategorias.append(item)
+        return render_template("categorias.html", categorias=[dict(c) for c in categorias], subcategorias=subcategorias)
 
 
 @bp.route("/api/subcategorias/<int:id_cat>")
@@ -1181,8 +1176,8 @@ def api_subcategorias(id_cat: int):
     uid = int(current_user.id)
     with get_db_connection() as conn:
         categorias = _fetch_categorias_visiveis(conn, uid)
-        subs_map = _fetch_subcategorias_visiveis(conn, uid, categorias)
-        return jsonify([{"id": int(s["id"]), "nome": s["nome"]} for s in subs_map.get(int(id_cat), [])])
+        subs_by_cat = _fetch_subcategorias_visiveis(conn, uid, categorias)
+        return jsonify(subs_by_cat.get(int(id_cat), []))
 
 
 @bp.route("/api/fornecedores")
@@ -1420,8 +1415,8 @@ def regras():
             return redirect(url_for("config.regras"))
         
         regras_rows = conn.execute("SELECT * FROM regras_categorizacao WHERE usuario_id = ? ORDER BY prioridade ASC, id ASC", (uid,)).fetchall()
-        categorias = _fetch_categorias_visiveis(conn, uid)
-
+        categorias = conn.execute("SELECT id, nome, tipo FROM categorias WHERE (usuario_id = ? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1 ORDER BY tipo, nome", (uid,)).fetchall()
+        
         return render_template("regras.html", regras=[dict(r) for r in regras_rows], categorias=[dict(c) for c in categorias], app_version=APP_VERSION)
 
 

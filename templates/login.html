@@ -19,6 +19,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='icons/icon-180.png') }}">
     <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='icons/icon-32.png') }}">
     
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/layout-harmony.css', v='20260318a') }}">
     <style>
         :root {
             --brand: #EA1D2C; --brand-dk: #C71724; --brand-lt: rgba(234,29,44,.10);
@@ -159,7 +160,7 @@
         .stat-label { font-size: .7rem; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: .06em; }
     </style>
 </head>
-<body>
+<body class="auth-shell">
 
 <header class="auth-header">
     <a href="/" class="auth-brand">
@@ -355,5 +356,6 @@ function installPWA(){
   });
 }
 </script>
+<script src="{{ url_for('static', filename='layout_harmony.js') }}" defer></script>
 </body>
 </html>

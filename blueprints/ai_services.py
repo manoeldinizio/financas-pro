@@ -21,6 +21,7 @@ from services import _centavos_to_reais, _score_saude_financeira, _add_months, _
 from flow_utils import resolver_categoria, resolver_meio_pagamento, criar_lancamento_simples, criar_recorrencia, dia_referencia_para_recorrencia
 from services_v21_additions import burn_rate_info
 from constants import ConfiguracoesPadrao
+from taxonomy import canonicalize_category_name, category_match_key
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Função Escudo: Limpa lixo invisível (espaços/enters) das variáveis do Railway
@@ -111,7 +112,7 @@ def build_ai_snapshot(conn, uid: int, mes: str, cfg: dict, casa_id: Optional[str
 
     lista_contas = [dict(r) for r in conn.execute("SELECT id, nome FROM contas WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall()]
     lista_cartoes = [dict(r) for r in conn.execute("SELECT id, nome FROM cartoes WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall()]
-    lista_categorias = [dict(r) for r in _fetch_categorias_visiveis(conn, uid)]
+    lista_categorias = [dict(r) for r in conn.execute("SELECT id, nome, tipo FROM categorias WHERE (usuario_id=? OR usuario_id IS NULL) AND ativo=1 ORDER BY nome", (uid,)).fetchall()]
 
     snap: Dict[str, Any] = {
         "mes": mes,
@@ -402,11 +403,17 @@ def executar_acao_ia(intencao: Dict[str, Any], conn, uid: int) -> Dict[str, Any]
             return {"ok": True, "mensagem": f"✅ Orçamento definido para **{params.get('cat_nome')}**.", "dados": {}}
 
         elif acao == "criar_categoria":
-            if conn.execute("SELECT id FROM categorias WHERE LOWER(nome)=? AND usuario_id=?", (params.get("nome", "").lower(), uid)).fetchone(): return {"ok": False, "mensagem": "⚠️ Categoria já existe."}
-            cur = conn.execute("INSERT INTO categorias (nome, tipo, usuario_id, ativo) VALUES (?,?,?,1)", (params.get("nome", "Categoria"), params.get("tipo", "Despesa"), uid))
+            tipo = params.get("tipo", "Despesa")
+            nome = canonicalize_category_name(tipo, params.get("nome", "Categoria"))
+            tipo_key, nome_key = category_match_key(tipo, nome)
+            existentes = _fetch_categorias_visiveis(conn, uid)
+            existente = next((c for c in existentes if category_match_key(c.get("tipo"), c.get("nome")) == (tipo_key, nome_key)), None)
+            if existente:
+                return {"ok": False, "mensagem": f"⚠️ A categoria '{existente.get('nome')}' já existe."}
+            cur = conn.execute("INSERT INTO categorias (nome, tipo, usuario_id, ativo) VALUES (?,?,?,1)", (nome, tipo, uid))
             conn.commit()
             cat_id = int(cur.lastrowid)
-            return {"ok": True, "mensagem": f"✅ Categoria **{params.get('nome')}** criada.", "dados": {"id": cat_id, "url": f"/categorias?highlight={cat_id}"}, "acao": acao}
+            return {"ok": True, "mensagem": f"✅ Categoria **{nome}** criada.", "dados": {"id": cat_id, "url": f"/categorias?highlight={cat_id}"}, "acao": acao}
 
     except Exception as e:
         return {"ok": False, "mensagem": f"❌ Erro na ação: {e}"}
