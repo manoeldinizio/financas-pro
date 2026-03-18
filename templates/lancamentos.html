@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Lançamentos — FinançasPro {% endblock %}
-{% block page_key %}lancamentos{% endblock %}
+{% block page_key %}{% if only_form %}lancamento-form{% else %}lancamentos{% endif %}{% endblock %}
 
 {% block head %}
 <style>
@@ -119,7 +119,7 @@
         {% endif %}
     </div>
     {% if not only_form %}
-    <div class="page-actions d-flex gap-2 align-items-center flex-wrap">
+    <div class="page-actions action-toolbar align-items-center flex-wrap">
         <form method="GET" class="d-flex align-items-center gap-2">
             <input type="hidden" name="mes" value="{{ request.args.get('mes', '') }}">
             <input type="hidden" name="ano" value="{{ request.args.get('ano', '') }}">
@@ -150,7 +150,7 @@
     {% endif %}
 </div>
 
-<div class="d-flex flex-wrap gap-2 mb-4">
+<div class="secondary-actions d-flex flex-wrap gap-2 mb-4">
     <a href="{{ url_for('lancamentos.lancar') }}" class="btn btn-sm btn-brand fw-bold"><i class="bi bi-plus-circle me-1"></i>Formulário manual</a>
     <a href="{{ url_for('lancar_texto.lancar_texto') }}" class="btn btn-sm btn-outline-secondary fw-bold"><i class="bi bi-stars me-1"></i>Lançamento por texto</a>
     <a href="{{ url_for('assistente.assistente') }}" class="btn btn-sm btn-outline-secondary fw-bold"><i class="bi bi-robot me-1"></i>Assistente IA</a>
@@ -170,7 +170,7 @@
                     </div>
                     <span class="badge text-bg-light border">1 toque para reaproveitar</span>
                 </div>
-                <div class="d-flex flex-wrap gap-2">
+                <div class="quick-model-list d-flex flex-wrap gap-2">
                     {% for m in ultimos_modelos %}
                     <button type="button" class="btn btn-sm btn-outline-secondary text-start quick-model-btn"
                             data-descricao="{{ m.descricao }}"
@@ -364,7 +364,7 @@
             </div>
         </div>
 
-        <div class="col-12 d-flex justify-content-between align-items-center mt-4">
+        <div class="col-12 form-submit-bar mt-4">
             <div class="form-check form-switch ps-0 d-flex align-items-center gap-2">
                 <input class="form-check-input ms-0 mt-0" type="checkbox" name="compartilhada" id="compartilhada" role="switch" style="width:40px;height:20px;">
                 <label class="form-check-label fw-bold text-muted mt-1" for="compartilhada">

@@ -181,21 +181,21 @@
     </div>
     <span class="badge rounded-pill text-bg-light border">Uso rápido</span>
   </div>
-  <div class="quick-actions-grid">
-    <a class="quick-action-tile" href="{{ url_for('config.implantacao_inicial') }}"><i class="bi bi-clipboard-data-fill"></i><span>Implantação inicial</span></a>
-    <a class="quick-action-tile" href="{{ url_for('lancamentos.lancar') }}"><i class="bi bi-plus-circle-fill"></i><span>Novo lançamento</span></a>
-    <a class="quick-action-tile" href="{{ url_for('lancar_texto.lancar_texto') }}"><i class="bi bi-chat-dots-fill"></i><span>Lançamento inteligente</span></a>
-    <a class="quick-action-tile" href="{{ url_for('orcamento.orcamento', mes=mes) }}"><i class="bi bi-bullseye"></i><span>Planejamento</span></a>
-    <a class="quick-action-tile" href="{{ url_for('contas.conta_cartao') }}"><i class="bi bi-credit-card-2-front-fill"></i><span>Contas e cartões</span></a>
+  <div class="quick-actions-grid dashboard-quick-actions">
+    <a class="quick-action-tile" href="{{ url_for('config.implantacao_inicial') }}"><i class="bi bi-clipboard-data-fill"></i><span class="quick-action-text">Implantação inicial</span></a>
+    <a class="quick-action-tile" href="{{ url_for('lancamentos.lancar') }}"><i class="bi bi-plus-circle-fill"></i><span class="quick-action-text">Novo lançamento</span></a>
+    <a class="quick-action-tile" href="{{ url_for('lancar_texto.lancar_texto') }}"><i class="bi bi-chat-dots-fill"></i><span class="quick-action-text">Lançamento inteligente</span></a>
+    <a class="quick-action-tile" href="{{ url_for('orcamento.orcamento', mes=mes) }}"><i class="bi bi-bullseye"></i><span class="quick-action-text">Planejamento</span></a>
+    <a class="quick-action-tile" href="{{ url_for('contas.conta_cartao') }}"><i class="bi bi-credit-card-2-front-fill"></i><span class="quick-action-text">Contas e cartões</span></a>
   </div>
 </div>
 
 {% if alertas and alertas|length > 0 %}
 
 <div class="helper-banner helper-banner-warn mb-4 shadow-sm">
-    <div class="d-flex justify-content-between align-items-center mb-2">
+    <div class="helper-banner-top d-flex justify-content-between align-items-center mb-2">
         <div><div class="helper-banner-title"><i class="bi bi-bell-fill text-warning"></i>Alertas úteis</div><div class="helper-banner-text">Acompanhe o que merece ação agora para manter caixa, faturas e planejamento sob controle.</div></div>
-        <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('config.config') }}">Ajustar Notificações</a>
+        <div class="helper-banner-actions"><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('config.config') }}">Ajustar notificações</a></div>
     </div>
     {% for a in alertas %}
         <div class="d-flex align-items-center gap-2 py-1 border-bottom" style="border-color:var(--border)!important;">
