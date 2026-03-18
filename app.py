@@ -135,8 +135,9 @@ def _fmt_mes_br(value):
 app.jinja_env.filters["dataBR"] = _fmt_data_br
 app.jinja_env.filters["mesBR"]  = _fmt_mes_br
 
-from blueprints.common import icone_categoria as _icone_cat
+from blueprints.common import icone_categoria as _icone_cat, icone_visual as _icone_visual
 app.jinja_env.filters["icone"] = _icone_cat
+app.jinja_env.filters["icone_visual"] = _icone_visual
 
 try: 
     max_mb = int(os.environ.get("MAX_UPLOAD_MB", "8"))

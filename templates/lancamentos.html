@@ -178,7 +178,7 @@
                             data-meio="{{ m.meio_pagamento }}"
                             data-categoria="{{ m.id_categoria or '' }}">
                         <div class="fw-bold">{{ m.descricao }}</div>
-                        <div class="small text-muted">{{ m.valor|brl }} · {{ m.meio_label }}{% if m.cat_nome %} · {{ m.cat_nome }}{% endif %}</div>
+                        <div class="small text-muted">{{ m.valor|brl }} · {{ m.meio_label|icone_visual }} {{ m.meio_label }}{% if m.cat_nome %} · {{ m.cat_nome|icone }} {{ m.cat_nome }}{% endif %}</div>
                     </button>
                     {% endfor %}
                 </div>
@@ -188,20 +188,16 @@
     {% endif %}
     {% if audit_recente %}
     <div class="col-12 {% if ultimos_modelos %}col-xl-4{% endif %}">
-        <div class="card shadow-sm border-0 h-100" style="border-radius:var(--r-xl);">
-            <div class="card-body">
-                <div class="small text-uppercase fw-bold mb-1" style="letter-spacing:.08em;color:var(--text-3);">Confiabilidade</div>
-                <h6 class="mb-3 fw-bold">Últimas ações registradas</h6>
-                <div class="d-flex flex-column gap-2">
-                    {% for a in audit_recente[:5] %}
-                    <div class="d-flex justify-content-between gap-2 small" style="padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2);">
-                        <div>
-                            <div class="fw-semibold text-dark">{{ a.acao|replace('_',' ')|title }}</div>
-                            {% if a.detalhes %}<div class="text-muted">{{ a.detalhes }}</div>{% endif %}
-                        </div>
-                        <div class="text-muted text-nowrap">{{ a.criado_em[:16] if a.criado_em else '' }}</div>
-                    </div>
-                    {% endfor %}
+        <div class="card shadow-sm border-0 h-100" style="border-radius:var(--r-xl);border-left:4px solid var(--brand);">
+            <div class="card-body d-flex flex-column justify-content-between gap-3">
+                <div>
+                    <div class="small text-uppercase fw-bold mb-1" style="letter-spacing:.08em;color:var(--text-3);">Conferência do sistema</div>
+                    <h6 class="mb-2 fw-bold">Trilha de ações movida para a auditoria</h6>
+                    <p class="text-muted small mb-0">Os últimos registros de login, edição, exclusão e reversão agora ficam centralizados em Auditoria para facilitar rastreio e revisão.</p>
+                </div>
+                <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap">
+                    <span class="badge text-bg-light border">{{ audit_recente|length }} evento(s) recentes</span>
+                    <a href="{{ url_for('dashboard.auditoria') }}" class="btn btn-sm btn-outline-secondary fw-bold"><i class="bi bi-clipboard-check me-1"></i>Abrir auditoria</a>
                 </div>
             </div>
         </div>
@@ -263,19 +259,19 @@
                 {% if contas %}
                 <optgroup label="🏦 Contas Bancárias (Débito / Pix)">
                     {% for conta in contas %}
-                    <option value="conta_{{ conta['id'] }}">🏦 {{ conta['nome'] }}</option>
+                    <option value="conta_{{ conta['id'] }}">{{ conta['nome']|icone_visual }} {{ conta['nome'] }}</option>
                     {% endfor %}
                 </optgroup>
                 <optgroup label="📲 Pix (por conta)">
                     {% for conta in contas %}
-                    <option value="pix_{{ conta['id'] }}">📲 Pix — {{ conta['nome'] }}</option>
+                    <option value="pix_{{ conta['id'] }}">{{ conta['nome']|icone_visual }} Pix — {{ conta['nome'] }}</option>
                     {% endfor %}
                 </optgroup>
                 {% endif %}
                 {% if cartoes %}
                 <optgroup label="💳 Cartões de Crédito">
                     {% for cartao in cartoes %}
-                    <option value="cartao_{{ cartao['id'] }}">💳 {{ cartao['nome'] }}</option>
+                    <option value="cartao_{{ cartao['id'] }}">{{ cartao['nome']|icone_visual }} {{ cartao['nome'] }}</option>
                     {% endfor %}
                 </optgroup>
                 {% endif %}

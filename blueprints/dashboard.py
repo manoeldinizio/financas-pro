@@ -687,6 +687,15 @@ def auditoria():
 
         check_cartoes.sort(key=lambda x: (x["ok"], x["cartao"]))
 
+        audit_recente = []
+        try:
+            audit_recente = [dict(r) for r in conn.execute(
+                "SELECT acao, tabela, detalhes, criado_em FROM audit_log WHERE usuario_id = ? ORDER BY id DESC LIMIT 10",
+                (uid,),
+            ).fetchall()]
+        except Exception as _e:
+            _log.warning('[auditoria] audit recente uid=%s: %s', uid, _e)
+
         implantacao_contas = []
         implantacao_cartoes = []
         implantacao_recorrencias_aud = []
@@ -758,6 +767,7 @@ def auditoria():
             matriz_coerencia=implantacao_coerencia_extra,
             implantacao_resumo=implantacao_resumo,
             explicacao_vencidos='Mostra apenas contas, pix e saídas diretas pendentes já vencidas. Compras no cartão ficam em Faturas.',
+            audit_recente=audit_recente,
             app_version=APP_VERSION,
         )
 

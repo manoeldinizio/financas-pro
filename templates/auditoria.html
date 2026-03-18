@@ -69,15 +69,18 @@
                   {% endif %}
                 </td>
                 <td class="text-muted small">{{ item.detalhe }}</td>
-                <td class="text-muted small">{{ item.impacto }}</td>
+                <td>{% set imp = (item.impacto or 'Baixo')|trim %}<span class="badge rounded-pill {% if imp == 'Alto' %}text-bg-danger{% elif imp == 'Médio' or imp == 'Medio' %}text-bg-warning text-dark{% else %}text-bg-light border text-muted{% endif %}">{{ imp }}</span></td>
                 <td class="pe-4 text-end">
-                  {% if item.acao_tipo == 'post' %}
+                  {% set acao_label = (item.acao_label or '')|trim %}
+                  {% if item.acao_url and acao_label and item.acao_tipo == 'post' %}
                     <form method="POST" action="{{ item.acao_url }}" class="d-inline form-loading">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                      <button class="btn btn-sm btn-outline-primary rounded-pill fw-bold">{{ item.acao_label }}</button>
+                      <button class="btn btn-sm btn-outline-primary rounded-pill fw-bold">{{ acao_label }}</button>
                     </form>
+                  {% elif item.acao_url and acao_label %}
+                    <a class="btn btn-sm btn-outline-primary rounded-pill fw-bold" href="{{ item.acao_url }}">{{ acao_label }}</a>
                   {% else %}
-                    <a class="btn btn-sm btn-outline-primary rounded-pill fw-bold" href="{{ item.acao_url }}">{{ item.acao_label }}</a>
+                    <span class="text-muted small">—</span>
                   {% endif %}
                 </td>
               </tr>
@@ -89,6 +92,42 @@
   </div>
   {% endif %}
   
+  {% if audit_recente %}
+  <div class="col-12">
+    <div class="card p-0 shadow-sm border-0" style="border-radius:var(--r-xl);overflow:hidden;">
+      <div class="card-header bg-white p-4 border-bottom d-flex justify-content-between align-items-center gap-3 flex-wrap">
+        <div>
+          <h5 class="fw-bold text-dark mb-0"><i class="bi bi-shield-check me-2 text-brand"></i>Confiabilidade do sistema</h5>
+          <div class="text-muted small mt-1">Últimas ações registradas para rastrear alterações recentes do seu ambiente.</div>
+        </div>
+        <span class="badge rounded-pill" style="background:var(--surface-2);color:var(--text-2);border:1px solid var(--border);">{{ audit_recente|length }} evento(s)</span>
+      </div>
+      <div class="table-responsive bg-light">
+        <table class="table table-hover align-middle mb-0" style="min-width:760px;">
+          <thead style="background:var(--surface-2);">
+            <tr>
+              <th class="ps-4 text-muted small fw-bold py-3">AÇÃO</th>
+              <th class="text-muted small fw-bold py-3">DETALHE</th>
+              <th class="text-muted small fw-bold py-3">FONTE</th>
+              <th class="pe-4 text-end text-muted small fw-bold py-3">QUANDO</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for a in audit_recente %}
+            <tr>
+              <td class="ps-4 fw-semibold text-dark">{{ a.acao|replace('_',' ')|title }}</td>
+              <td class="text-muted small">{{ a.detalhes or '—' }}</td>
+              <td class="text-muted small">{{ a.tabela or 'Sistema' }}</td>
+              <td class="pe-4 text-end text-muted small">{{ a.criado_em[:16] if a.criado_em else '—' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
   <div class="col-12 col-xl-6">
     <div class="card p-0 shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;border-top:5px solid var(--warning)!important;">
       <div class="card-header bg-white p-4 border-bottom d-flex justify-content-between align-items-center">

@@ -64,6 +64,7 @@
     {% block head %}{% endblock %}
 </head>
 <body data-user-id="{% if current_user.is_authenticated %}{{ current_user.id }}{% else %}0{% endif %}" data-page-key="{% block page_key %}{% endblock %}" data-endpoint="{{ request.endpoint or '' }}">
+{% set current_page_key = self.page_key()|trim %}
 
 <div id="global-spinner" class="d-none" style="position:fixed;inset:0;background:rgba(255,255,255,.9);z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;backdrop-filter:blur(4px);">
     <div style="width:44px;height:44px;border:3px solid var(--border);border-top-color:var(--brand);border-radius:50%;animation:spinAnim .75s linear infinite;"></div>
@@ -91,45 +92,46 @@
     {# Menu central — flex:1 garante que ocupe o espaço restante e fique centralizado #}
     {# Planejamento foi movido para o dropdown "Mais" para reduzir a largura do nav #}
     <div style="flex:1;min-width:0;display:flex;align-items:center;gap:4px;padding:0 16px;">
-      <a href="{{ url_for('dashboard.dashboard') }}" class="nav-link {% if request.endpoint == 'dashboard.dashboard' %}active{% endif %}"><i class="bi bi-grid-1x2-fill"></i> Início</a>
-      <a href="{{ url_for('lancamentos.lancamentos') }}" class="nav-link {% if request.endpoint and 'lancamentos' in request.endpoint %}active{% endif %}"><i class="bi bi-journal-text"></i> Lançamentos</a>
-      <a href="{{ url_for('contas.faturas') }}" class="nav-link {% if request.endpoint == 'contas.faturas' %}active{% endif %}"><i class="bi bi-credit-card"></i> Faturas</a>
+      <a href="{{ url_for('dashboard.dashboard') }}" class="nav-link {% if request.endpoint == 'dashboard.dashboard' or current_page_key == 'dashboard' %}active{% endif %}"><i class="bi bi-grid-1x2-fill"></i> Início</a>
+      <a href="{{ url_for('lancamentos.lancamentos') }}" class="nav-link {% if request.endpoint and 'lancamentos' in request.endpoint or current_page_key == 'lancamentos' %}active{% endif %}"><i class="bi bi-journal-text"></i> Lançamentos</a>
+      <a href="{{ url_for('contas.faturas') }}" class="nav-link {% if request.endpoint == 'contas.faturas' or current_page_key == 'faturas' %}active{% endif %}"><i class="bi bi-credit-card"></i> Faturas</a>
       <div class="dropdown">
         {% set menu_mais_endpoints = ['orcamento.orcamento', 'metas.metas', 'envelopes.envelopes', 'split.acertos', 'patrimonio.patrimonio_ultimate', 'contas.conta_cartao', 'config.index_contas', 'config.implantacao_inicial', 'contas.transferencias', 'patrimonio.recorrentes', 'assistente.assistente', 'lancar_texto.lancar_texto', 'ocr_recibo.analisar', 'importacao.importar', 'relatorio.relatorio_mes', 'relatorio_anual.relatorio_anual', 'notificacoes.notificacoes', 'config.config', 'telegram_bot.pagina_configurar', 'config.categorias', 'config.regras', 'dashboard.auditoria'] %}
-        <a class="nav-link dropdown-toggle {% if request.endpoint in menu_mais_endpoints %}active{% endif %}" href="#" role="button" data-bs-toggle="dropdown"><i class="bi bi-grid-3x3-gap"></i> Mais</a>
+        {% set menu_mais_keys = ['orcamento', 'metas', 'envelopes', 'acertos', 'patrimonio', 'conta_cartao', 'implantacao-inicial', 'transferencias', 'recorrentes', 'assistente', 'lancar_texto', 'ocr', 'importar', 'relatorio_mes', 'relatorio_anual', 'notificacoes', 'config', 'telegram_config', 'categorias', 'regras', 'auditoria'] %}
+        <a class="nav-link dropdown-toggle {% if request.endpoint in menu_mais_endpoints or current_page_key in menu_mais_keys %}active{% endif %}" href="#" role="button" data-bs-toggle="dropdown"><i class="bi bi-grid-3x3-gap"></i> Mais</a>
         <ul class="dropdown-menu shadow dropdown-menu-scroll">
           <li><a class="dropdown-item" href="{{ url_for('orcamento.orcamento') }}"><i class="bi bi-bullseye me-2" style="color:var(--brand);"></i>Planejamento</a></li>
           <li><hr class="dropdown-divider"></li>
           <li><h6 class="dropdown-header">Planejamento e metas</h6></li>
           <li><a class="dropdown-item" href="{{ url_for('metas.metas') }}"><i class="bi bi-star-fill me-2" style="color:var(--pendente);"></i>Metas</a></li>
           <li><a class="dropdown-item" href="{{ url_for('envelopes.envelopes') }}"><i class="bi bi-envelope-fill me-2" style="color:var(--brand);"></i>Cofrinhos</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('split.acertos') }}"><i class="bi bi-people-fill me-2" style="color:var(--purple);"></i>Divisão de Despesas</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('patrimonio.patrimonio_ultimate') }}"><i class="bi bi-box-seam-fill me-2" style="color:var(--receita);"></i>Patrimônio</a></li>
+          <li><a class="dropdown-item {% if request.endpoint == 'split.acertos' or current_page_key == 'acertos' %}active{% endif %}" href="{{ url_for('split.acertos') }}"><i class="bi bi-diagram-3-fill me-2" style="color:var(--purple);"></i>Divisão de Despesas</a></li>
+          <li><a class="dropdown-item {% if request.endpoint == 'patrimonio.patrimonio_ultimate' or current_page_key == 'patrimonio' %}active{% endif %}" href="{{ url_for('patrimonio.patrimonio_ultimate') }}"><i class="bi bi-pie-chart-fill me-2" style="color:var(--receita);"></i>Patrimônio</a></li>
           <li><hr class="dropdown-divider"></li>
           <li><h6 class="dropdown-header">Contas e pagamentos</h6></li>
-          <li><a class="dropdown-item" href="{{ url_for('contas.conta_cartao') }}"><i class="bi bi-bank2 me-2" style="color:var(--investido);"></i>Contas e Cartões</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('config.implantacao_inicial') }}"><i class="bi bi-clipboard-data me-2" style="color:var(--brand);"></i>Implantação inicial</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('config.index_contas') }}"><i class="bi bi-pencil-square me-2" style="color:var(--investido);"></i>Configurar Contas</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('contas.transferencias') }}"><i class="bi bi-arrow-left-right me-2" style="color:var(--receita);"></i>Transferências Internas</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('patrimonio.recorrentes') }}"><i class="bi bi-arrow-repeat me-2"></i>Assinaturas e recorrências</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('financiamento.financiamentos') }}"><i class="bi bi-bank me-2" style="color:var(--brand);"></i>Financiamentos</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('consorcio.consorcios') }}"><i class="bi bi-people-fill me-2" style="color:var(--investido);"></i>Consórcios</a></li>
+          <li><a class="dropdown-item {% if request.endpoint == 'contas.conta_cartao' or current_page_key == 'conta_cartao' %}active{% endif %}" href="{{ url_for('contas.conta_cartao') }}"><i class="bi bi-credit-card-2-front-fill me-2" style="color:var(--investido);"></i>Contas e Cartões</a></li>
+          <li><a class="dropdown-item {% if request.endpoint == 'config.implantacao_inicial' or current_page_key == 'implantacao-inicial' %}active{% endif %}" href="{{ url_for('config.implantacao_inicial') }}"><i class="bi bi-clipboard-data me-2" style="color:var(--brand);"></i>Implantação inicial</a></li>
+          <li><a class="dropdown-item {% if request.endpoint == 'config.index_contas' or current_page_key == 'conta_cartao_config' %}active{% endif %}" href="{{ url_for('config.index_contas') }}"><i class="bi bi-sliders2-vertical me-2" style="color:var(--investido);"></i>Configurar Contas</a></li>
+          <li><a class="dropdown-item {% if request.endpoint == 'contas.transferencias' or current_page_key == 'transferencias' %}active{% endif %}" href="{{ url_for('contas.transferencias') }}"><i class="bi bi-arrow-left-right me-2" style="color:var(--receita);"></i>Transferências Internas</a></li>
+          <li><a class="dropdown-item {% if request.endpoint == 'patrimonio.recorrentes' or current_page_key == 'recorrentes' %}active{% endif %}" href="{{ url_for('patrimonio.recorrentes') }}"><i class="bi bi-arrow-repeat me-2"></i>Assinaturas e recorrências</a></li>
+          <li><a class="dropdown-item {% if request.endpoint == 'financiamento.financiamentos' or current_page_key == 'financiamentos' %}active{% endif %}" href="{{ url_for('financiamento.financiamentos') }}"><i class="bi bi-house-lock-fill me-2" style="color:var(--brand);"></i>Financiamentos</a></li>
+          <li><a class="dropdown-item {% if request.endpoint == 'consorcio.consorcios' or current_page_key == 'consorcios' %}active{% endif %}" href="{{ url_for('consorcio.consorcios') }}"><i class="bi bi-collection-fill me-2" style="color:var(--investido);"></i>Consórcios</a></li>
           <li><hr class="dropdown-divider"></li>
           <li><h6 class="dropdown-header">Automação e relatórios</h6></li>
-          <li><a class="dropdown-item" href="{{ url_for('assistente.assistente') }}"><i class="bi bi-robot me-2" style="color:var(--brand);"></i>Assistente IA</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('lancar_texto.lancar_texto') }}"><i class="bi bi-chat-dots-fill me-2" style="color:var(--receita);"></i>Lançamento Inteligente</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('ocr_recibo.analisar') }}"><i class="bi bi-receipt me-2" style="color:var(--purple);"></i>Lançar por foto</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('importacao.importar') }}"><i class="bi bi-cloud-download me-2"></i>Importar extrato</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('relatorio.relatorio_mes') }}"><i class="bi bi-file-earmark-bar-graph me-2"></i>Relatório mensal</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('relatorio_anual.relatorio_anual') }}"><i class="bi bi-calendar3 me-2"></i>Relatório Anual</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('notificacoes.notificacoes') }}"><i class="bi bi-bell-fill me-2" style="color:var(--pendente);"></i>Central de Alertas</a></li>
+          <li><a class="dropdown-item {% if request.endpoint == 'assistente.assistente' or current_page_key == 'assistente' %}active{% endif %}" href="{{ url_for('assistente.assistente') }}"><i class="bi bi-robot me-2" style="color:var(--brand);"></i>Assistente IA</a></li>
+          <li><a class="dropdown-item {% if request.endpoint == 'lancar_texto.lancar_texto' or current_page_key == 'lancar_texto' %}active{% endif %}" href="{{ url_for('lancar_texto.lancar_texto') }}"><i class="bi bi-chat-dots-fill me-2" style="color:var(--receita);"></i>Lançamento Inteligente</a></li>
+          <li><a class="dropdown-item {% if request.endpoint == 'ocr_recibo.analisar' or current_page_key == 'ocr' %}active{% endif %}" href="{{ url_for('ocr_recibo.analisar') }}"><i class="bi bi-camera-fill me-2" style="color:var(--purple);"></i>Lançar por foto</a></li>
+          <li><a class="dropdown-item {% if request.endpoint == 'importacao.importar' or current_page_key in ['importar','revisar'] %}active{% endif %}" href="{{ url_for('importacao.importar') }}"><i class="bi bi-cloud-download me-2"></i>Importar extrato</a></li>
+          <li><a class="dropdown-item {% if request.endpoint == 'relatorio.relatorio_mes' or current_page_key == 'relatorio_mes' %}active{% endif %}" href="{{ url_for('relatorio.relatorio_mes') }}"><i class="bi bi-file-earmark-bar-graph-fill me-2"></i>Relatório mensal</a></li>
+          <li><a class="dropdown-item {% if request.endpoint == 'relatorio_anual.relatorio_anual' or current_page_key == 'relatorio_anual' %}active{% endif %}" href="{{ url_for('relatorio_anual.relatorio_anual') }}"><i class="bi bi-bar-chart-line-fill me-2"></i>Relatório Anual</a></li>
+          <li><a class="dropdown-item {% if request.endpoint == 'notificacoes.notificacoes' or current_page_key == 'notificacoes' %}active{% endif %}" href="{{ url_for('notificacoes.notificacoes') }}"><i class="bi bi-bell-fill me-2" style="color:var(--pendente);"></i>Central de Alertas</a></li>
           <li><hr class="dropdown-divider"></li>
           <li><h6 class="dropdown-header">Configurações e segurança</h6></li>
-          <li><a class="dropdown-item" href="{{ url_for('config.config') }}"><i class="bi bi-gear-fill me-2"></i>Configurações</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('telegram_bot.pagina_configurar') }}"><i class="bi bi-telegram me-2 text-info"></i>Integração Telegram</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('config.categorias') }}"><i class="bi bi-tags-fill me-2"></i>Plano de contas</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('config.regras') }}"><i class="bi bi-cpu me-2"></i>Regras de Automação</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('dashboard.auditoria') }}"><i class="bi bi-clipboard-check me-2"></i>Auditoria de Sistema</a></li>
+          <li><a class="dropdown-item {% if request.endpoint == 'config.config' or current_page_key == 'config' %}active{% endif %}" href="{{ url_for('config.config') }}"><i class="bi bi-gear-fill me-2"></i>Configurações</a></li>
+          <li><a class="dropdown-item {% if request.endpoint == 'telegram_bot.pagina_configurar' or current_page_key == 'telegram_config' %}active{% endif %}" href="{{ url_for('telegram_bot.pagina_configurar') }}"><i class="bi bi-telegram me-2 text-info"></i>Integração Telegram</a></li>
+          <li><a class="dropdown-item {% if request.endpoint == 'config.categorias' or current_page_key == 'categorias' %}active{% endif %}" href="{{ url_for('config.categorias') }}"><i class="bi bi-tags-fill me-2"></i>Plano de contas</a></li>
+          <li><a class="dropdown-item {% if request.endpoint == 'config.regras' or current_page_key == 'regras' %}active{% endif %}" href="{{ url_for('config.regras') }}"><i class="bi bi-cpu me-2"></i>Regras de Automação</a></li>
+          <li><a class="dropdown-item {% if request.endpoint == 'dashboard.auditoria' or current_page_key == 'auditoria' %}active{% endif %}" href="{{ url_for('dashboard.auditoria') }}"><i class="bi bi-clipboard-check me-2"></i>Auditoria de Sistema</a></li>
         </ul>
       </div>
     </div>
@@ -148,7 +150,7 @@
         <ul class="dropdown-menu dropdown-menu-end shadow">
           <li><a class="dropdown-item" href="{{ url_for('lancamentos.lancar') }}"><i class="bi bi-cash-stack me-2" style="color:var(--receita);"></i>Lançamento manual</a></li>
           <li><a class="dropdown-item" href="{{ url_for('lancar_texto.lancar_texto') }}"><i class="bi bi-chat-dots-fill me-2" style="color:var(--brand);"></i>Lançamento Inteligente</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('ocr_recibo.analisar') }}"><i class="bi bi-receipt me-2" style="color:var(--purple);"></i>Lançar por foto</a></li>
+          <li><a class="dropdown-item {% if request.endpoint == 'ocr_recibo.analisar' or current_page_key == 'ocr' %}active{% endif %}" href="{{ url_for('ocr_recibo.analisar') }}"><i class="bi bi-camera-fill me-2" style="color:var(--purple);"></i>Lançar por foto</a></li>
           <li><hr class="dropdown-divider"></li>
           <li><a class="dropdown-item" href="{{ url_for('contas.transferencias') }}"><i class="bi bi-arrow-left-right me-2"></i>Transferência Interna</a></li>
           <li><a class="dropdown-item" href="{{ url_for('patrimonio.recorrentes') }}"><i class="bi bi-arrow-repeat me-2"></i>Nova Assinatura</a></li>
@@ -311,17 +313,17 @@
 {% if current_user.is_authenticated %}
 <nav class="mobile-nav d-lg-none" aria-label="Navegação principal">
   <div class="mobile-nav-items">
-    <a href="{{ url_for('dashboard.dashboard') }}" class="nav-tab {% if request.endpoint == 'dashboard.dashboard' %}active{% endif %}">
-      <span class="tab-ico"><i class="bi bi-grid-1x2{% if request.endpoint == 'dashboard.dashboard' %}-fill{% endif %}"></i></span>Início
+    <a href="{{ url_for('dashboard.dashboard') }}" class="nav-tab {% if request.endpoint == 'dashboard.dashboard' or current_page_key == 'dashboard' %}active{% endif %}">
+      <span class="tab-ico"><i class="bi bi-grid-1x2{% if request.endpoint == 'dashboard.dashboard' or current_page_key == 'dashboard' %}-fill{% endif %}"></i></span>Início
     </a>
-    <a href="{{ url_for('lancamentos.lancamentos') }}" class="nav-tab {% if request.endpoint and ('lancamentos' in request.endpoint or 'extrato' in request.endpoint) and request.endpoint != 'lancamentos.lancar' %}active{% endif %}">
+    <a href="{{ url_for('lancamentos.lancamentos') }}" class="nav-tab {% if (request.endpoint and ('lancamentos' in request.endpoint or 'extrato' in request.endpoint) and request.endpoint != 'lancamentos.lancar') or current_page_key == 'lancamentos' %}active{% endif %}">
       <span class="tab-ico"><i class="bi bi-journal{% if request.endpoint and 'lancamentos' in request.endpoint and request.endpoint != 'lancamentos.lancar' %}-text{% endif %}"></i></span>Lançamentos
     </a>
     <div class="nav-tab-fab">
-      <a href="{{ url_for('lancamentos.lancar') }}" class="fab-btn {% if request.endpoint == 'lancamentos.lancar' %}fab-active{% endif %}" aria-label="Novo lançamento"><i class="bi bi-plus-lg"></i></a>
+      <a href="{{ url_for('lancamentos.lancar') }}" class="fab-btn {% if request.endpoint == 'lancamentos.lancar' or current_page_key in ['ocr','lancar_texto'] %}fab-active{% endif %}" aria-label="Novo lançamento"><i class="bi bi-plus-lg"></i></a>
       <span class="fab-label">Registrar</span>
     </div>
-    <a href="{{ url_for('orcamento.orcamento') }}" class="nav-tab {% if request.endpoint and 'orcamento' in request.endpoint %}active{% endif %}">
+    <a href="{{ url_for('orcamento.orcamento') }}" class="nav-tab {% if request.endpoint and 'orcamento' in request.endpoint or current_page_key == 'orcamento' %}active{% endif %}">
       <span class="tab-ico"><i class="bi bi-bullseye{% if request.endpoint and 'orcamento' in request.endpoint %} text-brand{% endif %}"></i></span>Orçamento
     </a>
     <button class="nav-tab" type="button" data-bs-toggle="offcanvas" data-bs-target="#offcanvasMenu">
@@ -383,48 +385,50 @@
     </div>
 
     <div style="font-size:.65rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);padding:12px 16px 4px;">Início</div>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('dashboard.dashboard') }}" class="menu-item {% if request.endpoint == 'dashboard.dashboard' %}active{% endif %}"><span class="menu-icon" style="background:var(--brand-lt);color:var(--brand);"><i class="bi bi-grid-1x2-fill"></i></span>Início</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('lancamentos.lancamentos') }}" class="menu-item {% if request.endpoint and 'lancamentos' in request.endpoint %}active{% endif %}"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-journal-text"></i></span>Lançamentos</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('contas.faturas') }}" class="menu-item {% if request.endpoint == 'contas.faturas' %}active{% endif %}"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-credit-card"></i></span>Faturas</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('orcamento.orcamento') }}" class="menu-item {% if request.endpoint and 'orcamento' in request.endpoint %}active{% endif %}"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-bullseye"></i></span>Planejamento</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('dashboard.dashboard') }}" class="menu-item {% if request.endpoint == 'dashboard.dashboard' or current_page_key == 'dashboard' %}active{% endif %}"><span class="menu-icon" style="background:var(--brand-lt);color:var(--brand);"><i class="bi bi-grid-1x2-fill"></i></span>Início</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('lancamentos.lancamentos') }}" class="menu-item {% if request.endpoint and 'lancamentos' in request.endpoint or current_page_key == 'lancamentos' %}active{% endif %}"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-journal-text"></i></span>Lançamentos</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('contas.faturas') }}" class="menu-item {% if request.endpoint == 'contas.faturas' or current_page_key == 'faturas' %}active{% endif %}"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-credit-card"></i></span>Faturas</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('orcamento.orcamento') }}" class="menu-item {% if request.endpoint and 'orcamento' in request.endpoint or current_page_key == 'orcamento' %}active{% endif %}"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-bullseye"></i></span>Planejamento</a>
     
     <div style="height:1px;background:var(--border);margin:4px 0;"></div>
     
     <div style="font-size:.65rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);padding:12px 16px 4px;">Planejamento Estratégico</div>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('metas.metas') }}" class="menu-item {% if request.endpoint == 'metas.metas' %}active{% endif %}"><span class="menu-icon" style="background:var(--pendente-bg);color:var(--pendente);"><i class="bi bi-star-fill"></i></span>Metas</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('envelopes.envelopes') }}" class="menu-item"><span class="menu-icon" style="background:var(--brand-lt);color:var(--brand);"><i class="bi bi-envelope-fill"></i></span>Cofrinhos</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('split.acertos') }}" class="menu-item"><span class="menu-icon" style="background:var(--purple-bg);color:var(--purple);"><i class="bi bi-people-fill"></i></span>Divisão de Despesas</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('patrimonio.patrimonio_ultimate') }}" class="menu-item"><span class="menu-icon" style="background:var(--receita-bg);color:var(--receita);"><i class="bi bi-box-seam-fill"></i></span>Patrimônio</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('metas.metas') }}" class="menu-item {% if request.endpoint == 'metas.metas' or current_page_key == 'metas' %}active{% endif %}"><span class="menu-icon" style="background:var(--pendente-bg);color:var(--pendente);"><i class="bi bi-star-fill"></i></span>Metas</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('envelopes.envelopes') }}" class="menu-item {% if request.endpoint == 'envelopes.envelopes' or current_page_key == 'envelopes' %}active{% endif %}"><span class="menu-icon" style="background:var(--brand-lt);color:var(--brand);"><i class="bi bi-envelope-fill"></i></span>Cofrinhos</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('split.acertos') }}" class="menu-item {% if request.endpoint == 'split.acertos' or current_page_key == 'acertos' %}active{% endif %}"><span class="menu-icon" style="background:var(--purple-bg);color:var(--purple);"><i class="bi bi-diagram-3-fill"></i></span>Divisão de Despesas</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('patrimonio.patrimonio_ultimate') }}" class="menu-item {% if request.endpoint == 'patrimonio.patrimonio_ultimate' or current_page_key == 'patrimonio' %}active{% endif %}"><span class="menu-icon" style="background:var(--receita-bg);color:var(--receita);"><i class="bi bi-pie-chart-fill"></i></span>Patrimônio</a>
     
     <div style="height:1px;background:var(--border);margin:4px 0;"></div>
     
     <div style="font-size:.65rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);padding:12px 16px 4px;">Contas & Pagamentos</div>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('contas.conta_cartao') }}" class="menu-item"><span class="menu-icon" style="background:var(--investido-bg);color:var(--investido);"><i class="bi bi-bank2"></i></span>Contas e Cartões</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('contas.conta_cartao') }}" class="menu-item {% if request.endpoint == 'contas.conta_cartao' or current_page_key == 'conta_cartao' %}active{% endif %}"><span class="menu-icon" style="background:var(--investido-bg);color:var(--investido);"><i class="bi bi-credit-card-2-front-fill"></i></span>Contas e Cartões</a>
     <a onclick="_menuIr(event,this)" href="{{ url_for('contas.conta_cartao') }}#simDataCompra" class="menu-item"><span class="menu-icon" style="background:var(--purple-bg);color:var(--purple);"><i class="bi bi-calculator-fill"></i></span>Qual cartão usar?</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('config.index_contas') }}" class="menu-item"><span class="menu-icon" style="background:var(--investido-bg);color:var(--investido);"><i class="bi bi-pencil-square"></i></span>Configurar Contas</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('contas.transferencias') }}" class="menu-item"><span class="menu-icon" style="background:var(--receita-bg);color:var(--receita);"><i class="bi bi-arrow-left-right"></i></span>Transferências Internas</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('patrimonio.recorrentes') }}" class="menu-item {% if request.endpoint == 'patrimonio.recorrentes' %}active{% endif %}"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-arrow-repeat"></i></span>Assinaturas e recorrências</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('financiamento.financiamentos') }}" class="menu-item {% if request.endpoint == 'financiamento.financiamentos' %}active{% endif %}"><span class="menu-icon" style="background:var(--brand-lt);color:var(--brand);"><i class="bi bi-bank"></i></span>Financiamentos</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('consorcio.consorcios') }}" class="menu-item {% if request.endpoint == 'consorcio.consorcios' %}active{% endif %}"><span class="menu-icon" style="background:var(--investido-bg,#ede9fe);color:var(--investido,#6366f1);"><i class="bi bi-people-fill"></i></span>Consórcios</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('config.index_contas') }}" class="menu-item {% if request.endpoint == 'config.index_contas' or current_page_key == 'conta_cartao_config' %}active{% endif %}"><span class="menu-icon" style="background:var(--investido-bg);color:var(--investido);"><i class="bi bi-sliders2-vertical"></i></span>Configurar Contas</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('contas.transferencias') }}" class="menu-item {% if request.endpoint == 'contas.transferencias' or current_page_key == 'transferencias' %}active{% endif %}"><span class="menu-icon" style="background:var(--receita-bg);color:var(--receita);"><i class="bi bi-arrow-left-right"></i></span>Transferências Internas</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('patrimonio.recorrentes') }}" class="menu-item {% if request.endpoint == 'patrimonio.recorrentes' or current_page_key == 'recorrentes' %}active{% endif %}"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-arrow-repeat"></i></span>Assinaturas e recorrências</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('financiamento.financiamentos') }}" class="menu-item {% if request.endpoint == 'financiamento.financiamentos' or current_page_key == 'financiamentos' %}active{% endif %}"><span class="menu-icon" style="background:var(--brand-lt);color:var(--brand);"><i class="bi bi-house-lock-fill"></i></span>Financiamentos</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('consorcio.consorcios') }}" class="menu-item {% if request.endpoint == 'consorcio.consorcios' or current_page_key == 'consorcios' %}active{% endif %}"><span class="menu-icon" style="background:var(--investido-bg,#ede9fe);color:var(--investido,#6366f1);"><i class="bi bi-collection-fill"></i></span>Consórcios</a>
     
     <div style="height:1px;background:var(--border);margin:4px 0;"></div>
     
     <div style="font-size:.65rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);padding:12px 16px 4px;">Inteligência & Ferramentas</div>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('assistente.assistente') }}" class="menu-item {% if request.endpoint == 'assistente.assistente' %}active{% endif %}"><span class="menu-icon" style="background:var(--brand-lt);color:var(--brand);"><i class="bi bi-robot"></i></span>Assistente IA</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('lancar_texto.lancar_texto') }}" class="menu-item"><span class="menu-icon" style="background:var(--receita-bg);color:var(--receita);"><i class="bi bi-chat-dots-fill"></i></span>Lançamento Inteligente</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('ocr_recibo.analisar') }}" class="menu-item"><span class="menu-icon" style="background:var(--purple-bg);color:var(--purple);"><i class="bi bi-receipt"></i></span>Lançar por foto</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('importacao.importar') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-cloud-download"></i></span>Importar extrato</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('relatorio.relatorio_mes') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-file-earmark-bar-graph"></i></span>Relatório mensal</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('relatorio_anual.relatorio_anual') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-calendar3"></i></span>Relatório Anual</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('assistente.assistente') }}" class="menu-item {% if request.endpoint == 'assistente.assistente' or current_page_key == 'assistente' %}active{% endif %}"><span class="menu-icon" style="background:var(--brand-lt);color:var(--brand);"><i class="bi bi-robot"></i></span>Assistente IA</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('lancar_texto.lancar_texto') }}" class="menu-item {% if request.endpoint == 'lancar_texto.lancar_texto' or current_page_key == 'lancar_texto' %}active{% endif %}"><span class="menu-icon" style="background:var(--receita-bg);color:var(--receita);"><i class="bi bi-chat-dots-fill"></i></span>Lançamento Inteligente</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('ocr_recibo.analisar') }}" class="menu-item {% if request.endpoint == 'ocr_recibo.analisar' or current_page_key == 'ocr' %}active{% endif %}"><span class="menu-icon" style="background:var(--purple-bg);color:var(--purple);"><i class="bi bi-camera-fill"></i></span>Lançar por foto</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('importacao.importar') }}" class="menu-item {% if request.endpoint == 'importacao.importar' or current_page_key in ['importar','revisar'] %}active{% endif %}"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-cloud-download"></i></span>Importar extrato</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('relatorio.relatorio_mes') }}" class="menu-item {% if request.endpoint == 'relatorio.relatorio_mes' or current_page_key == 'relatorio_mes' %}active{% endif %}"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-file-earmark-bar-graph-fill"></i></span>Relatório mensal</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('relatorio_anual.relatorio_anual') }}" class="menu-item {% if request.endpoint == 'relatorio_anual.relatorio_anual' or current_page_key == 'relatorio_anual' %}active{% endif %}"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-bar-chart-line-fill"></i></span>Relatório Anual</a>
     
+    <a onclick="_menuIr(event,this)" href="{{ url_for('dashboard.auditoria') }}" class="menu-item {% if request.endpoint == 'dashboard.auditoria' or current_page_key == 'auditoria' %}active{% endif %}"><span class="menu-icon" style="background:rgba(37,99,235,.10);color:#2563eb;"><i class="bi bi-clipboard-check"></i></span>Auditoria de Sistema</a>
+
     <div style="height:1px;background:var(--border);margin:4px 0;"></div>
     
     <div style="font-size:.65rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);padding:12px 16px 4px;">Administração</div>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('config.config') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-gear-fill"></i></span>Configurações</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('auth.alterar_senha') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-key-fill"></i></span>Segurança & Senha</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('config.categorias') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-tags-fill"></i></span>Plano de contas</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('config.regras') }}" class="menu-item"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-cpu"></i></span>Regras de Automação</a>
-    <a onclick="_menuIr(event,this)" href="{{ url_for('telegram_bot.pagina_configurar') }}" class="menu-item"><span class="menu-icon" style="background:rgba(34,158,217,.12);color:#229ED9;"><i class="bi bi-telegram"></i></span>Integração Telegram</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('config.config') }}" class="menu-item {% if request.endpoint == 'config.config' or current_page_key == 'config' %}active{% endif %}"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-gear-fill"></i></span>Configurações</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('auth.alterar_senha') }}" class="menu-item {% if request.endpoint == 'auth.alterar_senha' %}active{% endif %}"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-key-fill"></i></span>Segurança & Senha</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('config.categorias') }}" class="menu-item {% if request.endpoint == 'config.categorias' or current_page_key == 'categorias' %}active{% endif %}"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-tags-fill"></i></span>Plano de contas</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('config.regras') }}" class="menu-item {% if request.endpoint == 'config.regras' or current_page_key == 'regras' %}active{% endif %}"><span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);"><i class="bi bi-cpu"></i></span>Regras de Automação</a>
+    <a onclick="_menuIr(event,this)" href="{{ url_for('telegram_bot.pagina_configurar') }}" class="menu-item {% if request.endpoint == 'telegram_bot.pagina_configurar' or current_page_key == 'telegram_config' %}active{% endif %}"><span class="menu-icon" style="background:rgba(34,158,217,.12);color:#229ED9;"><i class="bi bi-telegram"></i></span>Integração Telegram</a>
     
     {% if current_user.is_admin %}
     <div style="height:1px;background:var(--border);margin:4px 0;"></div>

@@ -93,6 +93,23 @@
 .kpi-skeleton-line.mid   { width: 55%; }
 .kpi-skeleton-line.short { width: 35%; }
 
+
+.dashboard-secondary-grid { display:grid; grid-template-columns:repeat(1,minmax(0,1fr)); gap:1rem; margin-bottom:1.25rem; }
+@media (min-width:768px) { .dashboard-secondary-grid { grid-template-columns:repeat(6,minmax(0,1fr)); } }
+.dashboard-secondary-grid > * { min-width:0; }
+.dashboard-secondary-grid .secondary-kpi { grid-column:span 3; }
+.dashboard-secondary-grid .dashboard-tool-card { grid-column:span 6; }
+.dashboard-secondary-grid .kpi-card { min-height:104px; }
+.dashboard-secondary-grid .kpi-meta { display:flex; flex-wrap:wrap; gap:.45rem; margin-top:.8rem; }
+.dashboard-secondary-grid .kpi-meta .chip { display:inline-flex; align-items:center; gap:.35rem; padding:.3rem .6rem; border-radius:999px; background:var(--surface-2); border:1px solid var(--border); color:var(--text-2); font-size:.72rem; font-weight:700; }
+@media (min-width:1200px) { .dashboard-secondary-grid .secondary-kpi { grid-column:span 2; } .dashboard-secondary-grid .dashboard-tool-card { grid-column:span 2; } }
+.dashboard-tool-card { border-left:4px solid var(--brand); }
+.dashboard-tool-card .tool-header { display:flex; justify-content:space-between; align-items:flex-start; gap:.75rem; flex-wrap:wrap; }
+.dashboard-tool-card .tool-form { display:grid; grid-template-columns:repeat(1,minmax(0,1fr)); gap:.75rem; margin-top:.9rem; }
+.dashboard-tool-card .tool-field label { font-size:.72rem; font-weight:800; text-transform:uppercase; letter-spacing:.06em; color:var(--text-2); margin-bottom:.35rem; }
+.dashboard-tool-card .tool-result { min-height:1.2rem; }
+@media (min-width:992px) { .dashboard-tool-card .tool-form { grid-template-columns:1.15fr .75fr auto; align-items:end; } .dashboard-tool-card .tool-result { grid-column:1 / -1; } }
+
 /* KPI row robusta em telas largas */
 @media (min-width: 1400px) {
     .bento-kpi-grid {
@@ -262,56 +279,54 @@
     </div>
 </div>
 
-<div class="row g-3 mb-4">
-  <div class="col-6 col-md-4 col-lg-3">
-    <div class="kpi-card kpi-disponivel h-100">
-      <span class="kpi-icon"><i class="bi bi-cash-coin"></i></span>
-      <div class="kpi-label">Liquidez Imediata</div>
-      <div class="kpi-value valor-positivo">{{ disponivel_total|brl }}</div>
-      <div class="kpi-sub">Soma de saldos em conta</div>
+<div class="dashboard-secondary-grid">
+  <div class="kpi-card kpi-disponivel secondary-kpi">
+    <span class="kpi-icon"><i class="bi bi-cash-coin"></i></span>
+    <div class="kpi-label">Liquidez imediata</div>
+    <div class="kpi-value valor-positivo">{{ disponivel_total|brl }}</div>
+    <div class="kpi-sub">Soma de saldos em conta</div>
+    <div class="kpi-meta">
+      <span class="chip"><i class="bi bi-bank2"></i>{{ contas|length }} conta(s)</span>
+      <span class="chip"><i class="bi bi-arrow-repeat"></i>Posição operacional</span>
     </div>
   </div>
 
-  <div class="col-6 col-md-4 col-lg-3">
-    <div class="kpi-card kpi-investido h-100">
-      <span class="kpi-icon"><i class="bi bi-graph-up-arrow"></i></span>
-      <div class="kpi-label">Patrimônio Investido</div>
-      <div class="kpi-value" style="color:var(--investido);">{{ investido_total|brl }}</div>
-      <div class="kpi-sub">Renda Fixa e Variável</div>
+  <div class="kpi-card kpi-investido secondary-kpi">
+    <span class="kpi-icon"><i class="bi bi-graph-up-arrow"></i></span>
+    <div class="kpi-label">Patrimônio investido</div>
+    <div class="kpi-value" style="color:var(--investido);">{{ investido_total|brl }}</div>
+    <div class="kpi-sub">Renda fixa e variável</div>
+    <div class="kpi-meta">
+      <span class="chip"><i class="bi bi-pie-chart"></i>{{ patrimonio|length }} item(ns)</span>
+      <span class="chip"><i class="bi bi-graph-up-arrow"></i>Valor consolidado</span>
     </div>
   </div>
 
-  <div class="col-12 col-md-4 col-lg-6">
-    <div class="card p-3 h-100" style="border-left:4px solid var(--brand);">
-      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <div class="card dashboard-tool-card shadow-sm border-0">
+    <div class="card-body">
+      <div class="tool-header">
         <div>
-          <div class="fw-bold" style="color:var(--text-1);">
-            <i class="bi bi-robot me-1" style="color:var(--brand);"></i>Cabe no bolso
-          </div>
+          <div class="fw-bold text-dark"><i class="bi bi-robot me-1" style="color:var(--brand);"></i>Cabe no bolso</div>
           <div class="text-muted small">Simule rapidamente o impacto de uma nova compra no caixa do mês.</div>
         </div>
-        <a class="btn btn-sm btn-brand fw-bold" href="{{ url_for('assistente.assistente', mes=mes) }}">
-          <i class="bi bi-chat-dots me-1"></i>Acessar Assistente
+        <a class="btn btn-sm btn-outline-secondary fw-bold" href="{{ url_for('assistente.assistente', mes=mes) }}">
+          <i class="bi bi-chat-dots me-1"></i>Acessar assistente
         </a>
       </div>
 
-      <form id="cnbForm" class="row g-2 align-items-end mt-2">
-        <div class="col-6 col-lg-3">
-          <label class="form-label text-muted small fw-bold mb-1">Valor do Item</label>
+      <form id="cnbForm" class="tool-form">
+        <div class="tool-field">
+          <label for="cnbValor">Valor do item</label>
           <input type="number" step="0.01" min="0" class="form-control" id="cnbValor" placeholder="Ex: 250,00">
         </div>
-        <div class="col-6 col-lg-2">
-          <label class="form-label text-muted small fw-bold mb-1">Parcelas</label>
+        <div class="tool-field">
+          <label for="cnbParcelas">Parcelas</label>
           <input type="number" min="1" max="48" class="form-control" id="cnbParcelas" value="1">
         </div>
-        <div class="col-12 col-lg-3">
-          <button class="btn btn-success w-100 fw-bold" type="submit">
-            <i class="bi bi-magic me-1"></i>Processar
-          </button>
-        </div>
-        <div class="col-12 col-lg-4">
-          <div id="cnbResult" class="small text-muted lh-sm mt-1"></div>
-        </div>
+        <button class="btn btn-success fw-bold" type="submit">
+          <i class="bi bi-magic me-1"></i>Processar
+        </button>
+        <div id="cnbResult" class="tool-result small text-muted lh-sm"></div>
       </form>
     </div>
   </div>

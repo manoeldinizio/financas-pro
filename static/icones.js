@@ -219,7 +219,7 @@ function fpEnriquecerSelects() {
       var v = opt.value || "";
       var t = opt.text || "";
       // Já tem emoji no início? Pula.
-      if (/^\p{Emoji}/u.test(t.trim())) return;
+      if (/^\p{Emoji}/u.test(t.trim()) || /^[-–]/.test(t.trim())) return;
       // Tenta pelo value (conta_N, cartao_N)
       var icone = "";
       if (v.startsWith("conta_") || v.startsWith("cartao_") || t) {
@@ -234,12 +234,11 @@ function fpEnriquecerSelects() {
 
 // ── Tooltip para "Burn rate" ───────────────────────────────────────────────
 function fpExplicarBurnRate(el) {
-  // Versão atualizada usa modal
-    + "• < 70% do mês = no ritmo certo ✅\n"
-    + "• 70-90% = atenção ⚠️\n"
-    + "• > 90% = risco de estouro 🚨\n\n"
-    + "Ex.: se o mês tem 30 dias e você já usou 80% do orçamento no dia 15, "
-    + "o burn rate está 2× mais rápido que o ideal.";
+  var msg = 'Burn rate mostra se o ritmo do gasto está compatível com o momento do mês.\n\n'
+    + '• < 70% do mês = no ritmo certo ✅\n'
+    + '• 70-90% = atenção ⚠️\n'
+    + '• > 90% = risco de estouro 🚨\n\n'
+    + 'Ex.: se o mês tem 30 dias e você já usou 80% do orçamento no dia 15, o burn rate está 2× mais rápido que o ideal.';
   alert(msg);
 }
 
