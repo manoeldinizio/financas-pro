@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <title>Lançar Rápido ⚡</title>
+  <title>Lançar Agora ⚡</title>
   <link rel="manifest" href="/static/manifest-quick.json">
   <link rel="apple-touch-icon" href="/static/icons/icon-180.png">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
@@ -22,541 +22,749 @@
       --brand-rgb:    {{ brand_rgb|default('255,56,92') }};
       --receita:      #00A699;
       --receita-bg:   rgba(0,166,153,.12);
-      --despesa:      #FF385C;
-      --despesa-bg:   rgba(255,56,92,.10);
+      --despesa:      #C13515;
+      --despesa-bg:   rgba(193,53,21,.09);
+      --pendente:     #E07B00;
       --surface:      #fff;
       --surface-2:    #f7f7f8;
       --border:       #e5e7eb;
       --text-1:       #111827;
-      --text-2:       #6b7280;
-      --text-3:       #9ca3af;
-      --r-md:         10px;
-      --r-lg:         16px;
-      --r-xl:         20px;
-      --nav-h:        64px;
-      --top-h:        56px;
+      --text-2:       #4B5563;
+      --text-3:       #9CA3AF;
+      --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-xl: 20px;
+      --nav-h: 58px;
+      --header-h: 72px;
     }
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body {
-      height: 100%; height: 100dvh;
-      font-family: 'Plus Jakarta Sans', sans-serif;
+    html, body { height: 100%; overflow: hidden; }
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       background: var(--surface-2);
       color: var(--text-1);
-      overflow: hidden;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
     }
-    /* ── Top bar ── */
-    .top-bar {
-      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
-      height: var(--top-h);
+
+    /* ── Layout shell ── */
+    #app { display: flex; flex-direction: column; height: 100dvh; }
+
+    /* ── Header ── */
+    #app-header {
       background: var(--brand);
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 0 16px;
-      padding-top: env(safe-area-inset-top);
+      color: #fff;
+      padding: env(safe-area-inset-top, 0) 0 0;
+      flex-shrink: 0;
+      z-index: 10;
     }
-    .top-bar a { color: #fff; text-decoration: none; font-size: 1.3rem; opacity: .85; }
-    .top-bar a:hover { opacity: 1; }
-    .top-saldo { text-align: center; }
-    .top-saldo-label { font-size: .6rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: rgba(255,255,255,.7); }
-    .top-saldo-valor { font-size: 1.15rem; font-weight: 800; color: #fff; line-height: 1.1; }
+    .hdr-inner {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 16px 12px;
+    }
+    .hdr-saldo-wrap { flex: 1; text-align: center; }
+    .hdr-label { font-size: .65rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; opacity: .75; }
+    .hdr-saldo { font-size: 1.4rem; font-weight: 900; line-height: 1.1; }
+    .hdr-btn {
+      width: 34px; height: 34px; border: none; background: rgba(255,255,255,.2);
+      color: #fff; border-radius: 50%; display: flex; align-items: center;
+      justify-content: center; cursor: pointer; font-size: 1.05rem; flex-shrink: 0;
+    }
+
     /* ── Scroll area ── */
-    .scroll-area {
-      position: fixed;
-      top: var(--top-h); bottom: var(--nav-h);
-      left: 0; right: 0;
-      overflow-y: auto;
+    #scroll-area {
+      flex: 1; overflow-y: auto; overflow-x: hidden;
+      padding: 14px 14px calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + 14px);
       -webkit-overflow-scrolling: touch;
-      padding: 16px 16px 8px;
     }
+
     /* ── Bottom nav ── */
-    .bottom-nav {
-      position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
-      height: var(--nav-h);
-      padding-bottom: env(safe-area-inset-bottom);
+    #bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      height: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
+      padding-bottom: env(safe-area-inset-bottom, 0px);
       background: var(--surface);
       border-top: 1px solid var(--border);
       display: flex;
+      z-index: 20;
     }
     .nav-tab {
-      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 3px; cursor: pointer; border: none; background: none;
-      font-family: inherit; color: var(--text-3); font-size: .65rem; font-weight: 600;
+      flex: 1; border: none; background: none; color: var(--text-3);
+      font-size: .6rem; font-weight: 700; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 3px; padding: 6px 4px;
       transition: color .15s;
     }
-    .nav-tab i { font-size: 1.3rem; }
+    .nav-tab i { font-size: 1.15rem; }
     .nav-tab.active { color: var(--brand); }
-    /* ── Tipo selector ── */
-    .tipo-grid {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px;
+
+    /* ── Tipo chips (horizontal scroll) ── */
+    .tipo-row {
+      display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 10px;
+      scrollbar-width: none; -webkit-overflow-scrolling: touch;
     }
-    .tipo-tile {
-      background: var(--surface); border: 2px solid var(--border); border-radius: var(--r-lg);
-      padding: 14px 10px; text-align: center; cursor: pointer;
-      transition: border-color .15s, background .15s;
-      font-size: .8rem; font-weight: 600; color: var(--text-2);
-      display: flex; flex-direction: column; align-items: center; gap: 5px;
+    .tipo-row::-webkit-scrollbar { display: none; }
+    .tipo-chip {
+      flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px;
+      padding: 7px 14px; border-radius: 999px; font-size: .78rem; font-weight: 700;
+      border: 2px solid var(--border); background: var(--surface);
+      color: var(--text-2); cursor: pointer; white-space: nowrap;
+      transition: all .15s;
     }
-    .tipo-tile i { font-size: 1.5rem; }
-    .tipo-tile:hover, .tipo-tile.active {
-      border-color: var(--brand); background: var(--brand-lt); color: var(--brand);
+    .tipo-chip.active-gasto     { background: var(--despesa-bg); color: var(--despesa); border-color: rgba(193,53,21,.3); }
+    .tipo-chip.active-receita   { background: var(--receita-bg); color: var(--receita); border-color: rgba(0,166,153,.3); }
+    .tipo-chip.active-parcelado { background: rgba(37,99,235,.08); color: #2563EB; border-color: rgba(37,99,235,.3); }
+    .tipo-chip.active-assinatura{ background: rgba(224,123,0,.08); color: var(--pendente); border-color: rgba(224,123,0,.3); }
+
+    /* ── Valor ── */
+    .valor-card {
+      background: var(--surface); border-radius: var(--r-lg);
+      padding: 14px 16px 12px; margin-bottom: 10px;
     }
-    /* ── Form ── */
-    .form-section { background: var(--surface); border-radius: var(--r-xl); padding: 16px; margin-bottom: 12px; }
-    .form-section-title { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--text-3); margin-bottom: 12px; }
-    .valor-input {
-      width: 100%; border: none; outline: none; background: transparent;
-      font-size: 2.8rem; font-weight: 900; color: var(--text-1); text-align: center;
+    .valor-prefix { font-size: .65rem; font-weight: 700; color: var(--text-3); text-transform: uppercase; letter-spacing: .07em; }
+    #quick-valor {
+      font-size: 2.2rem; font-weight: 900; color: var(--text-1);
+      border: none; outline: none; background: transparent;
+      width: 100%; padding: 2px 0 0;
       font-family: inherit;
     }
-    .valor-input::placeholder { color: var(--text-3); }
-    .valor-prefix { font-size: 1.1rem; font-weight: 700; color: var(--text-3); text-align: center; margin-bottom: 4px; }
-    .divider { height: 1px; background: var(--border); margin: 10px 0; }
-    label.field-label { font-size: .75rem; font-weight: 700; color: var(--text-2); display: block; margin-bottom: 4px; }
-    .field-input {
-      width: 100%; border: 1.5px solid var(--border); border-radius: var(--r-md);
-      padding: 10px 12px; font-family: inherit; font-size: .9rem; color: var(--text-1);
-      background: var(--surface); outline: none; transition: border-color .15s;
+    #quick-valor::placeholder { color: var(--border); }
+
+    /* ── Campos simples ── */
+    .field { background: var(--surface); border-radius: var(--r-md); padding: 10px 13px; margin-bottom: 8px; }
+    .field-lbl { font-size: .6rem; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--text-3); margin-bottom: 3px; }
+    .field input, .field select {
+      font-size: .88rem; font-weight: 500; color: var(--text-1);
+      border: none; outline: none; background: transparent;
+      width: 100%; font-family: inherit;
+      -webkit-appearance: none; appearance: none;
     }
-    .field-input:focus { border-color: var(--brand); }
-    select.field-input { appearance: none; -webkit-appearance: none; background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e"); background-repeat: no-repeat; background-position: right 10px center; background-size: 14px; padding-right: 32px; }
-    .btn-salvar {
-      width: 100%; padding: 16px; border: none; border-radius: var(--r-xl);
-      background: var(--brand); color: #fff; font-family: inherit;
-      font-size: 1.05rem; font-weight: 800; cursor: pointer;
-      transition: opacity .15s; letter-spacing: .01em;
+    .field input::placeholder { color: var(--text-3); }
+    .field select { cursor: pointer; }
+
+    /* ── Categoria chips ── */
+    .cat-chips-wrap { margin-bottom: 8px; }
+    .cat-chips-lbl { font-size: .6rem; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--text-3); margin-bottom: 6px; padding: 0 2px; }
+    .cat-chips {
+      display: flex; gap: 7px; overflow-x: auto; padding: 2px 0 6px;
+      scrollbar-width: none; -webkit-overflow-scrolling: touch;
     }
-    .btn-salvar:active { opacity: .85; }
-    .btn-salvar:disabled { opacity: .5; cursor: not-allowed; }
-    .mais-opcoes-toggle {
-      text-align: center; color: var(--brand); font-size: .78rem; font-weight: 600;
-      cursor: pointer; padding: 4px 0 8px; user-select: none;
+    .cat-chips::-webkit-scrollbar { display: none; }
+    .cat-chip {
+      flex-shrink: 0; background: var(--surface); border: 1.5px solid var(--border);
+      border-radius: 999px; padding: 6px 13px; font-size: .75rem; font-weight: 600;
+      color: var(--text-2); cursor: pointer; white-space: nowrap; transition: all .12s;
     }
-    /* ── Tipo badge ── */
-    .tipo-badge {
-      display: inline-flex; align-items: center; gap: 6px;
+    .cat-chip.sel { background: var(--brand-lt); border-color: var(--brand); color: var(--brand); }
+    .cat-chip.ver-todas { color: var(--text-3); border-style: dashed; }
+    /* hidden select for "ver todas" fallback */
+    #quick-cat-select { display: none; }
+
+    /* ── IA chip ── */
+    .ia-chip-wrap { margin-top: 4px; min-height: 20px; }
+    .ia-chip {
+      display: none; align-items: center; gap: 4px;
       background: var(--brand-lt); color: var(--brand);
       border: 1px solid var(--brand-border); border-radius: 999px;
-      padding: 4px 12px; font-size: .78rem; font-weight: 700;
-      cursor: pointer; margin-bottom: 12px;
+      padding: 2px 9px; font-size: .65rem; font-weight: 600;
+      cursor: pointer;
     }
-    /* ── Lançamentos lista ── */
-    .lanc-item {
-      display: flex; align-items: center; gap: 10px;
-      padding: 10px 0; border-bottom: 1px solid var(--border);
+    .ia-chip.show { display: inline-flex; }
+
+    /* ── Meio chips ── */
+    .meio-chips { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 8px; }
+    .meio-chip {
+      background: var(--surface); border: 1.5px solid var(--border);
+      border-radius: 999px; padding: 6px 13px; font-size: .75rem; font-weight: 600;
+      color: var(--text-2); cursor: pointer; white-space: nowrap; transition: all .12s;
     }
-    .lanc-item:last-child { border-bottom: none; }
-    .lanc-icon {
-      width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
-      display: flex; align-items: center; justify-content: center; font-size: .9rem;
+    .meio-chip.sel { background: var(--brand-lt); border-color: var(--brand); color: var(--brand); }
+    /* contas/cartões como select oculto */
+    .mais-meios {
+      background: var(--surface); border: 1.5px dashed var(--border);
+      border-radius: 999px; padding: 6px 13px; font-size: .75rem; font-weight: 600;
+      color: var(--text-3); cursor: pointer; white-space: nowrap; position: relative;
     }
-    .lanc-icon.entrada { background: var(--receita-bg); color: var(--receita); }
-    .lanc-icon.saida   { background: var(--despesa-bg); color: var(--despesa); }
-    .lanc-desc  { flex: 1; min-width: 0; }
-    .lanc-nome  { font-size: .85rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .lanc-cat   { font-size: .72rem; color: var(--text-3); }
-    .lanc-valor { font-size: .9rem; font-weight: 800; white-space: nowrap; }
-    .lanc-valor.entrada { color: var(--receita); }
-    .lanc-valor.saida   { color: var(--despesa); }
-    /* ── KPI mini ── */
+    .mais-meios select {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer;
+      width: 100%; font-family: inherit;
+    }
+
+    /* ── Parcelas (só Parcelado) ── */
+    #row-parcelas { display: none; }
+
+    /* ── Mais opções ── */
+    .mais-toggle {
+      text-align: center; color: var(--brand); font-size: .78rem; font-weight: 600;
+      cursor: pointer; padding: 6px 0 8px;
+    }
+    #mais-body { display: none; }
+
+    /* ── Botão salvar ── */
+    #btn-salvar {
+      width: 100%; background: var(--brand); color: #fff; border: none;
+      border-radius: var(--r-lg); padding: 15px;
+      font-size: 1rem; font-weight: 800; cursor: pointer;
+      font-family: inherit; margin-top: 4px;
+      transition: opacity .15s, transform .1s;
+    }
+    #btn-salvar:active { opacity: .85; transform: scale(.98); }
+    #btn-salvar:disabled { opacity: .5; }
+    .spin { display: inline-block; width: 16px; height: 16px; border: 2.5px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: spinA .6s linear infinite; vertical-align: middle; }
+    @keyframes spinA { to { transform: rotate(360deg); } }
+
+    /* ── Abas Hoje e Mês ── */
+    .aba { display: none; }
+    .aba.active { display: block; }
+
     .kpi-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
-    .kpi-mini { background: var(--surface); border-radius: var(--r-lg); padding: 12px 14px; }
-    .kpi-mini-label { font-size: .65rem; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--text-3); margin-bottom: 3px; }
-    .kpi-mini-val   { font-size: 1.05rem; font-weight: 800; }
+    .kpi-mini { background: var(--surface); border-radius: var(--r-md); padding: 11px 13px; }
+    .kpi-mini-label { font-size: .6rem; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--text-3); margin-bottom: 3px; }
+    .kpi-mini-val { font-size: 1rem; font-weight: 900; }
     .kpi-mini-val.positivo { color: var(--receita); }
     .kpi-mini-val.negativo { color: var(--despesa); }
-    /* ── Progress bar ── */
-    .orc-bar-wrap { background: var(--surface); border-radius: var(--r-lg); padding: 14px 16px; margin-bottom: 12px; }
-    .orc-bar-track { height: 8px; background: var(--border); border-radius: 999px; overflow: hidden; margin: 8px 0; }
-    .orc-bar-fill  { height: 100%; border-radius: 999px; background: var(--brand); transition: width .4s; }
-    /* ── Categoria chip IA ── */
-    .ia-chip { display: inline-flex; align-items: center; gap: 4px; background: var(--brand-lt); color: var(--brand); border: 1px solid var(--brand-border); border-radius: 999px; padding: 2px 8px; font-size: .7rem; font-weight: 600; margin-top: 4px; }
+
+    /* ── Lista de hoje ── */
+    .section-hdr { font-size: .6rem; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--text-3); margin-bottom: 8px; }
+    .lanc-list { background: var(--surface); border-radius: var(--r-lg); overflow: hidden; }
+
+    /* swipe container */
+    .swipe-container { position: relative; overflow: hidden; }
+    .swipe-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 11px 13px; background: var(--surface);
+      transition: transform .25s ease;
+      position: relative; z-index: 1;
+      border-bottom: 1px solid var(--border);
+    }
+    .swipe-item:last-child, .swipe-container:last-child .swipe-item { border-bottom: none; }
+    .swipe-actions {
+      position: absolute; right: 0; top: 0; bottom: 0;
+      display: flex; z-index: 0;
+    }
+    .sw-btn {
+      display: flex; align-items: center; justify-content: center;
+      width: 64px; border: none; cursor: pointer; font-size: .75rem; font-weight: 700;
+      flex-direction: column; gap: 3px;
+    }
+    .sw-btn i { font-size: 1.1rem; }
+    .sw-edit { background: #eff6ff; color: #2563EB; }
+    .sw-del  { background: #fef2f2; color: #dc2626; }
+
+    .lanc-ico { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: .85rem; flex-shrink: 0; }
+    .lanc-ico.entrada { background: var(--receita-bg); color: var(--receita); }
+    .lanc-ico.saida   { background: var(--despesa-bg); color: var(--despesa); }
+    .lanc-info { flex: 1; min-width: 0; }
+    .lanc-nome { font-size: .82rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lanc-cat  { font-size: .68rem; color: var(--text-3); }
+    .lanc-val  { font-size: .85rem; font-weight: 800; white-space: nowrap; }
+    .lanc-val.entrada { color: var(--receita); }
+    .lanc-val.saida   { color: var(--despesa); }
+
+    /* edit inline form */
+    .edit-form {
+      display: none; background: var(--surface-2);
+      padding: 10px 13px; border-bottom: 1px solid var(--border);
+    }
+    .edit-form.open { display: flex; gap: 8px; align-items: center; }
+    .edit-input {
+      flex: 1; border: 1.5px solid var(--border); border-radius: var(--r-md);
+      padding: 6px 10px; font-size: .82rem; font-family: inherit;
+      background: var(--surface); color: var(--text-1); outline: none;
+    }
+    .edit-input:focus { border-color: var(--brand); }
+    .edit-save { background: var(--brand); color: #fff; border: none; border-radius: var(--r-md); padding: 7px 12px; font-size: .78rem; font-weight: 700; cursor: pointer; font-family: inherit; }
+    .edit-cancel { background: none; border: none; color: var(--text-3); cursor: pointer; font-size: 1.1rem; padding: 4px; }
+
+    /* ── Mês ── */
+    .orc-bar-wrap { background: var(--surface); border-radius: var(--r-md); padding: 12px 14px; margin-bottom: 10px; }
+    .orc-top { display: flex; justify-content: space-between; align-items: center; font-size: .7rem; font-weight: 700; color: var(--text-2); margin-bottom: 7px; }
+    .orc-track { height: 8px; background: var(--border); border-radius: 999px; overflow: hidden; }
+    .orc-fill  { height: 100%; border-radius: 999px; background: var(--brand); transition: width .4s; }
+    .cat-line { display: flex; align-items: center; gap: 9px; padding: 6px 0; }
+    .cat-name { font-size: .75rem; font-weight: 600; width: 90px; flex-shrink: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cat-bar-wrap { flex: 1; height: 6px; background: var(--border); border-radius: 999px; overflow: hidden; }
+    .cat-bar-fill { height: 100%; border-radius: 999px; background: var(--despesa); }
+    .cat-val { font-size: .72rem; font-weight: 700; color: var(--text-2); white-space: nowrap; min-width: 56px; text-align: right; }
+
     /* ── Toast ── */
     #quick-toast {
-      position: fixed; bottom: calc(var(--nav-h) + 12px); left: 50%; transform: translateX(-50%) translateY(20px);
-      background: #1f2937; color: #fff; padding: 10px 18px; border-radius: 999px;
-      font-size: .82rem; font-weight: 600; opacity: 0; transition: opacity .2s, transform .2s;
-      pointer-events: none; z-index: 200; white-space: nowrap; max-width: 90vw; text-align: center;
+      position: fixed; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + 12px);
+      left: 50%; transform: translateX(-50%) translateY(12px);
+      background: #1f2937; color: #fff; padding: 10px 20px;
+      border-radius: 999px; font-size: .82rem; font-weight: 600;
+      opacity: 0; transition: opacity .2s, transform .2s;
+      pointer-events: none; z-index: 200; white-space: nowrap;
+      max-width: 90vw; text-align: center;
     }
     #quick-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
     #quick-toast.success { background: var(--receita); }
     #quick-toast.danger  { background: #dc2626; }
-    /* ── Spinner ── */
-    .spin { display: inline-block; width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: spin .6s linear infinite; }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    /* ── empty state ── */
+    #quick-toast.info    { background: var(--brand); }
+
+    /* ── PWA install bar ── */
+    #pwa-install-bar {
+      display: none; background: var(--brand); color: #fff;
+      padding: 10px 16px; align-items: center; gap: 10px;
+      flex-shrink: 0;
+    }
+    #pwa-install-bar.show { display: flex; }
+    #btn-pwa-install { background: #fff; color: var(--brand); border: none; border-radius: 8px; padding: 5px 12px; font-size: .8rem; font-weight: 700; cursor: pointer; }
+    .pwa-close { background: none; border: none; color: rgba(255,255,255,.7); cursor: pointer; font-size: 1rem; padding: 0 4px; flex-shrink: 0; }
+
+    /* ── Empty state ── */
     .empty-state { text-align: center; padding: 40px 20px; color: var(--text-3); }
     .empty-state i { font-size: 2.5rem; display: block; margin-bottom: 10px; }
+
+    /* ── Links externos (texto livre, foto) ── */
+    .ext-links { display: flex; gap: 8px; margin-top: 2px; }
+    .ext-link {
+      flex: 1; background: var(--surface); border: 1.5px dashed var(--border);
+      border-radius: var(--r-md); padding: 9px 8px; text-align: center;
+      font-size: .72rem; font-weight: 600; color: var(--text-3);
+      cursor: pointer;
+    }
+    .ext-link i { display: block; font-size: 1.1rem; margin-bottom: 3px; }
   </style>
 </head>
 <body>
-  <!-- Botão instalar PWA -->
-  <div id="pwa-install-bar" style="display:none;background:var(--brand);color:#fff;padding:10px 16px;display:flex;align-items:center;gap:10px;">
-    <i class="bi bi-lightning-charge-fill" style="font-size:1.1rem;"></i>
-    <span style="flex:1;font-size:.85rem;font-weight:600;">Instale o Lançar Agora na sua tela inicial</span>
-    <button id="btn-pwa-install" style="background:#fff;color:var(--brand);border:none;border-radius:8px;padding:4px 12px;font-size:.8rem;font-weight:700;cursor:pointer;">Instalar</button>
-    <button onclick="document.getElementById('pwa-install-bar').style.display='none';localStorage.setItem('pwa_quick_dismissed','1');" style="background:none;border:none;color:rgba(255,255,255,.7);cursor:pointer;font-size:1rem;padding:0 4px;"><i class="bi bi-x-lg"></i></button>
+
+<div id="app">
+
+  <!-- PWA install bar -->
+  <div id="pwa-install-bar">
+    <i class="bi bi-lightning-charge-fill" style="font-size:1.1rem;flex-shrink:0;"></i>
+    <span style="flex:1;font-size:.85rem;font-weight:600;">Instale o Lançar Agora na tela inicial</span>
+    <button id="btn-pwa-install">Instalar</button>
+    <button class="pwa-close" onclick="document.getElementById('pwa-install-bar').classList.remove('show');localStorage.setItem('pwa_quick_dismissed','1');"><i class="bi bi-x-lg"></i></button>
   </div>
 
-
-<!-- Top bar -->
-<div class="top-bar">
-  <a href="/dashboard" title="Voltar ao painel"><i class="bi bi-arrow-left"></i></a>
-  <div class="top-saldo">
-    <div class="top-saldo-label">Saldo do mês</div>
-    <div class="top-saldo-valor" id="top-saldo-mes">—</div>
-  </div>
-  <a href="/lancamentos" title="Ver todos os lançamentos"><i class="bi bi-list-ul"></i></a>
-</div>
-
-<!-- Scroll area -->
-<div class="scroll-area" id="scroll-area">
-
-  <!-- ABA LANÇAR -->
-  <div id="aba-lancar">
-
-    <!-- Seletor de tipo (tela inicial) -->
-    <div id="tela-tipo">
-      <div class="tipo-grid">
-        <div class="tipo-tile" onclick="selecionarTipo('gasto')"><i class="bi bi-cart-dash-fill" style="color:var(--despesa);"></i>Gasto comum</div>
-        <div class="tipo-tile" onclick="selecionarTipo('receita')"><i class="bi bi-cash-coin" style="color:var(--receita);"></i>Receita</div>
-        <div class="tipo-tile" onclick="selecionarTipo('parcelado')"><i class="bi bi-credit-card-2-front-fill" style="color:#6366f1;"></i>Parcelado</div>
-        <div class="tipo-tile" onclick="selecionarTipo('assinatura')"><i class="bi bi-arrow-repeat" style="color:#f59e0b;"></i>Assinatura / fixo</div>
-        <div class="tipo-tile" onclick="window.open('/lancar-texto','_blank')"><i class="bi bi-chat-dots-fill" style="color:var(--brand);"></i>Texto livre (IA)</div>
-        <div class="tipo-tile" onclick="window.location='/ocr'"><i class="bi bi-camera-fill" style="color:#8b5cf6;"></i>Foto do recibo</div>
+  <!-- Header -->
+  <div id="app-header">
+    <div class="hdr-inner">
+      <button class="hdr-btn" onclick="history.back()" aria-label="Voltar"><i class="bi bi-arrow-left"></i></button>
+      <div class="hdr-saldo-wrap">
+        <div class="hdr-label">Saldo do mês</div>
+        <div class="hdr-saldo" id="hdr-saldo">—</div>
       </div>
+      <button class="hdr-btn" onclick="abrirMenu()" aria-label="Menu"><i class="bi bi-list"></i></button>
     </div>
+  </div>
 
-    <!-- Formulário de lançamento -->
-    <div id="tela-form" style="display:none;">
-      <div class="tipo-badge" id="tipo-badge" onclick="voltarTipo()">
-        <i class="bi bi-arrow-left"></i><span id="tipo-badge-text">Gasto</span>
+  <!-- Scroll area -->
+  <div id="scroll-area">
+
+    <!-- ═══════════════════════════════════════════════
+         ABA LANÇAR
+    ═══════════════════════════════════════════════ -->
+    <div id="aba-lancar" class="aba active">
+
+      <!-- Tipo como chips horizontais -->
+      <div class="tipo-row" id="tipo-row">
+        <div class="tipo-chip active-gasto" id="chip-gasto" onclick="setTipo('gasto')">
+          <i class="bi bi-cart-dash-fill"></i>Gasto
+        </div>
+        <div class="tipo-chip" id="chip-receita" onclick="setTipo('receita')">
+          <i class="bi bi-cash-coin"></i>Receita
+        </div>
+        <div class="tipo-chip" id="chip-parcelado" onclick="setTipo('parcelado')">
+          <i class="bi bi-credit-card-2-front-fill"></i>Parcelado
+        </div>
+        <div class="tipo-chip" id="chip-assinatura" onclick="setTipo('assinatura')">
+          <i class="bi bi-arrow-repeat"></i>Assinatura
+        </div>
       </div>
 
       <!-- Valor -->
-      <div class="form-section" style="padding-top:12px;padding-bottom:12px;">
+      <div class="valor-card">
         <div class="valor-prefix">R$</div>
-        <input type="text" id="quick-valor" class="valor-input" placeholder="0,00"
-          inputmode="decimal" autocomplete="off"
-          oninput="formatarValor(this)" onfocus="this.select()">
+        <input id="quick-valor" type="number" inputmode="decimal" placeholder="0,00"
+               step="0.01" min="0" autocomplete="off">
       </div>
 
-      <!-- Campos principais -->
-      <div class="form-section">
-        <label class="field-label" for="quick-descricao">Descrição</label>
-        <input type="text" id="quick-descricao" class="field-input" placeholder="Ex: Almoço, Mercado, Salário…" maxlength="255" autocomplete="off">
-        <div id="ia-cat-chip" style="display:none;">
-          <span class="ia-chip"><i class="bi bi-stars"></i><span id="ia-cat-nome"></span></span>
+      <!-- Descrição com IA -->
+      <div class="field">
+        <div class="field-lbl">Descrição</div>
+        <input id="quick-desc" type="text" placeholder="Ex: Mercado, Salário, Netflix..." autocomplete="off" autocorrect="off" spellcheck="false">
+        <div class="ia-chip-wrap">
+          <span class="ia-chip" id="ia-chip" onclick="aceitarIA()">
+            <i class="bi bi-stars"></i><span id="ia-nome"></span>
+          </span>
         </div>
+      </div>
 
-        <div class="divider"></div>
-
-        <label class="field-label" for="quick-categoria">Categoria</label>
-        <select id="quick-categoria" class="field-input" onchange="onCatChange()">
+      <!-- Categoria chips -->
+      <div class="cat-chips-wrap">
+        <div class="cat-chips-lbl">Categoria</div>
+        <div class="cat-chips" id="cat-chips">
+          <!-- preenchido via JS -->
+        </div>
+        <!-- fallback select oculto -->
+        <select id="quick-cat-select" onchange="onSelectCat(this.value)">
           <option value="">Sem categoria</option>
           {% for cat in categorias %}
           <option value="{{ cat.id }}" data-tipo="{{ cat.tipo }}">{{ cat.nome }}</option>
           {% endfor %}
         </select>
-
-        <div class="divider"></div>
-
-        <label class="field-label" for="quick-meio">Como pagou</label>
-        <select id="quick-meio" class="field-input">
-          <option value="dinheiro">Dinheiro</option>
-          <option value="pix">Pix</option>
-          {% for c in contas %}
-          <option value="conta_{{ c.id }}">Conta: {{ c.nome }}</option>
-          {% endfor %}
-          {% for ca in cartoes %}
-          <option value="cartao_{{ ca.id }}">Cartão: {{ ca.nome }}</option>
-          {% endfor %}
-        </select>
-
-        <div class="divider"></div>
-
-        <label class="field-label" for="quick-data">Data</label>
-        <input type="date" id="quick-data" class="field-input">
       </div>
 
-      <!-- Mais opções (colapsável) -->
-      <div class="mais-opcoes-toggle" onclick="toggleMaisOpcoes()">
-        <i class="bi bi-chevron-down" id="mais-opcoes-icon"></i> Mais opções
+      <!-- Meio de pagamento chips -->
+      <div class="field-lbl" style="margin-bottom:6px;">Como pagou</div>
+      <div class="meio-chips" id="meio-chips">
+        <div class="meio-chip sel" data-val="pix" onclick="setMeio('pix',this)">Pix</div>
+        <div class="meio-chip" data-val="dinheiro" onclick="setMeio('dinheiro',this)">Dinheiro</div>
+        <div class="meio-chip" data-val="debito" onclick="setMeio('debito',this)">Débito</div>
+        {% if contas %}
+        {% for c in contas %}
+        <div class="meio-chip" data-val="conta_{{ c.id }}" onclick="setMeio('conta_{{ c.id }}',this)">{{ c.nome }}</div>
+        {% endfor %}
+        {% endif %}
+        {% if cartoes %}
+        {% for ca in cartoes %}
+        <div class="meio-chip" data-val="cartao_{{ ca.id }}" onclick="setMeio('cartao_{{ ca.id }}',this)">{{ ca.nome }}</div>
+        {% endfor %}
+        {% endif %}
       </div>
-      <div id="mais-opcoes" style="display:none;">
-        <div class="form-section">
-          <label class="field-label" for="quick-sub">Subcategoria</label>
-          <select id="quick-sub" class="field-input">
+
+      <!-- Mais opções -->
+      <div class="mais-toggle" onclick="toggleMais()">
+        <i class="bi bi-chevron-down" id="mais-icon"></i> Mais opções
+      </div>
+      <div id="mais-body">
+        <!-- Parcelas — só Parcelado -->
+        <div id="row-parcelas" class="field" style="margin-bottom:8px;">
+          <div class="field-lbl">Número de parcelas</div>
+          <input id="quick-parcelas" type="number" inputmode="numeric" min="2" max="60" value="2" placeholder="Ex: 12">
+        </div>
+        <!-- Data -->
+        <div class="field" style="margin-bottom:8px;">
+          <div class="field-lbl">Data</div>
+          <input id="quick-data" type="date">
+        </div>
+        <!-- Subcategoria -->
+        <div class="field" style="margin-bottom:8px;">
+          <div class="field-lbl">Subcategoria</div>
+          <select id="quick-sub">
             <option value="">Nenhuma</option>
           </select>
-          <div class="divider"></div>
-          <label class="field-label" for="quick-notas">Observação</label>
-          <input type="text" id="quick-notas" class="field-input" placeholder="Opcional" maxlength="500">
+        </div>
+        <!-- Notas -->
+        <div class="field" style="margin-bottom:8px;">
+          <div class="field-lbl">Observação</div>
+          <input id="quick-notas" type="text" placeholder="Opcional..." autocomplete="off">
         </div>
       </div>
 
-      <button class="btn-salvar" id="btn-salvar" onclick="salvarLancamento()">
+      <!-- Botão salvar -->
+      <button id="btn-salvar" onclick="salvar()">
         <i class="bi bi-check-lg me-1"></i> Salvar
       </button>
-    </div>
-  </div>
 
-  <!-- ABA HOJE -->
-  <div id="aba-hoje" style="display:none;">
-    <div class="kpi-row">
-      <div class="kpi-mini">
-        <div class="kpi-mini-label">Entradas hoje</div>
-        <div class="kpi-mini-val positivo" id="hoje-entradas">—</div>
+      <!-- Links externos -->
+      <div class="ext-links" style="margin-top:12px;">
+        <div class="ext-link" onclick="abrirExterno('/lancar-texto','Registrar por texto')">
+          <i class="bi bi-chat-dots-fill" style="color:var(--brand);"></i>Texto livre (IA)
+        </div>
+        <div class="ext-link" onclick="abrirExterno('/ocr','Registrar por foto')">
+          <i class="bi bi-camera-fill" style="color:#8b5cf6;"></i>Foto do recibo
+        </div>
       </div>
-      <div class="kpi-mini">
-        <div class="kpi-mini-label">Saídas hoje</div>
-        <div class="kpi-mini-val negativo" id="hoje-saidas">—</div>
-      </div>
-    </div>
 
-    <div class="form-section" id="hoje-lista-wrap">
-      <div class="form-section-title">Lançamentos de hoje</div>
-      <div id="hoje-lista">
+    </div><!-- /aba-lancar -->
+
+    <!-- ═══════════════════════════════════════════════
+         ABA HOJE
+    ═══════════════════════════════════════════════ -->
+    <div id="aba-hoje" class="aba">
+      <div class="kpi-row">
+        <div class="kpi-mini">
+          <div class="kpi-mini-label">Entradas hoje</div>
+          <div class="kpi-mini-val positivo" id="hoje-entradas">—</div>
+        </div>
+        <div class="kpi-mini">
+          <div class="kpi-mini-label">Saídas hoje</div>
+          <div class="kpi-mini-val negativo" id="hoje-saidas">—</div>
+        </div>
+      </div>
+      <div class="section-hdr">Lançamentos de hoje</div>
+      <div class="lanc-list" id="hoje-lista">
         <div class="empty-state"><i class="bi bi-check-circle"></i>Nenhum lançamento hoje ainda.</div>
       </div>
+      <div style="font-size:.65rem;color:var(--text-3);text-align:center;margin-top:10px;">← Deslize para editar ou excluir</div>
     </div>
+
+    <!-- ═══════════════════════════════════════════════
+         ABA MÊS
+    ═══════════════════════════════════════════════ -->
+    <div id="aba-mes" class="aba">
+      <div class="kpi-row">
+        <div class="kpi-mini">
+          <div class="kpi-mini-label">Entradas</div>
+          <div class="kpi-mini-val positivo" id="mes-entradas">—</div>
+        </div>
+        <div class="kpi-mini">
+          <div class="kpi-mini-label">Saídas</div>
+          <div class="kpi-mini-val negativo" id="mes-saidas">—</div>
+        </div>
+      </div>
+      <div class="kpi-mini" style="margin-bottom:10px;">
+        <div class="kpi-mini-label">Saldo do mês</div>
+        <div class="kpi-mini-val" id="mes-saldo" style="font-size:1.3rem;">—</div>
+      </div>
+      <div class="orc-bar-wrap" id="orc-section" style="display:none;">
+        <div class="orc-top">
+          <span>Orçamento usado</span>
+          <span id="orc-pct-lbl" style="color:var(--brand);font-weight:900;">—</span>
+        </div>
+        <div class="orc-track"><div class="orc-fill" id="orc-fill" style="width:0%;"></div></div>
+      </div>
+      <div id="top-cats-wrap" style="display:none;">
+        <div class="section-hdr">Top categorias</div>
+        <div class="lanc-list" id="top-cats-lista" style="padding:10px 13px;"></div>
+      </div>
+    </div>
+
+  </div><!-- /scroll-area -->
+
+  <!-- Bottom nav -->
+  <div id="bottom-nav">
+    <button class="nav-tab active" id="tab-lancar" onclick="mudarAba('lancar')">
+      <i class="bi bi-lightning-charge-fill"></i>Lançar
+    </button>
+    <button class="nav-tab" id="tab-hoje" onclick="mudarAba('hoje')">
+      <i class="bi bi-calendar-check"></i>Hoje
+    </button>
+    <button class="nav-tab" id="tab-mes" onclick="mudarAba('mes')">
+      <i class="bi bi-bar-chart-fill"></i>Mês
+    </button>
   </div>
 
-  <!-- ABA MÊS -->
-  <div id="aba-mes" style="display:none;">
-    <div class="kpi-row">
-      <div class="kpi-mini">
-        <div class="kpi-mini-label">Entradas</div>
-        <div class="kpi-mini-val positivo" id="mes-entradas">—</div>
-      </div>
-      <div class="kpi-mini">
-        <div class="kpi-mini-label">Saídas</div>
-        <div class="kpi-mini-val negativo" id="mes-saidas">—</div>
-      </div>
-    </div>
-
-    <div class="kpi-mini" style="margin-bottom:12px;">
-      <div class="kpi-mini-label">Saldo do mês</div>
-      <div class="kpi-mini-val" id="mes-saldo" style="font-size:1.35rem;">—</div>
-    </div>
-
-    <div class="orc-bar-wrap" id="orc-bar-section" style="display:none;">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <span style="font-size:.75rem;font-weight:700;color:var(--text-2);">Orçamento usado</span>
-        <span style="font-size:.8rem;font-weight:800;color:var(--brand);" id="orc-pct-label">—</span>
-      </div>
-      <div class="orc-bar-track"><div class="orc-bar-fill" id="orc-bar-fill" style="width:0%;"></div></div>
-    </div>
-
-    <div class="form-section" id="top-cats-wrap" style="display:none;">
-      <div class="form-section-title">Top categorias</div>
-      <div id="top-cats-lista"></div>
-    </div>
-  </div>
-
-</div>
-
-<!-- Bottom nav -->
-<div class="bottom-nav">
-  <button class="nav-tab active" id="tab-lancar" onclick="mudarAba('lancar')">
-    <i class="bi bi-lightning-charge-fill"></i>Lançar
-  </button>
-  <button class="nav-tab" id="tab-hoje" onclick="mudarAba('hoje')">
-    <i class="bi bi-calendar-check"></i>Hoje
-  </button>
-  <button class="nav-tab" id="tab-mes" onclick="mudarAba('mes')">
-    <i class="bi bi-bar-chart-fill"></i>Mês
-  </button>
-</div>
+</div><!-- /app -->
 
 <div id="quick-toast"></div>
 
 <script>
-const CSRF = (function() {
-  const m = document.cookie.match(/csrf_token=([^;]+)/);
-  return m ? decodeURIComponent(m[1]) : '';
-})();
+// ── CSRF — usa token do Jinja, não do cookie ──────────────────────────────────
+const CSRF = '{{ csrf_token }}';
 
-// ── Subcategorias do servidor (por categoria) ──
-const SUBS_DATA = {};
+// ── Dados do servidor ─────────────────────────────────────────────────────────
+const CATS_RAW = [
+  {% for cat in categorias %}
+  { id: {{ cat.id }}, nome: {{ cat.nome|tojson }}, tipo: {{ cat.tipo|tojson }} }{% if not loop.last %},{% endif %}
+  {% endfor %}
+];
+
+const SUBS_MAP = {};
 {% for cat in categorias %}
-SUBS_DATA[{{ cat.id }}] = [];
+SUBS_MAP[{{ cat.id }}] = [];
 {% endfor %}
 
-// ── Estado ──
-let tipoAtual = null;   // 'gasto' | 'receita' | 'parcelado' | 'assinatura'
+// ── Estado ────────────────────────────────────────────────────────────────────
+let tipoAtual = 'gasto';
+let catSel = null;       // id da categoria selecionada
+let meioSel = 'pix';
 let snapshotData = null;
 let iaTimer = null;
+let swipeAtivo = null;   // elemento swipado atualmente
 
-// ── Utils ──
+// ── Utilitários ───────────────────────────────────────────────────────────────
 const brl = v => {
   const n = Math.abs(parseFloat(v) || 0);
-  return 'R$ ' + n.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return 'R\u00a0' + n.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 };
 
-function showToast(msg, type = '') {
+function showToast(msg, tipo = '') {
   const t = document.getElementById('quick-toast');
   t.textContent = msg;
-  t.className = 'show' + (type ? ' ' + type : '');
-  clearTimeout(t._timer);
-  t._timer = setTimeout(() => { t.className = ''; }, 2800);
+  t.className = 'show' + (tipo ? ' ' + tipo : '');
+  clearTimeout(t._t);
+  t._t = setTimeout(() => { t.className = ''; }, 2800);
 }
 
-// ── Abas ──
-function mudarAba(aba) {
-  ['lancar','hoje','mes'].forEach(a => {
-    document.getElementById('aba-' + a).style.display = a === aba ? '' : 'none';
-    document.getElementById('tab-' + a).classList.toggle('active', a === aba);
-  });
-  if (aba === 'hoje' || aba === 'mes') carregarSnapshot(aba);
-  document.getElementById('scroll-area').scrollTop = 0;
+function hoje_iso() {
+  return new Date().toISOString().slice(0, 10);
 }
 
-// ── Tipo ──
-function selecionarTipo(tipo) {
+// ── Tipo ──────────────────────────────────────────────────────────────────────
+function setTipo(tipo) {
   tipoAtual = tipo;
-  const labels = {gasto:'💸 Gasto', receita:'💰 Receita', parcelado:'💳 Parcelado', assinatura:'🔄 Assinatura'};
-  document.getElementById('tipo-badge-text').textContent = labels[tipo] || tipo;
-  document.getElementById('tela-tipo').style.display = 'none';
-  document.getElementById('tela-form').style.display = '';
-  document.getElementById('quick-data').value = new Date().toISOString().slice(0,10);
-  document.getElementById('quick-valor').focus();
-  // Pré-configura sinal esperado para IA
+  const chips = { gasto: 'chip-gasto', receita: 'chip-receita', parcelado: 'chip-parcelado', assinatura: 'chip-assinatura' };
+  Object.entries(chips).forEach(([t, id]) => {
+    const el = document.getElementById(id);
+    el.className = 'tipo-chip' + (t === tipo ? ' active-' + t : '');
+  });
+  renderCatChips();
+  // Mostrar/ocultar campo parcelas
+  document.getElementById('row-parcelas').style.display = tipo === 'parcelado' ? '' : 'none';
+  // Scroll top
   document.getElementById('scroll-area').scrollTop = 0;
 }
 
-function voltarTipo() {
-  tipoAtual = null;
-  document.getElementById('tela-form').style.display = 'none';
-  document.getElementById('tela-tipo').style.display = '';
-  document.getElementById('ia-cat-chip').style.display = 'none';
-  document.getElementById('quick-valor').value = '';
-  document.getElementById('quick-descricao').value = '';
-  document.getElementById('quick-categoria').value = '';
-  document.getElementById('quick-notas').value = '';
+// ── Categoria chips ───────────────────────────────────────────────────────────
+function renderCatChips() {
+  const tipoFiltro = tipoAtual === 'receita' ? 'Receita' : 'Despesa';
+  const cats = CATS_RAW.filter(c => c.tipo === tipoFiltro);
+  const wrap = document.getElementById('cat-chips');
+  let html = '';
+  cats.slice(0, 12).forEach(c => {
+    html += `<div class="cat-chip${catSel === c.id ? ' sel' : ''}" data-id="${c.id}" onclick="selCat(${c.id},this)">${c.nome}</div>`;
+  });
+  if (cats.length > 12) {
+    html += `<div class="cat-chip ver-todas" onclick="abrirSelectCat()"><i class="bi bi-grid me-1"></i>Ver todas</div>`;
+  }
+  wrap.innerHTML = html;
+  // Sync select
+  const sel = document.getElementById('quick-cat-select');
+  Array.from(sel.options).forEach(o => {
+    if (!o.value) return;
+    o.style.display = (o.dataset.tipo === tipoFiltro || !o.dataset.tipo) ? '' : 'none';
+  });
 }
 
-function toggleMaisOpcoes() {
-  const el = document.getElementById('mais-opcoes');
-  const icon = document.getElementById('mais-opcoes-icon');
-  const aberto = el.style.display !== 'none';
-  el.style.display = aberto ? 'none' : '';
-  icon.className = aberto ? 'bi bi-chevron-down' : 'bi bi-chevron-up';
+function selCat(id, el) {
+  catSel = id;
+  document.querySelectorAll('#cat-chips .cat-chip').forEach(c => c.classList.remove('sel'));
+  el.classList.add('sel');
+  document.getElementById('quick-cat-select').value = id;
+  carregarSubs(id);
 }
 
-// ── Formatar valor ──
-function formatarValor(input) {
-  let v = input.value.replace(/[^\d,]/g, '');
-  input.value = v;
+function onSelectCat(val) {
+  catSel = val ? parseInt(val) : null;
+  renderCatChips(); // re-render para marcar seleção
+  if (catSel) carregarSubs(catSel);
 }
 
-function parseValor(str) {
-  return parseFloat((str || '0').replace(',', '.')) || 0;
+function abrirSelectCat() {
+  const s = document.getElementById('quick-cat-select');
+  s.style.display = 'block';
+  s.focus();
+  s.addEventListener('change', function h() {
+    onSelectCat(s.value);
+    s.style.display = 'none';
+    s.removeEventListener('change', h);
+  }, { once: true });
 }
 
-// ── Categoria change → carrega subs ──
-function onCatChange() {
-  const catId = parseInt(document.getElementById('quick-categoria').value);
-  const subSel = document.getElementById('quick-sub');
-  subSel.innerHTML = '<option value="">Nenhuma</option>';
-  if (!catId || !SUBS_DATA[catId]) return;
-  SUBS_DATA[catId].forEach(s => {
+function carregarSubs(catId) {
+  const sel = document.getElementById('quick-sub');
+  sel.innerHTML = '<option value="">Nenhuma</option>';
+  (SUBS_MAP[catId] || []).forEach(s => {
     const o = document.createElement('option');
     o.value = s.id; o.textContent = s.nome;
-    subSel.appendChild(o);
+    sel.appendChild(o);
   });
 }
 
-// ── IA: categorizar ao terminar descrição ──
-document.addEventListener('DOMContentLoaded', function() {
-  const descInput = document.getElementById('quick-descricao');
-  descInput.addEventListener('input', function() {
-    clearTimeout(iaTimer);
-    document.getElementById('ia-cat-chip').style.display = 'none';
-    const val = this.value.trim();
-    if (val.length < 4) return;
-    iaTimer = setTimeout(() => categoriarComIA(val), 900);
-  });
-});
-
-async function categoriarComIA(descricao) {
-  try {
-    const resp = await fetch('/api/ia/categorizar-lote', {
-      method: 'POST',
-      headers: {'Content-Type':'application/json','X-CSRFToken': CSRF},
-      credentials: 'same-origin',
-      body: JSON.stringify({ids: []})  // não é possível usar aqui pois lançamento ainda não existe
-    });
-    // Para 1 item ad-hoc sem ID, usamos a rota de sugestão de texto (flow_utils)
-    // Solução: enviamos via rota de categorização em lote passando descrição diretamente
-  } catch(e) {}
-  // Fallback: regras locais no cliente
-  categorizarLocal(descricao);
+// ── Meio ──────────────────────────────────────────────────────────────────────
+function setMeio(val, el) {
+  meioSel = val;
+  document.querySelectorAll('.meio-chip').forEach(c => c.classList.remove('sel'));
+  el.classList.add('sel');
 }
 
-const REGRAS_LOCAL = [
+// ── Mais opções ───────────────────────────────────────────────────────────────
+let maisAberto = false;
+function toggleMais() {
+  maisAberto = !maisAberto;
+  document.getElementById('mais-body').style.display = maisAberto ? '' : 'none';
+  document.getElementById('mais-icon').className = maisAberto ? 'bi bi-chevron-up' : 'bi bi-chevron-down';
+}
+
+// ── IA categorizar ────────────────────────────────────────────────────────────
+const REGRAS = [
   [/mercado|supermercado|hortifruti|padaria|açougue|feira/i, 'Alimentação'],
   [/restaurante|lanchonete|hamburguer|pizza|delivery|ifood|rappi|uber.?eats|refeição/i, 'Alimentação'],
   [/farmácia|farmacia|remédio|remedio|medicamento|consulta|médico|medico|hospital|plano.?saúde/i, 'Saúde'],
   [/uber|99|taxi|ônibus|onibus|metro|trem|gasolina|combustível|combustivel|estacionamento|pedágio/i, 'Transporte'],
   [/aluguel|condomínio|condominio|água|agua|luz|energia|gás|gas|internet|telefone|celular/i, 'Moradia'],
-  [/netflix|spotify|amazon|prime|youtube|disney|hbo|max|globo|streaming|assinatura/i, 'Lazer'],
-  [/escola|faculdade|curso|mensalidade|livro|apostila|material.?escolar/i, 'Educação'],
-  [/salário|salario|pagamento.?recebido|freelance|honorário/i, 'Renda'],
+  [/netflix|spotify|amazon|prime|youtube|disney|hbo|max|globo/i, 'Lazer'],
+  [/academia|ginásio|pilates|yoga|natação/i, 'Saúde'],
+  [/escola|faculdade|curso|livro|material/i, 'Educação'],
+  [/roupa|calçado|sapato|vestuário|loja/i, 'Vestuário'],
+  [/salário|salario|freelance|renda|dividendo|juros/i, 'Receita'],
 ];
 
-function categorizarLocal(descricao) {
-  const sel = document.getElementById('quick-categoria');
-  for (const [re, nomeCat] of REGRAS_LOCAL) {
-    if (re.test(descricao)) {
-      const opt = [...sel.options].find(o => o.textContent.toLowerCase().includes(nomeCat.toLowerCase()));
-      if (opt && opt.value) {
-        sel.value = opt.value;
-        onCatChange();
-        const chip = document.getElementById('ia-cat-chip');
-        document.getElementById('ia-cat-nome').textContent = opt.textContent;
-        chip.style.display = '';
-        return;
+function sugerirIA(desc) {
+  const tipoFiltro = tipoAtual === 'receita' ? 'Receita' : 'Despesa';
+  for (const [re, nome] of REGRAS) {
+    if (re.test(desc)) {
+      const found = CATS_RAW.find(c => c.nome.toLowerCase().includes(nome.toLowerCase()) && c.tipo === tipoFiltro);
+      if (found) {
+        document.getElementById('ia-nome').textContent = found.nome;
+        document.getElementById('ia-chip').classList.add('show');
+        return found.id;
       }
     }
   }
+  document.getElementById('ia-chip').classList.remove('show');
+  return null;
 }
 
-// ── Salvar lançamento ──
-async function salvarLancamento() {
-  const valorStr = document.getElementById('quick-valor').value;
-  const descricao = document.getElementById('quick-descricao').value.trim();
-  const catId = document.getElementById('quick-categoria').value || null;
-  const subId = document.getElementById('quick-sub').value || null;
-  const meio = document.getElementById('quick-meio').value;
-  const data = document.getElementById('quick-data').value;
-  const notas = document.getElementById('quick-notas').value.trim() || null;
+function aceitarIA() {
+  const nomeEl = document.getElementById('ia-nome');
+  const nome = nomeEl.textContent;
+  const found = CATS_RAW.find(c => c.nome === nome);
+  if (found) {
+    catSel = found.id;
+    renderCatChips();
+    carregarSubs(found.id);
+  }
+  document.getElementById('ia-chip').classList.remove('show');
+}
 
-  const valorAbs = parseValor(valorStr);
-  if (!valorAbs) { showToast('Informe o valor.', 'danger'); return; }
-  if (!descricao) { showToast('Informe a descrição.', 'danger'); return; }
+document.addEventListener('DOMContentLoaded', function() {
+  const descEl = document.getElementById('quick-desc');
+  descEl.addEventListener('input', function() {
+    clearTimeout(iaTimer);
+    iaTimer = setTimeout(() => sugerirIA(this.value.trim()), 600);
+  });
+  // Init
+  document.getElementById('quick-data').value = hoje_iso();
+  setTipo('gasto');
+  renderCatChips();
+  carregarSnapshot();
+});
 
-  // Sinal: gasto, parcelado, assinatura = negativo; receita = positivo
-  const sinal = (tipoAtual === 'receita') ? 1 : -1;
-  const valor = valorAbs * sinal;
-
+// ── Salvar ────────────────────────────────────────────────────────────────────
+async function salvar() {
   const btn = document.getElementById('btn-salvar');
+  const valor = parseFloat(document.getElementById('quick-valor').value || 0);
+  const desc = document.getElementById('quick-desc').value.trim();
+
+  if (!valor || valor <= 0) { showToast('Informe o valor.', 'danger'); return; }
+  if (!desc) { showToast('Informe a descrição.', 'danger'); return; }
+
+  const sinal = tipoAtual === 'receita' ? 1 : -1;
+  const parcelas = tipoAtual === 'parcelado'
+    ? Math.max(1, Math.min(parseInt(document.getElementById('quick-parcelas').value) || 1, 360))
+    : 1;
+
   btn.disabled = true;
-  btn.innerHTML = '<span class="spin"></span> Salvando…';
+  btn.innerHTML = '<span class="spin"></span>';
 
   try {
     const resp = await fetch('/api/quick/lancar', {
       method: 'POST',
-      headers: {'Content-Type':'application/json','X-CSRFToken': CSRF},
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
       credentials: 'same-origin',
-      body: JSON.stringify({valor, descricao, id_categoria: catId ? parseInt(catId) : null,
-                             id_subcategoria: subId ? parseInt(subId) : null,
-                             meio_pagamento: meio, data, notas}),
+      body: JSON.stringify({
+        valor: sinal * valor,
+        descricao: desc,
+        id_categoria: catSel || null,
+        id_subcategoria: document.getElementById('quick-sub').value ? parseInt(document.getElementById('quick-sub').value) : null,
+        meio_pagamento: meioSel,
+        data: document.getElementById('quick-data').value || hoje_iso(),
+        notas: document.getElementById('quick-notas').value.trim() || null,
+        tipo: tipoAtual,
+        parcelas: parcelas,
+      }),
     });
     const d = await resp.json();
     if (d.ok) {
-      showToast('Salvo: ' + brl(d.valor), 'success');
-      voltarTipo();
-      snapshotData = null;  // invalida cache
-      atualizarTopSaldo();
+      const msg = d.parcelas > 1 ? `${d.parcelas}x de ${brl(d.valor / d.parcelas)} salvas ✓` : `Salvo: ${brl(d.valor)} ✓`;
+      showToast(msg, 'success');
+      resetForm();
+      snapshotData = null;
+      carregarSnapshot();
     } else {
       showToast(d.mensagem || 'Erro ao salvar.', 'danger');
     }
@@ -568,63 +776,71 @@ async function salvarLancamento() {
   }
 }
 
-// ── Snapshot ──
-async function carregarSnapshot(abaAlvo) {
-  try {
-    const resp = await fetch('/api/quick/snapshot', {credentials:'same-origin'});
-    snapshotData = await resp.json();
-    renderSnapshot(abaAlvo);
-    atualizarTopSaldo();
-  } catch(e) {}
+function resetForm() {
+  document.getElementById('quick-valor').value = '';
+  document.getElementById('quick-desc').value = '';
+  document.getElementById('quick-notas').value = '';
+  document.getElementById('ia-chip').classList.remove('show');
+  catSel = null;
+  renderCatChips();
+  document.getElementById('quick-data').value = hoje_iso();
+  document.getElementById('quick-sub').innerHTML = '<option value="">Nenhuma</option>';
+  // Reset meio para pix
+  setMeio('pix', document.querySelector('[data-val="pix"]'));
+  document.getElementById('scroll-area').scrollTop = 0;
 }
 
-function atualizarTopSaldo() {
-  if (!snapshotData || !snapshotData.ok) return;
-  document.getElementById('top-saldo-mes').textContent = brl(snapshotData.saldo_mes);
+// ── Abas ──────────────────────────────────────────────────────────────────────
+function mudarAba(aba) {
+  ['lancar', 'hoje', 'mes'].forEach(a => {
+    document.getElementById('aba-' + a).classList.toggle('active', a === aba);
+    document.getElementById('tab-' + a).classList.toggle('active', a === aba);
+  });
+  if ((aba === 'hoje' || aba === 'mes') && !snapshotData) {
+    carregarSnapshot(aba);
+  } else if (snapshotData) {
+    renderSnapshot(aba);
+  }
+}
+
+// ── Snapshot ──────────────────────────────────────────────────────────────────
+async function carregarSnapshot(aba) {
+  try {
+    const resp = await fetch('/api/quick/snapshot', { credentials: 'same-origin' });
+    if (!resp.ok) return;
+    snapshotData = await resp.json();
+    renderSnapshot(aba || 'all');
+  } catch(e) {}
 }
 
 function renderSnapshot(aba) {
   if (!snapshotData || !snapshotData.ok) return;
   const d = snapshotData;
 
-  if (aba === 'hoje' || aba === 'all') {
-    // KPIs do dia
-    let entDia = 0, saiDia = 0;
-    (d.lancamentos_hoje || []).forEach(l => {
-      if (l.valor > 0) entDia += l.valor; else saiDia += Math.abs(l.valor);
-    });
-    document.getElementById('hoje-entradas').textContent = brl(entDia);
-    document.getElementById('hoje-saidas').textContent   = brl(saiDia);
+  // Header saldo
+  const saldoEl = document.getElementById('hdr-saldo');
+  saldoEl.textContent = brl(d.saldo_mes);
+  saldoEl.style.color = d.saldo_mes < 0 ? '#fca5a5' : '#fff';
 
-    const lista = document.getElementById('hoje-lista');
-    if (!d.lancamentos_hoje || !d.lancamentos_hoje.length) {
-      lista.innerHTML = '<div class="empty-state"><i class="bi bi-check-circle"></i>Nenhum lançamento hoje ainda.</div>';
-    } else {
-      lista.innerHTML = d.lancamentos_hoje.map(l => {
-        const eh = l.valor > 0;
-        return `<div class="lanc-item">
-          <div class="lanc-icon ${eh ? 'entrada' : 'saida'}"><i class="bi bi-${eh ? 'arrow-up' : 'arrow-down'}"></i></div>
-          <div class="lanc-desc">
-            <div class="lanc-nome">${l.descricao}</div>
-            <div class="lanc-cat">${l.cat_nome}</div>
-          </div>
-          <div class="lanc-valor ${eh ? 'entrada' : 'saida'}">${eh ? '+' : '−'}${brl(Math.abs(l.valor))}</div>
-        </div>`;
-      }).join('');
-    }
+  if (aba === 'hoje' || aba === 'all') {
+    let ent = 0, sai = 0;
+    (d.lancamentos_hoje || []).forEach(l => { if (l.valor > 0) ent += l.valor; else sai += Math.abs(l.valor); });
+    document.getElementById('hoje-entradas').textContent = brl(ent);
+    document.getElementById('hoje-saidas').textContent = brl(sai);
+    renderListaHoje(d.lancamentos_hoje || []);
   }
 
   if (aba === 'mes' || aba === 'all') {
     document.getElementById('mes-entradas').textContent = brl(d.entradas_mes);
-    document.getElementById('mes-saidas').textContent   = brl(d.saidas_mes);
-    const saldoEl = document.getElementById('mes-saldo');
-    saldoEl.textContent = brl(d.saldo_mes);
-    saldoEl.className   = 'kpi-mini-val ' + (d.saldo_mes >= 0 ? 'positivo' : 'negativo');
+    document.getElementById('mes-saidas').textContent = brl(d.saidas_mes);
+    const sEl = document.getElementById('mes-saldo');
+    sEl.textContent = brl(d.saldo_mes);
+    sEl.className = 'kpi-mini-val ' + (d.saldo_mes >= 0 ? 'positivo' : 'negativo');
 
     if (d.orc_pct > 0) {
-      document.getElementById('orc-bar-section').style.display = '';
-      document.getElementById('orc-pct-label').textContent = d.orc_pct.toFixed(1) + '%';
-      const fill = document.getElementById('orc-bar-fill');
+      document.getElementById('orc-section').style.display = '';
+      document.getElementById('orc-pct-lbl').textContent = d.orc_pct.toFixed(1) + '%';
+      const fill = document.getElementById('orc-fill');
       fill.style.width = Math.min(d.orc_pct, 100) + '%';
       fill.style.background = d.orc_pct >= 90 ? 'var(--despesa)' : d.orc_pct >= 70 ? '#f59e0b' : 'var(--brand)';
     }
@@ -633,52 +849,186 @@ function renderSnapshot(aba) {
     if (cats.length) {
       document.getElementById('top-cats-wrap').style.display = '';
       document.getElementById('top-cats-lista').innerHTML = cats.map(c => `
-        <div style="margin-bottom:10px;">
-          <div style="display:flex;justify-content:space-between;margin-bottom:3px;">
-            <span style="font-size:.8rem;font-weight:600;">${c.nome}</span>
-            <span style="font-size:.8rem;font-weight:700;color:var(--despesa);">${brl(c.valor)}</span>
-          </div>
-          <div class="orc-bar-track"><div class="orc-bar-fill" style="width:${Math.min(c.pct||0,100)}%;background:var(--despesa);"></div></div>
+        <div class="cat-line">
+          <div class="cat-name">${c.nome}</div>
+          <div class="cat-bar-wrap"><div class="cat-bar-fill" style="width:${Math.min(c.pct||0,100)}%;"></div></div>
+          <div class="cat-val">${brl(c.valor)}</div>
         </div>`).join('');
     }
   }
 }
 
-// ── Init ──
-document.addEventListener('DOMContentLoaded', function() {
-  // Carrega snapshot imediatamente para o saldo do topo
-  carregarSnapshot('all');
-  // Redireciona para login se sessão expirou (fetch retorna 401)
-});
+// ── Lista Hoje com swipe ──────────────────────────────────────────────────────
+function renderListaHoje(lancamentos) {
+  const lista = document.getElementById('hoje-lista');
+  if (!lancamentos.length) {
+    lista.innerHTML = '<div class="empty-state"><i class="bi bi-check-circle"></i>Nenhum lançamento hoje ainda.</div>';
+    return;
+  }
+  lista.innerHTML = lancamentos.map(l => {
+    const eh = l.valor > 0;
+    return `
+      <div class="swipe-container" id="sc-${l.id}">
+        <div class="swipe-item" id="si-${l.id}" data-id="${l.id}"
+             data-desc="${(l.descricao||'').replace(/"/g,'&quot;')}"
+             data-valor="${Math.abs(l.valor)}"
+             ontouchstart="swipeStart(event,${l.id})"
+             ontouchmove="swipeMove(event,${l.id})"
+             ontouchend="swipeEnd(event,${l.id})">
+          <div class="lanc-ico ${eh?'entrada':'saida'}"><i class="bi bi-${eh?'arrow-up':'arrow-down'}"></i></div>
+          <div class="lanc-info">
+            <div class="lanc-nome">${l.descricao}</div>
+            <div class="lanc-cat">${l.cat_nome||'Sem categoria'}</div>
+          </div>
+          <div class="lanc-val ${eh?'entrada':'saida'}">${eh?'+':'−'}${brl(Math.abs(l.valor))}</div>
+        </div>
+        <div class="swipe-actions">
+          <button class="sw-btn sw-edit" onclick="editarLanc(${l.id})"><i class="bi bi-pencil"></i>Editar</button>
+          <button class="sw-btn sw-del" onclick="excluirLanc(${l.id})"><i class="bi bi-trash"></i>Excluir</button>
+        </div>
+        <div class="edit-form" id="ef-${l.id}">
+          <input class="edit-input" id="ei-desc-${l.id}" type="text" placeholder="Descrição">
+          <input class="edit-input" id="ei-val-${l.id}" type="number" inputmode="decimal" placeholder="Valor" style="max-width:90px;">
+          <button class="edit-save" onclick="salvarEdit(${l.id})"><i class="bi bi-check-lg"></i></button>
+          <button class="edit-cancel" onclick="cancelarEdit(${l.id})"><i class="bi bi-x"></i></button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+// ── Swipe handlers ────────────────────────────────────────────────────────────
+let swipeStartX = {};
+function swipeStart(e, id) {
+  swipeStartX[id] = e.touches[0].clientX;
+}
+function swipeMove(e, id) {
+  const dx = e.touches[0].clientX - (swipeStartX[id] || 0);
+  if (dx < -10) {
+    const el = document.getElementById('si-' + id);
+    if (el) el.style.transform = `translateX(${Math.max(dx, -128)}px)`;
+  }
+}
+function swipeEnd(e, id) {
+  const dx = e.changedTouches[0].clientX - (swipeStartX[id] || 0);
+  const el = document.getElementById('si-' + id);
+  if (!el) return;
+  if (dx < -60) {
+    el.style.transform = 'translateX(-128px)';
+    // Fechar outros
+    document.querySelectorAll('.swipe-item').forEach(other => {
+      if (other.id !== 'si-' + id) other.style.transform = '';
+    });
+  } else {
+    el.style.transform = '';
+  }
+}
+
+// ── Editar inline ─────────────────────────────────────────────────────────────
+function editarLanc(id) {
+  // Fechar swipe
+  const si = document.getElementById('si-' + id);
+  if (si) si.style.transform = '';
+  // Preencher valores atuais
+  const desc = si ? si.dataset.desc : '';
+  const val  = si ? si.dataset.valor : '';
+  document.getElementById('ei-desc-' + id).value = desc;
+  document.getElementById('ei-val-' + id).value = val;
+  // Abrir form
+  document.getElementById('ef-' + id).classList.add('open');
+}
+
+function cancelarEdit(id) {
+  document.getElementById('ef-' + id).classList.remove('open');
+}
+
+async function salvarEdit(id) {
+  const desc = document.getElementById('ei-desc-' + id).value.trim();
+  const val  = parseFloat(document.getElementById('ei-val-' + id).value || 0);
+  if (!desc || !val) { showToast('Preencha descrição e valor.', 'danger'); return; }
+
+  try {
+    const resp = await fetch(`/api/lancamento/${id}/editar`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
+      credentials: 'same-origin',
+      body: JSON.stringify({ descricao: desc, valor_reais: val }),
+    });
+    const d = await resp.json();
+    if (d.ok) {
+      showToast('Atualizado ✓', 'success');
+      snapshotData = null;
+      carregarSnapshot('hoje');
+    } else {
+      showToast(d.erro || 'Erro ao atualizar.', 'danger');
+    }
+  } catch(e) {
+    showToast('Erro de conexão.', 'danger');
+  }
+}
+
+async function excluirLanc(id) {
+  const si = document.getElementById('si-' + id);
+  if (si) si.style.transform = '';
+  if (!confirm('Excluir este lançamento?')) return;
+
+  try {
+    const resp = await fetch(`/deletar_lancamento/${id}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRFToken': CSRF },
+      credentials: 'same-origin',
+      body: `csrf_token=${encodeURIComponent(CSRF)}`,
+    });
+    if (resp.ok || resp.redirected) {
+      showToast('Excluído ✓', 'success');
+      snapshotData = null;
+      carregarSnapshot('hoje');
+    } else {
+      showToast('Erro ao excluir.', 'danger');
+    }
+  } catch(e) {
+    showToast('Erro de conexão.', 'danger');
+  }
+}
+
+// ── Links externos ────────────────────────────────────────────────────────────
+function abrirExterno(url, nome) {
+  showToast('Abrindo ' + nome + '...', 'info');
+  setTimeout(() => window.open(url, '_blank'), 400);
+}
+
+// ── Menu (botão hamburger) ────────────────────────────────────────────────────
+function abrirMenu() {
+  window.location.href = '/dashboard';
+}
+
 </script>
+
+<!-- PWA install logic -->
 <script>
 (function(){
   var dismissed = localStorage.getItem('pwa_quick_dismissed');
-  var installed = localStorage.getItem('pwa_quick_installed');
-  if(dismissed || installed) return;
+  var installed  = localStorage.getItem('pwa_quick_installed');
+  if (dismissed || installed) return;
   var deferredPrompt;
   window.addEventListener('beforeinstallprompt', function(e){
     e.preventDefault();
     deferredPrompt = e;
-    var bar = document.getElementById('pwa-install-bar');
-    if(bar) bar.style.display = 'flex';
-    var btn = document.getElementById('btn-pwa-install');
-    if(btn) btn.addEventListener('click', function(){
+    document.getElementById('pwa-install-bar').classList.add('show');
+    document.getElementById('btn-pwa-install').addEventListener('click', function(){
       deferredPrompt.prompt();
       deferredPrompt.userChoice.then(function(r){
-        if(r.outcome==='accepted') localStorage.setItem('pwa_quick_installed','1');
-        var b = document.getElementById('pwa-install-bar');
-        if(b) b.style.display='none';
-        deferredPrompt=null;
+        if (r.outcome === 'accepted') localStorage.setItem('pwa_quick_installed','1');
+        document.getElementById('pwa-install-bar').classList.remove('show');
+        deferredPrompt = null;
       });
     });
   });
   window.addEventListener('appinstalled', function(){
     localStorage.setItem('pwa_quick_installed','1');
-    var b = document.getElementById('pwa-install-bar');
-    if(b) b.style.display='none';
+    document.getElementById('pwa-install-bar').classList.remove('show');
   });
 })();
 </script>
+
 </body>
 </html>

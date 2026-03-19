@@ -986,6 +986,35 @@ def editar_lancamento(id: int):
         )
 
 
+@bp.route("/api/lancamento/<int:id>/editar", methods=["POST"])
+@login_required
+def api_editar_lancamento_rapido(id: int):
+    """Edição rápida via PWA Lançar Agora."""
+    uid = int(current_user.id)
+    data = request.get_json(silent=True) or {}
+    desc = str(data.get("descricao") or "").strip()[:255]
+    valor_reais = data.get("valor_reais")
+    if not desc and valor_reais is None:
+        return jsonify({"ok": False, "erro": "Nada para atualizar."}), 400
+    try:
+        valor_cents = int(round(float(valor_reais) * 100)) if valor_reais is not None else None
+    except (TypeError, ValueError):
+        return jsonify({"ok": False, "erro": "Valor inválido."}), 400
+    with get_db_connection() as conn:
+        lanc = conn.execute("SELECT id, valor FROM lancamentos WHERE id=? AND usuario_id=?", (id, uid)).fetchone()
+        if not lanc:
+            return jsonify({"ok": False, "erro": "Não encontrado."}), 404
+        updates, params = [], []
+        if desc:
+            updates.append("descricao=?"); params.append(desc)
+        if valor_cents is not None:
+            sinal = -1 if int(lanc["valor"] or 0) < 0 else 1
+            updates.append("valor=?"); params.append(sinal * abs(valor_cents))
+        params.extend([id, uid])
+        conn.execute(f"UPDATE lancamentos SET {', '.join(updates)} WHERE id=? AND usuario_id=?", params)
+        conn.commit()
+    return jsonify({"ok": True})
+
 @bp.route("/deletar_lancamento/<int:id>", methods=["POST"])
 @login_required
 def deletar_lancamento(id: int):
@@ -1450,7 +1479,7 @@ def api_quick_snapshot():
         ).fetchone()
         saldo_dia = _centavos_to_reais(rows_dia["total"], 0.0)
 
-        # Últimos lançamentos de hoje (usa alias l. para evitar ambiguidade no JOIN)
+        # Últimos lançamentos de hoje (alias l. evita ambiguidade no JOIN)
         rows_hoje = conn.execute(
             f"SELECT l.id, l.descricao, l.valor, c.nome AS cat_nome "
             f"FROM lancamentos l "
@@ -1513,6 +1542,11 @@ def api_quick_lancar():
     meio       = str(data.get("meio_pagamento") or "dinheiro").strip()[:40]
     realizado  = "SIM" if data.get("realizado", True) else "NAO"
     notas      = str(data.get("notas") or "")[:500] or None
+    tipo       = str(data.get("tipo") or "gasto").strip().lower()
+    try:
+        parcelas = max(1, min(int(data.get("parcelas") or 1), 360))
+    except (TypeError, ValueError):
+        parcelas = 1
 
     if not descricao:
         return jsonify({"ok": False, "mensagem": "Descrição obrigatória."}), 400
@@ -1562,17 +1596,35 @@ def api_quick_lancar():
 
         # Normaliza sinal pelo tipo de categoria
         valor_cents = _normalizar_valor_por_categoria(conn, id_cat, valor_cents)
+        created_ids = []
+        lanc_id = None
 
-        lanc_id = _inserir_lancamento(
-            conn, uid,
-            valor_cents, descricao, None,
-            id_cat, id_sub_int, meio,
-            data_lanc, None, data_lanc if realizado == "SIM" else None,
-            realizado, 0,
-            notas=notas,
-        )
+        if tipo == "parcelado" and parcelas > 1:
+            import uuid as _uuid
+            grupo = f"PARC-{_uuid.uuid4().hex[:10].upper()}"
+            total_abs = abs(valor_cents)
+            sinal = -1 if valor_cents < 0 else 1
+            base = total_abs // parcelas
+            resto = total_abs % parcelas
+            for i in range(1, parcelas + 1):
+                dt = _add_months(data_lanc, i - 1)
+                desc_p = f"{descricao} ({i}/{parcelas})"
+                val_p = sinal * int(base + resto if i == parcelas else base)
+                lid = _inserir_lancamento(conn, uid, val_p, desc_p, None, id_cat, id_sub_int, meio, dt, None, None, "NAO", 0, grupo_parcelas=grupo, parcela_atual=i, parcelas_total=parcelas, notas=notas)
+                created_ids.append(int(lid))
+            lanc_id = created_ids[0]
+        elif tipo == "assinatura":
+            lanc_id = _inserir_lancamento(conn, uid, valor_cents, descricao, None, id_cat, id_sub_int, meio, data_lanc, None, data_lanc if realizado == "SIM" else None, realizado, 0, parcelas_total=1, notas=notas)
+            created_ids.append(int(lanc_id))
+            try:
+                dia_venc, dia_semana, mes_vencimento = dia_referencia_para_recorrencia(data_lanc, "mensal")
+                criar_recorrencia(conn, uid, descricao=descricao, valor_centavos=valor_cents, id_categoria=id_cat, id_subcategoria=id_sub_int, meio_pagamento=meio, dia_vencimento=dia_venc, frequencia="mensal", debito_automatico=0, dia_semana=dia_semana, mes_vencimento=mes_vencimento)
+                conn.execute("UPDATE lancamentos SET recorrente=1, periodicidade=? WHERE id=? AND usuario_id=?", ("mensal", lanc_id, uid))
+            except Exception as _e_rec:
+                _log.warning("[lancamentos] quick:assinatura recorrencia uid=%s: %s", uid, _e_rec)
+        else:
+            lanc_id = _inserir_lancamento(conn, uid, valor_cents, descricao, None, id_cat, id_sub_int, meio, data_lanc, None, data_lanc if realizado == "SIM" else None, realizado, 0, parcelas_total=1, notas=notas)
+            created_ids.append(int(lanc_id))
         conn.commit()
 
-    return jsonify({"ok": True, "id": lanc_id,
-                    "valor": round(abs(valor_cents) / 100, 2),
-                    "descricao": descricao})
+    return jsonify({"ok": True, "id": lanc_id, "ids": created_ids, "parcelas": len(created_ids), "valor": round(abs(valor_cents) / 100, 2), "descricao": descricao})
