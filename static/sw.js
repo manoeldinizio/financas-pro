@@ -5,7 +5,7 @@
      - Navegação (HTML/APIs): Network-First
    ================================================================ */
 
-const CACHE_NAME = 'financas-pro-v51-stable';
+const CACHE_NAME = 'financas-pro-v52-stable';
 const OFFLINE_URL = '/offline';
 
 const DB_NAME = 'financas-offline-queue';
@@ -100,6 +100,7 @@ async function syncOfflineQueue() {
 const PRECACHE_URLS = [
   '/offline',
   '/manifest.json',
+  '/lancar-rapido',
   '/static/icons/icon-192.png',
   '/static/icons/icon-512.png',
   '/static/icons/icon-192-maskable.png',

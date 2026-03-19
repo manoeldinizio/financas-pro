@@ -294,7 +294,7 @@ def manifest():
         "name": "FinançasPro",
         "short_name": "FinançasPro",
         "description": "Controle financeiro pessoal com lançamento rápido e planejamento inteligente.",
-        "start_url": "/dashboard?source=pwa",
+        "start_url": "/lancar-rapido?source=pwa",
         "scope": "/",
         "display": "standalone",
         "display_override": ["standalone", "minimal-ui"],

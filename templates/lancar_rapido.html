@@ -341,7 +341,7 @@
   <!-- Header -->
   <div id="app-header">
     <div class="hdr-inner">
-      <button class="hdr-btn" onclick="history.back()" aria-label="Voltar"><i class="bi bi-arrow-left"></i></button>
+      <button class="hdr-btn" onclick="if(history.length>1){history.back();}else{window.location.href='/dashboard';}" aria-label="Voltar"><i class="bi bi-arrow-left"></i></button>
       <div class="hdr-saldo-wrap">
         <div class="hdr-label">Saldo do mês</div>
         <div class="hdr-saldo" id="hdr-saldo">—</div>
@@ -546,6 +546,19 @@
 <script>
 // ── CSRF — usa token do Jinja, não do cookie ──────────────────────────────────
 const CSRF = '{{ csrf_token }}';
+
+// ── Detecção de modo PWA standalone ───────────────────────────────────────────
+const IS_STANDALONE = window.matchMedia('(display-mode: standalone)').matches
+  || window.navigator.standalone === true
+  || document.referrer.includes('android-app://');
+
+// Se standalone, esconde o banner de instalação permanentemente
+if (IS_STANDALONE) {
+  document.addEventListener('DOMContentLoaded', function() {
+    var bar = document.getElementById('pwa-install-bar');
+    if (bar) bar.style.display = 'none';
+  });
+}
 
 // ── Dados do servidor ─────────────────────────────────────────────────────────
 const CATS_RAW = [

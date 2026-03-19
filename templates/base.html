@@ -644,6 +644,10 @@ async function atualizarBadge(count){
 }
 
 function abrirModalLancamentoRapido(){
+    // No PWA standalone, vai direto para o mini-app
+    var isStandalone = window.matchMedia('(display-mode: standalone)').matches
+        || window.navigator.standalone === true;
+    if (isStandalone) { window.location.href = '/lancar-rapido'; return; }
     var modalEl = document.getElementById('modalLancamentoRapido');
     if(!modalEl) { window.location.href = '/lancar-texto'; return; }
     new bootstrap.Modal(modalEl).show();
