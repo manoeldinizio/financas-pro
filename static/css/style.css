@@ -3,11 +3,9 @@
    ========================================================================== */
 
 :root {
-    /* Identidade Visual (Vermelho iFood Oficial) */
-    --brand: #EA1D2C;
-    --brand-dk: #C71724;
-    --brand-lt: rgba(234,29,44,.12);
-    --brand-border: rgba(234,29,44,.25);
+    /* Identidade Visual — valores injetados dinamicamente pelo context_processor
+       em base.html para respeitar o tema de cor do usuário (coral/azul/verde).
+       NÃO definir --brand aqui para não sobrescrever o cascade dinâmico. */
     
     /* Semântica Financeira */
     --receita: #00A699; --receita-bg: rgba(0,166,153,.10); --receita-b: rgba(0,166,153,.22);

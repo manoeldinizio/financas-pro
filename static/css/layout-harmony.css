@@ -80,8 +80,7 @@ main.container-app {
     gap: .5rem;
     line-height: 1.2;
     font-weight: 700 !important;
-    white-space: normal;
-    text-wrap: balance;
+    white-space: nowrap;
     padding: .68rem 1rem;
 }
 
@@ -191,7 +190,7 @@ small {
     border-radius: 14px !important;
     justify-content: flex-start !important;
     align-items: flex-start !important;
-    white-space: normal !important;
+    white-space: normal; /* tiles de ação — intencional */
 }
 
 .quick-model-btn .small {

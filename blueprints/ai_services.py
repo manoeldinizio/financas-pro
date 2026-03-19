@@ -769,6 +769,166 @@ Retorne APENAS um JSON válido, sem markdown, sem texto extra, no formato:
 - Não invente categorias nem valores; baseie-se exclusivamente nos dados do SNAPSHOT_JSON
 """
 
+# ─────────────────────────────────────────────────────────────────────────────
+# Categorização em lote (Etapa 4)
+# ─────────────────────────────────────────────────────────────────────────────
+
+_CATEGORIZAR_LOTE_PROMPT = """Você é um classificador financeiro. Classifique cada lançamento abaixo na categoria mais adequada da lista fornecida.
+Retorne APENAS um JSON válido, sem markdown, sem explicações:
+{"resultados":[{"id":123,"id_categoria":45,"id_subcategoria":null},{"id":124,"id_categoria":12,"id_subcategoria":67},...]}
+- Use exatamente os IDs das categorias e subcategorias fornecidas
+- id_subcategoria pode ser null se não houver subcategoria clara
+- NUNCA invente IDs fora da lista
+- Se não conseguir classificar, omita o item do array
+"""
+
+def categorizar_lote(
+    conn,
+    uid: int,
+    lancamentos: List[Dict[str, Any]],
+    cfg: dict,
+) -> Dict[str, Any]:
+    """Sugere categoria/subcategoria para lançamentos sem categoria.
+    Retorna sugestões para revisão — nunca salva no banco.
+    """
+    if not lancamentos:
+        return {"ok": False, "sugestoes": [], "mensagem": "Nenhum lançamento para categorizar."}
+
+    lancamentos = lancamentos[:50]
+
+    categorias = _fetch_categorias_visiveis(conn, uid)
+    subs_rows = conn.execute(
+        "SELECT id, nome, id_categoria FROM subcategorias "
+        "WHERE (usuario_id=? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1 ORDER BY nome",
+        (uid,)
+    ).fetchall()
+    subs_map: Dict[int, List[Dict]] = {}
+    for s in subs_rows:
+        subs_map.setdefault(int(s["id_categoria"]), []).append({"id": int(s["id"]), "nome": s["nome"]})
+
+    cat_nome_map = {int(c["id"]): c["nome"] for c in categorias}
+    sub_nome_map = {int(s["id"]): s["nome"] for s in subs_rows}
+
+    # ── Fallback por regex (sem IA) ───────────────────────────────────────
+    _PALAVRAS_CAT: List[Tuple[str, str]] = [
+        (r"mercado|supermercado|hortifruti|padaria|açougue|feira", "Alimentação"),
+        (r"restaurante|lanchonete|hamburguer|pizza|delivery|ifood|rappi|uber.?eats|refeição", "Alimentação"),
+        (r"farmácia|farmacia|remédio|remedio|medicamento|consulta|médico|hospital|plano.?saúde", "Saúde"),
+        (r"uber|99|taxi|ônibus|onibus|metro|trem|gasolina|combustível|combustivel|estacionamento|pedágio", "Transporte"),
+        (r"aluguel|condomínio|condominio|água|agua|luz|energia|gás|gas|internet|telefone|celular", "Moradia"),
+        (r"netflix|spotify|amazon|prime|youtube|disney|hbo|max|globo|streaming|assinatura", "Lazer"),
+        (r"escola|faculdade|curso|mensalidade|livro|apostila|material.?escolar", "Educação"),
+        (r"salário|salario|pagamento.?recebido|freelance|honorário|honorario", "Renda"),
+    ]
+
+    def _regra_local(descricao: str) -> Optional[int]:
+        d = descricao.lower()
+        for padrao, cat_nome in _PALAVRAS_CAT:
+            if re.search(padrao, d):
+                cat = next((c for c in categorias if cat_nome.lower() in c["nome"].lower()), None)
+                if cat:
+                    return int(cat["id"])
+        return None
+
+    # ── Tenta IA ──────────────────────────────────────────────────────────
+    habil    = bool(int(cfg.get("ai_habilitada", 0)) == 1)
+    provider = _limpar_var(cfg.get("ai_provider") or "off").lower()
+    model    = _limpar_var(cfg.get("ai_model") or "")
+    key      = _limpar_var(os.getenv(f"{provider.upper()}_API_KEY", ""))
+
+    id_map: Dict[int, Dict] = {}
+
+    if habil and provider not in ("off", "local") and key and requests is not None:
+        cats_lista = [{"id": int(c["id"]), "nome": c["nome"], "tipo": c.get("tipo"),
+                       "subs": subs_map.get(int(c["id"]), [])} for c in categorias[:40]]
+        lanc_lista = [{"id": l["id"], "descricao": str(l.get("descricao") or "")[:120],
+                       "valor": l.get("valor")} for l in lancamentos]
+        prompt_user = (
+            f"CATEGORIAS_DISPONÍVEIS:\n{json.dumps(cats_lista, ensure_ascii=False)}\n\n"
+            f"LANÇAMENTOS_PARA_CLASSIFICAR:\n{json.dumps(lanc_lista, ensure_ascii=False)}"
+        )
+        try:
+            raw = None
+            if provider == "gemini":
+                m = _limpar_var(model or os.environ.get("GEMINI_MODEL") or "gemini-2.5-flash-lite")
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={key}"
+                r = requests.post(url, json={
+                    "contents": [{"parts": [{"text": f"{_CATEGORIZAR_LOTE_PROMPT}\n\n{prompt_user}"}]}],
+                    "generationConfig": {"temperature": 0.0, "maxOutputTokens": 1500},
+                }, timeout=40)
+                if r.status_code == 200:
+                    raw = " ".join(p.get("text", "") for p in (
+                        ((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or []
+                    ))
+            elif provider == "openai":
+                url = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1/chat/completions")
+                r = requests.post(url, headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+                    json={"model": _limpar_var(model or "gpt-4o-mini"),
+                          "messages": [{"role": "system", "content": _CATEGORIZAR_LOTE_PROMPT},
+                                       {"role": "user", "content": prompt_user}],
+                          "temperature": 0.0, "max_tokens": 1500}, timeout=40)
+                if r.status_code == 200:
+                    raw = (r.json().get("choices") or [{}])[0].get("message", {}).get("content", "")
+            elif provider == "anthropic":
+                r = requests.post("https://api.anthropic.com/v1/messages",
+                    headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
+                    json={"model": _limpar_var(model) if model else "claude-3-5-haiku-20241022",
+                          "max_tokens": 1500, "system": _CATEGORIZAR_LOTE_PROMPT,
+                          "messages": [{"role": "user", "content": prompt_user}]}, timeout=40)
+                if r.status_code == 200:
+                    raw = (r.json().get("content") or [{}])[0].get("text", "")
+
+            if raw:
+                dados = _extrair_json_do_texto(raw)
+                if dados and isinstance(dados.get("resultados"), list):
+                    valid_cat_ids = {int(c["id"]) for c in categorias}
+                    valid_sub_ids = {int(s["id"]) for s in subs_rows}
+                    for item in dados["resultados"]:
+                        try:
+                            lid = int(item.get("id") or 0)
+                            cid = int(item.get("id_categoria") or 0)
+                            sid = item.get("id_subcategoria")
+                            sid = int(sid) if sid else None
+                            if lid and cid in valid_cat_ids:
+                                id_map[lid] = {
+                                    "id_categoria": cid,
+                                    "id_subcategoria": sid if sid and sid in valid_sub_ids else None,
+                                }
+                        except (ValueError, TypeError):
+                            continue
+        except Exception as _e:
+            _log.warning("[ai_services] categorizar_lote provider=%s: %s", provider, _e)
+
+    # Completa com regex os não classificados pela IA
+    for l in lancamentos:
+        lid = int(l["id"])
+        if lid not in id_map:
+            cid = _regra_local(str(l.get("descricao") or ""))
+            if cid:
+                id_map[lid] = {"id_categoria": cid, "id_subcategoria": None}
+
+    lanc_desc = {int(l["id"]): str(l.get("descricao") or "")[:120] for l in lancamentos}
+    sugestoes = []
+    for lid, mapa in id_map.items():
+        cid = mapa["id_categoria"]
+        sid = mapa.get("id_subcategoria")
+        sugestoes.append({
+            "id": lid,
+            "descricao": lanc_desc.get(lid, ""),
+            "id_categoria": cid,
+            "id_subcategoria": sid,
+            "cat_nome": cat_nome_map.get(cid, ""),
+            "sub_nome": sub_nome_map.get(sid, "") if sid else "",
+        })
+
+    return {
+        "ok": True,
+        "sugestoes": sugestoes,
+        "total": len(sugestoes),
+        "nao_classificados": len(lancamentos) - len(sugestoes),
+    }
+
+
 def sugerir_orcamento(conn, uid: int, mes: str, cfg: dict) -> Dict[str, Any]:
     """Analisa média 3M e usa LLM para sugerir limites de orçamento por categoria.
     Retorna {'ok': True, 'sugestoes': [{id_categoria, nome, valor_sugerido_cents, valor_sugerido_reais, justificativa}]}

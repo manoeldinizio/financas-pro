@@ -480,6 +480,9 @@
         <a href="{{ url_for('lancamentos.lancamentos', recorrencia='SIM') }}" class="btn btn-sm btn-outline-secondary rounded-pill">Recorrentes</a>
         <a href="{{ url_for('lancamentos.lancamentos', debito_auto='1') }}" class="btn btn-sm btn-outline-secondary rounded-pill">Débito automático</a>
         <a href="{{ url_for('lancamentos.lancamentos', meio='cartao') }}" class="btn btn-sm btn-outline-secondary rounded-pill">Somente cartões</a>
+        <button type="button" class="btn btn-sm rounded-pill fw-bold" style="background:var(--brand);color:#fff;" onclick="abrirCategorizarIA()">
+          <i class="bi bi-stars me-1"></i>Categorizar com IA
+        </button>
     </div>
     {% set filtros_ativos = busca_filtro or meio_filtro or cat_filtro or estado_filtro or natureza_filtro or recorrencia_filtro or debito_auto_filtro or scope_filtro or request.args.get('pendentes_vencidos') == '1' or request.args.get('sem_categoria') == '1' %}
     {% if filtros_ativos %}
@@ -726,6 +729,44 @@
 {% endif %}
 
 {% endif %}
+
+{# ── Modal Categorizar com IA (Etapa 4) ── #}
+<div class="modal fade" id="modalCategorizarIA" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="modalCategorizarIATitle">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content" style="border-radius:20px;border:none;">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title fw-bold" id="modalCategorizarIATitle">
+          <i class="bi bi-stars me-2" style="color:var(--brand);"></i>Categorizar lançamentos com IA
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+      </div>
+      <div class="modal-body pt-2">
+        <p class="text-muted small mb-3">
+          A IA sugeriu uma categoria para cada lançamento abaixo. Marque os que deseja confirmar —
+          lançamentos já categorizados <strong>nunca são alterados</strong>.
+        </p>
+        <div id="categorizarIAConteudo">
+          <div class="text-center py-5">
+            <div class="spinner-border" style="color:var(--brand);"></div>
+            <div class="text-muted small mt-2">Analisando lançamentos sem categoria...</div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer border-0 d-flex justify-content-between align-items-center gap-2 flex-wrap">
+        <span id="categorizarIAInfo" class="small text-muted"></span>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Fechar</button>
+          <button type="button" id="btnSalvarCategorizacao" class="btn fw-bold px-4"
+            style="background:var(--brand);color:#fff;border-radius:12px;display:none;"
+            onclick="salvarCategorizacao()">
+            <i class="bi bi-check-lg me-2"></i>Salvar marcados
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 {% endblock %}
 
 {% block scripts %}
@@ -1077,4 +1118,97 @@ document.getElementById('btn-parse-texto')?.addEventListener('click', async func
   }
 });
 </script>
+
+<script>
+/* ── Categorizar com IA (Etapa 4) ── */
+var _sugestoesIA = [];
+
+window.abrirCategorizarIA = async function() {
+  _sugestoesIA = [];
+  const modal = new bootstrap.Modal(document.getElementById('modalCategorizarIA'));
+  modal.show();
+  const conteudo = document.getElementById('categorizarIAConteudo');
+  const info     = document.getElementById('categorizarIAInfo');
+  const btnSalv  = document.getElementById('btnSalvarCategorizacao');
+  conteudo.innerHTML = '<div class="text-center py-5"><div class="spinner-border" style="color:var(--brand);"></div><div class="text-muted small mt-2">Analisando lançamentos sem categoria...</div></div>';
+  info.textContent = '';
+  btnSalv.style.display = 'none';
+  try {
+    const resp = await fetch('/api/ia/categorizar-lote', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json', 'X-CSRFToken': getCsrfToken()},
+      credentials: 'same-origin',
+      body: JSON.stringify({}),
+    });
+    const data = await resp.json();
+    if (!data.ok || !data.sugestoes || !data.sugestoes.length) {
+      conteudo.innerHTML = '<div class="alert alert-info"><i class="bi bi-info-circle me-2"></i>'
+        + (data.mensagem || 'Nenhum lançamento sem categoria encontrado.') + '</div>';
+      return;
+    }
+    _sugestoesIA = data.sugestoes;
+    let html = '<div class="mb-2 d-flex align-items-center gap-2">'
+      + '<input type="checkbox" id="cat-ia-check-all" class="form-check-input" checked onchange="toggleTodosCatIA(this.checked)">'
+      + '<label for="cat-ia-check-all" class="small fw-bold mb-0">Marcar / desmarcar todos</label>'
+      + '</div><div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr>'
+      + '<th style="width:32px;"></th><th>Descrição</th><th>Categoria sugerida</th>'
+      + '</tr></thead><tbody>';
+    data.sugestoes.forEach(function(s) {
+      const sub = s.sub_nome ? ' <span class="badge text-bg-light border ms-1" style="font-size:.65rem;">' + s.sub_nome + '</span>' : '';
+      html += `<tr><td><input type="checkbox" class="form-check-input cat-ia-check" data-id="${s.id}" checked></td>
+        <td class="small" style="max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${s.descricao}">${s.descricao}</td>
+        <td><span class="fw-semibold" style="color:var(--brand);">${s.cat_nome}</span>${sub}</td></tr>`;
+    });
+    html += '</tbody></table></div>';
+    const naoClass = data.nao_classificados || 0;
+    if (naoClass > 0) {
+      html += `<div class="mt-2 small text-muted"><i class="bi bi-info-circle me-1"></i>${naoClass} lançamento(s) sem classificação (descrição muito genérica).</div>`;
+    }
+    conteudo.innerHTML = html;
+    info.textContent = data.sugestoes.length + ' sugestão(ões) para revisar';
+    btnSalv.style.display = '';
+  } catch(e) {
+    conteudo.innerHTML = '<div class="alert alert-danger"><i class="bi bi-x-circle me-2"></i>Erro ao comunicar com a IA. Tente novamente.</div>';
+  }
+};
+
+window.toggleTodosCatIA = function(checked) {
+  document.querySelectorAll('.cat-ia-check').forEach(function(cb) { cb.checked = checked; });
+};
+
+window.salvarCategorizacao = async function() {
+  const checks = document.querySelectorAll('.cat-ia-check:checked');
+  if (!checks.length) { showToast('Selecione pelo menos um lançamento.', 'warning'); return; }
+  const ids_marcados = new Set([...checks].map(cb => parseInt(cb.dataset.id)));
+  const itens = _sugestoesIA
+    .filter(s => ids_marcados.has(s.id))
+    .map(s => ({id: s.id, id_categoria: s.id_categoria, id_subcategoria: s.id_subcategoria || null}));
+  const btn = document.getElementById('btnSalvarCategorizacao');
+  const orig = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Salvando...';
+  try {
+    const resp = await fetch('/api/ia/categorizar-lote/salvar', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json', 'X-CSRFToken': getCsrfToken()},
+      credentials: 'same-origin',
+      body: JSON.stringify({itens}),
+    });
+    const data = await resp.json();
+    if (data.ok) {
+      bootstrap.Modal.getInstance(document.getElementById('modalCategorizarIA'))?.hide();
+      showToast(data.salvos + ' lançamento(s) categorizados!', 'success');
+      setTimeout(function() { window.location.reload(); }, 900);
+    } else {
+      showToast(data.mensagem || 'Erro ao salvar.', 'danger');
+    }
+  } catch(e) {
+    showToast('Erro de comunicação.', 'danger');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = orig;
+  }
+};
+</script>
+
 {% endblock %}
