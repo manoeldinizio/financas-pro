@@ -272,8 +272,92 @@ def service_worker():
 
 @app.route('/manifest.json')
 def manifest():
-    response = send_from_directory(app.static_folder, 'manifest.json', mimetype='application/manifest+json')
-    response.headers['Cache-Control'] = 'public, max-age=3600, must-revalidate'
+    """Manifest dinâmico: injeta a cor do tema do usuário para que o ícone
+    instalado na tela inicial reflita o tema escolhido."""
+    from flask import session as _sess, jsonify as _jsonify
+    _TEMAS_MANIFEST = {
+        "coral": ("#FF385C", "#FF385C"),
+        "azul":  ("#2563EB", "#1E40AF"),
+        "verde": ("#00A699", "#005F58"),
+    }
+    tema = "coral"
+    try:
+        from flask_login import current_user
+        if current_user and current_user.is_authenticated:
+            cache_key = f"tema_cor_{current_user.id}"
+            tema = _sess.get(cache_key, "coral") or "coral"
+    except Exception:
+        pass
+    brand_color, bg_color = _TEMAS_MANIFEST.get(tema, _TEMAS_MANIFEST["coral"])
+
+    manifest_data = {
+        "name": "FinançasPro",
+        "short_name": "FinançasPro",
+        "description": "Controle financeiro pessoal com lançamento rápido e planejamento inteligente.",
+        "start_url": "/dashboard?source=pwa",
+        "scope": "/",
+        "display": "standalone",
+        "display_override": ["standalone", "minimal-ui"],
+        "orientation": "portrait-primary",
+        "background_color": bg_color,
+        "theme_color": brand_color,
+        "lang": "pt-BR",
+        "dir": "ltr",
+        "id": "/financas-pro",
+        "prefer_related_applications": False,
+        "icons": [
+            {"src": "/static/icons/icon-72.png",           "sizes": "72x72",   "type": "image/png", "purpose": "any"},
+            {"src": "/static/icons/icon-96.png",           "sizes": "96x96",   "type": "image/png", "purpose": "any"},
+            {"src": "/static/icons/icon-128.png",          "sizes": "128x128", "type": "image/png", "purpose": "any"},
+            {"src": "/static/icons/icon-144.png",          "sizes": "144x144", "type": "image/png", "purpose": "any"},
+            {"src": "/static/icons/icon-152.png",          "sizes": "152x152", "type": "image/png", "purpose": "any"},
+            {"src": "/static/icons/icon-180.png",          "sizes": "180x180", "type": "image/png", "purpose": "any"},
+            {"src": "/static/icons/icon-192.png",          "sizes": "192x192", "type": "image/png", "purpose": "any"},
+            {"src": "/static/icons/icon-192-maskable.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
+            {"src": "/static/icons/icon-256.png",          "sizes": "256x256", "type": "image/png", "purpose": "any"},
+            {"src": "/static/icons/icon-384.png",          "sizes": "384x384", "type": "image/png", "purpose": "any"},
+            {"src": "/static/icons/icon-512.png",          "sizes": "512x512", "type": "image/png", "purpose": "any"},
+            {"src": "/static/icons/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+        ],
+        "screenshots": [
+            {"src": "/static/splash/splash-750x1334.png", "sizes": "750x1334", "type": "image/png", "form_factor": "narrow"}
+        ],
+        "shortcuts": [
+            {
+                "name": "Lançar Agora",
+                "short_name": "⚡ Lançar",
+                "description": "Registre um gasto ou receita rapidamente",
+                "url": "/lancar-rapido?source=shortcut",
+                "icons": [{"src": "/static/icons/icon-96.png", "sizes": "96x96"}]
+            },
+            {
+                "name": "Extrato",
+                "short_name": "📋 Extrato",
+                "description": "Ver histórico de lançamentos",
+                "url": "/lancamentos?source=shortcut",
+                "icons": [{"src": "/static/icons/icon-96.png", "sizes": "96x96"}]
+            },
+            {
+                "name": "Orçamento",
+                "short_name": "📊 Orçamento",
+                "description": "Planejar e controlar gastos por categoria",
+                "url": "/orcamento?source=shortcut",
+                "icons": [{"src": "/static/icons/icon-96.png", "sizes": "96x96"}]
+            },
+        ],
+        "share_target": {
+            "action": "/lancar-texto",
+            "method": "POST",
+            "enctype": "multipart/form-data",
+            "params": {"title": "title", "text": "text", "url": "url"}
+        }
+    }
+    import json as _json
+    response = app.response_class(
+        response=_json.dumps(manifest_data, ensure_ascii=False, indent=2),
+        mimetype='application/manifest+json'
+    )
+    response.headers['Cache-Control'] = 'no-cache, must-revalidate'
     return response
 
 

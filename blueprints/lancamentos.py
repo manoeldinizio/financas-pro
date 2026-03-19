@@ -1497,7 +1497,7 @@ def api_quick_snapshot():
 
         # Top 5 categorias do mês (para aba Mês)
         from financial_queries import top_categorias_despesa
-        top_cats = top_categorias_despesa(conn, uid, mes, contexto="quick:snapshot:top", limite=5)
+        top_cats = top_categorias_despesa(conn, uid, contexto="quick:snapshot:top", mes_ref=mes, limit=5)
 
         # Orçamento total x realizado (barra de progresso)
         orc_total = conn.execute(

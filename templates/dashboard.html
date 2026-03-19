@@ -181,9 +181,22 @@
     </div>
     <span class="badge rounded-pill text-bg-light border">Uso rápido</span>
   </div>
+
+  <!-- ── Banner PWA — aparece só quando instalável ── -->
+  <div id="dash-pwa-banner" style="display:none;align-items:center;gap:12px;padding:14px 18px;margin-bottom:1.25rem;background:linear-gradient(135deg,var(--brand-lt),var(--surface));border:1.5px solid var(--brand-border);border-radius:var(--r-xl);box-shadow:var(--shadow-xs);">
+    <div style="width:40px;height:40px;border-radius:12px;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex-shrink:0;">⚡</div>
+    <div style="flex:1;min-width:0;">
+      <div style="font-weight:700;font-size:.9rem;color:var(--text-1);">Instale o app na tela inicial</div>
+      <div style="font-size:.78rem;color:var(--text-2);">Abra sem browser e lance gastos em segundos, mesmo offline.</div>
+    </div>
+    <button id="dash-pwa-btn" style="background:var(--brand);color:#fff;border:none;border-radius:var(--r-full);font-weight:700;font-size:.82rem;padding:.45rem 1rem;cursor:pointer;white-space:nowrap;">Instalar</button>
+    <button onclick="document.getElementById('dash-pwa-banner').style.display='none';localStorage.setItem('dash_pwa_dismissed','1');" style="background:none;border:none;color:var(--text-3);cursor:pointer;font-size:1.1rem;flex-shrink:0;"><i class="bi bi-x-lg"></i></button>
+  </div>
+
   <div class="quick-actions-grid dashboard-quick-actions">
     <a class="quick-action-tile" href="{{ url_for('config.implantacao_inicial') }}"><i class="bi bi-clipboard-data-fill"></i><span class="quick-action-text">Configuração Inicial</span></a>
-    <a class="quick-action-tile" href="{{ url_for('lancamentos.lancar') }}"><i class="bi bi-plus-circle-fill"></i><span class="quick-action-text">Novo lançamento</span></a>
+    <a class="quick-action-tile" href="/lancar-rapido" style="border-color:var(--brand-border);background:var(--brand-lt);"><i class="bi bi-lightning-charge-fill" style="background:var(--brand);color:#fff;"></i><span class="quick-action-text" style="color:var(--brand);font-weight:800;">⚡ Lançar Agora</span></a>
+    <a class="quick-action-tile" href="{{ url_for('lancamentos.lancar') }}"><i class="bi bi-plus-circle-fill"></i><span class="quick-action-text">Formulário completo</span></a>
     <a class="quick-action-tile" href="{{ url_for('lancar_texto.lancar_texto') }}"><i class="bi bi-chat-dots-fill"></i><span class="quick-action-text">Registrar por Texto (IA)</span></a>
     <a class="quick-action-tile" href="{{ url_for('orcamento.orcamento', mes=mes) }}"><i class="bi bi-bullseye"></i><span class="quick-action-text">Planejamento</span></a>
     <a class="quick-action-tile" href="{{ url_for('contas.conta_cartao') }}"><i class="bi bi-credit-card-2-front-fill"></i><span class="quick-action-text">Contas e cartões</span></a>

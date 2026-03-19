@@ -111,7 +111,12 @@ const OFFLINE_FALLBACK_ROUTES = [
   '/lancamentos',
   '/orcamento',
   '/lancar',
+  '/lancar-rapido',
 ];
+
+// APIs com cache curto para o mini-app funcionar offline
+const QUICK_API_CACHE = 'financas-quick-api-v1';
+const QUICK_API_ROUTES = ['/api/quick/snapshot'];
 
 // ── Instalação Segura ───────────────────────────────────────────
 self.addEventListener('install', event => {
@@ -138,6 +143,26 @@ self.addEventListener('activate', event => {
 });
 
 // ── O Cérebro (Fetch Interceptor) ─────────────────────────────────
+// ── Cache rápido para API do mini-app (Network-First, 5min) ────────────────
+self.addEventListener('fetch', event => {
+  const url = new URL(event.request.url);
+  if (!QUICK_API_ROUTES.some(r => url.pathname.startsWith(r))) return;
+  event.respondWith((async () => {
+    try {
+      const resp = await fetch(event.request);
+      if (resp.ok) {
+        const cache = await caches.open(QUICK_API_CACHE);
+        cache.put(event.request, resp.clone());
+      }
+      return resp;
+    } catch {
+      const cached = await caches.match(event.request);
+      return cached || new Response(JSON.stringify({ok:false,offline:true}),
+        {headers:{'Content-Type':'application/json'}});
+    }
+  })());
+});
+
 self.addEventListener('fetch', event => {
   const { request } = event;
   const url = new URL(request.url);

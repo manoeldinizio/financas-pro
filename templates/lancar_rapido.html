@@ -7,8 +7,9 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="⚡ Lançar">
   <title>Lançar Agora ⚡</title>
-  <link rel="manifest" href="/static/manifest-quick.json">
+  <link rel="manifest" href="/manifest.json" crossorigin="use-credentials">
   <link rel="apple-touch-icon" href="/static/icons/icon-180.png">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -332,7 +333,7 @@
   <!-- PWA install bar -->
   <div id="pwa-install-bar">
     <i class="bi bi-lightning-charge-fill" style="font-size:1.1rem;flex-shrink:0;"></i>
-    <span style="flex:1;font-size:.85rem;font-weight:600;">Instale o Lançar Agora na tela inicial</span>
+    <span style="flex:1;font-size:.85rem;font-weight:600;">Instale na tela inicial para lançamentos ultra-rápidos</span>
     <button id="btn-pwa-install">Instalar</button>
     <button class="pwa-close" onclick="document.getElementById('pwa-install-bar').classList.remove('show');localStorage.setItem('pwa_quick_dismissed','1');"><i class="bi bi-x-lg"></i></button>
   </div>
@@ -486,7 +487,8 @@
       </div>
       <div class="section-hdr">Lançamentos de hoje</div>
       <div class="lanc-list" id="hoje-lista">
-        <div class="empty-state"><i class="bi bi-check-circle"></i>Nenhum lançamento hoje ainda.</div>
+        <div class="empty-state"><i class="bi bi-check-circle"></i>😊 Nenhum lançamento hoje
+        <div style="font-size:.85rem;color:var(--text-3);margin-top:8px;">Toque em ⚡ Lançar para registrar seu primeiro gasto.</div> ainda.</div>
       </div>
       <div style="font-size:.65rem;color:var(--text-3);text-align:center;margin-top:10px;">← Deslize para editar ou excluir</div>
     </div>
@@ -862,7 +864,8 @@ function renderSnapshot(aba) {
 function renderListaHoje(lancamentos) {
   const lista = document.getElementById('hoje-lista');
   if (!lancamentos.length) {
-    lista.innerHTML = '<div class="empty-state"><i class="bi bi-check-circle"></i>Nenhum lançamento hoje ainda.</div>';
+    lista.innerHTML = '<div class="empty-state"><i class="bi bi-check-circle"></i>😊 Nenhum lançamento hoje
+        <div style="font-size:.85rem;color:var(--text-3);margin-top:8px;">Toque em ⚡ Lançar para registrar seu primeiro gasto.</div> ainda.</div>';
     return;
   }
   lista.innerHTML = lancamentos.map(l => {
@@ -998,10 +1001,39 @@ function abrirExterno(url, nome) {
 
 // ── Menu (botão hamburger) ────────────────────────────────────────────────────
 function abrirMenu() {
-  window.location.href = '/dashboard';
+  document.getElementById('side-drawer').classList.add('open');
+  document.getElementById('drawer-overlay').classList.add('open');
+}
+function fecharMenu() {
+  document.getElementById('side-drawer').classList.remove('open');
+  document.getElementById('drawer-overlay').classList.remove('open');
 }
 
 </script>
+
+<!-- Side drawer — acesso ao sistema completo -->
+<div id="drawer-overlay" onclick="fecharMenu()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:1100;"></div>
+<div id="side-drawer" style="display:none;position:fixed;top:0;right:0;bottom:0;width:80%;max-width:300px;background:var(--surface);z-index:1101;box-shadow:-4px 0 24px rgba(0,0,0,.15);padding:0;flex-direction:column;">
+  <div style="padding:20px 20px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;">
+    <div style="font-weight:800;font-size:1rem;">FinançasPro</div>
+    <button onclick="fecharMenu()" style="background:none;border:none;font-size:1.3rem;color:var(--text-2);cursor:pointer;"><i class="bi bi-x-lg"></i></button>
+  </div>
+  <div style="flex:1;overflow-y:auto;padding:12px 0;">
+    <div style="padding:8px 20px;font-size:.68rem;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--text-3);">Navegar para</div>
+    <a href="/dashboard"    style="display:flex;align-items:center;gap:12px;padding:12px 20px;color:var(--text-1);text-decoration:none;font-weight:600;font-size:.95rem;"><i class="bi bi-grid-1x2-fill" style="color:var(--brand);width:20px;"></i>Início</a>
+    <a href="/lancamentos"  style="display:flex;align-items:center;gap:12px;padding:12px 20px;color:var(--text-1);text-decoration:none;font-weight:600;font-size:.95rem;"><i class="bi bi-journal-text" style="color:var(--brand);width:20px;"></i>Extrato completo</a>
+    <a href="/orcamento"    style="display:flex;align-items:center;gap:12px;padding:12px 20px;color:var(--text-1);text-decoration:none;font-weight:600;font-size:.95rem;"><i class="bi bi-bullseye" style="color:var(--brand);width:20px;"></i>Orçamento</a>
+    <a href="/faturas"      style="display:flex;align-items:center;gap:12px;padding:12px 20px;color:var(--text-1);text-decoration:none;font-weight:600;font-size:.95rem;"><i class="bi bi-credit-card" style="color:var(--brand);width:20px;"></i>Faturas</a>
+    <a href="/metas"        style="display:flex;align-items:center;gap:12px;padding:12px 20px;color:var(--text-1);text-decoration:none;font-weight:600;font-size:.95rem;"><i class="bi bi-star-fill" style="color:var(--pendente);width:20px;"></i>Metas</a>
+    <a href="/patrimonio"   style="display:flex;align-items:center;gap:12px;padding:12px 20px;color:var(--text-1);text-decoration:none;font-weight:600;font-size:.95rem;"><i class="bi bi-pie-chart-fill" style="color:var(--receita);width:20px;"></i>Patrimônio</a>
+    <div style="height:1px;background:var(--border);margin:8px 0;"></div>
+    <a href="/config"       style="display:flex;align-items:center;gap:12px;padding:12px 20px;color:var(--text-1);text-decoration:none;font-weight:600;font-size:.95rem;"><i class="bi bi-gear-fill" style="color:var(--text-3);width:20px;"></i>Configurações</a>
+  </div>
+</div>
+<style>
+  #drawer-overlay.open { display:block!important; }
+  #side-drawer.open { display:flex!important; }
+</style>
 
 <!-- PWA install logic -->
 <script>
