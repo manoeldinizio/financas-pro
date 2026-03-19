@@ -100,11 +100,11 @@
         {% set menu_mais_keys = ['orcamento', 'metas', 'envelopes', 'acertos', 'patrimonio', 'conta_cartao', 'implantacao-inicial', 'transferencias', 'recorrentes', 'assistente', 'lancar_texto', 'ocr', 'importar', 'relatorio_mes', 'relatorio_anual', 'notificacoes', 'config', 'telegram_config', 'categorias', 'regras', 'auditoria'] %}
         <a class="nav-link dropdown-toggle {% if request.endpoint in menu_mais_endpoints or current_page_key in menu_mais_keys %}active{% endif %}" href="#" role="button" data-bs-toggle="dropdown"><i class="bi bi-grid-3x3-gap"></i> Mais</a>
         <ul class="dropdown-menu shadow dropdown-menu-scroll">
-          <li><a class="dropdown-item" href="{{ url_for('orcamento.orcamento') }}"><i class="bi bi-bullseye me-2" style="color:var(--brand);"></i>Planejamento</a></li>
+          <li><a class="dropdown-item {% if request.endpoint and 'orcamento' in request.endpoint or current_page_key == 'orcamento' %}active{% endif %}" href="{{ url_for('orcamento.orcamento') }}"><i class="bi bi-bullseye me-2" style="color:var(--brand);"></i>Planejamento</a></li>
           <li><hr class="dropdown-divider"></li>
           <li><h6 class="dropdown-header">Planejamento e metas</h6></li>
-          <li><a class="dropdown-item" href="{{ url_for('metas.metas') }}"><i class="bi bi-star-fill me-2" style="color:var(--pendente);"></i>Metas</a></li>
-          <li><a class="dropdown-item" href="{{ url_for('envelopes.envelopes') }}"><i class="bi bi-envelope-fill me-2" style="color:var(--brand);"></i>Cofrinhos</a></li>
+          <li><a class="dropdown-item {% if request.endpoint == 'metas.metas' or current_page_key == 'metas' %}active{% endif %}" href="{{ url_for('metas.metas') }}"><i class="bi bi-star-fill me-2" style="color:var(--pendente);"></i>Metas</a></li>
+          <li><a class="dropdown-item {% if request.endpoint == 'envelopes.envelopes' or current_page_key == 'envelopes' %}active{% endif %}" href="{{ url_for('envelopes.envelopes') }}"><i class="bi bi-envelope-fill me-2" style="color:var(--brand);"></i>Cofrinhos</a></li>
           <li><a class="dropdown-item {% if request.endpoint == 'split.acertos' or current_page_key == 'acertos' %}active{% endif %}" href="{{ url_for('split.acertos') }}"><i class="bi bi-diagram-3-fill me-2" style="color:var(--purple);"></i>Divisão de Despesas</a></li>
           <li><a class="dropdown-item {% if request.endpoint == 'patrimonio.patrimonio_ultimate' or current_page_key == 'patrimonio' %}active{% endif %}" href="{{ url_for('patrimonio.patrimonio_ultimate') }}"><i class="bi bi-pie-chart-fill me-2" style="color:var(--receita);"></i>Patrimônio</a></li>
           <li><hr class="dropdown-divider"></li>

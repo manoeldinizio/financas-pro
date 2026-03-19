@@ -562,10 +562,13 @@ def _seed_catalog_if_needed(conn: sqlite3.Connection) -> None:
                     (cat_id, sub_nome, cat_uid, cat_uid),
                 ).fetchone()
                 if not row:
-                    conn.execute(
-                        "INSERT INTO subcategorias (nome, id_categoria, usuario_id, ativo) VALUES (?, ?, ?, 1)",
-                        (sub_nome, cat_id, cat_uid),
-                    )
+                    try:
+                        conn.execute(
+                            "INSERT OR IGNORE INTO subcategorias (nome, id_categoria, usuario_id, ativo) VALUES (?, ?, ?, 1)",
+                            (sub_nome, cat_id, cat_uid),
+                        )
+                    except Exception:
+                        pass  # UNIQUE constraint race: subcategoria já existe, ignorar
 
 
 def _merge_orcamentos_categoria(conn: sqlite3.Connection, old_id: int, new_id: int) -> None:
@@ -1375,7 +1378,15 @@ def iniciar_banco_automatico() -> None:
         try:
             conn.execute("UPDATE categorias SET ativo = 1 WHERE ativo IS NULL;")
             conn.execute("UPDATE subcategorias SET ativo = 1 WHERE ativo IS NULL;")
+        except Exception as e:
+            _logger_db.warning('[schema-legacy] Erro ao normalizar ativo em categorias/subcategorias: %s', e)
+
+        try:
             _seed_catalog_if_needed(conn)
+        except Exception as e:
+            _logger_db.warning('[schema-legacy] Erro ao semear catálogo padrão: %s', e)
+
+        try:
             _dedupe_categorias_subcategorias(conn)
         except Exception as e:
             _logger_db.warning('[schema-legacy] Erro ao consolidar categorias/subcategorias: %s', e)
