@@ -107,8 +107,8 @@
 
 <div class="page-header mb-4">
     <div class="page-header-main">
-        <h1 class="section-title mb-1"><i class="bi bi-journal-text me-2" style="color:var(--brand);"></i>{% if only_form %}Novo lançamento{% else %}Lançamentos{% endif %}</h1>
-        <p class="section-subtitle mb-0">{% if only_form %}Preencha os dados do lançamento manualmente.{% else %}Acompanhe entradas, saídas, plano de contas, origem financeira e status de cada lançamento.{% endif %}</p>
+        <h1 class="section-title mb-1"><i class="bi bi-journal-text me-2" style="color:var(--brand);"></i>{% if only_form %}Novo registro{% else %}Lançamentos{% endif %}</h1>
+        <p class="section-subtitle mb-0">{% if only_form %}Preencha só o essencial — os demais campos são opcionais.{% else %}Histórico de todos os seus registros financeiros.{% endif %}</p>
         {% if not only_form %}
         <div class="context-pills">
           <span class="context-pill context-pill-brand"><i class="bi bi-calendar2-range"></i><strong>{% if periodo_tipo == 'ANO' %}Ano {{ ano_filtro }}{% else %}{{ mes_ym | mesBR }}{% endif %}</strong></span>
@@ -144,7 +144,7 @@
             <i class="bi bi-file-earmark-excel me-1 text-success"></i>Exportar planilha
         </a>
         <a href="{{ url_for('lancamentos.lancar') }}" class="btn btn-sm btn-brand fw-bold">
-            <i class="bi bi-plus-lg me-1"></i>Novo lançamento
+            <i class="bi bi-plus-lg me-1"></i>Novo registro
         </a>
     </div>
     {% endif %}
@@ -213,20 +213,20 @@
         <div class="col-12 mb-2">
             <div class="tipo-toggle">
                 <input type="radio" name="natureza_valor" id="t_despesa" value="despesa" checked onchange="sincronizarCorForm()">
-                <label for="t_despesa"><i class="bi bi-arrow-down-circle-fill me-2"></i>Registrar Saída</label>
+                <label for="t_despesa"><i class="bi bi-arrow-down-circle-fill me-2"></i>📤 Saída (gasto)</label>
                 
                 <input type="radio" name="natureza_valor" id="t_receita" value="receita" onchange="sincronizarCorForm()">
-                <label for="t_receita"><i class="bi bi-arrow-up-circle-fill me-2"></i>Registrar Entrada</label>
+                <label for="t_receita"><i class="bi bi-arrow-up-circle-fill me-2"></i>📥 Entrada (receita)</label>
             </div>
         </div>
 
         <div class="col-12 col-md-3">
-            <label class="form-label">Data da Transação</label>
+            <label class="form-label">Data</label>
             <input type="date" class="form-control" name="data_competencia" id="data_principal" value="{{ request.args.get('data', '') }}" required onchange="sincronizarDatas()">
         </div>
 
         <div class="col-12 col-md-3">
-            <label class="form-label">Valor Efetivo</label>
+            <label class="form-label">Valor</label>
             <div class="input-group">
                 <select name="moeda" class="form-select form-select-sm" style="max-width:85px;background:var(--surface-2);font-weight:700;" id="moeda_selector" onchange="verificarCambio()">
                     <option value="{{ session.get('moeda_padrao', 'BRL') }}">{{ session.get('moeda_padrao', 'BRL') }}</option>
@@ -239,20 +239,20 @@
         </div>
 
         <div class="col-12 col-md-6">
-            <label class="form-label">Especificação (O que foi?)</label>
-            <input type="text" class="form-control" name="descricao" id="inputDescricao" value="{{ request.args.get('texto', '') }}" placeholder="Ex: Supermercado, Abastecimento, Salário..." required>
+            <label class="form-label">Descrição</label>
+            <input type="text" class="form-control" name="descricao" id="inputDescricao" value="{{ request.args.get('texto', '') }}" placeholder="Ex: Mercado, Uber, Salário..." required>
         </div>
 
         <div class="col-12 col-md-4">
-            <label class="form-label">Beneficiário / Origem</label>
-            <input type="text" class="form-control" name="cliente_fornecedor" id="cliente_fornecedor" value="{{ request.args.get('fornecedor', '') }}" list="datalist_fornecedores" placeholder="Ex: iFood, Posto BR, Empresa X...">
+            <label class="form-label">Para quem / De quem</label>
+            <input type="text" class="form-control" name="cliente_fornecedor" id="cliente_fornecedor" value="{{ request.args.get('fornecedor', '') }}" list="datalist_fornecedores" placeholder="Ex: iFood, Posto, Empresa...">
             <datalist id="datalist_fornecedores"></datalist>
         </div>
 
         <div class="col-12 col-md-4">
-            <label class="form-label">Meio de Pagamento</label>
+            <label class="form-label">Como pagou?</label>
             <select class="form-select" name="meio_pagamento" id="meio_pagamento" required onchange="autoConfigurarEstado()">
-                <option value="">Selecione o meio de pagamento...</option>
+                <option value="">Escolha como pagou...</option>
                 <optgroup label="💵 Pagamento em Espécie">
                     <option value="dinheiro">💵 Dinheiro em Espécie</option>
                 </optgroup>
@@ -279,26 +279,26 @@
         </div>
 
         <div class="col-12 col-md-2">
-            <label class="form-label">Nº Parcelas</label>
+            <label class="form-label">Parcelas</label>
             <input type="number" class="form-control text-center fw-bold" name="parcelas" id="inputParcelas" value="1" min="1" style="background:var(--surface-2);">
         </div>
         
         <div class="col-12 col-md-2">
-            <label class="form-label">Recorrência</label>
+            <label class="form-label">Repetição</label>
             <select class="form-select fw-bold" name="periodicidade_recorrencia" id="periodicidade_recorrencia">
-                <option value="">Lançamento avulso</option>
+                <option value="">Sem repetição</option>
                 <option value="mensal">Mensal</option>
                 <option value="semanal">Semanal</option>
                 <option value="anual">Anual</option>
             </select>
-            <div class="form-text small">Transforma este lançamento em automação futura.</div>
+            <div class="form-text small">Opcional: repete todo mês automaticamente.</div>
         </div>
 
         <div class="col-12 col-md-2">
-            <label class="form-label">Status</label>
+            <label class="form-label">Situação</label>
             <select class="form-select fw-bold" name="realizado" id="selectRealizado" required onchange="toggleDataPagamento()">
-                <option value="SIM" class="text-success">Liquidado</option>
-                <option value="NAO" class="text-warning">Pendente</option>
+                <option value="SIM" class="text-success">✅ Pago</option>
+                <option value="NAO" class="text-warning">⏳ A pagar</option>
             </select>
         </div>
 
@@ -311,11 +311,11 @@
 
         <div class="col-12 col-md-6">
             <label class="form-label d-flex justify-content-between">
-                <span>Plano de Contas (Categoria)</span>
-                <span style="font-size:0.6rem;color:var(--brand);"><i class="bi bi-stars"></i> IA Ativa</span>
+                <span>Categoria</span>
+                <span style="font-size:0.6rem;color:var(--brand);"><i class="bi bi-stars"></i> Sugestão automática</span>
             </label>
             <select class="form-select" name="id_categoria" id="id_categoria" required onchange="carregarSubcategorias(this)">
-                <option value="">Aguardando sua seleção...</option>
+                <option value="">Selecione a categoria...</option>
                 <optgroup label="📈 ENTRADAS" id="opt_receitas">
                     {% for cat in categorias if cat.tipo == 'Receita' %}<option value="{{ cat.id }}" data-tipo="Receita">{{ cat.nome | icone }} {{ cat.nome }}</option>{% endfor %}
                 </optgroup>
@@ -329,28 +329,28 @@
         <div class="col-12 col-md-6">
             <label class="form-label">Subcategoria</label>
             <select class="form-select" name="id_subcategoria" id="id_subcategoria" disabled>
-                <option value="">Selecione a categoria mestre primeiro...</option>
+                <option value="">Escolha a categoria primeiro...</option>
             </select>
         </div>
 
         <div class="col-12 mt-4 pt-3 border-top">
             <button type="button" class="btn btn-sm btn-outline-secondary fw-bold px-3 py-2" onclick="toggleDatasAvancadas()" style="border-radius:var(--r-full);">
-                <i class="bi bi-sliders me-2"></i>Mostrar configurações de Vencimento e Tags
+                <i class="bi bi-chevron-down me-1"></i>Vencimento, etiquetas e mais opções
             </button>
         </div>
         
         <div id="boxDatasAvancadas" class="col-12" style="display:none;">
             <div class="row g-3 p-4 rounded-4 mt-1" style="background:var(--surface-2);border:1px dashed var(--border);">
                 <div class="col-12 col-md-4">
-                    <label class="form-label text-muted">Data Limite (Vencimento)</label>
+                    <label class="form-label text-muted">Vencimento</label>
                     <input type="date" class="form-control" name="vencimento" id="inputVencimento">
                 </div>
                 <div class="col-12 col-md-4" id="divDataPagamento">
-                    <label class="form-label text-muted">Data Efetiva da Movimentação</label>
+                    <label class="form-label text-muted">Data do pagamento</label>
                     <input type="date" class="form-control" name="data_pagamento" id="inputDataPagamento">
                 </div>
                 <div class="col-12 col-md-4">
-                    <label class="form-label text-muted">Etiquetas Internas</label>
+                    <label class="form-label text-muted">Etiquetas</label>
                     <input type="text" class="form-control" name="tags" placeholder="Ex: lazer, urgencia">
                 </div>
                 <div class="col-12">
@@ -364,12 +364,12 @@
             <div class="form-check form-switch ps-0 d-flex align-items-center gap-2">
                 <input class="form-check-input ms-0 mt-0" type="checkbox" name="compartilhada" id="compartilhada" role="switch" style="width:40px;height:20px;">
                 <label class="form-check-label fw-bold text-muted mt-1" for="compartilhada">
-                    <i class="bi bi-house-heart-fill me-1" style="color:var(--brand);"></i>Divisão Compartilhada
+                    <i class="bi bi-house-heart-fill me-1" style="color:var(--brand);"></i>Compartilhar com a família
                 </label>
             </div>
             
             <button type="submit" class="btn btn-brand px-5 py-2 shadow-sm fw-bold fs-6" id="btnSalvarPrincipal">
-                <i class="bi bi-check2-circle me-2"></i>Processar Registro
+                <i class="bi bi-check2-circle me-2"></i>Salvar lançamento
             </button>
         </div>
     </form>
@@ -429,7 +429,7 @@
             </select>
         </div>
         <div class="col-6 col-md-2">
-            <label class="form-label small">Status</label>
+            <label class="form-label small">Situação</label>
             <select name="estado" class="form-select form-select-sm">
                 <option value="">Geral</option>
                 <option value="SIM" {% if estado_filtro == 'SIM' %}selected{% endif %}>Liquidados</option>
@@ -445,7 +445,7 @@
             </select>
         </div>
         <div class="col-6 col-md-2">
-            <label class="form-label small">Recorrência</label>
+            <label class="form-label small">Repetição</label>
             <select name="recorrencia" class="form-select form-select-sm">
                 <option value="">Todos</option>
                 <option value="SIM" {% if recorrencia_filtro == 'SIM' %}selected{% endif %}>Recorrentes</option>
@@ -486,9 +486,9 @@
           {% if busca_filtro %}<span class="active-filter-chip"><i class="bi bi-search"></i><strong>Busca:</strong> {{ busca_filtro }}</span>{% endif %}
           {% if meio_filtro %}<span class="active-filter-chip"><i class="bi bi-wallet2"></i><strong>Origem:</strong> {% if meio_filtro == 'conta' %}Contas{% elif meio_filtro == 'cartao' %}Cartões{% elif meio_filtro == 'pix' %}Pix{% elif meio_filtro == 'dinheiro' %}Dinheiro{% elif meio_filtro.startswith('conta_') %}Conta específica{% elif meio_filtro.startswith('cartao_') %}Cartão específico{% elif meio_filtro.startswith('pix_') %}Pix por conta{% else %}{{ meio_filtro }}{% endif %}</span>{% endif %}
           {% if cat_filtro %}<span class="active-filter-chip"><i class="bi bi-diagram-3"></i><strong>Categoria:</strong> {% for cat in categorias %}{% if cat.id|string == cat_filtro %}{{ cat.nome }}{% endif %}{% endfor %}</span>{% endif %}
-          {% if estado_filtro %}<span class="active-filter-chip"><i class="bi bi-check2-square"></i><strong>Status:</strong> {{ 'Liquidados' if estado_filtro == 'SIM' else 'Pendentes' }}</span>{% endif %}
+          {% if estado_filtro %}<span class="active-filter-chip"><i class="bi bi-check2-square"></i><strong>Situação:</strong> {{ 'Liquidados' if estado_filtro == 'SIM' else 'Pendentes' }}</span>{% endif %}
           {% if natureza_filtro %}<span class="active-filter-chip"><i class="bi bi-arrow-left-right"></i><strong>Natureza:</strong> {{ 'Entrada' if natureza_filtro == 'entrada' else 'Saída' }}</span>{% endif %}
-          {% if recorrencia_filtro %}<span class="active-filter-chip"><i class="bi bi-arrow-repeat"></i><strong>Recorrência:</strong> {{ 'Recorrentes' if recorrencia_filtro == 'SIM' else 'Avulsos' }}</span>{% endif %}
+          {% if recorrencia_filtro %}<span class="active-filter-chip"><i class="bi bi-arrow-repeat"></i><strong>Repetição:</strong> {{ 'Recorrentes' if recorrencia_filtro == 'SIM' else 'Avulsos' }}</span>{% endif %}
           {% if debito_auto_filtro == '1' %}<span class="active-filter-chip"><i class="bi bi-lightning-charge"></i><strong>Débito automático</strong></span>{% endif %}
           {% if request.args.get('pendentes_vencidos') == '1' %}<span class="active-filter-chip"><i class="bi bi-clock-history"></i><strong>Pendentes vencidos</strong></span>{% endif %}
           {% if scope_filtro == 'ALL' %}<span class="active-filter-chip"><i class="bi bi-bounding-box"></i><strong>Toda a base</strong></span>{% endif %}
@@ -689,7 +689,7 @@
                             <div class="text-muted small mb-4">Ajuste os filtros ou limpe a busca para visualizar novamente o período.</div>
                             <div class="d-flex flex-wrap justify-content-center gap-2">
                               <a href="{{ url_for('lancamentos.lancamentos') }}" class="btn btn-sm btn-outline-secondary fw-bold px-4">Limpar filtros</a>
-                              <a href="{{ url_for('lancamentos.lancar') }}" class="btn btn-sm btn-brand fw-bold px-4"><i class="bi bi-plus-circle me-1"></i>Novo lançamento</a>
+                              <a href="{{ url_for('lancamentos.lancar') }}" class="btn btn-sm btn-brand fw-bold px-4"><i class="bi bi-plus-circle me-1"></i>Novo registro</a>
                             </div>
                         </div>
                     </td>

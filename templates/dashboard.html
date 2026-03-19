@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Início financeiro — FinançasPro {% endblock %}
+{% block title %}Início — FinançasPro {% endblock %}
 {% block page_key %}dashboard{% endblock %}
 
 {% block head %}
@@ -134,8 +134,8 @@
 <div class="page-shell">
 <div class="page-header dash-header-mobile">
     <div class="page-header-main">
-        <h1 class="section-title mb-1"><i class="bi bi-bar-chart-line-fill me-2" style="color:var(--brand);"></i>Início financeiro</h1>
-        <p class="section-subtitle mb-0">Panorama consolidado da competência de <strong style="color:var(--brand);">{{ mes | mesBR }}</strong></p>
+        <h1 class="section-title mb-1"><i class="bi bi-bar-chart-line-fill me-2" style="color:var(--brand);"></i>Início</h1>
+        <p class="section-subtitle mb-0">Resumo financeiro de <strong style="color:var(--brand);">{{ mes | mesBR }}</strong></p>
         <div class="context-pills">
           <span class="context-pill context-pill-brand"><i class="bi bi-calendar2-range"></i><strong>{{ mes | mesBR }}</strong></span>
           <span class="context-pill"><i class="bi bi-wallet2"></i><strong>{{ disponivel_total|default(0)|brl }}</strong> em saldo geral</span>
@@ -243,7 +243,7 @@
     <div>
         <div class="kpi-card kpi-saldo h-100" style="--kpi-accent:{% if saldo_mes >= 0 %}var(--receita){% else %}var(--despesa){% endif %};">
             <span class="kpi-icon"><i class="bi bi-wallet2"></i></span>
-            <div class="kpi-label">Resultado líquido</div>
+            <div class="kpi-label">Saldo do mês</div>
             <div class="kpi-value {% if saldo_mes >= 0 %}valor-positivo{% else %}valor-negativo{% endif %}">{{ saldo_mes|brl }}</div>
             <div class="kpi-sub">Entradas − saídas</div>
         </div>
@@ -251,7 +251,7 @@
     <div>
         <div class="kpi-card kpi-poupanca h-100">
             <span class="kpi-icon"><i class="bi bi-piggy-bank-fill"></i></span>
-            <div class="kpi-label">Margem salva</div>
+            <div class="kpi-label">Taxa de poupança</div>
             <div class="kpi-value {% if taxa_poupanca >= 10 %}valor-positivo{% elif taxa_poupanca >= 0 %}valor-neutro{% else %}valor-negativo{% endif %}">{{ taxa_poupanca|pct(1) }}</div>
             <div class="kpi-sub mt-1">
                 {% if taxa_poupanca >= 20 %}<span class="trend-badge trend-up"><i class="bi bi-arrow-up"></i>Excelente</span>
@@ -264,7 +264,7 @@
     <div>
         <div class="kpi-card kpi-media h-100">
             <span class="kpi-icon"><i class="bi bi-graph-up"></i></span>
-            <div class="kpi-label">Média dos últimos 3 meses</div>
+            <div class="kpi-label">Gasto médio mensal</div>
             <div class="kpi-value" style="color:var(--purple);">{{ custo_medio_3m|brl }}</div>
             <div class="kpi-sub">Custo de vida médio</div>
         </div>
@@ -272,7 +272,7 @@
     <div>
         <div class="kpi-card kpi-projetado h-100">
             <span class="kpi-icon"><i class="bi bi-calculator-fill"></i></span>
-            <div class="kpi-label">Projeção de caixa</div>
+            <div class="kpi-label">Previsão do mês</div>
             <div class="kpi-value" style="color:var(--brand);">{{ saldo_projetado|brl }}</div>
             <div class="kpi-sub">Disponível + pendências</div>
         </div>
@@ -282,7 +282,7 @@
 <div class="dashboard-secondary-grid">
   <div class="kpi-card kpi-disponivel secondary-kpi">
     <span class="kpi-icon"><i class="bi bi-cash-coin"></i></span>
-    <div class="kpi-label">Liquidez imediata</div>
+    <div class="kpi-label">Disponível nas contas</div>
     <div class="kpi-value valor-positivo">{{ disponivel_total|brl }}</div>
     <div class="kpi-sub">Soma de saldos em conta</div>
     <div class="kpi-meta">
@@ -293,7 +293,7 @@
 
   <div class="kpi-card kpi-investido secondary-kpi">
     <span class="kpi-icon"><i class="bi bi-graph-up-arrow"></i></span>
-    <div class="kpi-label">Patrimônio investido</div>
+    <div class="kpi-label">Total investido</div>
     <div class="kpi-value" style="color:var(--investido);">{{ investido_total|brl }}</div>
     <div class="kpi-sub">Renda fixa e variável</div>
     <div class="kpi-meta">
@@ -338,7 +338,7 @@
         <div class="card p-4 h-100" style="border-top:4px solid {{ saude.cor }};">
             <div class="d-flex justify-content-between align-items-center mb-2">
                 <div class="fw-bold small" style="color:{{ saude.cor }};text-transform:uppercase;letter-spacing:.06em;">
-                    <i class="bi bi-heart-pulse me-1"></i>Índice de Saúde Financeira
+                    <i class="bi bi-heart-pulse me-1"></i>Saúde Financeira
                 </div>
                 <span class="badge fw-bold" style="background:{{ saude.cor }};color:#fff;font-size:.75rem;">{{ saude.nivel }}</span>
             </div>
@@ -431,7 +431,7 @@
         <div class="d-flex justify-content-between align-items-center mb-3">
             <div>
             <span class="fw-bold small" style="color:var(--brand);text-transform:uppercase;letter-spacing:.06em;">
-                <i class="bi bi-thermometer-half me-1"></i>Ritmo de Consumo (Burn Rate) <button type="button" onclick="fpExplicarBurnRate(this)" class="btn btn-link p-0 ms-1" style="font-size:.7rem;vertical-align:middle;" title="O que é Burn Rate?"><i class="bi bi-question-circle-fill" style="color:var(--brand);"></i></button>
+                <i class="bi bi-thermometer-half me-1"></i>Ritmo de gastos <button type="button" onclick="fpExplicarBurnRate(this)" class="btn btn-link p-0 ms-1" style="font-size:.7rem;vertical-align:middle;" title="O que é Burn Rate?"><i class="bi bi-question-circle-fill" style="color:var(--brand);"></i></button>
                 <span tabindex="0" data-bs-toggle="tooltip" data-bs-placement="right"
                       title="O Burn Rate mostra quanto de cada orçamento já foi consumido no mês. A cota diária indica o valor médio permitido por dia para não estourar o limite. Se o % consumido for maior que o % do mês passado, você está gastando rápido demais nessa categoria."
                       style="cursor:help;font-size:0.75rem;opacity:0.6;margin-left:4px;">
@@ -561,7 +561,7 @@
     <div class="col-12 col-lg-7">
         <div class="card p-4 h-100">
             <div class="d-flex justify-content-between align-items-center mb-3">
-                <h6 class="fw-bold mb-0" style="color:var(--text-1);"><i class="bi bi-bank me-1" style="color:var(--brand);"></i>Posição de Tesouraria</h6>
+                <h6 class="fw-bold mb-0" style="color:var(--text-1);"><i class="bi bi-bank me-1" style="color:var(--brand);"></i>Suas contas</h6>
                 <a class="btn btn-sm btn-outline-secondary fw-bold" href="{{ url_for('config.index_contas') }}">Gerir Contas</a>
             </div>
             {% for c in contas %}
@@ -616,7 +616,7 @@
                     </div>
                 {% endfor %}
             </div>
-            <a class="btn btn-sm btn-outline-secondary w-100 mt-3 fw-bold" href="{{ url_for('lancamentos.lancamentos') }}?estado=NAO">Consultar Linha do Tempo</a>
+            <a class="btn btn-sm btn-outline-secondary w-100 mt-3 fw-bold" href="{{ url_for('lancamentos.lancamentos') }}?estado=NAO">Ver histórico completo</a>
         </div>
     </div>
 </div>
@@ -624,7 +624,7 @@
 <div class="row g-3 mb-4">
     <div class="col-12 col-md-5">
         <div class="card p-4 h-100">
-            <h6 class="fw-bold mb-3" style="color:var(--text-1);"><i class="bi bi-pie-chart-fill me-1" style="color:var(--brand);"></i>Alocação de Capital (Saídas)</h6>
+            <h6 class="fw-bold mb-3" style="color:var(--text-1);"><i class="bi bi-pie-chart-fill me-1" style="color:var(--brand);"></i>Para onde está indo seu dinheiro</h6>
             {% if donut_values and donut_values != '[]' %}
                 <div class="chart-container" style="height:240px;"><canvas id="chartDonut"></canvas></div>
                 <div class="text-center text-muted mt-3" style="font-size:0.7rem;">Toque num setor para inspecionar os detalhes</div>
@@ -635,7 +635,7 @@
     </div>
     <div class="col-12 col-md-7 chart-mobile-hide">
         <div class="card p-4 h-100">
-            <h6 class="fw-bold mb-3" style="color:var(--text-1);"><i class="bi bi-graph-up-arrow me-1" style="color:var(--receita);"></i>Trajetória Financeira (6 Meses)</h6>
+            <h6 class="fw-bold mb-3" style="color:var(--text-1);"><i class="bi bi-graph-up-arrow me-1" style="color:var(--receita);"></i>Entradas e Saídas (6 meses)</h6>
             <div class="chart-container" style="height:240px;"><canvas id="chartTendencia"></canvas></div>
         </div>
     </div>
@@ -649,12 +649,12 @@
                 <div>
                     <h6 class="fw-bold mb-0" style="color:var(--text-1);">
                         <i class="bi bi-calendar-week me-1" style="color:var(--brand);"></i>
-                        Projeção de Saldo — Próximas 4 Semanas
+                        Previsão das próximas 4 semanas
                     </h6>
-                    <div class="text-muted" style="font-size:.75rem;">Baseado nas assinaturas e recorrentes ativos do sistema</div>
+                    <div class="text-muted" style="font-size:.75rem;">Com base nas suas assinaturas e contas a pagar</div>
                 </div>
                 <a href="{{ url_for('patrimonio.recorrentes') }}" class="btn btn-sm btn-outline-secondary">
-                    <i class="bi bi-arrow-repeat me-1"></i>Gerenciar Recorrentes
+                    <i class="bi bi-arrow-repeat me-1"></i>Gerenciar assinaturas
                 </a>
             </div>
             <div class="chart-container" style="height:180px;">
@@ -900,7 +900,7 @@ async function _drillDownCategoria(catNome, mes) {
 
 // ── FIX: Explicação Burn Rate ─────────────────────────────────────────────
 function fpExplicarBurnRate(btn) {
-  const msg = "📊 <strong>O que é Burn Rate?</strong><br><br>" +
+  const msg = "📊 <strong>O que é ritmo de gastos?</strong><br><br>" +
     "É o <strong>ritmo de consumo</strong> do seu orçamento mensal.<br><br>" +
     "• <strong>Verde (≤ 75%)</strong>: Dentro do planejado ✅<br>" +
     "• <strong>Amarelo (75-100%)</strong>: Atenção, gastando rápido ⚠️<br>" +

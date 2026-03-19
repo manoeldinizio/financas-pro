@@ -67,8 +67,8 @@
               <button class="btn btn-sm btn-outline-secondary border-0" data-bs-toggle="dropdown" style="background:transparent;"><i class="bi bi-three-dots-vertical"></i></button>
               <ul class="dropdown-menu dropdown-menu-end shadow-sm">
                 <li>
-                  <button class="dropdown-item" type="button" onclick="abrirAporteAuto({{ m.id }})">
-                    <i class="bi bi-robot me-2 text-primary"></i>Aporte Automatizado
+                  <button class="dropdown-item" type="button" onclick="abrirDepositarAuto({{ m.id }})">
+                    <i class="bi bi-robot me-2 text-primary"></i>Depositar Automatizado
                   </button>
                 </li>
                 <li><hr class="dropdown-divider"></li>
@@ -143,7 +143,7 @@
 
           {% if m.ativa and m.pct < 100 %}
           <button class="btn btn-outline-success btn-sm w-100 fw-bold rounded-pill" data-bs-toggle="collapse" data-bs-target="#aporte{{ m.id }}">
-            <i class="bi bi-piggy-bank-fill me-1"></i>Realizar Aporte
+            <i class="bi bi-piggy-bank-fill me-1"></i>Realizar Depositar
           </button>
           <div class="collapse mt-3" id="aporte{{ m.id }}">
             <form method="POST" action="{{ url_for('metas.aporte_meta', meta_id=m.id) }}" class="p-3 rounded-3 shadow-sm form-loading" style="background:var(--surface-2);border:1px solid var(--receita-b);">
@@ -157,7 +157,7 @@
                   <input type="date" name="data" class="form-control form-control-sm text-muted">
                   <input type="text" name="nota" class="form-control form-control-sm" placeholder="Detalhes (Opcional)">
               </div>
-              <button type="submit" class="btn btn-success btn-sm w-100 fw-bold"><i class="bi bi-check-lg me-1"></i> Confirmar Aporte</button>
+              <button type="submit" class="btn btn-success btn-sm w-100 fw-bold"><i class="bi bi-check-lg me-1"></i> Confirmar Depositar</button>
             </form>
           </div>
           {% endif %}
@@ -234,7 +234,7 @@
               <label class="form-label text-muted small fw-bold">Cores de Interface</label>
               <select name="cor" class="form-select">
                 <option value="info">🔵 Azul Base</option>
-                <option value="success">🟢 Verde Aporte</option>
+                <option value="success">🟢 Verde Depositar</option>
                 <option value="warning">🟡 Amarelo Retenção</option>
                 <option value="danger">🔴 Vermelho Crítico</option>
                 <option value="primary">🟣 Roxo Institucional</option>
@@ -267,11 +267,11 @@
   </div>
 </div>
 
-<div class="modal fade" id="modalAporteAuto" tabindex="-1">
+<div class="modal fade" id="modalDepositarAuto" tabindex="-1">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content shadow-lg" style="border-radius:var(--r-xl);border:none;">
       <div class="modal-header border-bottom" style="background:var(--brand-lt);">
-        <h5 class="modal-title fw-bold fs-5 text-brand"><i class="bi bi-robot me-2"></i>Piloto Automático de Aportes</h5>
+        <h5 class="modal-title fw-bold fs-5 text-brand"><i class="bi bi-robot me-2"></i>Piloto Automático de Depositars</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <form id="form-aporte-auto" class="form-loading">
@@ -282,8 +282,8 @@
           
           <div class="mb-4">
             <label class="form-label fw-bold text-dark">Modelo de Alocação</label>
-            <select name="tipo" id="aa-tipo" class="form-select form-select-lg" onchange="toggleAporteAuto()">
-              <option value="fixo">Aporte de Valor Fixo</option>
+            <select name="tipo" id="aa-tipo" class="form-select form-select-lg" onchange="toggleDepositarAuto()">
+              <option value="fixo">Depositar de Valor Fixo</option>
               <option value="percentual">Percentual do Caixa Livre</option>
             </select>
           </div>
@@ -319,12 +319,12 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 });
 
-function abrirAporteAuto(metaId) {
+function abrirDepositarAuto(metaId) {
   document.getElementById('aa-meta-id').value = metaId;
-  new bootstrap.Modal(document.getElementById('modalAporteAuto')).show();
+  new bootstrap.Modal(document.getElementById('modalDepositarAuto')).show();
 }
 
-function toggleAporteAuto() {
+function toggleDepositarAuto() {
   const tipo = document.getElementById('aa-tipo').value;
   document.getElementById('aa-valor-div').classList.toggle('d-none', tipo !== 'fixo');
   document.getElementById('aa-pct-div').classList.toggle('d-none', tipo !== 'percentual');
@@ -343,7 +343,7 @@ if(formAuto) {
           });
           const d = await r.json();
           if (d.ok) { 
-              bootstrap.Modal.getInstance(document.getElementById('modalAporteAuto')).hide(); 
+              bootstrap.Modal.getInstance(document.getElementById('modalDepositarAuto')).hide(); 
               showToast('Integração de aporte ativada!', 'success');
           } else {
               showToast(d.erro || 'Falha ao salvar configuração algorítmica.', 'danger');
