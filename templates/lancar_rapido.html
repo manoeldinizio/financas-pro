@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#FF385C">
+  <meta name="theme-color" content="{{ brand_color|default('#FF385C') }}">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -15,11 +15,11 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <style>
     :root {
-      --brand:        #FF385C;
-      --brand-dk:     #E31C5F;
-      --brand-lt:     rgba(255,56,92,.10);
-      --brand-border: rgba(255,56,92,.22);
-      --brand-rgb:    255,56,92;
+      --brand:        {{ brand_color|default('#FF385C') }};
+      --brand-dk:     {{ brand_dk_color|default('#E31C5F') }};
+      --brand-lt:     {{ brand_lt_color|default('rgba(255,56,92,.10)') }};
+      --brand-border: {{ brand_border_color|default('rgba(255,56,92,.25)') }};
+      --brand-rgb:    {{ brand_rgb|default('255,56,92') }};
       --receita:      #00A699;
       --receita-bg:   rgba(0,166,153,.12);
       --despesa:      #FF385C;
@@ -220,8 +220,8 @@
         <div class="tipo-tile" onclick="selecionarTipo('receita')"><i class="bi bi-cash-coin" style="color:var(--receita);"></i>Receita</div>
         <div class="tipo-tile" onclick="selecionarTipo('parcelado')"><i class="bi bi-credit-card-2-front-fill" style="color:#6366f1;"></i>Parcelado</div>
         <div class="tipo-tile" onclick="selecionarTipo('assinatura')"><i class="bi bi-arrow-repeat" style="color:#f59e0b;"></i>Assinatura / fixo</div>
-        <div class="tipo-tile" onclick="window.location='/lancar-texto'"><i class="bi bi-chat-dots-fill" style="color:var(--brand);"></i>Texto livre (IA)</div>
-        <div class="tipo-tile" onclick="window.location='/ocr-recibo'"><i class="bi bi-camera-fill" style="color:#8b5cf6;"></i>Foto do recibo</div>
+        <div class="tipo-tile" onclick="window.open('/lancar-texto','_blank')"><i class="bi bi-chat-dots-fill" style="color:var(--brand);"></i>Texto livre (IA)</div>
+        <div class="tipo-tile" onclick="window.location='/ocr'"><i class="bi bi-camera-fill" style="color:#8b5cf6;"></i>Foto do recibo</div>
       </div>
     </div>
 

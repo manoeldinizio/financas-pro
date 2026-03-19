@@ -1435,6 +1435,7 @@ def api_quick_snapshot():
 
         _, lanc_expr = _lancamentos_sql_ctx(conn, "quick:snapshot")
         where_vis, params_vis, _, _ = _vw(conn, uid)
+        where_vis_l, params_vis_l, _, _ = _vw(conn, uid, alias="l")
 
         fluxo = resumo_fluxo_mes(conn, uid, mes, contexto="quick:snapshot:fluxo")
         entradas_mes = _centavos_to_reais(fluxo["entradas_cent"], 0.0)
@@ -1449,14 +1450,14 @@ def api_quick_snapshot():
         ).fetchone()
         saldo_dia = _centavos_to_reais(rows_dia["total"], 0.0)
 
-        # Últimos lançamentos de hoje
+        # Últimos lançamentos de hoje (usa alias l. para evitar ambiguidade no JOIN)
         rows_hoje = conn.execute(
             f"SELECT l.id, l.descricao, l.valor, c.nome AS cat_nome "
             f"FROM lancamentos l "
             f"LEFT JOIN categorias c ON c.id = l.id_categoria "
-            f"WHERE {where_vis} AND {lanc_expr['date_ref']} = ? "
+            f"WHERE {where_vis_l} AND {lanc_expr['date_ref']} = ? "
             f"ORDER BY l.id DESC LIMIT 20",
-            (*params_vis, hoje_str),
+            (*params_vis_l, hoje_str),
         ).fetchall()
         lancamentos_hoje = [
             {"id": r["id"], "descricao": r["descricao"],
