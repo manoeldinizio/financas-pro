@@ -25,21 +25,21 @@
 
   <div class="row g-3 mb-4">
     <div class="col-6 col-md-3">
-      <div class="kpi-card text-center h-100" style="border-top:3px solid var(--text-2);">
+      <div class="kpi-card kpi-card--neutro text-center h-100">
         <div class="kpi-label">Participantes</div>
-        <div class="kpi-value valor-neutro">{{ membros|length }}</div>
+        <div class="kpi-value kpi-valor-neutro">{{ membros|length }}</div>
       </div>
     </div>
     <div class="col-6 col-md-3">
-      <div class="kpi-card text-center h-100" style="border-top:3px solid var(--purple);">
+      <div class="kpi-card kpi-card--info text-center h-100">
         <div class="kpi-label">Despesas do Ciclo</div>
-        <div class="kpi-value" style="color:var(--purple);">{{ despesas|length }}</div>
+        <div class="kpi-value kpi-valor-info">{{ despesas|length }}</div>
       </div>
     </div>
     <div class="col-6 col-md-3">
-      <div class="kpi-card text-center h-100" style="border-top:3px solid var(--despesa);">
+      <div class="kpi-card kpi-card--negativo text-center h-100">
         <div class="kpi-label">Volume Total</div>
-        <div class="kpi-value valor-negativo">{{ total_despesas | brl }}</div>
+        <div class="kpi-value kpi-valor-negativo">{{ total_despesas | brl }}</div>
       </div>
     </div>
     <div class="col-6 col-md-3">

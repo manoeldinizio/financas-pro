@@ -66,31 +66,31 @@
 
   <div class="row g-3 mb-4">
     <div class="col-12 col-md-6 col-xl-3">
-      <div class="metric-mini">
-        <div class="label">Faturas em aberto</div>
-        <div class="value">{{ resumo.qtd_faturas }}</div>
-        <div class="small text-muted mt-2">Ciclos com saldo pendente em {{ mes | mesBR }}</div>
+      <div class="kpi-card kpi-card--neutro h-100">
+        <div class="kpi-label">Faturas em aberto</div>
+        <div class="kpi-value kpi-valor-neutro">{{ resumo.qtd_faturas }}</div>
+        <div class="kpi-sub mt-2">Ciclos com saldo pendente em {{ mes | mesBR }}</div>
       </div>
     </div>
     <div class="col-12 col-md-6 col-xl-3">
-      <div class="metric-mini">
-        <div class="label">Total a pagar</div>
-        <div class="value" style="color:var(--despesa);">{{ resumo.total_pendente|brl }}</div>
-        <div class="small text-muted mt-2">Soma das faturas pendentes do período</div>
+      <div class="kpi-card kpi-card--negativo h-100">
+        <div class="kpi-label">Total a pagar</div>
+        <div class="kpi-value kpi-valor-negativo">{{ resumo.total_pendente|brl }}</div>
+        <div class="kpi-sub mt-2">Soma das faturas pendentes do período</div>
       </div>
     </div>
     <div class="col-12 col-md-6 col-xl-3">
-      <div class="metric-mini">
-        <div class="label">Contas disponíveis</div>
-        <div class="value">{{ resumo.contas_disponiveis }}</div>
-        <div class="small text-muted mt-2">Fontes possíveis para pagamento</div>
+      <div class="kpi-card kpi-card--info h-100">
+        <div class="kpi-label">Contas disponíveis</div>
+        <div class="kpi-value kpi-valor-info">{{ resumo.contas_disponiveis }}</div>
+        <div class="kpi-sub mt-2">Fontes possíveis para pagamento</div>
       </div>
     </div>
     <div class="col-12 col-md-6 col-xl-3">
-      <div class="metric-mini">
-        <div class="label">Saldo atual em contas</div>
-        <div class="value" style="color:{% if resumo.saldo_contas >= resumo.total_pendente %}var(--receita){% else %}var(--warning);{% endif %};">{{ resumo.saldo_contas|brl }}</div>
-        <div class="small text-muted mt-2">Comparativo com o total das faturas{% if resumo.qtd_implantadas %} · {{ resumo.total_implantado|brl }} veio da implantação{% endif %}</div>
+      <div class="kpi-card {% if resumo.saldo_contas >= resumo.total_pendente %}kpi-card--positivo{% else %}kpi-card--alerta{% endif %} h-100">
+        <div class="kpi-label">Saldo em contas</div>
+        <div class="kpi-value {% if resumo.saldo_contas >= resumo.total_pendente %}kpi-valor-positivo{% else %}kpi-valor-alerta{% endif %}">{{ resumo.saldo_contas|brl }}</div>
+        <div class="kpi-sub mt-2">{% if resumo.qtd_implantadas %}Inclui {{ resumo.total_implantado|brl }} da configuração inicial{% else %}Comparativo com o total das faturas{% endif %}</div>
       </div>
     </div>
   </div>
@@ -122,9 +122,9 @@
         </div>
 
         <div class="fatura-total text-center">
-          <div class="text-muted fw-bold text-uppercase" style="font-size:.72rem;letter-spacing:.08em;">Valor pendente</div>
+          <div class="text-muted fw-bold text-uppercase" style="font-size:.72rem;letter-spacing:.08em;">A pagar</div>
           <div class="valor">{{ fatura['total_pendente']|brl }}</div>
-          <div class="mt-2 small text-muted">Pagamento integral da fatura do ciclo {{ fatura['mes_fatura'] | mesBR }}</div>
+          <div class="mt-2 small text-muted">Valor total da fatura do ciclo {{ fatura['mes_fatura'] | mesBR }}</div>
         </div>
 
         <form method="POST" action="{{ url_for('contas.faturas', mes=mes) }}" class="mt-auto form-loading border-top pt-3">
@@ -133,7 +133,7 @@
           <input type="hidden" name="mes_fatura" value="{{ fatura['mes_fatura'] }}">
 
           <div class="mb-3">
-            <label class="form-label text-muted small fw-bold">Conta de pagamento</label>
+            <label class="form-label text-muted small fw-bold">Pagar com</label>
             <select class="form-select fw-bold" name="id_conta" required>
               {% for conta in contas %}
               <option value="{{ conta['id'] }}" {% if conta['id'] == fatura['id_conta_pagamento'] %}selected{% endif %}>

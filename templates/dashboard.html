@@ -184,7 +184,7 @@
   <div class="quick-actions-grid dashboard-quick-actions">
     <a class="quick-action-tile" href="{{ url_for('config.implantacao_inicial') }}"><i class="bi bi-clipboard-data-fill"></i><span class="quick-action-text">Configuração Inicial</span></a>
     <a class="quick-action-tile" href="{{ url_for('lancamentos.lancar') }}"><i class="bi bi-plus-circle-fill"></i><span class="quick-action-text">Novo lançamento</span></a>
-    <a class="quick-action-tile" href="{{ url_for('lancar_texto.lancar_texto') }}"><i class="bi bi-chat-dots-fill"></i><span class="quick-action-text">Lançamento inteligente</span></a>
+    <a class="quick-action-tile" href="{{ url_for('lancar_texto.lancar_texto') }}"><i class="bi bi-chat-dots-fill"></i><span class="quick-action-text">Registrar por Texto (IA)</span></a>
     <a class="quick-action-tile" href="{{ url_for('orcamento.orcamento', mes=mes) }}"><i class="bi bi-bullseye"></i><span class="quick-action-text">Planejamento</span></a>
     <a class="quick-action-tile" href="{{ url_for('contas.conta_cartao') }}"><i class="bi bi-credit-card-2-front-fill"></i><span class="quick-action-text">Contas e cartões</span></a>
   </div>
@@ -260,7 +260,7 @@
         <div class="kpi-card kpi-media h-100">
             <span class="kpi-icon"><i class="bi bi-graph-up"></i></span>
             <div class="kpi-label">Média dos últimos 3 meses</div>
-            <div class="kpi-value" style="color:var(--purple);">{{ custo_medio_3m|brl }}</div>
+            <div class="kpi-value kpi-valor-neutro">{{ custo_medio_3m|brl }}</div>
             <div class="kpi-sub">Custo de vida médio</div>
         </div>
     </div>
@@ -268,7 +268,7 @@
         <div class="kpi-card kpi-projetado h-100">
             <span class="kpi-icon"><i class="bi bi-calculator-fill"></i></span>
             <div class="kpi-label">Projeção de caixa</div>
-            <div class="kpi-value" style="color:var(--brand);">{{ saldo_projetado|brl }}</div>
+            <div class="kpi-value kpi-valor-brand">{{ saldo_projetado|brl }}</div>
             <div class="kpi-sub">Disponível + pendências</div>
         </div>
     </div>
@@ -278,7 +278,7 @@
   <div class="col-6 col-md-4 col-lg-3">
     <div class="kpi-card kpi-disponivel h-100">
       <span class="kpi-icon"><i class="bi bi-cash-coin"></i></span>
-      <div class="kpi-label">Liquidez Imediata</div>
+      <div class="kpi-label">Disponível em conta</div>
       <div class="kpi-value valor-positivo">{{ disponivel_total|brl }}</div>
       <div class="kpi-sub">Soma de saldos em conta</div>
     </div>
@@ -287,9 +287,9 @@
   <div class="col-6 col-md-4 col-lg-3">
     <div class="kpi-card kpi-investido h-100">
       <span class="kpi-icon"><i class="bi bi-graph-up-arrow"></i></span>
-      <div class="kpi-label">Patrimônio Investido</div>
-      <div class="kpi-value" style="color:var(--investido);">{{ investido_total|brl }}</div>
-      <div class="kpi-sub">Renda Fixa e Variável</div>
+      <div class="kpi-label">Total investido</div>
+      <div class="kpi-value kpi-valor-info">{{ investido_total|brl }}</div>
+      <div class="kpi-sub">Renda fixa e variável</div>
     </div>
   </div>
 
@@ -428,7 +428,7 @@
         <div class="d-flex justify-content-between align-items-center mb-3">
             <div>
             <span class="fw-bold small" style="color:var(--brand);text-transform:uppercase;letter-spacing:.06em;">
-                <i class="bi bi-thermometer-half me-1"></i>Ritmo de gastos <button type="button" onclick="fpExplicarBurnRate(this)" class="btn btn-link p-0 ms-1" style="font-size:.7rem;vertical-align:middle;" title="O que é isso?"><i class="bi bi-question-circle-fill" style="color:var(--brand);"></i></button>
+                <i class="bi bi-thermometer-half me-1"></i>Ritmo de gastos <button type="button" onclick="fpExplicarRitmoDastas(this)" class="btn btn-link p-0 ms-1" style="font-size:.7rem;vertical-align:middle;" title="O que é isso?"><i class="bi bi-question-circle-fill" style="color:var(--brand);"></i></button>
                 <span tabindex="0" data-bs-toggle="tooltip" data-bs-placement="right"
                       title="Mostra quanto de cada orçamento já foi usado no mês. A cota diária é o valor médio que você pode gastar por dia sem estourar o limite. Se o % consumido for maior que o % do mês, você está gastando rápido demais nessa categoria."
                       style="cursor:help;font-size:0.75rem;opacity:0.6;margin-left:4px;">
@@ -891,7 +891,7 @@ async function _drillDownCategoria(catNome, mes) {
 })();
 
 // ── FIX: Explicação ritmo de gastos ───────────────────────────────────────
-function fpExplicarBurnRate(btn) {
+function fpExplicarRitmoDastas(btn) {
   const msg = "📊 <strong>O que é isso?</strong><br><br>" +
     "É o <strong>ritmo de consumo</strong> do seu orçamento mensal.<br><br>" +
     "• <strong>Verde (≤ 75%)</strong>: Dentro do planejado ✅<br>" +
@@ -1069,7 +1069,7 @@ function fpExplicarBurnRate(btn) {
   function fetchInsight() {
     fetch('/api/ia/insight-dashboard', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': (document.cookie.match(/csrf_token=([^;]+)/) || [])[1] || '' },
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
       credentials: 'same-origin'
     })
     .then(function(r) { return r.ok ? r.json() : null; })

@@ -301,7 +301,7 @@
         <div class="col-12 col-md-2">
             <label class="form-label">Status</label>
             <select class="form-select fw-bold" name="realizado" id="selectRealizado" required onchange="toggleDataPagamento()">
-                <option value="SIM" class="text-success">Liquidado</option>
+                <option value="SIM" class="text-success">Pago</option>
                 <option value="NAO" class="text-warning">Pendente</option>
             </select>
         </div>
@@ -315,7 +315,7 @@
 
         <div class="col-12 col-md-6">
             <label class="form-label d-flex justify-content-between">
-                <span>Plano de Contas (Categoria)</span>
+                <span>Categoria</span>
                 <span style="font-size:0.6rem;color:var(--brand);"><i class="bi bi-stars"></i> IA Ativa</span>
             </label>
             <select class="form-select" name="id_categoria" id="id_categoria" required onchange="carregarSubcategorias(this)">
@@ -436,7 +436,7 @@
             <label class="form-label small">Status</label>
             <select name="estado" class="form-select form-select-sm">
                 <option value="">Geral</option>
-                <option value="SIM" {% if estado_filtro == 'SIM' %}selected{% endif %}>Liquidados</option>
+                <option value="SIM" {% if estado_filtro == 'SIM' %}selected{% endif %}>Pagos</option>
                 <option value="NAO" {% if estado_filtro == 'NAO' %}selected{% endif %}>Pendentes</option>
             </select>
         </div>
@@ -493,7 +493,7 @@
           {% if busca_filtro %}<span class="active-filter-chip"><i class="bi bi-search"></i><strong>Busca:</strong> {{ busca_filtro }}</span>{% endif %}
           {% if meio_filtro %}<span class="active-filter-chip"><i class="bi bi-wallet2"></i><strong>Origem:</strong> {% if meio_filtro == 'conta' %}Contas{% elif meio_filtro == 'cartao' %}Cartões{% elif meio_filtro == 'pix' %}Pix{% elif meio_filtro == 'dinheiro' %}Dinheiro{% elif meio_filtro.startswith('conta_') %}Conta específica{% elif meio_filtro.startswith('cartao_') %}Cartão específico{% elif meio_filtro.startswith('pix_') %}Pix por conta{% else %}{{ meio_filtro }}{% endif %}</span>{% endif %}
           {% if cat_filtro %}<span class="active-filter-chip"><i class="bi bi-diagram-3"></i><strong>Categoria:</strong> {% for cat in categorias %}{% if cat.id|string == cat_filtro %}{{ cat.nome }}{% endif %}{% endfor %}</span>{% endif %}
-          {% if estado_filtro %}<span class="active-filter-chip"><i class="bi bi-check2-square"></i><strong>Status:</strong> {{ 'Liquidados' if estado_filtro == 'SIM' else 'Pendentes' }}</span>{% endif %}
+          {% if estado_filtro %}<span class="active-filter-chip"><i class="bi bi-check2-square"></i><strong>Status:</strong> {{ 'Pagos' if estado_filtro == 'SIM' else 'A pagar' }}</span>{% endif %}
           {% if natureza_filtro %}<span class="active-filter-chip"><i class="bi bi-arrow-left-right"></i><strong>Natureza:</strong> {{ 'Entrada' if natureza_filtro == 'entrada' else 'Saída' }}</span>{% endif %}
           {% if recorrencia_filtro %}<span class="active-filter-chip"><i class="bi bi-arrow-repeat"></i><strong>Recorrência:</strong> {{ 'Recorrentes' if recorrencia_filtro == 'SIM' else 'Avulsos' }}</span>{% endif %}
           {% if debito_auto_filtro == '1' %}<span class="active-filter-chip"><i class="bi bi-lightning-charge"></i><strong>Débito automático</strong></span>{% endif %}
@@ -647,7 +647,7 @@
                     </td>
                     <td>
                         {% if item.realizado == 'SIM' %}
-                            <span class="status-chip status-chip-liquidado"><i class="bi bi-check-circle-fill"></i>Liquidado</span>
+                            <span class="status-chip status-chip-liquidado"><i class="bi bi-check-circle-fill"></i>Pago</span>
                         {% else %}
                             <span class="status-chip status-chip-pendente"><i class="bi bi-hourglass-split"></i>Pendente</span>
                         {% endif %}

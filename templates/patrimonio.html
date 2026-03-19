@@ -23,30 +23,30 @@
 
 <div class="row g-3 mb-4">
   <div class="col-12 col-md-3">
-    <div class="kpi-card h-100 shadow-sm" style="border-top:4px solid var(--receita);background:var(--surface);">
-      <div class="kpi-label text-muted"><i class="bi bi-graph-up-arrow text-success me-1"></i>Ativos</div>
-      <div class="kpi-value text-success mb-1">{{ resumo.ativos|brl }}</div>
+    <div class="kpi-card kpi-card--positivo h-100 shadow-sm">
+      <div class="kpi-label"><i class="bi bi-graph-up-arrow me-1"></i>Total de ativos</div>
+      <div class="kpi-value kpi-valor-positivo mb-1">{{ resumo.ativos|brl }}</div>
       <div class="kpi-sub text-muted mt-2">Bens e investimentos a seu favor.</div>
     </div>
   </div>
   <div class="col-12 col-md-3">
-    <div class="kpi-card h-100 shadow-sm" style="border-top:4px solid var(--despesa);background:var(--surface);">
-      <div class="kpi-label text-muted"><i class="bi bi-graph-down-arrow text-danger me-1"></i>Passivos</div>
-      <div class="kpi-value text-danger mb-1">{{ resumo.passivos|brl }}</div>
+    <div class="kpi-card kpi-card--negativo h-100 shadow-sm">
+      <div class="kpi-label"><i class="bi bi-graph-down-arrow me-1"></i>Total de passivos</div>
+      <div class="kpi-value kpi-valor-negativo mb-1">{{ resumo.passivos|brl }}</div>
       <div class="kpi-sub text-muted mt-2">Dívidas e financiamentos assumidos.</div>
     </div>
   </div>
   <div class="col-12 col-md-3">
-    <div class="kpi-card h-100 shadow-sm" style="border-top:4px solid var(--investido);background:var(--surface);">
-      <div class="kpi-label text-muted"><i class="bi bi-gem text-primary me-1"></i>Patrimônio total</div>
-      <div class="kpi-value text-primary mb-1" style="font-size:1.8rem;">{{ resumo.liquido|brl }}</div>
+    <div class="kpi-card kpi-card--info h-100 shadow-sm">
+      <div class="kpi-label"><i class="bi bi-gem me-1"></i>Patrimônio total</div>
+      <div class="kpi-value kpi-valor-info mb-1" style="font-size:1.8rem;">{{ resumo.liquido|brl }}</div>
       <div class="kpi-sub fw-bold mt-2">Sua riqueza consolidada.</div>
     </div>
   </div>
   <div class="col-12 col-md-3">
-    <div class="kpi-card h-100 shadow-sm" style="border-top:4px solid var(--purple);background:var(--surface);">
-      <div class="kpi-label text-muted"><i class="bi bi-pie-chart-fill text-purple me-1"></i>Distribuição</div>
-      <div class="kpi-value mb-1" style="color:var(--purple);">{{ "%.0f"|format(resumo.pct_variavel) }}% Var</div>
+    <div class="kpi-card kpi-card--brand h-100 shadow-sm">
+      <div class="kpi-label"><i class="bi bi-pie-chart-fill me-1"></i>Distribuição</div>
+      <div class="kpi-value kpi-valor-brand mb-1">{{ "%.0f"|format(resumo.pct_variavel) }}% Var</div>
       <div class="kpi-sub mt-2">
           Fixa: <span class="fw-bold text-dark">{{ resumo.fixa|brl }}</span><br>
           Var:  <span class="fw-bold text-dark">{{ resumo.variavel|brl }}</span>

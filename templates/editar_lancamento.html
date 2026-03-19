@@ -68,7 +68,7 @@
             <div class="col-12 col-md-4">
                 <label class="form-label text-muted fw-bold">Status da Operação</label>
                 <select class="form-select form-select-lg fw-bold" name="realizado" id="selectRealizado" required onchange="toggleDataPagamento()">
-                    <option value="SIM" {% if lanc['realizado'] == 'SIM' %}selected{% endif %} class="text-success">✅ Liquidado (Pago)</option>
+                    <option value="SIM" {% if lanc['realizado'] == 'SIM' %}selected{% endif %} class="text-success">✅ Pago</option>
                     <option value="NAO" {% if lanc['realizado'] == 'NAO' %}selected{% endif %} class="text-warning">⏳ Pendente</option>
                 </select>
             </div>
@@ -109,7 +109,7 @@
             </div>
 
             <div class="col-12 col-md-4">
-                <label class="form-label text-muted fw-bold">Categoria (Plano de Contas)</label>
+                <label class="form-label text-muted fw-bold">Categoria</label>
                 <select class="form-select" name="id_categoria" id="id_categoria" required onchange="carregarSubcategorias()">
                     <option value="">Carregando base de dados...</option>
                     {% set receitas = categorias | selectattr('tipo', 'equalto', 'Receita') | list %}
