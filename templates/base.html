@@ -326,7 +326,7 @@
     <a href="{{ url_for('orcamento.orcamento') }}" class="nav-tab {% if request.endpoint and 'orcamento' in request.endpoint or current_page_key == 'orcamento' %}active{% endif %}">
       <span class="tab-ico"><i class="bi bi-bullseye{% if request.endpoint and 'orcamento' in request.endpoint %} text-brand{% endif %}"></i></span>Orçamento
     </a>
-    <button class="nav-tab" type="button" data-bs-toggle="offcanvas" data-bs-target="#offcanvasMenu">
+    <button class="nav-tab {% set _offcanvas_endpoints = ['metas.metas','envelopes.envelopes','split.acertos','patrimonio.patrimonio_ultimate','contas.conta_cartao','config.implantacao_inicial','config.index_contas','contas.transferencias','patrimonio.recorrentes','financiamento.financiamentos','consorcio.consorcios','assistente.assistente','lancar_texto.lancar_texto','ocr_recibo.analisar','importacao.importar','relatorio.relatorio_mes','relatorio_anual.relatorio_anual','notificacoes.notificacoes','config.config','telegram_bot.pagina_configurar','config.categorias','config.regras','dashboard.auditoria','auth.alterar_senha'] %}{% set _offcanvas_keys = ['metas','envelopes','acertos','patrimonio','conta_cartao','conta_cartao_config','implantacao-inicial','transferencias','recorrentes','financiamentos','consorcios','assistente','lancar_texto','ocr','importar','relatorio_mes','relatorio_anual','notificacoes','config','telegram_config','categorias','regras','auditoria'] %}{% if request.endpoint in _offcanvas_endpoints or current_page_key in _offcanvas_keys %}active{% endif %}" type="button" data-bs-toggle="offcanvas" data-bs-target="#offcanvasMenu">
       <span class="tab-ico"><i class="bi bi-list"></i></span>Menu
     </button>
   </div>
