@@ -5,8 +5,8 @@
 <div class="py-3 py-lg-4">
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
   <div>
-    <h1 class="section-title mb-1"><i class="bi bi-puzzle-fill me-2" style="color:var(--brand);"></i>Parametrização de Colunas</h1>
-    <p class="section-subtitle mb-0">Mapeie a estrutura do seu arquivo para o formato padrão do sistema.</p>
+    <h1 class="section-title mb-1"><i class="bi bi-puzzle-fill me-2" style="color:var(--brand);"></i>Mapear colunas</h1>
+    <p class="section-subtitle mb-0">Indique qual coluna do seu arquivo corresponde a data, valor e descrição.</p>
   </div>
   <a class="btn btn-outline-secondary fw-bold rounded-pill bg-white shadow-sm" href="{{ url_for('importacao.importar') }}">
       <i class="bi bi-arrow-left me-2"></i>Abortar
@@ -67,7 +67,7 @@
         </div>
 
         <div class="col-12 col-md-6" id="box_valor">
-          <label class="form-label text-muted small fw-bold">Coluna do Montante (Valor)</label>
+          <label class="form-label text-muted small fw-bold">Coluna do Valor</label>
           <select class="form-select form-select-lg fw-bold border-success" name="col_val">
             <option value="">Selecionar a coluna matemática...</option>
             {% for c in cols %}<option value="{{ c }}" {% if sugestao.valor == c %}selected{% endif %}>{{ c }}</option>{% endfor %}

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Cofres Virtuais — FinançasPro {% endblock %}
+{% block title %}Cofrinhos — FinançasPro {% endblock %}
 {% block page_key %}envelopes{% endblock %}
 
 {% block content %}
@@ -7,8 +7,8 @@
 
   <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-3">
     <div>
-      <h1 class="section-title mb-1"><i class="bi bi-envelope-paper-fill me-2" style="color:var(--brand);"></i>Cofres Virtuais</h1>
-      <p class="section-subtitle mb-0">Organize seu capital separando-o por objetivos e projetos específicos.</p>
+      <h1 class="section-title mb-1"><i class="bi bi-envelope-paper-fill me-2" style="color:var(--brand);"></i>Cofrinhos</h1>
+      <p class="section-subtitle mb-0">Separe dinheiro por objetivo — viagem, reserva, reforma...</p>
     </div>
     <div class="d-flex gap-2">
       <button class="btn btn-outline-secondary btn-sm fw-bold rounded-pill shadow-sm" data-bs-toggle="modal" data-bs-target="#modalAlocar">
@@ -22,27 +22,27 @@
 
   <div class="row g-3 mb-5">
     <div class="col-6 col-md-3">
-      <div class="kpi-card kpi-card--neutro text-center h-100">
+      <div class="kpi-card text-center h-100" style="border-top:3px solid var(--text-2);">
         <div class="kpi-label">Cofres Ativos</div>
-        <div class="kpi-value kpi-valor-neutro fs-3">{{ envelopes|length }}</div>
+        <div class="kpi-value fs-3 text-dark">{{ envelopes|length }}</div>
       </div>
     </div>
     <div class="col-6 col-md-3">
-      <div class="kpi-card kpi-card--brand text-center h-100">
+      <div class="kpi-card text-center h-100" style="border-top:3px solid var(--brand);">
         <div class="kpi-label">Objetivo Global</div>
-        <div class="kpi-value kpi-valor-brand fs-4">{{ total_meta | brl }}</div>
+        <div class="kpi-value fs-4" style="color:var(--brand);">{{ total_meta | brl }}</div>
       </div>
     </div>
     <div class="col-6 col-md-3">
-      <div class="kpi-card kpi-card--info text-center h-100">
+      <div class="kpi-card text-center h-100" style="border-top:3px solid var(--despesa);">
         <div class="kpi-label">Já guardado</div>
-        <div class="kpi-value kpi-valor-info fs-4">{{ total_alocado | brl }}</div>
+        <div class="kpi-value fs-4" style="color:var(--despesa);">{{ total_alocado | brl }}</div>
       </div>
     </div>
     <div class="col-6 col-md-3">
-      <div class="kpi-card {% if total_saldo >= 0 %}kpi-card--positivo{% else %}kpi-card--negativo{% endif %} text-center h-100">
+      <div class="kpi-card text-center h-100" style="border-top:3px solid {% if total_saldo >= 0 %}var(--receita){% else %}var(--despesa){% endif %};">
         <div class="kpi-label">Saldo Restante</div>
-        <div class="kpi-value {% if total_saldo >= 0 %}kpi-valor-positivo{% else %}kpi-valor-negativo{% endif %} fs-4">{{ total_saldo | brl }}</div>
+        <div class="kpi-value fs-4" style="color:{% if total_saldo >= 0 %}var(--receita){% else %}var(--despesa){% endif %};">{{ total_saldo | brl }}</div>
       </div>
     </div>
   </div>

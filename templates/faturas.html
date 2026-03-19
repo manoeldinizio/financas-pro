@@ -51,7 +51,7 @@
   <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
     <div>
       <h1 class="section-title mb-1"><i class="bi bi-credit-card-2-front-fill me-2" style="color:var(--brand);"></i>Faturas</h1>
-      <p class="section-subtitle mb-0">Conferência e liquidação das faturas do ciclo, com conta de pagamento e impacto no caixa.</p>
+      <p class="section-subtitle mb-0">Pague as faturas do mês e acompanhe o impacto no saldo das suas contas.</p>
     </div>
     <div class="d-flex flex-wrap gap-2 align-items-center">
       <form method="GET" action="{{ url_for('contas.faturas') }}" class="d-flex align-items-center gap-2 form-loading">
@@ -74,7 +74,7 @@
     </div>
     <div class="col-12 col-md-6 col-xl-3">
       <div class="metric-mini">
-        <div class="label">Total a liquidar</div>
+        <div class="label">Total a pagar</div>
         <div class="value" style="color:var(--despesa);">{{ resumo.total_pendente|brl }}</div>
         <div class="small text-muted mt-2">Soma das faturas pendentes do período</div>
       </div>
@@ -149,8 +149,8 @@
           </div>
 
           <button type="submit" class="btn btn-brand w-100 fw-bold shadow-sm"
-            onclick="return confirm('Confirmar a liquidação integral da fatura de {{ fatura.nome }} referente a {{ fatura.mes_fatura | mesBR }}?\nO saldo será debitado da conta selecionada.');">
-            <i class="bi bi-check2-circle me-2"></i>Liquidar fatura
+            onclick="return confirm('Confirmar o pagamento da fatura de {{ fatura.nome }} ({{ fatura.mes_fatura | mesBR }})?\nO valor será debitado da conta selecionada.');">
+            <i class="bi bi-check2-circle me-2"></i>Pagar fatura
           </button>
         </form>
       </div>

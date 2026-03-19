@@ -13,7 +13,7 @@ from flask_login import current_user, login_required
 
 from database import get_db_connection
 from services import _parse_centavos, _centavos_to_reais, _safe_ymd, _normalizar_valor_por_categoria
-from common import _inserir_lancamento
+from common import _inserir_lancamento, _fetch_categorias_visiveis
 
 _log = logging.getLogger(__name__)
 from settings import APP_VERSION

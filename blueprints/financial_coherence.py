@@ -437,7 +437,11 @@ def avaliar_coerencia_implantacao(
                 'reflexo': 'Orçamento do mês-base existe e cobre o piso financeiro recorrente.' if (ok_orc and ok_piso) else ('Orçamento existe, mas ficou abaixo do piso financeiro esperado.' if ok_orc else 'Mês-base com compromissos recorrentes, mas sem orçamento útil cadastrado.'),
                 'detalhe': f"{mes_ref} · peças={qtd_orc} · orçado={_centavos_to_reais(total_orc, 0.0):.2f} · piso={_centavos_to_reais(piso['total_cent'], 0.0):.2f} (rec={_centavos_to_reais(piso['recorrentes_cent'], 0.0):.2f}, contratos={_centavos_to_reais(piso['contratos_cent'], 0.0):.2f}, faturas={_centavos_to_reais(piso['faturas_impl_cent'], 0.0):.2f})",
                 'ok': bool(ok_orc and ok_piso),
-            })
+                'impacto': 'Orçamento desalinhado com a realidade' if not ok else '—',
+            'acao_label': 'Ver planejamento' if not ok else '—',
+            'acao_url': '/orcamento',
+            'acao_tipo': 'link',
+        }))
             resumo['orcamento_alertas'] = 0 if (ok_orc and ok_piso) else 1
 
         fluxo_mes = resumo_fluxo_mes(conn, uid, mes_ref, contexto='coerencia:resumo_mes')
@@ -448,6 +452,10 @@ def avaliar_coerencia_implantacao(
             'reflexo': 'Relatório mensal e anual enxergam o mesmo fluxo no mês-base.' if ok_rel else 'Relatório mensal e anual divergiram no fechamento do mês-base.',
             'detalhe': f"{mes_ref} · mensal=({_centavos_to_reais(fluxo_mes['entradas_cent'], 0.0):.2f}/{_centavos_to_reais(fluxo_mes['saidas_cent'], 0.0):.2f}) · anual=({_centavos_to_reais(fluxo_anual_mes['entradas_cent'], 0.0):.2f}/{_centavos_to_reais(fluxo_anual_mes['saidas_cent'], 0.0):.2f}) · lançamentos={fluxo_mes['qtd']}",
             'ok': ok_rel,
+            'impacto': 'Pode distorcer gráficos anuais' if not ok_rel else '—',
+            'acao_label': 'Ver relatório' if not ok_rel else '—',
+            'acao_url': '/relatorio',
+            'acao_tipo': 'link',
         })
         resumo['relatorios_alertas'] = 0 if ok_rel else 1
 

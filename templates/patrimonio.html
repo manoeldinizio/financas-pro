@@ -7,8 +7,8 @@
 <div class="py-3 py-lg-4">
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
   <div>
-    <h1 class="section-title mb-1"><i class="bi bi-box-seam-fill me-2" style="color:var(--investido);"></i>Gestão de Patrimônio</h1>
-    <p class="section-subtitle mb-0">Monitore seus ativos, passivos e a distribuição do seu Patrimônio Líquido.</p>
+    <h1 class="section-title mb-1"><i class="bi bi-box-seam-fill me-2" style="color:var(--investido);"></i>Patrimônio</h1>
+    <p class="section-subtitle mb-0">Acompanhe seus bens, dívidas e patrimônio total.</p>
   </div>
   
   <form method="POST" class="d-flex gap-2 align-items-center form-loading">
@@ -23,30 +23,30 @@
 
 <div class="row g-3 mb-4">
   <div class="col-12 col-md-3">
-    <div class="kpi-card kpi-card--positivo h-100 shadow-sm">
-      <div class="kpi-label"><i class="bi bi-graph-up-arrow me-1"></i>Total de ativos</div>
-      <div class="kpi-value kpi-valor-positivo mb-1">{{ resumo.ativos|brl }}</div>
+    <div class="kpi-card h-100 shadow-sm" style="border-top:4px solid var(--receita);background:var(--surface);">
+      <div class="kpi-label text-muted"><i class="bi bi-graph-up-arrow text-success me-1"></i>Ativos</div>
+      <div class="kpi-value text-success mb-1">{{ resumo.ativos|brl }}</div>
       <div class="kpi-sub text-muted mt-2">Bens e investimentos a seu favor.</div>
     </div>
   </div>
   <div class="col-12 col-md-3">
-    <div class="kpi-card kpi-card--negativo h-100 shadow-sm">
-      <div class="kpi-label"><i class="bi bi-graph-down-arrow me-1"></i>Total de passivos</div>
-      <div class="kpi-value kpi-valor-negativo mb-1">{{ resumo.passivos|brl }}</div>
+    <div class="kpi-card h-100 shadow-sm" style="border-top:4px solid var(--despesa);background:var(--surface);">
+      <div class="kpi-label text-muted"><i class="bi bi-graph-down-arrow text-danger me-1"></i>Passivos</div>
+      <div class="kpi-value text-danger mb-1">{{ resumo.passivos|brl }}</div>
       <div class="kpi-sub text-muted mt-2">Dívidas e financiamentos assumidos.</div>
     </div>
   </div>
   <div class="col-12 col-md-3">
-    <div class="kpi-card kpi-card--info h-100 shadow-sm">
-      <div class="kpi-label"><i class="bi bi-gem me-1"></i>Patrimônio total</div>
-      <div class="kpi-value kpi-valor-info mb-1" style="font-size:1.8rem;">{{ resumo.liquido|brl }}</div>
+    <div class="kpi-card h-100 shadow-sm" style="border-top:4px solid var(--investido);background:var(--surface);">
+      <div class="kpi-label text-muted"><i class="bi bi-gem text-primary me-1"></i>Patrimônio total</div>
+      <div class="kpi-value text-primary mb-1" style="font-size:1.8rem;">{{ resumo.liquido|brl }}</div>
       <div class="kpi-sub fw-bold mt-2">Sua riqueza consolidada.</div>
     </div>
   </div>
   <div class="col-12 col-md-3">
-    <div class="kpi-card kpi-card--brand h-100 shadow-sm">
-      <div class="kpi-label"><i class="bi bi-pie-chart-fill me-1"></i>Exposição ao risco</div>
-      <div class="kpi-value kpi-valor-brand mb-1">{{ "%.0f"|format(resumo.pct_variavel) }}% Var</div>
+    <div class="kpi-card h-100 shadow-sm" style="border-top:4px solid var(--purple);background:var(--surface);">
+      <div class="kpi-label text-muted"><i class="bi bi-pie-chart-fill text-purple me-1"></i>Distribuição</div>
+      <div class="kpi-value mb-1" style="color:var(--purple);">{{ "%.0f"|format(resumo.pct_variavel) }}% Var</div>
       <div class="kpi-sub mt-2">
           Fixa: <span class="fw-bold text-dark">{{ resumo.fixa|brl }}</span><br>
           Var:  <span class="fw-bold text-dark">{{ resumo.variavel|brl }}</span>
@@ -273,8 +273,8 @@
               <thead style="background:var(--surface-2);">
                   <tr>
                       <th class="ps-3 py-3 text-muted small fw-bold">COMPETÊNCIA</th>
-                      <th class="text-end py-3 text-muted small fw-bold">PATRIMÔNIO LÍQUIDO</th>
-                      <th class="text-end pe-3 py-3 text-muted small fw-bold">EXPOSIÇÃO AO RISCO</th>
+                      <th class="text-end py-3 text-muted small fw-bold">Patrimônio total</th>
+                      <th class="text-end pe-3 py-3 text-muted small fw-bold">Distribuição</th>
                   </tr>
               </thead>
               <tbody>

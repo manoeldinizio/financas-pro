@@ -7,8 +7,8 @@
 
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
   <div>
-    <h1 class="section-title mb-1"><i class="bi bi-cloud-arrow-up-fill me-2" style="color:var(--brand);"></i>Conciliação Bancária</h1>
-    <p class="section-subtitle mb-0">Faça o upload de arquivos CSV, OFX ou QFX. O algoritmo previne duplicações e categoriza automaticamente.</p>
+    <h1 class="section-title mb-1"><i class="bi bi-cloud-arrow-up-fill me-2" style="color:var(--brand);"></i>Importar extrato</h1>
+    <p class="section-subtitle mb-0">Importe seu extrato bancário em CSV, OFX ou QFX. Duplicatas são detectadas automaticamente.</p>
   </div>
   <a class="btn btn-outline-secondary fw-bold rounded-pill bg-white shadow-sm" href="{{ url_for('config.regras') }}">
       <i class="bi bi-cpu-fill me-2 text-primary"></i>Regras Automáticas
@@ -135,7 +135,7 @@
               
               <div class="form-check m-0 ms-auto">
                 <input class="form-check-input" type="checkbox" name="importar_cartao_pendente" id="importar_cartao_pendente2" {% if cfg.importar_cartao_pendente %}checked{% endif %}>
-                <label class="form-check-label text-muted small fw-bold mt-1" for="importar_cartao_pendente2">Forçar 'Pendente'</label>
+                <label class="form-check-label text-muted small fw-bold mt-1" for="importar_cartao_pendente2">Marcar como a pagar</label>
               </div>
               <button class="btn btn-success fw-bold rounded-pill px-4 shadow-sm"><i class="bi bi-check2-all me-2"></i>Aprovar Lote Completo</button>
             </form>

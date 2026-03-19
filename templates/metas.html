@@ -17,27 +17,27 @@
 
   <div class="row g-3 mb-4">
     <div class="col-6 col-md-3">
-      <div class="kpi-card kpi-card--neutro text-center h-100">
+      <div class="kpi-card text-center h-100" style="border-top:3px solid var(--text-2);">
         <div class="kpi-label">Metas em Execução</div>
-        <div class="kpi-value kpi-valor-neutro">{{ metas | selectattr('ativa','equalto',1) | list | length }}</div>
+        <div class="kpi-value valor-neutro">{{ metas | selectattr('ativa','equalto',1) | list | length }}</div>
       </div>
     </div>
     <div class="col-6 col-md-3">
-      <div class="kpi-card kpi-card--info text-center h-100">
+      <div class="kpi-card text-center h-100" style="border-top:3px solid var(--purple);">
         <div class="kpi-label">Total das metas</div>
-        <div class="kpi-value kpi-valor-info">{{ total_alvo|brl }}</div>
+        <div class="kpi-value" style="color:var(--purple);">{{ total_alvo|brl }}</div>
       </div>
     </div>
     <div class="col-6 col-md-3">
-      <div class="kpi-card kpi-card--positivo text-center h-100">
-        <div class="kpi-label">Total guardado</div>
-        <div class="kpi-value kpi-valor-positivo">{{ total_atual|brl }}</div>
+      <div class="kpi-card text-center h-100" style="border-top:3px solid var(--receita);">
+        <div class="kpi-label">Já guardado</div>
+        <div class="kpi-value valor-positivo">{{ total_atual|brl }}</div>
       </div>
     </div>
     <div class="col-6 col-md-3">
-      <div class="kpi-card kpi-card--brand text-center h-100">
+      <div class="kpi-card text-center h-100" style="border-top:3px solid var(--brand);">
         <div class="kpi-label">Metas Atingidas</div>
-        <div class="kpi-value kpi-valor-brand">{{ metas_concluidas }}</div>
+        <div class="kpi-value" style="color:var(--brand);">{{ metas_concluidas }}</div>
       </div>
     </div>
   </div>
@@ -189,7 +189,7 @@
     </div>
     <h5 class="fw-bold text-dark">Nenhum objetivo definido</h5>
     <p class="text-muted small mb-4">Transforme os seus planos em marcos financeiros tangíveis.</p>
-    <button class="btn btn-brand fw-bold px-4 rounded-pill shadow-sm" data-bs-toggle="modal" data-bs-target="#modalNovaMeta"><i class="bi bi-plus-lg me-2"></i>Parametrizar Primeiro Objetivo</button>
+    <button class="btn btn-brand fw-bold px-4 rounded-pill shadow-sm" data-bs-toggle="modal" data-bs-target="#modalNovaMeta"><i class="bi bi-plus-lg me-2"></i>Criar primeira meta</button>
   </div>
   {% endif %}
 
@@ -289,7 +289,7 @@
           </div>
           
           <div class="mb-3 p-3 rounded-3" id="aa-valor-div" style="background:var(--surface-2);border:1px dashed var(--border);">
-            <label class="form-label fw-bold text-muted small"><i class="bi bi-cash-stack me-1"></i>Montante a transferir (R$)</label>
+            <label class="form-label fw-bold text-muted small"><i class="bi bi-cash-stack me-1"></i>Valor a transferir (R$)</label>
             <input type="number" name="valor" class="form-control form-control-lg fw-bold" placeholder="Ex: 200.00" step="0.01" min="0.01"><!-- BUG-016 FIX -->
           </div>
           

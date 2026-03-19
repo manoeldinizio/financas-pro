@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Comando Central (Admin) — FinançasPro{% endblock %}
+{% block title %}Painel Admin — FinançasPro{% endblock %}
 {% block content %}
 <div class="container-lg py-4" style="max-width:1280px;">
 
@@ -9,8 +9,8 @@
           <i class="bi bi-shield-lock-fill"></i>
       </div>
       <div>
-        <h1 class="section-title mb-0">Base de Operações</h1>
-        <p class="section-subtitle mb-0">Supervisão técnica absoluta do servidor e usuários.</p>
+        <h1 class="section-title mb-0">Painel Admin</h1>
+        <p class="section-subtitle mb-0">Gestão de usuários, servidor e integrações.</p>
       </div>
     </div>
     <a href="{{ url_for('admin.logs') }}" class="btn btn-dark fw-bold rounded-pill px-4 shadow-sm">
@@ -21,8 +21,8 @@
   <ul class="nav nav-pills mb-4 gap-2 border-bottom pb-3" id="adminTabs" role="tablist">
     <li class="nav-item"><button class="nav-link active fw-bold px-4 rounded-pill" data-bs-toggle="pill" data-bs-target="#tab-usuarios"><i class="bi bi-people-fill me-2"></i>Usuários</button></li>
     <li class="nav-item"><button class="nav-link fw-bold px-4 rounded-pill" data-bs-toggle="pill" data-bs-target="#tab-sistema"><i class="bi bi-hdd-rack-fill me-2"></i>Servidor & Nuvem</button></li>
-    <li class="nav-item"><button class="nav-link fw-bold px-4 rounded-pill" data-bs-toggle="pill" data-bs-target="#tab-apis"><i class="bi bi-key-fill me-2"></i>Motores e APIs</button></li>
-    <li class="nav-item"><button class="nav-link fw-bold px-4 rounded-pill" data-bs-toggle="pill" data-bs-target="#tab-auditoria"><i class="bi bi-clipboard-data-fill me-2"></i>Registro Forense</button></li>
+    <li class="nav-item"><button class="nav-link fw-bold px-4 rounded-pill" data-bs-toggle="pill" data-bs-target="#tab-apis"><i class="bi bi-key-fill me-2"></i>Serviços e APIs</button></li>
+    <li class="nav-item"><button class="nav-link fw-bold px-4 rounded-pill" data-bs-toggle="pill" data-bs-target="#tab-auditoria"><i class="bi bi-clipboard-data-fill me-2"></i>Logs</button></li>
   </ul>
 
   <div class="tab-content">
@@ -30,12 +30,12 @@
     {# ══════════════════════════ ABA USUÁRIOS ══════════════════════════ #}
     <div class="tab-pane fade show active" id="tab-usuarios">
       <div class="row g-3 mb-4">
-        <div class="col-6 col-md-4 col-xl-2"><div class="kpi-card kpi-card--neutro h-100"><div class="kpi-label">Usuários</div><div class="kpi-value kpi-valor-neutro fs-3">{{ usuarios|length }}</div></div></div>
-        <div class="col-6 col-md-4 col-xl-2"><div class="kpi-card kpi-card--positivo h-100"><div class="kpi-label">Ativos</div><div class="kpi-value kpi-valor-positivo fs-3">{{ usuarios|selectattr('ativo','eq',1)|list|length }}</div></div></div>
-        <div class="col-6 col-md-4 col-xl-2"><div class="kpi-card kpi-card--brand h-100"><div class="kpi-label">Registros no BD</div><div class="kpi-value kpi-valor-brand fs-4">{{ stats.total_lancamentos }}</div></div></div>
-        <div class="col-6 col-md-4 col-xl-2"><div class="kpi-card kpi-card--info h-100"><div class="kpi-label">Contas cadastradas</div><div class="kpi-value kpi-valor-info fs-4">{{ stats.total_contas }}</div></div></div>
-        <div class="col-6 col-md-4 col-xl-2"><div class="kpi-card kpi-card--alerta h-100"><div class="kpi-label">Metas Ativas</div><div class="kpi-value kpi-valor-alerta fs-3">{{ stats.total_metas }}</div></div></div>
-        <div class="col-6 col-md-4 col-xl-2"><div class="kpi-card kpi-card--neutro h-100"><div class="kpi-label">Aparelhos Telegram</div><div class="kpi-value kpi-valor-neutro fs-3">{{ stats.total_telegram }}</div></div></div>
+        <div class="col-6 col-md-4 col-xl-2"><div class="kpi-card h-100" style="border-top:3px solid var(--text-2);"><div class="kpi-label">Usuários</div><div class="kpi-value text-dark fs-3">{{ usuarios|length }}</div></div></div>
+        <div class="col-6 col-md-4 col-xl-2"><div class="kpi-card h-100" style="border-top:3px solid var(--success);"><div class="kpi-label">Ativos</div><div class="kpi-value text-success fs-3">{{ usuarios|selectattr('ativo','eq',1)|list|length }}</div></div></div>
+        <div class="col-6 col-md-4 col-xl-2"><div class="kpi-card h-100" style="border-top:3px solid var(--brand);"><div class="kpi-label">Registros no BD</div><div class="kpi-value" style="color:var(--brand);font-size:1.6rem;">{{ stats.total_lancamentos }}</div></div></div>
+        <div class="col-6 col-md-4 col-xl-2"><div class="kpi-card h-100" style="border-top:3px solid var(--purple);"><div class="kpi-label">Bancos Lidos</div><div class="kpi-value" style="color:var(--purple);font-size:1.6rem;">{{ stats.total_contas }}</div></div></div>
+        <div class="col-6 col-md-4 col-xl-2"><div class="kpi-card h-100" style="border-top:3px solid var(--pendente);"><div class="kpi-label">Metas Ativas</div><div class="kpi-value valor-pendente fs-3">{{ stats.total_metas }}</div></div></div>
+        <div class="col-6 col-md-4 col-xl-2"><div class="kpi-card h-100" style="border-top:3px solid #229ED9;"><div class="kpi-label">Aparelhos TG</div><div class="kpi-value fs-3" style="color:#229ED9;">{{ stats.total_telegram }}</div></div></div>
       </div>
 
       <div class="card shadow-sm border-0" style="border-radius:var(--r-xl);overflow:hidden;">
@@ -109,7 +109,7 @@
         <div class="col-12 col-xl-6">
           <div class="card shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;">
             <div class="card-header bg-white p-4 border-bottom">
-                <h6 class="fw-bold text-dark mb-0"><i class="bi bi-hdd-network-fill me-2 text-primary"></i>Métricas Físicas do Servidor</h6>
+                <h6 class="fw-bold text-dark mb-0"><i class="bi bi-hdd-network-fill me-2 text-primary"></i>Servidor</h6>
             </div>
             <div class="card-body p-4 bg-light">
                 <div class="d-flex align-items-center justify-content-between p-4 bg-white border rounded-4 shadow-sm mb-4">
@@ -124,7 +124,7 @@
 
                 <div class="bg-white border rounded-4 overflow-hidden">
                   <table class="table table-hover mb-0">
-                    <thead style="background:var(--surface-2);"><tr><th class="ps-3 py-2 small fw-bold text-muted">Variável Nuvem (.env)</th><th class="pe-3 py-2 small fw-bold text-muted">Configuração Injetada</th></tr></thead>
+                    <thead style="background:var(--surface-2);"><tr><th class="ps-3 py-2 small fw-bold text-muted">Variável (.env)</th><th class="pe-3 py-2 small fw-bold text-muted">Valor ativo</th></tr></thead>
                     <tbody>
                       {% for k, v in vars_sis.items() %}
                       <tr><td class="ps-3 fw-bold text-dark" style="font-size:0.85rem;">{{ k }}</td><td class="pe-3 font-monospace text-muted small">{{ v }}</td></tr>
@@ -139,7 +139,7 @@
         <div class="col-12 col-xl-6">
           <div class="card shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;border-top:5px solid var(--despesa)!important;">
             <div class="card-header bg-white p-4 border-bottom">
-                <h6 class="fw-bold text-dark mb-0"><i class="bi bi-tools me-2 text-danger"></i>Engenharia Extrema (Comandos Irreversíveis)</h6>
+                <h6 class="fw-bold text-dark mb-0"><i class="bi bi-tools me-2 text-danger"></i>Ações críticas — irreversíveis</h6>
             </div>
             <div class="card-body p-4 bg-light d-flex flex-column gap-3">
                 <div class="p-4 bg-white border rounded-4 shadow-sm">

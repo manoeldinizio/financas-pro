@@ -7,8 +7,8 @@
 
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
   <div>
-    <h1 class="section-title mb-1"><i class="bi bi-eye-fill me-2" style="color:var(--brand);"></i>Auditoria de Lançamentos</h1>
-    <p class="section-subtitle mb-0">Valide o mapeamento algorítmico antes da consolidação definitiva no banco de dados.</p>
+    <h1 class="section-title mb-1"><i class="bi bi-eye-fill me-2" style="color:var(--brand);"></i>Revisar importação</h1>
+    <p class="section-subtitle mb-0">Revise os lançamentos detectados antes de confirmar a importação.</p>
   </div>
   <div class="d-flex flex-wrap gap-2">
     <a class="btn btn-outline-secondary fw-bold rounded-pill bg-white shadow-sm" href="{{ url_for('importacao.importar', importacao_id=importacao['id']) }}">
@@ -84,7 +84,7 @@
           <input type="hidden" name="acao" value="confirm">
           <div class="form-check m-0 bg-light p-2 px-3 border rounded-pill">
             <input class="form-check-input mt-1 ms-1" type="checkbox" name="importar_cartao_pendente" id="importar_cartao_pendente2" {% if cfg.importar_cartao_pendente %}checked{% endif %}>
-            <label class="form-check-label text-dark fw-bold small ms-2" for="importar_cartao_pendente2">Lançar como Pendente</label>
+            <label class="form-check-label text-dark fw-bold small ms-2" for="importar_cartao_pendente2">Marcar como a pagar</label>
           </div>
           <button class="btn btn-success fw-bold rounded-pill px-4 shadow-sm btn-lg"><i class="bi bi-check2-circle me-2"></i>Consolidar Lote</button>
         </form>

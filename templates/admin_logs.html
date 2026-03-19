@@ -20,10 +20,10 @@
   </div>
 
   <div class="row g-3 mb-4">
-    <div class="col-6 col-md-3"><div class="kpi-card kpi-card--negativo text-center h-100"><div class="kpi-label fw-bold">Críticos</div><div class="kpi-value kpi-valor-negativo fs-2">{{ stats_nivel.ERROR }}</div></div></div>
-    <div class="col-6 col-md-3"><div class="kpi-card kpi-card--alerta text-center h-100"><div class="kpi-label fw-bold">Anomalias</div><div class="kpi-value kpi-valor-alerta fs-2">{{ stats_nivel.WARNING }}</div></div></div>
-    <div class="col-6 col-md-3"><div class="kpi-card kpi-card--brand text-center h-100"><div class="kpi-label fw-bold">Informações</div><div class="kpi-value kpi-valor-brand fs-2">{{ stats_nivel.INFO }}</div></div></div>
-    <div class="col-6 col-md-3"><div class="kpi-card kpi-card--neutro text-center h-100"><div class="kpi-label fw-bold">Debug</div><div class="kpi-value kpi-valor-neutro fs-2">{{ stats_nivel.DEBUG }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="kpi-card text-center h-100" style="border-top:3px solid var(--despesa);"><div class="kpi-label text-danger fw-bold">CRÍTICOS</div><div class="kpi-value text-danger fs-2">{{ stats_nivel.ERROR }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="kpi-card text-center h-100" style="border-top:3px solid #F5A623;"><div class="kpi-label text-warning fw-bold">ANOMALIAS</div><div class="kpi-value text-warning fs-2" style="color:#F5A623!important;">{{ stats_nivel.WARNING }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="kpi-card text-center h-100" style="border-top:3px solid var(--brand);"><div class="kpi-label text-brand fw-bold">INFORMAÇÕES</div><div class="kpi-value text-brand fs-2">{{ stats_nivel.INFO }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="kpi-card text-center h-100" style="border-top:3px solid var(--text-2);"><div class="kpi-label text-muted fw-bold">RUIDO DEBUG</div><div class="kpi-value text-muted fs-2">{{ stats_nivel.DEBUG }}</div></div></div>
   </div>
 
   <div class="row g-4">
