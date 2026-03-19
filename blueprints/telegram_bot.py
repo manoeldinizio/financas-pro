@@ -670,19 +670,18 @@ def _get_cfg_usuario(conn, uid: int) -> dict:
 def cmd_ia(chat_id: str, uid: int, pergunta: str) -> None:
     if not pergunta.strip():
         enviar_mensagem(chat_id, (
-            "🤖 <b>Assistente IA — FinançasPro</b>\n\n"
-            "Use assim: <code>/ia sua pergunta aqui</code>\n\n"
-            "Exemplos:\n"
-            "• <code>/ia como estão meus gastos este mês?</code>\n"
-            "• <code>/ia minha reserva de emergência está adequada?</code>\n"
-            "• <code>/ia quais categorias estão estourando o orçamento?</code>\n"
-            "• <code>/ia projete meus gastos do próximo mês</code>\n\n"
-            "💡 Dica: você também pode escrever normalmente sem /ia:\n"
-            "<code>gastei 80 no restaurante com cartão</code>"
+            "💬 <b>Módulo de Inteligência Artificial</b>\n\n"
+            "Modo de uso: <code>/ia &lt;sua consulta&gt;</code>\n\n"
+            "Exemplos práticos:\n"
+            "• <code>/ia qual foi a evolução do meu patrimônio este mês?</code>\n"
+            "• <code>/ia a minha reserva de emergência está adequada?</code>\n"
+            "• <code>/ia detalhe as faturas de cartão em aberto</code>\n\n"
+            "Ou <b>escreva normalmente</b> para registrar despesas:\n"
+            "<code>gastei 80 reais no restaurante com cartão</code>"
         ))
         return
         
-    enviar_mensagem(chat_id, "🤖 Consultando o assistente IA...")
+    enviar_mensagem(chat_id, "🧠 Processando análise neural do seu banco de dados...")
     try:
         from blueprints.ai_services import build_ai_snapshot, gerar_resposta_assistente
         from common import _visao_where
@@ -705,33 +704,13 @@ def cmd_ia(chat_id: str, uid: int, pergunta: str) -> None:
 def _e_pergunta(texto: str) -> bool:
     """Verifica se um texto livre é uma consulta ao assistente ou um lançamento de despesa."""
     t = texto.lower().strip()
-    interrogativas = (
-        "qual", "quanto", "quando", "como", "onde", "por que", "o que",
-        "me mostra", "me diz", "me conta", "analisa", "simula", "explica",
-        "posso", "devo", "vale a pena", "é melhor", "compensa"
-    )
-    verbos_consulta = (
-        "mostra", "lista", "ver", "saldo", "resumo", "extrato",
-        "quanto tenho", "como estou", "estourei", "relatorio",
-        "relatório", "projeção", "projeta", "tendência", "evolução",
-        "comparar", "analisar", "detalha", "detalhe"
-    )
-    verbos_lancamento = (
-        "paguei", "gastei", "comprei", "recebi", "ganhei",
-        "depositei", "saquei", "transferi", "lancei", "registrei"
-    )
+    interrogativas = ("qual", "quanto", "quando", "como", "onde", "por que", "o que", "me mostra", "me diz", "analisa", "simula")
+    verbos_consulta = ("mostra", "lista", "ver", "saldo", "resumo", "extrato", "quanto tenho", "como estou", "estourei", "relatorio")
     tem_numero = bool(re.search(r"\d", t))
     
-    # Pergunta explícita
     if t.endswith("?"): return True
-    # Começa com palavra interrogativa
     if any(t.startswith(i) for i in interrogativas): return True
-    # Verbos de consulta sem número (consulta, não lançamento)
     if any(v in t for v in verbos_consulta) and not tem_numero: return True
-    # Verbos de lançamento com número = lançamento, sem número = consulta
-    if any(v in t for v in verbos_lancamento) and not tem_numero: return True
-    # Texto curto sem número quase sempre é consulta (ex: "saldo", "resumo")
-    if len(t) < 20 and not tem_numero: return True
     
     return False
 
@@ -790,30 +769,28 @@ def _processar_callback(cb: dict) -> None:
 
 
 def cmd_ajuda(chat_id: str, uid: Optional[int]) -> None:
-    vinculado = "✅ Conta vinculada" if uid else "⚠️ <i>Não vinculado — use /vincular SEU_TOKEN</i>"
+    vinculado = "✅ Canal Seguro Estabelecido" if uid else "⚠️ <i>Canal Não Sincronizado — exija o comando /vincular</i>"
     enviar_mensagem(chat_id, (
-        f"💰 <b>FinançasPro Bot</b> {APP_VERSION}\n{vinculado}\n\n"
-        "<b>💬 Registrar gastos (é só digitar!)</b>\n"
-        "<code>paguei 45 no mercado hoje</code>\n"
-        "<code>recebi 3500 de salário</code>\n"
-        "<code>uber 22 reais no crédito</code>\n\n"
-        "<b>🤖 Perguntar à IA</b>\n"
-        "/ia &lt;pergunta&gt; — Consulta inteligente\n"
-        "  <code>/ia como estão meus gastos este mês?</code>\n"
-        "  <code>/ia minha reserva de emergência está ok?</code>\n\n"
-        "<b>📊 Consultas rápidas</b>\n"
-        "/saldo — Saldo atual das contas\n"
-        "/resumo — Resumo do mês atual\n"
-        "/extrato — Últimas transações\n"
-        "/pendentes — Contas a pagar\n"
-        "/metas — Progresso das metas\n"
-        "/orcamento — Limites de gastos\n"
-        "/categorias — Gastos por categoria\n\n"
-        "<b>📎 Arquivos e fotos</b>\n"
-        "Envie foto de recibo/cupom ou arquivo CSV/OFX/PDF para importar automaticamente.\n\n"
-        "<b>⚙️ Configuração</b>\n"
-        "/vincular &lt;token&gt; — Vincular sua conta\n"
-        "/alertas — Configurar notificações"
+        f"🏛️ <b>Painel Operacional Bot {APP_VERSION}</b>\n{vinculado}\n\n"
+        "<b>🤖 Auditoria Neural (IA)</b>\n"
+        "/ia &lt;consulta&gt; — Aciona o motor analítico\n"
+        "  Ex: <code>/ia detalhe as saídas desta semana</code>\n\n"
+        "<b>💳 Posição e Relatórios</b>\n"
+        "/saldo — Status de liquidez em contas\n"
+        "/resumo [mes] — DRE e Fechamento Executivo\n"
+        "/extrato [n] — Histórico do Livro Caixa\n"
+        "/categorias — Análise de Centros de Custo\n"
+        "/pendentes — Listagem de Obrigações\n"
+        "/metas — Monitoramento de Metas Globais\n"
+        "/orcamento — Auditoria de Limites de Gastos\n\n"
+        "<b>✍️ Aportes e Entradas</b>\n"
+        "/lancar &lt;texto&gt; — Disparar processamento semântico\n"
+        "  Ex: <code>/lancar uber 40 reais crédito</code>\n\n"
+        "<b>📂 OCR e Extração</b>\n"
+        "Envie a foto de um comprovante (JPG/PNG) ou documento PDF/CSV/OFX para extração robótica de dados.\n\n"
+        "<b>⚙️ Configurações do App</b>\n"
+        "/alertas — Gerenciar permissões de PUSH\n"
+        "/vincular &lt;token&gt; — Autorizar este dispositivo"
     ))
 
 
@@ -1069,6 +1046,177 @@ def _parse_ofx_simples(content: str) -> list:
     return rows
 
 
+# ── Handler de voz/áudio (Etapa 7) ──────────────────────────────────────────
+
+def _baixar_arquivo_telegram(file_id: str) -> Optional[bytes]:
+    """Baixa um arquivo do Telegram pelo file_id. Retorna bytes ou None."""
+    try:
+        r = _req.get(
+            f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/getFile",
+            params={"file_id": file_id}, timeout=10
+        )
+        file_path_tg = (r.json().get("result") or {}).get("file_path", "")
+        if not file_path_tg:
+            return None
+        url = f"https://api.telegram.org/file/bot{TELEGRAM_BOT_TOKEN}/{file_path_tg}"
+        resp = _req.get(url, timeout=30)
+        if resp.status_code == 200:
+            return resp.content
+        _log.warning("[telegram_bot] _baixar_arquivo_telegram status=%s", resp.status_code)
+    except Exception as _e:
+        _log.warning("[telegram_bot] _baixar_arquivo_telegram: %s", _e)
+    return None
+
+
+def _transcrever_audio_gemini(audio_bytes: bytes, mime_type: str, api_key: str, model: str) -> Optional[str]:
+    """Transcreve áudio via Gemini (suporte nativo a áudio)."""
+    import base64
+    try:
+        audio_b64 = base64.b64encode(audio_bytes).decode()
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+        payload = {
+            "contents": [{
+                "parts": [
+                    {"inline_data": {"mime_type": mime_type, "data": audio_b64}},
+                    {"text": "Transcreva exatamente o que foi dito neste áudio em português. Retorne apenas o texto transcrito, sem comentários."},
+                ]
+            }],
+            "generationConfig": {"temperature": 0.0, "maxOutputTokens": 500},
+        }
+        for tentativa, t_out in enumerate([30, 45], 1):
+            try:
+                r = _req.post(url, json=payload, timeout=t_out)
+                if r.status_code == 200:
+                    partes = (((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or [])
+                    texto = " ".join(p.get("text", "") for p in partes).strip()
+                    return texto or None
+                if r.status_code == 429 and tentativa == 1:
+                    import time; time.sleep(2); continue
+                _log.warning("[telegram_bot] Gemini audio status=%s body=%s", r.status_code, r.text[:200])
+                break
+            except Exception as _e:
+                _log.warning("[telegram_bot] _transcrever_audio_gemini tentativa=%d: %s", tentativa, _e)
+                if tentativa == 1:
+                    import time; time.sleep(1); continue
+                break
+    except Exception as _e:
+        _log.warning("[telegram_bot] _transcrever_audio_gemini: %s", _e)
+    return None
+
+
+def _transcrever_audio_openai(audio_bytes: bytes, filename: str, api_key: str) -> Optional[str]:
+    """Transcreve áudio via OpenAI Whisper."""
+    try:
+        from io import BytesIO
+        base_url = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
+        url = base_url.replace("/chat/completions", "") + "/audio/transcriptions"
+        if "chat/completions" not in url:
+            url = f"https://api.openai.com/v1/audio/transcriptions"
+        r = _req.post(
+            url,
+            headers={"Authorization": f"Bearer {api_key}"},
+            files={"file": (filename, BytesIO(audio_bytes), "audio/ogg")},
+            data={"model": "whisper-1", "language": "pt"},
+            timeout=40,
+        )
+        if r.status_code == 200:
+            return (r.json().get("text") or "").strip() or None
+        _log.warning("[telegram_bot] Whisper status=%s body=%s", r.status_code, r.text[:200])
+    except Exception as _e:
+        _log.warning("[telegram_bot] _transcrever_audio_openai: %s", _e)
+    return None
+
+
+def _transcrever_audio(audio_bytes: bytes, cfg: dict, mime_hint: str = "audio/ogg") -> Optional[str]:
+    """Orquestra a transcrição: tenta Gemini primeiro, depois Whisper, depois falha graciosamente."""
+    from blueprints.ai_services import _limpar_var
+    provider = _limpar_var(cfg.get("ai_provider") or "off").lower()
+    model    = _limpar_var(cfg.get("ai_model") or "")
+    habil    = bool(int(cfg.get("ai_habilitada", 0)) == 1)
+
+    if not habil or provider in ("off", "local"):
+        return None
+
+    # Gemini suporta áudio nativo — tenta primeiro se for o provider configurado
+    if provider == "gemini":
+        key = _limpar_var(os.getenv("GEMINI_API_KEY", ""))
+        m   = model or os.getenv("GEMINI_MODEL") or "gemini-2.5-flash-lite"
+        if key:
+            resultado = _transcrever_audio_gemini(audio_bytes, mime_hint, key, m)
+            if resultado:
+                return resultado
+
+    # OpenAI Whisper — funciona independente do provider configurado se a chave existir
+    openai_key = _limpar_var(os.getenv("OPENAI_API_KEY", ""))
+    if openai_key:
+        resultado = _transcrever_audio_openai(audio_bytes, "audio.ogg", openai_key)
+        if resultado:
+            return resultado
+
+    # Fallback: Gemini mesmo que o provider não seja gemini (pode ter chave configurada)
+    if provider != "gemini":
+        gemini_key = _limpar_var(os.getenv("GEMINI_API_KEY", ""))
+        if gemini_key:
+            m = model or os.getenv("GEMINI_MODEL") or "gemini-2.5-flash-lite"
+            resultado = _transcrever_audio_gemini(audio_bytes, mime_hint, gemini_key, m)
+            if resultado:
+                return resultado
+
+    return None
+
+
+def _processar_voz(chat_id: str, uid: int, msg: dict) -> None:
+    """Handler de mensagem de voz ou áudio do Telegram.
+    Fluxo: download → transcrição → cmd_lancar (com confirmação).
+    Qualquer erro é reportado ao usuário sem afetar outros handlers.
+    """
+    # Suporta tanto 'voice' (nota de voz OGG) quanto 'audio' (arquivo de áudio)
+    voz  = msg.get("voice")
+    audio = msg.get("audio")
+    obj  = voz or audio
+
+    if not obj:
+        return
+
+    file_id   = obj.get("file_id", "")
+    duracao   = int(obj.get("duration") or 0)
+    mime_type = obj.get("mime_type") or ("audio/ogg" if voz else "audio/mpeg")
+
+    if duracao > 120:
+        enviar_mensagem(chat_id, "⚠️ Áudio muito longo. Envie mensagens de voz com até 2 minutos.")
+        return
+
+    enviar_mensagem(chat_id, "🎙️ Transcrevendo áudio...")
+
+    try:
+        with get_db_connection() as conn:
+            from database import _ensure_user_config
+            cfg = _ensure_user_config(conn, uid)
+    except Exception as _e:
+        _log.warning("[telegram_bot] _processar_voz cfg: %s", _e)
+        cfg = {}
+
+    # Download
+    audio_bytes = _baixar_arquivo_telegram(file_id)
+    if not audio_bytes:
+        enviar_mensagem(chat_id, "❌ Não foi possível baixar o áudio. Tente novamente ou escreva por texto.")
+        return
+
+    # Transcrição
+    texto_transcrito = _transcrever_audio(audio_bytes, cfg, mime_type)
+    if not texto_transcrito:
+        enviar_mensagem(chat_id,
+            "⚠️ Não foi possível transcrever o áudio.\n\n"
+            "Verifique se a IA está configurada em <b>Configurações → Integrações</b> "
+            "ou escreva o lançamento em texto: <code>/lancar gasto 50 reais</code>"
+        )
+        return
+
+    # Passa para o fluxo normal de lançamento — que já exige confirmação
+    enviar_mensagem(chat_id, f"📝 <i>Transcrição:</i> <b>{texto_transcrito}</b>\n\nProcessando...")
+    cmd_lancar(chat_id, uid, texto_transcrito)
+
+
 # ── Dispatcher principal ────────────────────────────────────────────────
 
 def processar_update(update: dict) -> None:
@@ -1097,6 +1245,19 @@ def processar_update(update: dict) -> None:
             enviar_mensagem(chat_id, "🔒 <b>Acesso Negado:</b> Autentique o seu dispositivo primeiro.\nExecute /start para instruções de liberação.")
             return
         _processar_documento(chat_id, uid, doc)
+        return
+
+    # ── Voz / Áudio (Etapa 7) ────────────────────────────────────────────
+    if msg.get("voice") or msg.get("audio"):
+        uid = _get_usuario_id(chat_id)
+        if not uid:
+            enviar_mensagem(chat_id, "🔒 <b>Acesso Negado:</b> Autentique o seu dispositivo primeiro.\nExecute /start para instruções de liberação.")
+            return
+        try:
+            _processar_voz(chat_id, uid, msg)
+        except Exception as _e:
+            _log.error("[telegram_bot] _processar_voz: %s", _e)
+            enviar_mensagem(chat_id, "❌ Falha ao processar o áudio. Tente enviar o lançamento por texto.")
         return
 
     texto_raw = (msg.get("text") or "").strip()

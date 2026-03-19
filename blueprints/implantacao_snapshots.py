@@ -67,7 +67,6 @@ def competencia_snapshot_cartao(snapshot: dict | sqlite3.Row | None, *, data_bas
     registrar_fallback_schema(
         f'{contexto}:mes_fatura_aberta',
         'Fallback de schema antigo em implantacao_cartoes_snapshot: competência da fatura recalculada por ausência de mes_fatura_aberta válido.',
-        level='debug',
     )
     base = _safe_ymd((data or {}).get('data_base') or data_base) or ''
     if not base:

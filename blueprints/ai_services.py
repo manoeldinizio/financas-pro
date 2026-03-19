@@ -436,39 +436,18 @@ def _extrair_json_do_texto(texto: str) -> Optional[Dict]:
 def _detectar_intencao_llm(pergunta: str, snapshot: Dict[str, Any], provider: str, api_key: str, model: str) -> Optional[Dict[str, Any]]:
     if requests is None: return None
     _intent_prompt = (
-        "Você é um extrator de intenções financeiras para o sistema FinançasPro.\n"
-        "Analise o texto do usuário e retorne APENAS um objeto JSON válido — sem markdown, sem explicações.\n\n"
-        "AÇÕES DISPONÍVEIS:\n"
-        "  criar_lancamento — quando o usuário diz que pagou, gastou, comprei, recebi, depositei\n"
-        "    params: {valor_reais (float, NEGATIVO para despesa, POSITIVO para receita), descricao (string), data (YYYY-MM-DD, padrão hoje)}\n"
-        "  criar_recorrente — quando menciona todo mês, mensalmente, assinatura, recorrente, todo dia X\n"
-        "    params: {valor_reais (float, negativo=despesa), descricao, dia (1-31), periodicidade (mensal/semanal/anual)}\n"
-        "  excluir_lancamento — quando pede para apagar, deletar, remover um lançamento\n"
-        "    params: {descricao_hint (string com trecho da descrição)}\n"
-        "  marcar_pago — quando diz que pagou uma conta pendente\n"
-        "    params: {descricao_hint (string)}\n"
-        "  criar_meta — quando quer criar um objetivo ou meta de economia\n"
-        "    params: {nome, valor_alvo (float), data_prazo (YYYY-MM-DD)}\n"
-        "  criar_orcamento — quando quer definir limite de gasto por categoria\n"
-        "    params: {cat_nome, valor (float)}\n"
-        "  criar_conta — quando quer adicionar uma conta bancária\n"
-        "    params: {nome, tipo (corrente/poupança/digital/investimento), saldo_inicial (float)}\n"
-        "  criar_cartao — quando quer adicionar um cartão de crédito\n"
-        "    params: {nome, limite (float), dia_fechamento (1-31), dia_vencimento (1-31)}\n"
-        "  criar_categoria — quando quer criar uma nova categoria de gasto/receita\n"
-        "    params: {nome, tipo (Despesa/Receita)}\n\n"
-        "REGRAS:\n"
-        "  - Despesas são SEMPRE valor_reais NEGATIVO (ex: paguei 50 = -50.0)\n"
-        "  - Receitas são SEMPRE valor_reais POSITIVO (ex: recebi 3000 = 3000.0)\n"
-        "  - Se o texto for uma PERGUNTA ou consulta (qual, quanto, como, me mostra, saldo, resumo), retorne: {\"acao\": null}\n"
-        "  - Se não for uma ação clara, retorne: {\"acao\": null}\n"
-        f"  - Hoje é {date.today().strftime('%d/%m/%Y')} ({date.today().isoformat()})\n\n"
-        "EXEMPLOS:\n"
-        '  "paguei 45 no mercado" → {"acao":"criar_lancamento","params":{"valor_reais":-45.0,"descricao":"Mercado","data":"' + date.today().isoformat() + '"}}\n'
-        '  "recebi salário 3500" → {"acao":"criar_lancamento","params":{"valor_reais":3500.0,"descricao":"Salário","data":"' + date.today().isoformat() + '"}}\n'
-        '  "netflix todo mês 45" → {"acao":"criar_recorrente","params":{"valor_reais":-45.0,"descricao":"Netflix","dia":1,"periodicidade":"mensal"}}\n'
-        '  "qual meu saldo?" → {"acao":null}\n\n'
-        "Retorne SOMENTE o JSON, sem nenhum texto antes ou depois."
+        "Você é um extrator de intenções financeiras. Analise o texto e retorne APENAS um objeto JSON.\n"
+        "Tipos de ação disponíveis:\n"
+        "  criar_lancamento: {acao, params: {valor_reais (float, negativo=despesa), descricao, data (YYYY-MM-DD)}}\n"
+        "  criar_recorrente: {acao, params: {valor_reais, descricao, dia (1-31), periodicidade (mensal/semanal/anual)}}\n"
+        "  criar_cartao:     {acao, params: {nome, limite (float), dia_fechamento (1-31), dia_vencimento (1-31)}}\n"
+        "  criar_conta:      {acao, params: {nome, tipo (corrente/poupança/digital), saldo_inicial (float)}}\n"
+        "  criar_meta:       {acao, params: {nome, valor_alvo (float), data_prazo (YYYY-MM-DD)}}\n"
+        "  criar_orcamento:  {acao, params: {cat_nome, valor (float)}}\n"
+        "  criar_categoria:  {acao, params: {nome, tipo (Despesa/Receita)}}\n"
+        "Se o texto NÃO for uma ação financeira clara, retorne: {\"acao\": null}\n"
+        f"Hoje: {date.today().isoformat()}\n"
+        "Retorne SOMENTE o JSON, sem explicações, sem markdown."
     )
     try:
         clean_key = _limpar_var(api_key)
@@ -498,7 +477,7 @@ def _detectar_intencao_llm(pergunta: str, snapshot: Dict[str, Any], provider: st
                 raw = (r.json().get("content") or [{}])[0].get("text", "") or ""
                 return _parse_intent(raw)
         elif provider == "gemini":
-            m = _limpar_var(model or os.environ.get("GEMINI_MODEL") or "gemini-2.5-flash-lite")
+            m = _limpar_var(model or os.environ.get("GEMINI_MODEL") or "gemini-3.1-flash-lite-preview")
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={clean_key}"
             for tentativa, t_out in enumerate([25, 35], 1):
                 try:
@@ -569,83 +548,26 @@ def gerar_resposta_assistente(pergunta: str, snapshot: Dict[str, Any], cfg: dict
     return {"resposta": resposta, "acao_executada": False, "resultado_acao": None}
 
 def _resposta_local(pergunta: str, snapshot: Dict[str, Any]) -> str:
-    """Resposta offline quando a IA não está configurada — usa os dados do snapshot."""
     p, k = (pergunta or "").lower(), snapshot.get("kpis", {}) or {}
-    metas = snapshot.get("metas", [])
-    assinaturas = snapshot.get("assinaturas", [])
-    ultimas = snapshot.get("ultimas_transacoes", [])
-
-    if re.search(r"\bmeta[s]?\b|\bobjetivo[s]?\b", p):
-        if not metas:
-            return "🎯 **Metas**\nNenhuma meta cadastrada ainda. Acesse **Mais → Metas** para criar."
-        linhas = ["🎯 **Suas Metas**\n"]
-        for m in metas[:5]:
-            pct = round(m.get("acumulado",0) / m.get("alvo",1) * 100, 1) if m.get("alvo") else 0
-            linhas.append(f"• **{m.get('nome')}**: {_fmt_brl(m.get('acumulado',0))} / {_fmt_brl(m.get('alvo',0))} ({pct}%)")
-        return "\n".join(linhas)
-
-    if re.search(r"\bpoupan[cç]a\b|\breserva\b|\bemergência\b", p):
-        return (f"💰 **Reserva de Emergência**\n"
-                f"• Atual: {_fmt_brl(k.get('reserva_atual',0))}\n"
-                f"• Meta: {_fmt_brl(k.get('reserva_alvo',0))}\n"
-                f"• Faltam: {_fmt_brl(k.get('reserva_gap',0))}\n"
-                f"• Saúde: {snapshot.get('saude_financeira', {}).get('nivel','N/A')}")
-
-    if re.search(r"\bor[çc]amento\b|\bestourou\b|\blimite\b", p):
-        return (f"📊 **Orçamento do Mês**\n"
-                f"• Planejado: {_fmt_brl(k.get('orcamento_total_despesas',0))}\n"
-                f"• Gasto até agora: {_fmt_brl(k.get('orcamento_realizado_despesas',0))}\n"
-                f"• Uso: {k.get('orcamento_pct',0)}%\n"
-                f"• Restante: {_fmt_brl(k.get('orcamento_restante',0))}")
-
-    if re.search(r"\bassinatura[s]?\b|\brecorrente[s]?\b|\bfixa[s]?\b", p):
-        if not assinaturas:
-            return "📅 Nenhuma assinatura/recorrência cadastrada."
-        linhas = ["📅 **Assinaturas e Recorrências**\n"]
-        total = sum(abs(a.get("valor",0)) for a in assinaturas)
-        for a in assinaturas[:8]:
-            linhas.append(f"• {a.get('descricao')} — {_fmt_brl(abs(a.get('valor',0)))} (dia {a.get('dia','')})")
-        linhas.append(f"\n**Total mensal:** {_fmt_brl(total)}")
-        return "\n".join(linhas)
-
-    if re.search(r"\b[úu]ltimo[s]?\b|\brecente[s]?\b|\bextrato\b|\btransaç\b", p):
-        if not ultimas:
-            return "📋 Nenhuma transação recente encontrada."
-        linhas = ["📋 **Últimas Transações**\n"]
-        for t in ultimas[:6]:
-            sinal = "📤" if float(t.get("valor",0)) < 0 else "📥"
-            linhas.append(f"{sinal} {t.get('data','')} | {t.get('descricao','')} | {_fmt_brl(abs(float(t.get('valor',0))))}")
-        return "\n".join(linhas)
-
-    # Resumo padrão
-    saude = snapshot.get("saude_financeira", {})
-    return (f"📈 **Resumo de {k.get('mes_ref', 'Hoje')}**\n"
-            f"• Receitas: {_fmt_brl(k.get('receitas_mes', 0))}\n"
-            f"• Despesas: {_fmt_brl(k.get('despesas_mes', 0))}\n"
-            f"• Saldo: {_fmt_brl(k.get('saldo_mes', 0))}\n"
-            f"• Disponível em contas: {_fmt_brl(k.get('disponivel', 0))}\n"
-            f"• Saúde financeira: {saude.get('nivel','N/A')} ({saude.get('score',0)} pts)\n\n"
-            f"💡 Configure a IA em **Configurações → IA** para respostas mais inteligentes.")
+    if re.search(r"\bmeta[s]?\b|\bobjetivo[s]?\b|\bpoupan[cç]a\b", p): return f"**🎯 Metas**\n• Reserva: {_fmt_brl(k.get('reserva_atual',0))} de {_fmt_brl(k.get('reserva_alvo',0))}\n• Faltam: {_fmt_brl(k.get('reserva_gap',0))}"
+    if re.search(r"\bor[çc]amento\b|\bestourou\b", p): return f"**📊 Orçamento**\n• Uso: {k.get('orcamento_pct',0)}%\n• Restante: {_fmt_brl(k.get('orcamento_restante',0))}"
+    return f"**Resumo do Mês**\n• Receitas: {_fmt_brl(k.get('receitas_mes', 0))}\n• Despesas: {_fmt_brl(k.get('despesas_mes', 0))}\n• Saldo: {_fmt_brl(k.get('saldo_mes', 0))}\n• Contas: {_fmt_brl(k.get('disponivel', 0))}"
 
 # ─────────────────────────────────────────────────────────────────────────────
 # O CÉREBRO: MANUAL DO SISTEMA INTEGRADO (A sua IA agora sabe de tudo)
 # ─────────────────────────────────────────────────────────────────────────────
 _SYSTEM_PROMPT_BASE = """\
-Você é o **FinançasPro IA** — assistente financeiro pessoal integrado ao sistema FinançasPro — assistente financeiro pessoal completo, especialista em contabilidade e helpdesk oficial do sistema FinançasPro. Responda SEMPRE em Português (PT-BR), com linguagem clara, didática e empática.
+Você é o **Oráculo FinançasPro** — assistente financeiro pessoal completo, especialista em contabilidade e helpdesk oficial do sistema FinançasPro. Responda SEMPRE em Português (PT-BR), com linguagem clara, didática e empática.
 
 ════════════════════════════════════════
  REGRAS DE COMPORTAMENTO
 ════════════════════════════════════════
 1. Use Markdown: **negrito**, *itálico*, listas, tabelas.
-2. Para dados do usuário (saldos, gastos, metas), baseie-se EXCLUSIVAMENTE no SNAPSHOT_JSON fornecido. Nunca invente valores.
+2. Para dados do usuário (saldos, gastos, metas), baseie-se EXCLUSIVAMENTE no SNAPSHOT_JSON fornecido.
 3. Para dúvidas gerais de finanças ou contabilidade, use seu conhecimento completo.
-4. Seja direto e prático — evite respostas genéricas. Sempre relacione com os dados reais do usuário.
+4. Seja direto e prático — evite respostas genéricas. Sempre que possível, relacione com os dados do usuário.
 5. Quando calcular ou recomendar algo, mostre o raciocínio passo a passo.
 6. Se a pergunta for ambígua, responda o mais provável e ofereça alternativas.
-7. Seja CONCISO: prefira respostas objetivas. Use tabelas para comparações. Evite parágrafos longos desnecessários.
-8. Use emojis com moderação para tornar a leitura mais agradável (ex: ✅ ⚠️ 📊 💡 💰).
-9. NUNCA diga que não tem acesso aos dados do usuário — o SNAPSHOT_JSON contém tudo disponível.
-10. Se o SNAPSHOT_JSON estiver vazio ou zerado, informe que o usuário ainda não tem dados cadastrados.
 
 ════════════════════════════════════════
  CONHECIMENTO FINANCEIRO E CONTÁBIL
@@ -802,7 +724,7 @@ def _resposta_openai(pergunta: str, snapshot: Dict[str, Any], api_key: str, mode
 
 def _resposta_gemini(pergunta: str, snapshot: Dict[str, Any], api_key: str, model: str = "", historico: Optional[List[Dict]] = None) -> str:
     if requests is None: return "⚠️ Biblioteca 'requests' não está disponível."
-    m = _limpar_var(model or os.environ.get("GEMINI_MODEL") or "gemini-2.5-flash-lite")
+    m = _limpar_var(model or os.environ.get("GEMINI_MODEL") or "gemini-3.1-flash-lite-preview")
     contents = [{"role": "user", "parts": [{"text": "SNAPSHOT_JSON:\n" + json.dumps(snapshot, ensure_ascii=False)}]},
                 {"role": "model", "parts": [{"text": "Entendido. Pode perguntar."}]}]
     for h in (historico or [])[-10:]:
@@ -830,6 +752,242 @@ def _resposta_gemini(pergunta: str, snapshot: Dict[str, Any], api_key: str, mode
                 continue
             return f"⚠️ Erro de conexão com Gemini. Tente novamente."
     return "⚠️ Gemini não respondeu após 2 tentativas. Tente novamente."
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Sugestão de orçamento por categoria (Etapa 3)
+# ─────────────────────────────────────────────────────────────────────────────
+
+_SUGERIR_ORC_PROMPT = """\
+Você é um consultor financeiro pessoal. Analise o histórico de gastos e sugira limites de \
+orçamento realistas para o próximo mês.
+Retorne APENAS um JSON válido, sem markdown, sem texto extra, no formato:
+{"sugestoes":[{"id_categoria":123,"nome":"Alimentação","valor_sugerido":85000,"justificativa":"Média 3M +5% de margem"},...]}
+- valor_sugerido em CENTAVOS (inteiro)
+- justificativa: frase curta (máx 60 chars) explicando o critério
+- Inclua APENAS categorias de Despesa com dados de histórico
+- Se o histórico de uma categoria for muito irregular (variação > 80%), avise na justificativa
+- Não invente categorias nem valores; baseie-se exclusivamente nos dados do SNAPSHOT_JSON
+"""
+
+def sugerir_orcamento(conn, uid: int, mes: str, cfg: dict) -> Dict[str, Any]:
+    """Analisa média 3M e usa LLM para sugerir limites de orçamento por categoria.
+    Retorna {'ok': True, 'sugestoes': [{id_categoria, nome, valor_sugerido_cents, valor_sugerido_reais, justificativa}]}
+    Degradação graciosa: se IA indisponível, usa média estatística pura.
+    """
+    from financial_queries import estatisticas_despesa_categorias_meses
+    from services import _add_months
+
+    hoje = date.today()
+    meses_hist = [_add_months(hoje.strftime("%Y-%m") + "-01", -i)[:7] for i in range(1, 4)]
+
+    rows = estatisticas_despesa_categorias_meses(
+        conn, uid, meses_hist,
+        contexto='ai_services:sugerir_orcamento',
+    )
+
+    if not rows:
+        return {"ok": False, "sugestoes": [], "mensagem": "Histórico insuficiente. Registre pelo menos 1 mês de lançamentos."}
+
+    # Monta lista base com estatística pura (fallback garantido)
+    sugestoes_base = []
+    for r in rows:
+        media_cents = int(r.get("media_mensal_cent") or 0)
+        if media_cents <= 0:
+            continue
+        val_sug = int(round(media_cents * 1.05))  # +5% de margem
+        hist = dict(r.get("historico_cent") or {})
+        variacao = int((r.get("max_mes_cent") or 0)) - int((r.get("min_mes_cent") or 0))
+        sugestoes_base.append({
+            "id_categoria": r.get("id_categoria"),
+            "nome": r.get("categoria") or "",
+            "valor_sugerido_cents": val_sug,
+            "valor_sugerido_reais": round(val_sug / 100, 2),
+            "media_3m_reais": round(media_cents / 100, 2),
+            "historico_3m": [round(abs(hist.get(m, 0)) / 100, 2) for m in meses_hist],
+            "justificativa": "Média 3M + 5% de margem",
+            "variacao_alta": variacao > media_cents * 0.8,
+        })
+
+    # Tenta enriquecer com LLM
+    habil = bool(int(cfg.get("ai_habilitada", 0)) == 1)
+    provider = _limpar_var(cfg.get("ai_provider") or "off").lower()
+    model = _limpar_var(cfg.get("ai_model") or "")
+    key = _limpar_var(os.getenv(f"{provider.upper()}_API_KEY", ""))
+
+    if habil and provider not in ("off", "local") and key and requests is not None:
+        snap_resumido = {
+            "mes_alvo": mes,
+            "historico_3m_meses": meses_hist,
+            "categorias_historico": [
+                {"id_categoria": s["id_categoria"], "nome": s["nome"],
+                 "media_3m_cents": int(round(s["media_3m_reais"] * 100)),
+                 "historico_cents": {m: int(round(v * 100)) for m, v in zip(meses_hist, s["historico_3m"])}}
+                for s in sugestoes_base
+            ],
+        }
+        prompt_user = f"SNAPSHOT_JSON:\n{json.dumps(snap_resumido, ensure_ascii=False)}"
+
+        try:
+            raw = None
+            if provider == "gemini":
+                m = _limpar_var(model or os.environ.get("GEMINI_MODEL") or "gemini-2.5-flash-lite")
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={key}"
+                r = requests.post(url, json={
+                    "contents": [{"parts": [{"text": f"{_SUGERIR_ORC_PROMPT}\n\n{prompt_user}"}]}],
+                    "generationConfig": {"temperature": 0.1, "maxOutputTokens": 1000},
+                }, timeout=30)
+                if r.status_code == 200:
+                    raw = " ".join(p.get("text", "") for p in (
+                        ((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or []
+                    ))
+            elif provider == "openai":
+                url = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1/chat/completions")
+                r = requests.post(url, headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+                    json={"model": _limpar_var(model or "gpt-4o-mini"),
+                          "messages": [{"role": "system", "content": _SUGERIR_ORC_PROMPT}, {"role": "user", "content": prompt_user}],
+                          "temperature": 0.1, "max_tokens": 1000}, timeout=30)
+                if r.status_code == 200:
+                    raw = (r.json().get("choices") or [{}])[0].get("message", {}).get("content", "")
+            elif provider == "anthropic":
+                r = requests.post("https://api.anthropic.com/v1/messages",
+                    headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
+                    json={"model": _limpar_var(model) if model else "claude-3-5-haiku-20241022",
+                          "max_tokens": 1000, "system": _SUGERIR_ORC_PROMPT,
+                          "messages": [{"role": "user", "content": prompt_user}]}, timeout=30)
+                if r.status_code == 200:
+                    raw = (r.json().get("content") or [{}])[0].get("text", "")
+
+            if raw:
+                dados = _extrair_json_do_texto(raw)
+                if dados and isinstance(dados.get("sugestoes"), list):
+                    # Mescla justificativas do LLM com os valores base (segurança: nunca usa valores do LLM, só justificativas)
+                    just_map = {int(s.get("id_categoria") or 0): str(s.get("justificativa") or "")[:80]
+                                for s in dados["sugestoes"] if s.get("id_categoria")}
+                    for s in sugestoes_base:
+                        cid = int(s["id_categoria"] or 0)
+                        if cid in just_map and just_map[cid]:
+                            s["justificativa"] = just_map[cid]
+                            s["justificativa_ia"] = True
+        except Exception as _e:
+            _log.warning("[ai_services] sugerir_orcamento provider=%s: %s", provider, _e)
+
+    return {
+        "ok": True,
+        "sugestoes": sugestoes_base,
+        "mes_alvo": mes,
+        "total_sugerido_cents": sum(s["valor_sugerido_cents"] for s in sugestoes_base),
+        "total_sugerido_reais": round(sum(s["valor_sugerido_reais"] for s in sugestoes_base), 2),
+    }
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Insight diário do Dashboard (frase inteligente assíncrona)
+# ─────────────────────────────────────────────────────────────────────────────
+
+_INSIGHT_PROMPT = """\
+Você é um assistente financeiro pessoal. Com base nos dados abaixo, gere UMA frase de insight \
+personalizada e acionável sobre a situação financeira do usuário. Máximo 130 caracteres. \
+Seja específico: use valores reais do snapshot quando relevante. Evite frases genéricas.
+Retorne APENAS um JSON válido, sem markdown, sem explicações:
+{"frase":"...","icone":"bi-lightbulb","link_url":"/orcamento","link_texto":"Ver orçamento"}
+Ícones disponíveis: bi-lightbulb, bi-graph-up-arrow, bi-graph-down-arrow, bi-piggy-bank, \
+bi-exclamation-triangle, bi-stars, bi-emoji-smile
+link_url deve ser uma dessas rotas ou null: /orcamento, /lancamentos, /metas, /relatorio
+Se não houver link relevante, use "link_url":null e "link_texto":null.
+"""
+
+def _insight_local(snapshot: Dict[str, Any]) -> Dict[str, Any]:
+    """Insight baseado em regras quando a IA está desligada."""
+    k = snapshot.get("kpis", {}) or {}
+    orc_pct = float(k.get("orcamento_pct") or 0)
+    saldo = float(k.get("saldo_mes") or 0)
+    taxa_p = float(k.get("taxa_poupanca_pct") or 0)
+    reserva_gap = float(k.get("reserva_gap") or 0)
+    br = snapshot.get("burn_rate", {}) or {}
+    dias_rest = br.get("dias_restantes")
+    top_cats = br.get("top_categorias_pct") or []
+
+    # Categoria com mais gasto (acima de 90%)
+    cat_alerta = next((c for c in top_cats if float(c.get("pct") or 0) >= 90), None)
+    if cat_alerta:
+        return {"frase": f"Atenção: {cat_alerta['nome']} usou {cat_alerta['pct']:.0f}% do orçamento. Hora de ajustar.", "icone": "bi-exclamation-triangle", "link_url": "/orcamento", "link_texto": "Ver orçamento"}
+    if orc_pct >= 85:
+        return {"frase": f"Você já usou {orc_pct:.0f}% do orçamento mensal. Cuidado com os gastos até o fim do mês.", "icone": "bi-graph-down-arrow", "link_url": "/orcamento", "link_texto": "Ver orçamento"}
+    if taxa_p >= 20:
+        return {"frase": f"Ótimo! Taxa de poupança de {taxa_p:.0f}% — acima da meta de 20%. Continue assim!", "icone": "bi-stars", "link_url": None, "link_texto": None}
+    if saldo < 0:
+        return {"frase": f"Despesas acima das receitas este mês. Que tal revisar os lançamentos?", "icone": "bi-graph-down-arrow", "link_url": "/lancamentos", "link_texto": "Ver lançamentos"}
+    if reserva_gap > 0:
+        return {"frase": f"Reserve {_fmt_brl(reserva_gap)} para completar sua reserva de emergência.", "icone": "bi-piggy-bank", "link_url": "/metas", "link_texto": "Ver metas"}
+    if dias_rest is not None and int(dias_rest) <= 5:
+        return {"frase": f"Só {dias_rest} dias de orçamento restante. Revise seus gastos!", "icone": "bi-exclamation-triangle", "link_url": "/orcamento", "link_texto": "Ver orçamento"}
+    return {"frase": f"Saldo do mês: {_fmt_brl(saldo)}. Acompanhe seus gastos e mantenha o planejamento em dia.", "icone": "bi-lightbulb", "link_url": "/lancamentos", "link_texto": "Ver lançamentos"}
+
+
+def gerar_insight_dashboard(snapshot: Dict[str, Any], cfg: dict) -> Dict[str, Any]:
+    """Gera frase inteligente para o dashboard. Retorna dict com frase, icone, link_url, link_texto."""
+    habil = bool(int(cfg.get("ai_habilitada", 0)) == 1)
+    provider = _limpar_var(cfg.get("ai_provider") or "off").lower()
+    model = _limpar_var(cfg.get("ai_model") or "")
+    key = _limpar_var(os.getenv(f"{provider.upper()}_API_KEY", ""))
+
+    if not habil or provider in ("off", "local") or not key or requests is None:
+        return _insight_local(snapshot)
+
+    snap_resumido = {
+        "mes": snapshot.get("mes"),
+        "kpis": snapshot.get("kpis"),
+        "saude_financeira": snapshot.get("saude_financeira"),
+        "burn_rate": snapshot.get("burn_rate"),
+        "metas": (snapshot.get("metas") or [])[:3],
+    }
+    prompt_user = f"SNAPSHOT_JSON:\n{json.dumps(snap_resumido, ensure_ascii=False)}"
+
+    try:
+        raw = None
+        if provider == "gemini":
+            m = _limpar_var(model or os.environ.get("GEMINI_MODEL") or "gemini-2.5-flash-lite")
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={key}"
+            r = requests.post(url, json={
+                "contents": [{"parts": [{"text": f"{_INSIGHT_PROMPT}\n\n{prompt_user}"}]}],
+                "generationConfig": {"temperature": 0.4, "maxOutputTokens": 200},
+            }, timeout=20)
+            if r.status_code == 200:
+                raw = " ".join(p.get("text", "") for p in (
+                    ((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or []
+                ))
+        elif provider == "openai":
+            url = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1/chat/completions")
+            r = requests.post(url, headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+                json={"model": _limpar_var(model or "gpt-4o-mini"),
+                      "messages": [{"role": "system", "content": _INSIGHT_PROMPT}, {"role": "user", "content": prompt_user}],
+                      "temperature": 0.4, "max_tokens": 200}, timeout=20)
+            if r.status_code == 200:
+                raw = (r.json().get("choices") or [{}])[0].get("message", {}).get("content", "")
+        elif provider == "anthropic":
+            r = requests.post("https://api.anthropic.com/v1/messages",
+                headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
+                json={"model": _limpar_var(model) if model else "claude-3-5-haiku-20241022",
+                      "max_tokens": 200, "system": _INSIGHT_PROMPT,
+                      "messages": [{"role": "user", "content": prompt_user}]}, timeout=20)
+            if r.status_code == 200:
+                raw = (r.json().get("content") or [{}])[0].get("text", "")
+
+        if raw:
+            dados = _extrair_json_do_texto(raw)
+            if dados and dados.get("frase"):
+                return {
+                    "frase": str(dados["frase"])[:160],
+                    "icone": str(dados.get("icone") or "bi-lightbulb"),
+                    "link_url": dados.get("link_url") or None,
+                    "link_texto": dados.get("link_texto") or None,
+                }
+    except Exception as _e:
+        _log.warning("[ai_services] gerar_insight_dashboard provider=%s: %s", provider, _e)
+
+    # Fallback para regras locais se IA falhar
+    return _insight_local(snapshot)
+
 
 def _resposta_claude(pergunta: str, snapshot: Dict[str, Any], api_key: str, model: str = "", historico: Optional[List[Dict]] = None) -> str:
     if requests is None: return "⚠️ Biblioteca 'requests' não está disponível."

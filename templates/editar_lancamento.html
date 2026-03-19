@@ -94,14 +94,14 @@
                     <optgroup label="Contas Bancárias Ativas">
                         {% for conta in contas %}
                             <option value="conta_{{ conta['id'] }}" {% if lanc['meio_pagamento'] == 'conta_' ~ conta['id'] %}selected{% endif %}>
-                                {{ conta['nome']|icone_visual }} {{ conta['nome'] }}
+                                🏦 {{ conta['nome'] }}
                             </option>
                         {% endfor %}
                     </optgroup>
                     <optgroup label="Cartões de Crédito">
                         {% for cartao in cartoes %}
                             <option value="cartao_{{ cartao['id'] }}" {% if lanc['meio_pagamento'] == 'cartao_' ~ cartao['id'] %}selected{% endif %}>
-                                {{ cartao['nome']|icone_visual }} {{ cartao['nome'] }}
+                                💳 {{ cartao['nome'] }}
                             </option>
                         {% endfor %}
                     </optgroup>

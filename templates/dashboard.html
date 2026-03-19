@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Início — FinançasPro {% endblock %}
+{% block title %}Início financeiro — FinançasPro {% endblock %}
 {% block page_key %}dashboard{% endblock %}
 
 {% block head %}
@@ -93,23 +93,6 @@
 .kpi-skeleton-line.mid   { width: 55%; }
 .kpi-skeleton-line.short { width: 35%; }
 
-
-.dashboard-secondary-grid { display:grid; grid-template-columns:repeat(1,minmax(0,1fr)); gap:1rem; margin-bottom:1.25rem; }
-@media (min-width:768px) { .dashboard-secondary-grid { grid-template-columns:repeat(6,minmax(0,1fr)); } }
-.dashboard-secondary-grid > * { min-width:0; }
-.dashboard-secondary-grid .secondary-kpi { grid-column:span 3; }
-.dashboard-secondary-grid .dashboard-tool-card { grid-column:span 6; }
-.dashboard-secondary-grid .kpi-card { min-height:104px; }
-.dashboard-secondary-grid .kpi-meta { display:flex; flex-wrap:wrap; gap:.45rem; margin-top:.8rem; }
-.dashboard-secondary-grid .kpi-meta .chip { display:inline-flex; align-items:center; gap:.35rem; padding:.3rem .6rem; border-radius:999px; background:var(--surface-2); border:1px solid var(--border); color:var(--text-2); font-size:.72rem; font-weight:700; }
-@media (min-width:1200px) { .dashboard-secondary-grid .secondary-kpi { grid-column:span 2; } .dashboard-secondary-grid .dashboard-tool-card { grid-column:span 2; } }
-.dashboard-tool-card { border-left:4px solid var(--brand); }
-.dashboard-tool-card .tool-header { display:flex; justify-content:space-between; align-items:flex-start; gap:.75rem; flex-wrap:wrap; }
-.dashboard-tool-card .tool-form { display:grid; grid-template-columns:repeat(1,minmax(0,1fr)); gap:.75rem; margin-top:.9rem; }
-.dashboard-tool-card .tool-field label { font-size:.72rem; font-weight:800; text-transform:uppercase; letter-spacing:.06em; color:var(--text-2); margin-bottom:.35rem; }
-.dashboard-tool-card .tool-result { min-height:1.2rem; }
-@media (min-width:992px) { .dashboard-tool-card .tool-form { grid-template-columns:1.15fr .75fr auto; align-items:end; } .dashboard-tool-card .tool-result { grid-column:1 / -1; } }
-
 /* KPI row robusta em telas largas */
 @media (min-width: 1400px) {
     .bento-kpi-grid {
@@ -134,8 +117,8 @@
 <div class="page-shell">
 <div class="page-header dash-header-mobile">
     <div class="page-header-main">
-        <h1 class="section-title mb-1"><i class="bi bi-bar-chart-line-fill me-2" style="color:var(--brand);"></i>Início</h1>
-        <p class="section-subtitle mb-0">Resumo financeiro de <strong style="color:var(--brand);">{{ mes | mesBR }}</strong></p>
+        <h1 class="section-title mb-1"><i class="bi bi-bar-chart-line-fill me-2" style="color:var(--brand);"></i>Início financeiro</h1>
+        <p class="section-subtitle mb-0">Panorama consolidado da competência de <strong style="color:var(--brand);">{{ mes | mesBR }}</strong></p>
         <div class="context-pills">
           <span class="context-pill context-pill-brand"><i class="bi bi-calendar2-range"></i><strong>{{ mes | mesBR }}</strong></span>
           <span class="context-pill"><i class="bi bi-wallet2"></i><strong>{{ disponivel_total|default(0)|brl }}</strong> em saldo geral</span>
@@ -223,6 +206,18 @@
 </div>
 {% endif %}
 
+{# ── Bloco de insight IA — carregado de forma assíncrona ── #}
+<div id="ia-insight-block" style="display:none;" class="mb-4" aria-live="polite">
+  <div class="panel-card p-3 d-flex align-items-center gap-3" style="border-left:3px solid var(--brand);background:linear-gradient(90deg,var(--brand-lt) 0%,var(--surface) 100%);">
+    <i id="ia-insight-icon" class="bi bi-lightbulb" style="font-size:1.4rem;color:var(--brand);flex-shrink:0;"></i>
+    <div class="flex-grow-1 min-width-0">
+      <span id="ia-insight-frase" class="small fw-medium text-body" style="line-height:1.4;"></span>
+    </div>
+    <a id="ia-insight-link" href="#" class="btn btn-sm fw-bold text-nowrap" style="background:var(--brand-lt);color:var(--brand);border:1px solid var(--brand-border);display:none;flex-shrink:0;"></a>
+    <button type="button" class="btn-close btn-sm ms-1 flex-shrink-0" aria-label="Fechar" onclick="document.getElementById('ia-insight-block').style.display='none';try{localStorage.setItem('ia_insight_dismissed_{{ mes }}','1');}catch(e){}" style="opacity:.4;font-size:.7rem;"></button>
+  </div>
+</div>
+
 <div class="dashboard-kpi-grid" id="kpiRow">
     <div>
         <div class="kpi-card kpi-receita h-100">
@@ -243,7 +238,7 @@
     <div>
         <div class="kpi-card kpi-saldo h-100" style="--kpi-accent:{% if saldo_mes >= 0 %}var(--receita){% else %}var(--despesa){% endif %};">
             <span class="kpi-icon"><i class="bi bi-wallet2"></i></span>
-            <div class="kpi-label">Saldo do mês</div>
+            <div class="kpi-label">Resultado líquido</div>
             <div class="kpi-value {% if saldo_mes >= 0 %}valor-positivo{% else %}valor-negativo{% endif %}">{{ saldo_mes|brl }}</div>
             <div class="kpi-sub">Entradas − saídas</div>
         </div>
@@ -251,7 +246,7 @@
     <div>
         <div class="kpi-card kpi-poupanca h-100">
             <span class="kpi-icon"><i class="bi bi-piggy-bank-fill"></i></span>
-            <div class="kpi-label">Taxa de poupança</div>
+            <div class="kpi-label">Margem salva</div>
             <div class="kpi-value {% if taxa_poupanca >= 10 %}valor-positivo{% elif taxa_poupanca >= 0 %}valor-neutro{% else %}valor-negativo{% endif %}">{{ taxa_poupanca|pct(1) }}</div>
             <div class="kpi-sub mt-1">
                 {% if taxa_poupanca >= 20 %}<span class="trend-badge trend-up"><i class="bi bi-arrow-up"></i>Excelente</span>
@@ -264,7 +259,7 @@
     <div>
         <div class="kpi-card kpi-media h-100">
             <span class="kpi-icon"><i class="bi bi-graph-up"></i></span>
-            <div class="kpi-label">Gasto médio mensal</div>
+            <div class="kpi-label">Média dos últimos 3 meses</div>
             <div class="kpi-value" style="color:var(--purple);">{{ custo_medio_3m|brl }}</div>
             <div class="kpi-sub">Custo de vida médio</div>
         </div>
@@ -272,61 +267,63 @@
     <div>
         <div class="kpi-card kpi-projetado h-100">
             <span class="kpi-icon"><i class="bi bi-calculator-fill"></i></span>
-            <div class="kpi-label">Previsão do mês</div>
+            <div class="kpi-label">Projeção de caixa</div>
             <div class="kpi-value" style="color:var(--brand);">{{ saldo_projetado|brl }}</div>
             <div class="kpi-sub">Disponível + pendências</div>
         </div>
     </div>
 </div>
 
-<div class="dashboard-secondary-grid">
-  <div class="kpi-card kpi-disponivel secondary-kpi">
-    <span class="kpi-icon"><i class="bi bi-cash-coin"></i></span>
-    <div class="kpi-label">Disponível nas contas</div>
-    <div class="kpi-value valor-positivo">{{ disponivel_total|brl }}</div>
-    <div class="kpi-sub">Soma de saldos em conta</div>
-    <div class="kpi-meta">
-      <span class="chip"><i class="bi bi-bank2"></i>{{ contas|length }} conta(s)</span>
-      <span class="chip"><i class="bi bi-arrow-repeat"></i>Posição operacional</span>
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-4 col-lg-3">
+    <div class="kpi-card kpi-disponivel h-100">
+      <span class="kpi-icon"><i class="bi bi-cash-coin"></i></span>
+      <div class="kpi-label">Liquidez Imediata</div>
+      <div class="kpi-value valor-positivo">{{ disponivel_total|brl }}</div>
+      <div class="kpi-sub">Soma de saldos em conta</div>
     </div>
   </div>
 
-  <div class="kpi-card kpi-investido secondary-kpi">
-    <span class="kpi-icon"><i class="bi bi-graph-up-arrow"></i></span>
-    <div class="kpi-label">Total investido</div>
-    <div class="kpi-value" style="color:var(--investido);">{{ investido_total|brl }}</div>
-    <div class="kpi-sub">Renda fixa e variável</div>
-    <div class="kpi-meta">
-      <span class="chip"><i class="bi bi-pie-chart"></i>{{ patrimonio|length }} item(ns)</span>
-      <span class="chip"><i class="bi bi-graph-up-arrow"></i>Valor consolidado</span>
+  <div class="col-6 col-md-4 col-lg-3">
+    <div class="kpi-card kpi-investido h-100">
+      <span class="kpi-icon"><i class="bi bi-graph-up-arrow"></i></span>
+      <div class="kpi-label">Patrimônio Investido</div>
+      <div class="kpi-value" style="color:var(--investido);">{{ investido_total|brl }}</div>
+      <div class="kpi-sub">Renda Fixa e Variável</div>
     </div>
   </div>
 
-  <div class="card dashboard-tool-card shadow-sm border-0">
-    <div class="card-body">
-      <div class="tool-header">
+  <div class="col-12 col-md-4 col-lg-6">
+    <div class="card p-3 h-100" style="border-left:4px solid var(--brand);">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
         <div>
-          <div class="fw-bold text-dark"><i class="bi bi-robot me-1" style="color:var(--brand);"></i>Cabe no bolso</div>
+          <div class="fw-bold" style="color:var(--text-1);">
+            <i class="bi bi-robot me-1" style="color:var(--brand);"></i>Cabe no bolso
+          </div>
           <div class="text-muted small">Simule rapidamente o impacto de uma nova compra no caixa do mês.</div>
         </div>
-        <a class="btn btn-sm btn-outline-secondary fw-bold" href="{{ url_for('assistente.assistente', mes=mes) }}">
-          <i class="bi bi-chat-dots me-1"></i>Acessar assistente
+        <a class="btn btn-sm btn-brand fw-bold" href="{{ url_for('assistente.assistente', mes=mes) }}">
+          <i class="bi bi-chat-dots me-1"></i>Acessar Assistente
         </a>
       </div>
 
-      <form id="cnbForm" class="tool-form">
-        <div class="tool-field">
-          <label for="cnbValor">Valor do item</label>
+      <form id="cnbForm" class="row g-2 align-items-end mt-2">
+        <div class="col-6 col-lg-3">
+          <label class="form-label text-muted small fw-bold mb-1">Valor do Item</label>
           <input type="number" step="0.01" min="0" class="form-control" id="cnbValor" placeholder="Ex: 250,00">
         </div>
-        <div class="tool-field">
-          <label for="cnbParcelas">Parcelas</label>
+        <div class="col-6 col-lg-2">
+          <label class="form-label text-muted small fw-bold mb-1">Parcelas</label>
           <input type="number" min="1" max="48" class="form-control" id="cnbParcelas" value="1">
         </div>
-        <button class="btn btn-success fw-bold" type="submit">
-          <i class="bi bi-magic me-1"></i>Processar
-        </button>
-        <div id="cnbResult" class="tool-result small text-muted lh-sm"></div>
+        <div class="col-12 col-lg-3">
+          <button class="btn btn-success w-100 fw-bold" type="submit">
+            <i class="bi bi-magic me-1"></i>Processar
+          </button>
+        </div>
+        <div class="col-12 col-lg-4">
+          <div id="cnbResult" class="small text-muted lh-sm mt-1"></div>
+        </div>
       </form>
     </div>
   </div>
@@ -338,7 +335,7 @@
         <div class="card p-4 h-100" style="border-top:4px solid {{ saude.cor }};">
             <div class="d-flex justify-content-between align-items-center mb-2">
                 <div class="fw-bold small" style="color:{{ saude.cor }};text-transform:uppercase;letter-spacing:.06em;">
-                    <i class="bi bi-heart-pulse me-1"></i>Saúde Financeira
+                    <i class="bi bi-heart-pulse me-1"></i>Índice de Saúde Financeira
                 </div>
                 <span class="badge fw-bold" style="background:{{ saude.cor }};color:#fff;font-size:.75rem;">{{ saude.nivel }}</span>
             </div>
@@ -431,7 +428,7 @@
         <div class="d-flex justify-content-between align-items-center mb-3">
             <div>
             <span class="fw-bold small" style="color:var(--brand);text-transform:uppercase;letter-spacing:.06em;">
-                <i class="bi bi-thermometer-half me-1"></i>Ritmo de gastos <button type="button" onclick="fpExplicarBurnRate(this)" class="btn btn-link p-0 ms-1" style="font-size:.7rem;vertical-align:middle;" title="O que é Burn Rate?"><i class="bi bi-question-circle-fill" style="color:var(--brand);"></i></button>
+                <i class="bi bi-thermometer-half me-1"></i>Ritmo de Consumo (Burn Rate) <button type="button" onclick="fpExplicarBurnRate(this)" class="btn btn-link p-0 ms-1" style="font-size:.7rem;vertical-align:middle;" title="O que é Burn Rate?"><i class="bi bi-question-circle-fill" style="color:var(--brand);"></i></button>
                 <span tabindex="0" data-bs-toggle="tooltip" data-bs-placement="right"
                       title="O Burn Rate mostra quanto de cada orçamento já foi consumido no mês. A cota diária indica o valor médio permitido por dia para não estourar o limite. Se o % consumido for maior que o % do mês passado, você está gastando rápido demais nessa categoria."
                       style="cursor:help;font-size:0.75rem;opacity:0.6;margin-left:4px;">
@@ -561,7 +558,7 @@
     <div class="col-12 col-lg-7">
         <div class="card p-4 h-100">
             <div class="d-flex justify-content-between align-items-center mb-3">
-                <h6 class="fw-bold mb-0" style="color:var(--text-1);"><i class="bi bi-bank me-1" style="color:var(--brand);"></i>Suas contas</h6>
+                <h6 class="fw-bold mb-0" style="color:var(--text-1);"><i class="bi bi-bank me-1" style="color:var(--brand);"></i>Posição de Tesouraria</h6>
                 <a class="btn btn-sm btn-outline-secondary fw-bold" href="{{ url_for('config.index_contas') }}">Gerir Contas</a>
             </div>
             {% for c in contas %}
@@ -616,7 +613,7 @@
                     </div>
                 {% endfor %}
             </div>
-            <a class="btn btn-sm btn-outline-secondary w-100 mt-3 fw-bold" href="{{ url_for('lancamentos.lancamentos') }}?estado=NAO">Ver histórico completo</a>
+            <a class="btn btn-sm btn-outline-secondary w-100 mt-3 fw-bold" href="{{ url_for('lancamentos.lancamentos') }}?estado=NAO">Consultar Linha do Tempo</a>
         </div>
     </div>
 </div>
@@ -624,7 +621,7 @@
 <div class="row g-3 mb-4">
     <div class="col-12 col-md-5">
         <div class="card p-4 h-100">
-            <h6 class="fw-bold mb-3" style="color:var(--text-1);"><i class="bi bi-pie-chart-fill me-1" style="color:var(--brand);"></i>Para onde está indo seu dinheiro</h6>
+            <h6 class="fw-bold mb-3" style="color:var(--text-1);"><i class="bi bi-pie-chart-fill me-1" style="color:var(--brand);"></i>Alocação de Capital (Saídas)</h6>
             {% if donut_values and donut_values != '[]' %}
                 <div class="chart-container" style="height:240px;"><canvas id="chartDonut"></canvas></div>
                 <div class="text-center text-muted mt-3" style="font-size:0.7rem;">Toque num setor para inspecionar os detalhes</div>
@@ -635,7 +632,7 @@
     </div>
     <div class="col-12 col-md-7 chart-mobile-hide">
         <div class="card p-4 h-100">
-            <h6 class="fw-bold mb-3" style="color:var(--text-1);"><i class="bi bi-graph-up-arrow me-1" style="color:var(--receita);"></i>Entradas e Saídas (6 meses)</h6>
+            <h6 class="fw-bold mb-3" style="color:var(--text-1);"><i class="bi bi-graph-up-arrow me-1" style="color:var(--receita);"></i>Trajetória Financeira (6 Meses)</h6>
             <div class="chart-container" style="height:240px;"><canvas id="chartTendencia"></canvas></div>
         </div>
     </div>
@@ -649,12 +646,12 @@
                 <div>
                     <h6 class="fw-bold mb-0" style="color:var(--text-1);">
                         <i class="bi bi-calendar-week me-1" style="color:var(--brand);"></i>
-                        Previsão das próximas 4 semanas
+                        Projeção de Saldo — Próximas 4 Semanas
                     </h6>
-                    <div class="text-muted" style="font-size:.75rem;">Com base nas suas assinaturas e contas a pagar</div>
+                    <div class="text-muted" style="font-size:.75rem;">Baseado nas assinaturas e recorrentes ativos do sistema</div>
                 </div>
                 <a href="{{ url_for('patrimonio.recorrentes') }}" class="btn btn-sm btn-outline-secondary">
-                    <i class="bi bi-arrow-repeat me-1"></i>Gerenciar assinaturas
+                    <i class="bi bi-arrow-repeat me-1"></i>Gerenciar Recorrentes
                 </a>
             </div>
             <div class="chart-container" style="height:180px;">
@@ -687,23 +684,18 @@
 {% block scripts %}
 <script>
 // Constantes de Tema para os Gráficos
-// FIX: lê CSS vars após o DOM estar pronto para garantir que o tema do usuário já foi aplicado
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-function _buildTheme() {
-    return {
-        green:    css('--receita')  || '#00A699',
-        red:      css('--despesa')  || '#C13515',
-        orange:   '#FC642D',
-        purple:   css('--purple')   || '#7C3AED',
-        brand:    css('--brand')    || '#EA1D2C',
-        dark:     css('--text-1')   || '#111827',
-        foggy:    css('--text-3')   || '#9CA3AF',
-        bg:       css('--surface')  || '#FFFFFF',
-        border:   css('--border')   || '#E5E7EB'
-    };
-}
-// Leitura inicial (para variáveis que não dependem do tema dinâmico)
-const THEME = _buildTheme();
+const THEME = {
+    green:    css('--receita')  || '#00A699',
+    red:      css('--despesa')  || '#C13515',
+    orange:   '#FC642D',
+    purple:   css('--purple')   || '#7C3AED',
+    brand:    css('--brand')    || '#EA1D2C', // Adaptado para iFood
+    dark:     css('--text-1')   || '#111827',
+    foggy:    css('--text-3')   || '#9CA3AF',
+    bg:       css('--surface')  || '#FFFFFF',
+    border:   css('--border')   || '#E5E7EB'
+};
 const GRID = 'rgba(0,0,0,0.05)';
 
 function hexToRgba(hex, a) {
@@ -839,7 +831,7 @@ async function _drillDownCategoria(catNome, mes) {
             labels,
             datasets:[
                 {label:'Entradas', data:rec,  borderColor:THEME.green, backgroundColor:hexToRgba(THEME.green,.15), tension:.4, fill:true, pointRadius:4, pointBackgroundColor:THEME.green, borderWidth:2},
-                {label:'Saídas', data:desp, borderColor:THEME.red,   backgroundColor:hexToRgba(THEME.red,.10),   tension:.4, fill:true, pointRadius:4, pointBackgroundColor:THEME.red,   borderWidth:2}
+                {label:'Saídas', data:desp, borderColor:THEME.brand, backgroundColor:hexToRgba(THEME.brand,.10), tension:.4, fill:true, pointRadius:4, pointBackgroundColor:THEME.brand, borderWidth:2}
             ]
         },
         options:{
@@ -900,7 +892,7 @@ async function _drillDownCategoria(catNome, mes) {
 
 // ── FIX: Explicação Burn Rate ─────────────────────────────────────────────
 function fpExplicarBurnRate(btn) {
-  const msg = "📊 <strong>O que é ritmo de gastos?</strong><br><br>" +
+  const msg = "📊 <strong>O que é Burn Rate?</strong><br><br>" +
     "É o <strong>ritmo de consumo</strong> do seu orçamento mensal.<br><br>" +
     "• <strong>Verde (≤ 75%)</strong>: Dentro do planejado ✅<br>" +
     "• <strong>Amarelo (75-100%)</strong>: Atenção, gastando rápido ⚠️<br>" +
@@ -967,11 +959,9 @@ function fpExplicarBurnRate(btn) {
   var entradas = rawData.map(function(d){ return d.entradas; });
   var saidas   = rawData.map(function(d){ return d.saidas; });
 
-  // FIX: usa _buildTheme() para garantir leitura das CSS vars após aplicação do tema do usuário
-  var _ft = _buildTheme();
-  var brandColor = _ft.brand;
-  var recColor   = _ft.green;
-  var despColor  = _ft.red;
+  var brandColor = getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() || '#EA1D2C';
+  var recColor   = getComputedStyle(document.documentElement).getPropertyValue('--receita').trim() || '#22c55e';
+  var despColor  = getComputedStyle(document.documentElement).getPropertyValue('--despesa').trim() || '#ef4444';
 
   new Chart(fluxo30Ctx, {
     type: 'line',
@@ -1038,6 +1028,77 @@ function fpExplicarBurnRate(btn) {
         }
       }
     }
+  });
+})();
+</script>
+
+<script>
+/* ── Insight IA: carregado assincronamente, cache de 1 hora no localStorage ── */
+(function () {
+  var MES = '{{ mes }}';
+  var CACHE_KEY = 'ia_insight_' + MES;
+  var CACHE_TTL = 3600000; // 1 hora em ms
+  var DISMISS_KEY = 'ia_insight_dismissed_' + MES;
+
+  function renderInsight(data) {
+    if (!data || !data.ok || !data.frase) return;
+    try {
+      if (localStorage.getItem(DISMISS_KEY) === '1') return;
+    } catch(e) {}
+
+    var block = document.getElementById('ia-insight-block');
+    var icon  = document.getElementById('ia-insight-icon');
+    var frase = document.getElementById('ia-insight-frase');
+    var link  = document.getElementById('ia-insight-link');
+
+    if (!block || !frase) return;
+
+    frase.textContent = data.frase;
+    if (icon && data.icone) {
+      icon.className = 'bi ' + data.icone;
+      icon.style.cssText = 'font-size:1.4rem;color:var(--brand);flex-shrink:0;';
+    }
+    if (link && data.link_url && data.link_texto) {
+      link.href = data.link_url;
+      link.textContent = data.link_texto;
+      link.style.display = '';
+    }
+    block.style.display = '';
+  }
+
+  function fetchInsight() {
+    fetch('/api/ia/insight-dashboard', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': (document.cookie.match(/csrf_token=([^;]+)/) || [])[1] || '' },
+      credentials: 'same-origin'
+    })
+    .then(function(r) { return r.ok ? r.json() : null; })
+    .then(function(data) {
+      if (!data || !data.ok) return;
+      try {
+        localStorage.setItem(CACHE_KEY, JSON.stringify({ data: data, ts: Date.now() }));
+      } catch(e) {}
+      renderInsight(data);
+    })
+    .catch(function() {}); // falha silenciosa — bloco simplesmente não aparece
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    // Só carrega para o mês atual
+    var hoje = new Date();
+    var mesAtual = hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0');
+    if (MES !== mesAtual) return;
+
+    try {
+      var cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+      if (cached && cached.data && (Date.now() - cached.ts) < CACHE_TTL) {
+        renderInsight(cached.data);
+        return;
+      }
+    } catch(e) {}
+
+    // Delay pequeno para não disputar recursos com o carregamento inicial
+    setTimeout(fetchInsight, 800);
   });
 })();
 </script>

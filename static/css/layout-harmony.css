@@ -15,12 +15,8 @@
     --fp-space-4: 1.25rem;
 }
 
-/* ── Fonte Global Unificada ── */
-html, body, input, textarea, select, button, .form-control, .form-select, .btn {
-    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+html, body {
     text-rendering: optimizeLegibility;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
 }
 
 body {
@@ -84,9 +80,8 @@ main.container-app {
     gap: .5rem;
     line-height: 1.2;
     font-weight: 700 !important;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
+    text-wrap: balance;
     padding: .68rem 1rem;
 }
 
@@ -94,7 +89,6 @@ main.container-app {
     min-height: var(--fp-control-h-sm);
     padding: .5rem .85rem;
     font-size: .83rem !important;
-    white-space: nowrap;
 }
 
 :where(main, .offcanvas, .modal, .auth-body) .btn-lg:not(.btn-close) {
@@ -105,7 +99,7 @@ main.container-app {
 
 .btn-brand,
 .btn-auth {
-    box-shadow: 0 8px 18px rgba(var(--brand-rgb, 234,29,44), .22);
+    box-shadow: 0 8px 18px rgba(234, 29, 44, .22);
 }
 
 .btn-outline-secondary,
@@ -197,8 +191,7 @@ small {
     border-radius: 14px !important;
     justify-content: flex-start !important;
     align-items: flex-start !important;
-    white-space: normal !important; /* Intencional: texto descritivo longo */
-    overflow: visible !important;
+    white-space: normal !important;
 }
 
 .quick-model-btn .small {
@@ -260,7 +253,6 @@ small {
     padding: .45rem .25rem .35rem;
     font-size: .68rem;
     letter-spacing: -.01em;
-    white-space: nowrap;
 }
 
 .tab-ico {
@@ -288,7 +280,7 @@ small {
     right: 14px !important;
     bottom: calc(var(--botnav-h) + 12px + env(safe-area-inset-bottom, 0px)) !important;
     font-size: 1.2rem !important;
-    box-shadow: 0 10px 24px rgba(var(--brand-rgb, 234,29,44), .28) !important;
+    box-shadow: 0 10px 24px rgba(234, 29, 44, .28) !important;
 }
 
 body[data-page-key="lancamento-form"] .fab-lancamento,
@@ -493,10 +485,12 @@ body[data-page-key="lancamento-editar"] .fab-lancamento {
 
     .btn-brand,
     .btn-auth {
-        box-shadow: 0 6px 16px rgba(var(--brand-rgb, 234,29,44), .18);
+        box-shadow: 0 6px 16px rgba(234, 29, 44, .18);
     }
 
-    /* FAB removido daqui — só some em desktop via @media(min-width:992px) em style.css */
+    .fab-lancamento {
+        display: none !important;
+    }
 
     .mobile-nav {
         box-shadow: 0 -8px 22px rgba(17, 24, 39, .08);

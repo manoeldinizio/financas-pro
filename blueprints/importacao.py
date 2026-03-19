@@ -420,6 +420,78 @@ def importar_mapear():
     return render_template("importar_mapear.html", token=token, filename=filename, cols=list(df.columns), sugestao=_suggest_csv_mapping(df), preview_rows=df.head(12).fillna("").to_dict(orient="records"), app_version=APP_VERSION)
 
 
+
+# ── Detecção de padrões na revisão de importação (Etapa 6) ──────────────────
+
+_RE_PARCELADO = re.compile(
+    r'\b(\d{1,2})[xX/]\s*(\d{1,2})\b'
+    r'|parc(?:ela)?\s*(\d{1,2})\s*/\s*(\d{1,2})'
+    r'|\b(\d{1,2})\s*de\s*(\d{1,2})\b'
+    r'|\s(\d{2,2})[xX]\b'
+    r'|\b(\d{1,2})\s*x\b',
+    re.IGNORECASE,
+)
+
+
+def _normalizar_desc_recorrente(desc: str) -> str:
+    d = (desc or '').upper().strip()
+    d = re.sub(r'\d{4}-\d{2}-\d{2}|\d{2}/\d{2}/\d{4}|\d{2}/\d{2}', '', d)
+    d = re.sub(r'\b\d+[xX/]\d+\b|\bparc\w*\b', '', d, flags=re.IGNORECASE)
+    d = re.sub(r'[^A-Z\s]', '', d)
+    d = re.sub(r'\s+', ' ', d).strip()
+    return d
+
+
+def _detectar_padroes_itens(conn, uid: int, itens: List[Dict]) -> None:
+    """Enriquece cada item com flags de padrão. Modifica a lista in-place.
+    - _det_parcelado: str com padrão (ex: "3x12") ou None
+    - _det_recorrente: bool — mesmo desc+valor aparece >= 2x no histórico
+    Nunca altera campos já existentes (duplicado, ignorado, id_categoria).
+    """
+    if not itens:
+        return
+
+    # Parcelamentos
+    for it in itens:
+        desc = str(it.get('descricao') or '')
+        m = _RE_PARCELADO.search(desc)
+        if m:
+            grupos = [g for g in m.groups() if g is not None]
+            it['_det_parcelado'] = f"{grupos[0]}x{grupos[1]}" if len(grupos) >= 2 else (grupos[0] + 'x' if grupos else 'parcelado')
+        else:
+            it['_det_parcelado'] = None
+
+    # Recorrentes — mesmo desc normalizada + mesmo valor absoluto >= 2x no banco
+    try:
+        valores_itens = list({int(round(abs(it.get('valor') or 0) * 100)) for it in itens if it.get('valor')})
+        if valores_itens:
+            placeholders = ','.join('?' * len(valores_itens))
+            rows_existentes = conn.execute(
+                f"SELECT descricao, valor FROM lancamentos "
+                f"WHERE usuario_id=? AND ABS(valor) IN ({placeholders}) "
+                f"GROUP BY descricao, valor HAVING COUNT(*) >= 2",
+                (uid, *valores_itens),
+            ).fetchall()
+            recorrentes_conhecidos: set = set()
+            for r in rows_existentes:
+                norm = _normalizar_desc_recorrente(r['descricao'])
+                val  = abs(int(r['valor'] or 0))
+                if norm:
+                    recorrentes_conhecidos.add((norm, val))
+            for it in itens:
+                norm = _normalizar_desc_recorrente(str(it.get('descricao') or ''))
+                val  = int(round(abs(it.get('valor') or 0) * 100))
+                it['_det_recorrente'] = bool(norm and (norm, val) in recorrentes_conhecidos)
+        else:
+            for it in itens:
+                it['_det_recorrente'] = False
+    except Exception as _e:
+        _log.warning('[importacao] _detectar_padroes_itens recorrente: %s', _e)
+        for it in itens:
+            it.setdefault('_det_recorrente', False)
+
+
+
 @bp.route("/importar/revisar/<int:importacao_id>", methods=["GET", "POST"])
 @login_required
 def importar_revisar(importacao_id: int):
@@ -505,5 +577,7 @@ def importar_revisar(importacao_id: int):
 
         categorias = _fetch_categorias_visiveis(conn, uid)
         
+        _detectar_padroes_itens(conn, uid, itens)
+
         pagination_base_qs = urlencode({"per_page": per_page})
         return render_template("importar_revisar.html", cfg=_ensure_user_config(conn, uid), importacao=imp_dict, itens=itens, categorias=[dict(c) for c in categorias], page=page, per_page=per_page, total=total, total_pages=total_pages, pagination_base_qs=pagination_base_qs, stats=dict(conn.execute("SELECT SUM(CASE WHEN duplicado=1 THEN 1 ELSE 0 END) AS dups, SUM(CASE WHEN ignorado=1 THEN 1 ELSE 0 END) AS ign, SUM(CASE WHEN duplicado=0 AND ignorado=0 AND aplicado=0 THEN 1 ELSE 0 END) AS pend, SUM(CASE WHEN duplicado=0 AND ignorado=0 AND aplicado=0 AND id_categoria IS NULL THEN 1 ELSE 0 END) AS semcat FROM extrato_itens WHERE importacao_id = ? AND usuario_id = ?", (importacao_id, uid)).fetchone()), app_version=APP_VERSION)

@@ -109,7 +109,7 @@
         <div class="col-12 col-xl-6">
           <div class="card shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;">
             <div class="card-header bg-white p-4 border-bottom">
-                <h6 class="fw-bold text-dark mb-0"><i class="bi bi-hdd-network-fill me-2" style="color:var(--brand);"></i>Métricas Físicas do Servidor</h6>
+                <h6 class="fw-bold text-dark mb-0"><i class="bi bi-hdd-network-fill me-2 text-primary"></i>Métricas Físicas do Servidor</h6>
             </div>
             <div class="card-body p-4 bg-light">
                 <div class="d-flex align-items-center justify-content-between p-4 bg-white border rounded-4 shadow-sm mb-4">
@@ -143,7 +143,7 @@
             </div>
             <div class="card-body p-4 bg-light d-flex flex-column gap-3">
                 <div class="p-4 bg-white border rounded-4 shadow-sm">
-                    <div class="fw-bold text-dark mb-1"><i class="bi bi-broadcast me-2" style="color:var(--investido);"></i>Forçar Atualização Telegram</div>
+                    <div class="fw-bold text-dark mb-1"><i class="bi bi-broadcast me-2 text-primary"></i>Forçar Atualização Telegram</div>
                     <div class="text-muted small mb-3 lh-sm">Ao mudar de domínio, o Telegram tem de ser re-avisado de onde está o código-fonte atual.</div>
                     <form method="post" action="{{ url_for('admin.admin_registrar_webhook') }}" class="form-loading">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -152,11 +152,11 @@
                 </div>
                 
                 <div class="p-4 bg-white border rounded-4 shadow-sm">
-                    <div class="fw-bold text-dark mb-1"><i class="bi bi-robot me-2" style="color:var(--receita);"></i>Atualizar modelo Gemini → 2.5-flash-lite</div>
+                    <div class="fw-bold text-dark mb-1"><i class="bi bi-robot me-2 text-warning"></i>Mass-Update Gemini 2.0</div>
                     <div class="text-muted small mb-3 lh-sm">Força todos os usuários que ainda tenham modelos obsoletos nas configurações a usar o motor mais rápido atual.</div>
                     <form method="post" action="{{ url_for('admin.resetar_gemini') }}" class="form-loading" onsubmit="return confirm('Alterar os bancos de dados de todos os usuários?');">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                        <button class="btn btn-warning fw-bold rounded-pill px-4 shadow-sm w-100">Injetar Upgrade IA</button>
+                        <button class="btn btn-warning text-dark fw-bold rounded-pill px-4 shadow-sm w-100">Injetar Upgrade IA</button>
                     </form>
                 </div>
             </div>

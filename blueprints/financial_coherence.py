@@ -4,8 +4,6 @@ import logging
 import sqlite3
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
-from flask import url_for
-
 from services import _centavos_to_reais
 from financial_queries import resumo_fluxo_mes, serie_fluxo_ano
 from implantacao_snapshots import (
@@ -439,10 +437,6 @@ def avaliar_coerencia_implantacao(
                 'reflexo': 'Orçamento do mês-base existe e cobre o piso financeiro recorrente.' if (ok_orc and ok_piso) else ('Orçamento existe, mas ficou abaixo do piso financeiro esperado.' if ok_orc else 'Mês-base com compromissos recorrentes, mas sem orçamento útil cadastrado.'),
                 'detalhe': f"{mes_ref} · peças={qtd_orc} · orçado={_centavos_to_reais(total_orc, 0.0):.2f} · piso={_centavos_to_reais(piso['total_cent'], 0.0):.2f} (rec={_centavos_to_reais(piso['recorrentes_cent'], 0.0):.2f}, contratos={_centavos_to_reais(piso['contratos_cent'], 0.0):.2f}, faturas={_centavos_to_reais(piso['faturas_impl_cent'], 0.0):.2f})",
                 'ok': bool(ok_orc and ok_piso),
-                'impacto': 'Alto' if not (ok_orc and ok_piso) else 'Baixo',
-                'acao_label': None if (ok_orc and ok_piso) else 'Abrir planejamento',
-                'acao_url': None if (ok_orc and ok_piso) else url_for('orcamento.orcamento', mes=mes_ref),
-                'acao_tipo': 'link' if not (ok_orc and ok_piso) else None,
             })
             resumo['orcamento_alertas'] = 0 if (ok_orc and ok_piso) else 1
 
@@ -454,10 +448,6 @@ def avaliar_coerencia_implantacao(
             'reflexo': 'Relatório mensal e anual enxergam o mesmo fluxo no mês-base.' if ok_rel else 'Relatório mensal e anual divergiram no fechamento do mês-base.',
             'detalhe': f"{mes_ref} · mensal=({_centavos_to_reais(fluxo_mes['entradas_cent'], 0.0):.2f}/{_centavos_to_reais(fluxo_mes['saidas_cent'], 0.0):.2f}) · anual=({_centavos_to_reais(fluxo_anual_mes['entradas_cent'], 0.0):.2f}/{_centavos_to_reais(fluxo_anual_mes['saidas_cent'], 0.0):.2f}) · lançamentos={fluxo_mes['qtd']}",
             'ok': ok_rel,
-            'impacto': 'Médio' if not ok_rel else 'Baixo',
-            'acao_label': None if ok_rel else 'Ver relatório mensal',
-            'acao_url': None if ok_rel else url_for('relatorio.relatorio_mes', mes=mes_ref),
-            'acao_tipo': 'link' if not ok_rel else None,
         })
         resumo['relatorios_alertas'] = 0 if ok_rel else 1
 
@@ -471,10 +461,6 @@ def avaliar_coerencia_implantacao(
                 'reflexo': 'Todas as faturas implantadas do mês-base seguem coerentes no operacional.' if ok_fat else 'Há cartão implantado cujo saldo/fatura do mês-base perdeu coerência no operacional.',
                 'detalhe': f'{mes_ref} · cartões={len(cartoes_mes_base)} · implantado={total_impl:.2f} · aberto_agora={total_aberto:.2f}',
                 'ok': ok_fat,
-                'impacto': 'Alto' if not ok_fat else 'Baixo',
-                'acao_label': None if ok_fat else 'Revisar faturas',
-                'acao_url': None if ok_fat else url_for('contas.faturas', mes=mes_ref),
-                'acao_tipo': 'link' if not ok_fat else None,
             })
             resumo['faturas_alertas'] = 0 if ok_fat else 1
 
@@ -493,10 +479,6 @@ def avaliar_coerencia_implantacao(
                 'reflexo': 'Snapshot patrimonial do mês-base confere com os saldos/ativos/dívidas implantados.' if ok_patr else ('Snapshot patrimonial do mês-base existe, mas diverge da implantação.' if patr_row is not None else 'Implantação patrimonial existe, mas não há snapshot consolidado do mês-base.'),
                 'detalhe': (f"{mes_ref} · esperado={_centavos_to_reais(esperado['liquido_cent'], 0.0):.2f} · snapshot={_centavos_to_reais(valor_patr_cent, 0.0):.2f} · delta={_centavos_to_reais(delta_patr_cent, 0.0):.2f}" if patr_row is not None else f"{mes_ref} · esperado={_centavos_to_reais(esperado['liquido_cent'], 0.0):.2f} · sem snapshot"),
                 'ok': ok_patr,
-                'impacto': 'Médio' if not ok_patr else 'Baixo',
-                'acao_label': None if ok_patr else 'Abrir patrimônio',
-                'acao_url': None if ok_patr else url_for('patrimonio.patrimonio_ultimate'),
-                'acao_tipo': 'link' if not ok_patr else None,
             })
             resumo['patrimonio_alertas'] = 0 if ok_patr else 1
 
@@ -514,30 +496,9 @@ def avaliar_coerencia_implantacao(
                 'reflexo': 'Conta principal da implantação permanece válida no operacional.' if conta_principal_ok else 'Conta principal da implantação não foi encontrada no operacional atual.',
                 'detalhe': f"id={conta_principal_id or '—'}",
                 'ok': conta_principal_ok,
-                'impacto': 'Médio' if not conta_principal_ok else 'Baixo',
-                'acao_label': None if conta_principal_ok else 'Ajustar implantação',
-                'acao_url': None if conta_principal_ok else url_for('config.implantacao_inicial'),
-                'acao_tipo': 'link' if not conta_principal_ok else None,
             })
 
         for item in itens:
-            item['status'] = 'OK' if item.get('ok') else 'REVISAR'
-            item.setdefault('impacto', 'Baixo' if item.get('ok') else 'Médio')
-            label = str(item.get('acao_label') or '').strip()
-            if not label and not item.get('ok'):
-                defaults = {
-                    'Planejamento': 'Abrir planejamento',
-                    'Relatórios': 'Ver relatório mensal',
-                    'Faturas': 'Revisar faturas',
-                    'Patrimônio': 'Abrir patrimônio',
-                    'Conta principal': 'Ajustar implantação',
-                }
-                label = defaults.get(str(item.get('area') or '').strip(), '')
-            item['acao_label'] = label or None
-            item['acao_url'] = str(item.get('acao_url') or '').strip() or None
-            item['acao_tipo'] = (str(item.get('acao_tipo') or '').strip() or ('link' if item.get('acao_url') else None))
-            if not item.get('acao_url') or not item.get('acao_label'):
-                item['acao_tipo'] = None
             if not item.get('ok'):
                 _log.warning('[auditoria] coerencia cruzada revisar uid=%s mes=%s area=%s detalhe=%s', uid, mes_ref, item.get('area'), item.get('detalhe'))
         resumo['coerencia_alertas_total'] = sum(1 for item in itens if not item.get('ok'))

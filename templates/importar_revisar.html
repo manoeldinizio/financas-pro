@@ -144,6 +144,13 @@
                 {% else %}
                   <i class="bi bi-check-circle-fill text-success fs-5"></i>
                 {% endif %}
+                {# Badges de padrão detectado #}
+                {% if it.get('_det_parcelado') %}
+                  <div class="mt-1"><span class="badge" style="background:#6366f1;font-size:.6rem;white-space:nowrap;" title="Parcelamento detectado na descrição"><i class="bi bi-credit-card me-1"></i>{{ it['_det_parcelado'] }}</span></div>
+                {% endif %}
+                {% if it.get('_det_recorrente') %}
+                  <div class="mt-1"><span class="badge" style="background:var(--receita);font-size:.6rem;white-space:nowrap;" title="Mesmo valor e descrição encontrados em meses anteriores — pode ser recorrente"><i class="bi bi-arrow-repeat me-1"></i>Recorrente?</span></div>
+                {% endif %}
               </td>
 
               <td>

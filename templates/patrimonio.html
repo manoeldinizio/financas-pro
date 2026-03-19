@@ -8,7 +8,7 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
   <div>
     <h1 class="section-title mb-1"><i class="bi bi-box-seam-fill me-2" style="color:var(--investido);"></i>Gestão de Patrimônio</h1>
-    <p class="section-subtitle mb-0">Monitore seus ativos, passivos e a distribuição do seu Patrimônio total.</p>
+    <p class="section-subtitle mb-0">Monitore seus ativos, passivos e a distribuição do seu Patrimônio Líquido.</p>
   </div>
   
   <form method="POST" class="d-flex gap-2 align-items-center form-loading">
@@ -143,7 +143,7 @@
         <div class="card p-0 shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;">
           <div class="card-header p-4 bg-white border-bottom d-flex justify-content-between align-items-center">
             <h5 class="mb-0 fw-bold text-dark"><i class="bi bi-list-columns-reverse me-2 text-muted"></i>Balanço Patrimonial</h5>
-            <span class="badge bg-light text-dark border shadow-sm">{{ itens|length }} Bens e investimentos / Dívidas</span>
+            <span class="badge bg-light text-dark border shadow-sm">{{ itens|length }} Ativos / Passivos</span>
           </div>
 
           <div class="table-responsive" style="height:calc(100% - 75px);overflow-y:auto;">
@@ -388,7 +388,7 @@ ajustarCamposPat();
   const rootStyle = getComputedStyle(document.documentElement);
   const colors = [
       rootStyle.getPropertyValue('--investido').trim() || '#2563eb', 
-      rootStyle.getPropertyValue('--receita').trim() || '#00A699', 
+      rootStyle.getPropertyValue('--receita').trim() || '#16a34a', 
       rootStyle.getPropertyValue('--brand').trim() || '#EA1D2C', 
       rootStyle.getPropertyValue('--purple').trim() || '#7c3aed', 
       '#d97706', '#0ea5e9'

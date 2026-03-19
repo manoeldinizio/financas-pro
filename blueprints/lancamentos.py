@@ -1291,3 +1291,287 @@ def pagar_pendentes_lote():
         mes=request.args.get("mes", ""),
         ano=request.args.get("ano", ""),
     ))
+
+# =============================================================================
+# IA — CATEGORIZAR EM LOTE (Etapa 4)
+# =============================================================================
+
+@bp.route("/api/ia/categorizar-lote", methods=["POST"])
+@login_required
+def api_ia_categorizar_lote():
+    """Sugere categorias para lançamentos sem categoria via IA.
+    Body JSON: {"ids": [1,2,3]}  — se omitido, busca os 50 primeiros sem categoria do mês atual.
+    Retorna sugestões para revisão. Não salva nada.
+    """
+    uid = int(current_user.id)
+    data = request.get_json(silent=True) or {}
+    ids_raw = data.get("ids") or []
+
+    with get_db_connection() as conn:
+        _ensure_lancamentos_runtime(conn, "lancamentos:api_ia_categorizar_lote")
+        from common import _lancamentos_sql_ctx, _visao_where as _vw
+        _, lanc_expr = _lancamentos_sql_ctx(conn, "lancamentos:api_ia_categorizar_lote")
+        where_vis, params_vis, _, _ = _vw(conn, uid)
+
+        if ids_raw:
+            # Valida que os IDs pertencem ao usuário e não têm categoria
+            placeholders = ",".join("?" * min(len(ids_raw), 50))
+            ids_int = [int(i) for i in ids_raw[:50] if str(i).isdigit()]
+            if not ids_int:
+                return jsonify({"ok": False, "mensagem": "Nenhum ID válido fornecido."}), 400
+            rows = conn.execute(
+                f"SELECT id, descricao, valor FROM lancamentos "
+                f"WHERE {where_vis} AND id IN ({placeholders}) AND id_categoria IS NULL",
+                (*params_vis, *ids_int),
+            ).fetchall()
+        else:
+            # Busca automaticamente os primeiros 50 sem categoria
+            rows = conn.execute(
+                f"SELECT id, descricao, valor FROM lancamentos "
+                f"WHERE {where_vis} AND id_categoria IS NULL "
+                f"ORDER BY data_competencia DESC LIMIT 50",
+                (*params_vis,),
+            ).fetchall()
+
+        if not rows:
+            return jsonify({"ok": False, "mensagem": "Nenhum lançamento sem categoria encontrado."}), 200
+
+        from database import _ensure_user_config
+        cfg = _ensure_user_config(conn, uid)
+        from ai_services import categorizar_lote
+        lancamentos = [{"id": r["id"], "descricao": r["descricao"], "valor": r["valor"]} for r in rows]
+        resultado = categorizar_lote(conn, uid, lancamentos, cfg)
+
+    return jsonify(resultado)
+
+
+@bp.route("/api/ia/categorizar-lote/salvar", methods=["POST"])
+@login_required
+def api_ia_categorizar_lote_salvar():
+    """Aplica as categorias selecionadas pelo usuário. Nunca sobrescreve categoria existente.
+    Body JSON: {"itens": [{"id":1,"id_categoria":5,"id_subcategoria":null}, ...]}
+    """
+    uid = int(current_user.id)
+    data = request.get_json(silent=True) or {}
+    itens = data.get("itens") or []
+    if not itens:
+        return jsonify({"ok": False, "mensagem": "Nenhum item para salvar."}), 400
+
+    salvos = 0
+    with get_db_connection() as conn:
+        for item in itens[:50]:
+            try:
+                lid = int(item.get("id") or 0)
+                cid = int(item.get("id_categoria") or 0)
+                sid = item.get("id_subcategoria")
+                sid = int(sid) if sid else None
+                if not lid or not cid:
+                    continue
+                # Segurança: verifica ownership e que ainda está sem categoria
+                lanc = conn.execute(
+                    "SELECT id FROM lancamentos WHERE id=? AND usuario_id=? AND id_categoria IS NULL",
+                    (lid, uid),
+                ).fetchone()
+                if not lanc:
+                    continue  # não pertence ao usuário ou já tem categoria
+                # Valida categoria
+                cat = conn.execute(
+                    "SELECT id FROM categorias WHERE id=? AND (usuario_id=? OR usuario_id IS NULL) AND ativo=1",
+                    (cid, uid),
+                ).fetchone()
+                if not cat:
+                    continue
+                conn.execute(
+                    "UPDATE lancamentos SET id_categoria=?, id_subcategoria=? WHERE id=? AND usuario_id=?",
+                    (cid, sid, lid, uid),
+                )
+                salvos += 1
+            except (ValueError, TypeError) as _e:
+                _log.warning("[lancamentos] categorizar_lote_salvar item=%s: %s", item, _e)
+                continue
+        conn.commit()
+
+    return jsonify({"ok": True, "salvos": salvos})
+
+
+# =============================================================================
+# MINI-APP LANÇAR RÁPIDO (Etapa 5)
+# =============================================================================
+
+@bp.route("/lancar-rapido", methods=["GET"])
+@login_required
+def lancar_rapido():
+    """Serve o mini-app PWA de lançamento rápido."""
+    uid = int(current_user.id)
+    with get_db_connection() as conn:
+        categorias = _fetch_categorias_visiveis(conn, uid)
+        contas = [dict(r) for r in conn.execute(
+            "SELECT id, nome FROM contas WHERE usuario_id=? ORDER BY nome", (uid,)
+        ).fetchall()]
+        cartoes = [dict(r) for r in conn.execute(
+            "SELECT id, nome FROM cartoes WHERE usuario_id=? ORDER BY nome", (uid,)
+        ).fetchall()]
+    return render_template(
+        "lancar_rapido.html",
+        categorias=categorias,
+        contas=contas,
+        cartoes=cartoes,
+        app_version=APP_VERSION,
+    )
+
+
+@bp.route("/api/quick/snapshot", methods=["GET"])
+@login_required
+def api_quick_snapshot():
+    """Snapshot leve: saldo do dia + saldo do mês + últimos lançamentos de hoje."""
+    uid = int(current_user.id)
+    hoje = date.today()
+    mes = hoje.strftime("%Y-%m")
+    hoje_str = hoje.isoformat()
+
+    with get_db_connection() as conn:
+        from financial_queries import resumo_fluxo_mes
+        from common import _visao_where as _vw, _lancamentos_sql_ctx
+
+        _, lanc_expr = _lancamentos_sql_ctx(conn, "quick:snapshot")
+        where_vis, params_vis, _, _ = _vw(conn, uid)
+
+        fluxo = resumo_fluxo_mes(conn, uid, mes, contexto="quick:snapshot:fluxo")
+        entradas_mes = _centavos_to_reais(fluxo["entradas_cent"], 0.0)
+        saidas_mes   = _centavos_to_reais(fluxo["saidas_cent"], 0.0)
+        saldo_mes    = round(entradas_mes - saidas_mes, 2)
+
+        # Saldo do dia
+        rows_dia = conn.execute(
+            f"SELECT COALESCE(SUM(valor),0) AS total FROM lancamentos "
+            f"WHERE {where_vis} AND {lanc_expr['date_ref']} = ?",
+            (*params_vis, hoje_str),
+        ).fetchone()
+        saldo_dia = _centavos_to_reais(rows_dia["total"], 0.0)
+
+        # Últimos lançamentos de hoje
+        rows_hoje = conn.execute(
+            f"SELECT l.id, l.descricao, l.valor, c.nome AS cat_nome "
+            f"FROM lancamentos l "
+            f"LEFT JOIN categorias c ON c.id = l.id_categoria "
+            f"WHERE {where_vis} AND {lanc_expr['date_ref']} = ? "
+            f"ORDER BY l.id DESC LIMIT 20",
+            (*params_vis, hoje_str),
+        ).fetchall()
+        lancamentos_hoje = [
+            {"id": r["id"], "descricao": r["descricao"],
+             "valor": _centavos_to_reais(r["valor"], 0.0),
+             "cat_nome": r["cat_nome"] or "Sem categoria"}
+            for r in rows_hoje
+        ]
+
+        # Top 5 categorias do mês (para aba Mês)
+        from financial_queries import top_categorias_despesa
+        top_cats = top_categorias_despesa(conn, uid, mes, contexto="quick:snapshot:top", limite=5)
+
+        # Orçamento total x realizado (barra de progresso)
+        orc_total = conn.execute(
+            "SELECT COALESCE(SUM(o.valor),0) AS total FROM orcamentos o "
+            "JOIN categorias c ON c.id = o.id_categoria "
+            "WHERE o.usuario_id=? AND o.ano_mes=? AND c.tipo='Despesa'",
+            (uid, mes),
+        ).fetchone()["total"]
+        orc_pct = round(fluxo["saidas_cent"] / orc_total * 100, 1) if orc_total > 0 else 0.0
+
+    return jsonify({
+        "ok": True,
+        "saldo_mes": saldo_mes,
+        "entradas_mes": entradas_mes,
+        "saidas_mes": saidas_mes,
+        "saldo_dia": saldo_dia,
+        "orc_pct": orc_pct,
+        "lancamentos_hoje": lancamentos_hoje,
+        "top_cats": [
+            {"nome": c.get("categoria") or c.get("nome") or "",
+             "valor": _centavos_to_reais(c.get("total_cent", 0), 0.0),
+             "pct": round(c.get("pct", 0), 1)}
+            for c in (top_cats or [])
+        ],
+        "mes": mes,
+        "hoje": hoje_str,
+    })
+
+
+@bp.route("/api/quick/lancar", methods=["POST"])
+@login_required
+def api_quick_lancar():
+    """Salva um lançamento rápido. Body JSON."""
+    uid = int(current_user.id)
+    data = request.get_json(silent=True) or {}
+
+    descricao  = str(data.get("descricao") or "").strip()[:255]
+    valor_raw  = data.get("valor")  # float em reais, negativo = despesa
+    data_lanc  = str(data.get("data") or date.today().isoformat()).strip()[:10]
+    id_cat     = data.get("id_categoria")
+    id_sub     = data.get("id_subcategoria")
+    meio       = str(data.get("meio_pagamento") or "dinheiro").strip()[:40]
+    realizado  = "SIM" if data.get("realizado", True) else "NAO"
+    notas      = str(data.get("notas") or "")[:500] or None
+
+    if not descricao:
+        return jsonify({"ok": False, "mensagem": "Descrição obrigatória."}), 400
+    try:
+        valor_reais = float(valor_raw or 0)
+    except (TypeError, ValueError):
+        return jsonify({"ok": False, "mensagem": "Valor inválido."}), 400
+    if valor_reais == 0:
+        return jsonify({"ok": False, "mensagem": "Valor não pode ser zero."}), 400
+
+    # Valida data
+    try:
+        datetime.strptime(data_lanc, "%Y-%m-%d")
+    except ValueError:
+        data_lanc = date.today().isoformat()
+
+    valor_cents = int(round(valor_reais * 100))
+
+    with get_db_connection() as conn:
+        _ensure_lancamentos_runtime(conn, "quick:lancar")
+
+        # Valida categoria (se informada)
+        if id_cat:
+            try:
+                id_cat = int(id_cat)
+                cat_ok = conn.execute(
+                    "SELECT id FROM categorias WHERE id=? AND (usuario_id=? OR usuario_id IS NULL) AND ativo=1",
+                    (id_cat, uid),
+                ).fetchone()
+                if not cat_ok:
+                    id_cat = None
+            except (TypeError, ValueError):
+                id_cat = None
+
+        id_sub_int = None
+        if id_sub and id_cat:
+            try:
+                id_sub_int = int(id_sub)
+                sub_ok = conn.execute(
+                    "SELECT id FROM subcategorias WHERE id=? AND id_categoria=? AND (usuario_id=? OR usuario_id IS NULL)",
+                    (id_sub_int, id_cat, uid),
+                ).fetchone()
+                if not sub_ok:
+                    id_sub_int = None
+            except (TypeError, ValueError):
+                id_sub_int = None
+
+        # Normaliza sinal pelo tipo de categoria
+        valor_cents = _normalizar_valor_por_categoria(conn, id_cat, valor_cents)
+
+        lanc_id = _inserir_lancamento(
+            conn, uid,
+            valor_cents, descricao, None,
+            id_cat, id_sub_int, meio,
+            data_lanc, None, data_lanc if realizado == "SIM" else None,
+            realizado, 0,
+            notas=notas,
+        )
+        conn.commit()
+
+    return jsonify({"ok": True, "id": lanc_id,
+                    "valor": round(abs(valor_cents) / 100, 2),
+                    "descricao": descricao})

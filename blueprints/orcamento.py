@@ -559,6 +559,25 @@ def api_preview_orcamento_ia():
         return jsonify(_gerar_projecao_orcamento_ia(conn, uid, mes))
 
 
+@bp.route("/api/ia/sugerir-orcamento", methods=["POST"])
+@login_required
+def api_ia_sugerir_orcamento():
+    """Analisa histórico 3M e retorna sugestões de orçamento por categoria via IA.
+    Não salva nada — apenas retorna sugestões para o usuário revisar.
+    """
+    from flask import jsonify
+    from ai_services import sugerir_orcamento
+    uid = int(current_user.id)
+    data = request.get_json(silent=True) or {}
+    mes = (data.get("mes") or datetime.now().strftime("%Y-%m")).strip()
+    if not re.fullmatch(r"\d{4}-\d{2}", mes):
+        return jsonify({"ok": False, "mensagem": "Parâmetro mes inválido. Use YYYY-MM."}), 400
+    with get_db_connection() as conn:
+        cfg = _ensure_user_config(conn, uid)
+        resultado = sugerir_orcamento(conn, uid, mes, cfg)
+    return jsonify(resultado)
+
+
 @bp.route("/api/orcamento/definir", methods=["POST"])
 @login_required
 def api_definir_orcamento():

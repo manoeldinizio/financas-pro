@@ -59,7 +59,7 @@ def _status_chaves() -> dict:
 def _vars_sistema() -> dict:
     return {
         "APP_BASE_URL":         os.getenv("APP_BASE_URL", "—"),
-        "GEMINI_MODEL":         os.getenv("GEMINI_MODEL", "gemini-2.5-flash-lite (padrão)"),
+        "GEMINI_MODEL":         os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite-preview (padrão)"),
         "OPENAI_MODEL":         os.getenv("OPENAI_MODEL", "gpt-4o-mini (padrão)"),
         "CLAUDE_MODEL":         os.getenv("CLAUDE_MODEL", "claude-haiku-4-5-20251001 (padrão)"),
         "MAX_UPLOAD_MB":        os.getenv("MAX_UPLOAD_MB", "8"),
@@ -252,19 +252,18 @@ def api_status_chaves():
 @login_required
 @admin_required
 def resetar_gemini():
-    """Força todos os usuários com modelo gemini obsoleto para gemini-2.5-flash-lite."""
+    """Força todos os usuários com gemini antigo para gemini-2.0-flash."""
     with get_db_connection() as conn:
         r = conn.execute(
-            "UPDATE configuracoes SET ai_model = 'gemini-2.5-flash-lite' "
+            "UPDATE configuracoes SET ai_model = 'gemini-3.1-flash-lite-preview' "
             "WHERE ai_provider = 'gemini' AND ai_model IN "
             "('gemini-1.5-flash', 'gemini-1.5-flash-latest', 'gemini-1.5-pro', 'gemini-pro', "
-            "'gemini-2.0-flash-lite', 'gemini-2.0-flash-lite-001', 'gemini-2.0-flash', "
-            "'gemini-3.1-flash-lite-preview', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite-preview-04-17')"
+            "'gemini-2.0-flash-lite', 'gemini-2.0-flash-lite-001', 'gemini-2.0-flash', 'gemini-2.5-flash-lite')"
         )
         conn.commit()
         qtd = r.rowcount
         
-    flash(f"✅ {qtd} configuração(ões) de modelo Gemini atualizadas para gemini-2.5-flash-lite.", "success")
+    flash(f"✅ {qtd} configuração(ões) de modelo Gemini atualizadas para gemini-3.1-flash-lite-preview.", "success")
     return redirect(url_for("admin.index"))
 
 

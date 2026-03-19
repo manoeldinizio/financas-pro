@@ -597,6 +597,32 @@ def dashboard():
 
 
 # =============================================================================
+# IA — INSIGHT DIÁRIO DO DASHBOARD
+# =============================================================================
+
+@bp.route("/api/ia/insight-dashboard", methods=["POST"])
+@login_required
+def api_insight_dashboard():
+    """Gera frase inteligente para o dashboard. Chamada assíncrona, degradação graciosa."""
+    uid = int(current_user.id)
+    try:
+        with get_db_connection() as conn:
+            from ai_services import gerar_insight_dashboard, build_ai_snapshot
+            from common import _visao_where as _visao_where_local
+            cfg = _ensure_user_config(conn, uid)
+            _, _, modo_casa, casa_id = _visao_where_local(conn, uid)
+            mes = datetime.now().strftime("%Y-%m")
+            snapshot = build_ai_snapshot(conn, uid, mes, cfg, casa_id if modo_casa else None)
+            resultado = gerar_insight_dashboard(snapshot, cfg)
+        from flask import jsonify
+        return jsonify({"ok": True, **resultado})
+    except Exception as _e:
+        _log.warning("[dashboard] api_insight_dashboard uid=%s: %s", uid, _e)
+        from flask import jsonify
+        return jsonify({"ok": False}), 200  # 200 para não disparar handlers de erro no JS
+
+
+# =============================================================================
 # AUDITORIA
 # =============================================================================
 
@@ -687,15 +713,6 @@ def auditoria():
 
         check_cartoes.sort(key=lambda x: (x["ok"], x["cartao"]))
 
-        audit_recente = []
-        try:
-            audit_recente = [dict(r) for r in conn.execute(
-                "SELECT acao, tabela, detalhes, criado_em FROM audit_log WHERE usuario_id = ? ORDER BY id DESC LIMIT 10",
-                (uid,),
-            ).fetchall()]
-        except Exception as _e:
-            _log.warning('[auditoria] audit recente uid=%s: %s', uid, _e)
-
         implantacao_contas = []
         implantacao_cartoes = []
         implantacao_recorrencias_aud = []
@@ -767,7 +784,6 @@ def auditoria():
             matriz_coerencia=implantacao_coerencia_extra,
             implantacao_resumo=implantacao_resumo,
             explicacao_vencidos='Mostra apenas contas, pix e saídas diretas pendentes já vencidas. Compras no cartão ficam em Faturas.',
-            audit_recente=audit_recente,
             app_version=APP_VERSION,
         )
 

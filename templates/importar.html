@@ -84,7 +84,7 @@
         <div>
           <h5 class="fw-bold text-dark mb-1"><span class="badge bg-warning text-dark rounded-circle me-2">2</span> Lote de Importação</h5>
           <div class="text-muted small">
-            <i class="bi bi-file-earmark-text me-1"></i>{{ importacao['nome_arquivo'] }} • {{ importacao['tipo_arquivo']|upper }} • {{ (importacao.get('meio_nome') or importacao['meio_pagamento'])|icone_visual }} {{ importacao.get('meio_nome') or importacao['meio_pagamento'] }}
+            <i class="bi bi-file-earmark-text me-1"></i>{{ importacao['nome_arquivo'] }} • {{ importacao['tipo_arquivo']|upper }} • {{ importacao.get('meio_nome') or importacao['meio_pagamento'] }}
           </div>
         </div>
         <span class="badge fs-6 rounded-pill px-3 shadow-sm {% if importacao['status']=='done' %}bg-success{% else %}bg-warning text-dark{% endif %}">
@@ -200,7 +200,7 @@
                 </div>
                 <div class="text-muted small">
                     <i class="bi bi-calendar-check me-1"></i>{{ h['created_at'] }} <br>
-                    {{ (h.get('meio_nome') or h['meio_pagamento'])|icone_visual }} {{ h.get('meio_nome') or h['meio_pagamento'] }}
+                    <i class="bi bi-bank me-1 mt-1"></i>{{ h.get('meio_nome') or h['meio_pagamento'] }}
                 </div>
               </div>
               <div class="text-end">

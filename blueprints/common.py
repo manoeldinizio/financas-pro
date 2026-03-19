@@ -6,7 +6,6 @@ import secrets
 import sqlite3
 from datetime import date, datetime, timedelta
 import uuid
-import unicodedata
 from typing import Any, Dict, List, Optional, Tuple
 
 from flask import session
@@ -685,113 +684,104 @@ def criar_notificacao(conn, usuario_id: int, tipo: str,
         _log.warning("[common] criar_notificacao uid=%s tipo=%s: %s", usuario_id, tipo, _e)
 
 # ---------------------------------------------------------------------------
-# Mapeamento global de ícones (categorias, subcategorias, bancos, apps)
+# Mapeamento de ícones por categoria/subcategoria/meio de pagamento
 # ---------------------------------------------------------------------------
 
-_GENERIC_ICONS: dict[str, str] = {
-    # Bancos / contas / cartões
-    'nubank': '🟣', 'nubank ultravioleta': '🟣', 'inter': '🟠', 'itau': '🟠', 'itaú': '🟠',
-    'bradesco': '🔴', 'santander': '🔴', 'caixa': '🔵', 'banco do brasil': '🟡', 'bb': '🟡',
-    'c6': '⚫', 'xp': '📈', 'btg': '💼', 'safra': '💠', 'sicoob': '🟢', 'sicredi': '🟢',
-    'picpay': '🟢', 'picpay lite': '🟢', 'mercado pago': '🔵', 'pagbank': '🔵', 'pagseguro': '🔵',
-    'ame digital': '🔴', 'will bank': '🟡', 'next': '🟢', 'neon': '🔵', 'paypal': '🅿️',
-    'wise': '💱', 'revolut': '🌍', 'avenue': '🗽', 'sofisa': '🔹', 'banrisul': '🔵',
-    'conta': '🏦', 'cartao': '💳', 'cartão': '💳', 'credito': '💳', 'crédito': '💳',
-    'debito': '💳', 'débito': '💳', 'pix': '🔑', 'dinheiro': '💵', 'transferencia': '🔁', 'transferência': '🔁',
-    # Apps / serviços
-    'ifood': '🛵', 'rappi': '🛵', 'uber': '🚗', '99': '🚕', 'cabify': '🚗',
-    'netflix': '🎬', 'spotify': '🎵', 'deezer': '🎵', 'youtube': '📺', 'youtube premium': '📺',
-    'amazon prime': '📦', 'prime video': '📦', 'disney': '🏰', 'disney+': '🏰',
-    'hbo': '📺', 'max': '📺', 'globoplay': '📺', 'apple tv': '🍎', 'apple music': '🍎',
-    'duolingo': '🦜', 'notion': '📝', 'canva': '🎨', 'figma': '🎨', 'github': '💻',
-    'chatgpt': '🤖', 'openai': '🤖', 'gemini': '✨', 'claude': '🧠', 'adobe': '🅰️',
-    'microsoft 365': '🧾', 'office 365': '🧾', 'google one': '☁️', 'google workspace': '☁️',
-    'icloud': '☁️', 'dropbox': '📦', 'steam': '🎮', 'playstation': '🎮', 'xbox': '🎮',
-}
-
-_CATEGORY_ICONS: dict[str, str] = {
+_CAT_ICONS: dict = {
     # Receitas
-    'salário': '💼', 'salario': '💼', 'freelance / autônomo': '🧑‍💻', 'freelance': '🧑‍💻', 'autônomo': '🧑‍💻', 'autonomo': '🧑‍💻',
-    'investimentos': '📈', 'aluguéis': '🏠', 'alugueis': '🏠', 'aluguel': '🏠', 'transferências recebidas': '🔁', 'transferencias recebidas': '🔁',
-    'benefícios': '🎁', 'beneficios': '🎁', 'venda': '🏷️', 'outras receitas': '🪙',
-    # Despesas principais
-    'moradia': '🏠', 'alimentação': '🍽️', 'alimentacao': '🍽️', 'transporte': '🚗', 'saúde': '🩺', 'saude': '🩺',
-    'educação': '🎓', 'educacao': '🎓', 'lazer e entretenimento': '🎉', 'vestuário': '👕', 'vestuario': '👕',
-    'assinaturas e serviços digitais': '📱', 'assinaturas e servicos digitais': '📱', 'pets': '🐾', 'filhos': '🧒',
-    'beleza e cuidados pessoais': '💄', 'impostos e taxas': '🧾', 'dívidas e financiamentos': '🏦', 'dividas e financiamentos': '🏦',
-    'investimentos e poupança': '📈', 'investimentos e poupanca': '📈', 'casa e manutenção': '🛠️', 'casa e manutencao': '🛠️',
-    'eletrônicos e tecnologia': '💻', 'eletronicos e tecnologia': '💻', 'comunicação': '📶', 'comunicacao': '📶',
-    'seguros': '🛡️', 'doações e presentes': '🎁', 'doacoes e presentes': '🎁', 'restaurantes e alimentação fora': '🍽️', 'restaurantes e alimentacao fora': '🍽️',
-    'viagem': '✈️', 'outras despesas': '💸',
-    # Subcategorias / palavras fortes
-    'supermercado': '🛒', 'feira': '🥦', 'padaria': '🥖', 'açougue': '🥩', 'acougue': '🥩', 'peixaria': '🐟',
-    'restaurante': '🍽️', 'lanche': '🍔', 'cafeteria': '☕', 'bebidas': '🥤', 'doces': '🍰', 'confeitaria': '🍰',
-    'combustível': '⛽', 'combustivel': '⛽', 'estacionamento': '🅿️', 'pedágio': '🛣️', 'pedagio': '🛣️', 'ônibus': '🚌', 'onibus': '🚌', 'metrô': '🚇', 'metro': '🚇',
-    'plano de saúde': '🏥', 'plano de saude': '🏥', 'consulta médica': '🩺', 'consulta medica': '🩺', 'dentista': '🦷', 'farmácia': '💊', 'farmacia': '💊',
-    'exame': '🔬', 'psicólogo': '🧠', 'psicologo': '🧠', 'fisioterapia': '🫁', 'óculos': '👓', 'oculos': '👓', 'suplementos': '💊',
-    'faculdade': '🏛️', 'curso': '📚', 'material escolar': '📝', 'livros': '📖', 'idiomas': '🌍', 'idioma': '🌍', 'certificação': '🏅', 'certificacao': '🏅',
-    'intercâmbio': '✈️', 'intercambio': '✈️', 'cinema': '🎬', 'teatro': '🎭', 'shows': '🎸', 'eventos': '🎪', 'jogos': '🎮', 'games': '🎮',
-    'hobby': '🎯', 'clube': '🏅', 'roupas': '👗', 'calçados': '👟', 'calcados': '👟', 'acessórios': '👜', 'acessorios': '👜',
-    'ração': '🦴', 'racao': '🦴', 'veterinário': '🐶', 'veterinario': '🐶', 'pet shop': '🐾', 'banho e tosa': '🛁',
-    'creche': '🏫', 'fraldas': '🍼', 'brinquedos': '🧸', 'babá': '👶', 'baba': '👶',
-    'cabeleireiro': '✂️', 'cabelereiro': '✂️', 'barbearia': '💈', 'salão': '💅', 'salao': '💅', 'cosméticos': '💄', 'cosmeticos': '💄', 'perfumaria': '🌸', 'spa': '💆',
-    'smartphone': '📱', 'computador': '🖥️', 'notebook': '💻', 'software': '🧩',
-    'imposto de renda': '🧾', 'contador': '🧾', 'mei': '🏢', 'seguro de vida': '🛡️', 'previdência': '🏛️', 'previdencia': '🏛️',
-    'empréstimo': '💳', 'emprestimo': '💳', 'consórcio': '🤝', 'consorcio': '🤝', 'financiamento': '🏠',
-    'passagem aérea': '✈️', 'passagem aerea': '✈️', 'hotel': '🏨', 'airbnb': '🏡', 'câmbio': '💱', 'cambio': '💱',
-    'eletrodoméstico': '🏠', 'eletrodomestico': '🏠', 'móveis': '🛋️', 'moveis': '🛋️', 'decoração': '🖼️', 'decoracao': '🖼️', 'reforma': '🔨',
-    'plano de celular': '📱', 'internet residencial': '🌐', 'tv por assinatura': '📺', 'presente': '🎁', 'doação': '🤲', 'doacao': '🤲', 'mesada': '👨‍👩‍👧',
+    "salário": "💼", "freelance": "🖥️", "autônomo": "🖥️",
+    "investimentos": "📈", "aluguéis": "🏠", "aluguel": "🏠",
+    "benefícios": "🎁", "venda": "🏷️", "transferência": "🔄",
+    "outras receitas": "💰",
+    # Moradia
+    "moradia": "🏠", "condomínio": "🏢", "iptu": "📋",
+    "energia elétrica": "⚡", "água": "💧", "gás": "🔥",
+    "internet": "🌐", "faxina": "🧹", "diarista": "🧹",
+    "seguro residencial": "🔐", "manutenção": "🔧",
+    # Alimentação
+    "alimentação": "🛒", "supermercado": "🛒", "feira": "🥦",
+    "padaria": "🥖", "açougue": "🥩", "peixaria": "🐟",
+    "restaurante": "🍽️", "lanche": "🍔", "fast food": "🍔",
+    "ifood": "🛵", "delivery": "🛵", "cafeteria": "☕",
+    "bebidas": "🥤", "confeitaria": "🍰", "doces": "🍰",
+    "restaurantes e alimentação fora": "🍽️",
+    # Transporte
+    "transporte": "🚗", "combustível": "⛽", "uber": "🚕",
+    "99": "🚕", "ônibus": "🚌", "metrô": "🚇",
+    "ipva": "📋", "seguro do carro": "🚘", "estacionamento": "🅿️",
+    "pedágio": "🛣️", "multa": "🚨", "cnh": "🪪",
+    # Saúde
+    "saúde": "❤️", "plano de saúde": "❤️", "consulta médica": "👨‍⚕️",
+    "dentista": "🦷", "farmácia": "💊", "exame": "🔬",
+    "psicólogo": "🧠", "academia": "💪", "personal": "💪",
+    "fisioterapia": "🩺", "óculos": "👓", "suplementos": "💊",
+    # Educação
+    "educação": "🎓", "faculdade": "🏛️", "curso": "📚",
+    "escola": "🏫", "material escolar": "📏", "livros": "📖",
+    "idioma": "🌍", "certificação": "🏅", "intercâmbio": "✈️",
+    # Assinaturas
+    "assinaturas e serviços digitais": "📱", "assinatura": "📱",
+    "netflix": "🎬", "amazon prime": "📦", "disney+": "🏰",
+    "spotify": "🎵", "youtube premium": "▶️", "microsoft 365": "💼",
+    "adobe creative": "🎨", "apple tv+": "🍎", "hbo max": "📺",
+    "max": "📺", "globoplay": "📺", "deezer": "🎵",
+    "canva": "🎨", "github": "💻", "notion": "📝",
+    "chatgpt": "🤖", "antivírus": "🛡️", "vpn": "🛡️",
+    "duolingo": "🦜", "linkedin premium": "💼",
+    # Lazer
+    "lazer e entretenimento": "🎭", "cinema": "🎬", "teatro": "🎭",
+    "shows": "🎸", "eventos": "🎪", "jogos": "🎮", "games": "🎮",
+    "hobby": "🎯", "clube": "🏅",
+    # Vestuário
+    "vestuário": "👕", "roupas": "👔", "calçados": "👟", "acessórios": "👜",
+    # Pets
+    "pets": "🐾", "ração": "🦴", "veterinário": "🩺",
+    "pet shop": "🐕", "banho e tosa": "🛁",
+    # Filhos
+    "filhos": "👶", "creche": "🏫", "fraldas": "👼",
+    "brinquedos": "🧸", "babá": "👩‍🍼",
+    # Beleza
+    "beleza e cuidados pessoais": "💄", "cabelereiro": "✂️",
+    "barbearia": "💈", "salão": "💅", "cosméticos": "💄",
+    "perfumaria": "🌸", "spa": "💆",
+    # Tecnologia
+    "eletrônicos e tecnologia": "💻", "smartphone": "📱",
+    "computador": "🖥️", "notebook": "💻", "software": "⚙️",
+    # Impostos
+    "impostos e taxas": "📋", "imposto de renda": "📋",
+    "contador": "🧾", "mei": "🏢",
+    # Seguros
+    "seguros": "🛡️", "seguro de vida": "🛡️",
+    "previdência": "🏦",
+    # Dívidas
+    "dívidas e financiamentos": "💳", "empréstimo": "💳",
+    "consórcio": "🤝", "financiamento": "🏦",
+    # Viagem
+    "viagem": "✈️", "passagem aérea": "✈️", "hotel": "🏨",
+    "airbnb": "🏡", "passeio turístico": "🗺️", "câmbio": "💱",
+    # Casa
+    "casa e manutenção": "🔧", "eletrodoméstico": "🏠",
+    "móveis": "🛋️", "decoração": "🖼️", "reforma": "🔨",
+    # Comunicação
+    "comunicação": "📞", "plano de celular": "📱",
+    "internet residencial": "🌐", "tv por assinatura": "📺",
+    # Doações
+    "doações e presentes": "🎁", "presente": "🎁", "doação": "🤲",
+    "mesada": "👨‍👩‍👧",
+    # Outras
+    "outras despesas": "💸", "outros": "💸",
+    # Meios de pagamento
+    "pix": "🔑", "dinheiro": "💵", "conta_": "🏦", "cartao_": "💳",
 }
-def _icon_key(nome: str) -> str:
-    nome = unicodedata.normalize('NFKD', str(nome or '').strip().lower())
-    nome = ''.join(ch for ch in nome if not unicodedata.combining(ch))
-    nome = nome.replace('&', ' e ').replace('/', ' / ').replace('-', ' ')
-    nome = ' '.join(nome.split())
-    return nome
-
-
-def _icon_match(nome: str, mapping: dict[str, str]) -> str | None:
-    n = _icon_key(nome)
-    if not n:
-        return None
-    if n in mapping:
-        return mapping[n]
-    for key, icon in mapping.items():
-        k = _icon_key(key)
-        if k in n or n in k:
-            return icon
-    return None
-
-
-def icone_visual(nome: str) -> str:
-    """Retorna emoji para bancos, apps, categorias, subcategorias e itens financeiros."""
-    if not nome:
-        return '💠'
-    found = _icon_match(nome, _GENERIC_ICONS) or _icon_match(nome, _CATEGORY_ICONS)
-    if found:
-        return found
-    n = _icon_key(nome)
-    heuristics = [
-        (('banco', 'conta'), '🏦'), (('cartao', 'credito', 'debito', 'visa', 'master'), '💳'),
-        (('pix',), '🔑'), (('dinheiro', 'especie'), '💵'), (('transferencia', 'ted', 'doc'), '🔁'),
-        (('invest', 'acao', 'tesouro', 'fundo', 'cdb', 'lci', 'lca'), '📈'),
-        (('seguro',), '🛡️'), (('alug', 'moradia', 'condominio', 'casa'), '🏠'),
-        (('restaurante', 'aliment', 'mercado', 'padaria', 'supermercado', 'ifood'), '🍽️'),
-        (('transporte', 'uber', '99', 'combust', 'gasolina', 'posto'), '🚗'),
-        (('saude', 'medic', 'farmac', 'clinica', 'dentista'), '🩺'),
-        (('educa', 'curso', 'faculdade', 'escola', 'livro'), '🎓'),
-        (('tecnologia', 'software', 'notebook', 'computador', 'celular'), '💻'),
-        (('beleza', 'cosmet', 'salon', 'barbear'), '💄'), (('pet', 'vet'), '🐾'),
-        (('viagem', 'hotel', 'airbnb', 'passagem'), '✈️'), (('imposto', 'taxa', 'contador'), '🧾'),
-        (('consorcio',), '🤝'), (('financiamento', 'emprestimo', 'divida'), '🏦'),
-        (('presente', 'doacao'), '🎁'), (('lazer', 'cinema', 'show', 'game'), '🎉'),
-    ]
-    for tokens, icon in heuristics:
-        if any(tok in n for tok in tokens):
-            return icon
-    return '💠'
-
 
 def icone_categoria(nome: str) -> str:
-    """Compatibilidade de templates antigos: delega para o resolvedor visual global."""
-    return icone_visual(nome)
+    """Retorna emoji para o nome da categoria/subcategoria (case-insensitive, busca parcial)."""
+    if not nome:
+        return "💸"
+    n = nome.lower().strip()
+    if n in _CAT_ICONS:
+        return _CAT_ICONS[n]
+    for key, icon in _CAT_ICONS.items():
+        if key in n or n in key:
+            return icon
+    return "💸"
