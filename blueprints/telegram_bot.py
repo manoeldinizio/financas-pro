@@ -670,18 +670,19 @@ def _get_cfg_usuario(conn, uid: int) -> dict:
 def cmd_ia(chat_id: str, uid: int, pergunta: str) -> None:
     if not pergunta.strip():
         enviar_mensagem(chat_id, (
-            "💬 <b>Módulo de Inteligência Artificial</b>\n\n"
-            "Modo de uso: <code>/ia &lt;sua consulta&gt;</code>\n\n"
-            "Exemplos práticos:\n"
-            "• <code>/ia qual foi a evolução do meu patrimônio este mês?</code>\n"
-            "• <code>/ia a minha reserva de emergência está adequada?</code>\n"
-            "• <code>/ia detalhe as faturas de cartão em aberto</code>\n\n"
-            "Ou <b>escreva normalmente</b> para registrar despesas:\n"
-            "<code>gastei 80 reais no restaurante com cartão</code>"
+            "🤖 <b>Assistente IA — FinançasPro</b>\n\n"
+            "Use assim: <code>/ia sua pergunta aqui</code>\n\n"
+            "Exemplos:\n"
+            "• <code>/ia como estão meus gastos este mês?</code>\n"
+            "• <code>/ia minha reserva de emergência está adequada?</code>\n"
+            "• <code>/ia quais categorias estão estourando o orçamento?</code>\n"
+            "• <code>/ia projete meus gastos do próximo mês</code>\n\n"
+            "💡 Dica: você também pode escrever normalmente sem /ia:\n"
+            "<code>gastei 80 no restaurante com cartão</code>"
         ))
         return
         
-    enviar_mensagem(chat_id, "🧠 Processando análise neural do seu banco de dados...")
+    enviar_mensagem(chat_id, "🤖 Consultando o assistente IA...")
     try:
         from blueprints.ai_services import build_ai_snapshot, gerar_resposta_assistente
         from common import _visao_where
@@ -704,13 +705,33 @@ def cmd_ia(chat_id: str, uid: int, pergunta: str) -> None:
 def _e_pergunta(texto: str) -> bool:
     """Verifica se um texto livre é uma consulta ao assistente ou um lançamento de despesa."""
     t = texto.lower().strip()
-    interrogativas = ("qual", "quanto", "quando", "como", "onde", "por que", "o que", "me mostra", "me diz", "analisa", "simula")
-    verbos_consulta = ("mostra", "lista", "ver", "saldo", "resumo", "extrato", "quanto tenho", "como estou", "estourei", "relatorio")
+    interrogativas = (
+        "qual", "quanto", "quando", "como", "onde", "por que", "o que",
+        "me mostra", "me diz", "me conta", "analisa", "simula", "explica",
+        "posso", "devo", "vale a pena", "é melhor", "compensa"
+    )
+    verbos_consulta = (
+        "mostra", "lista", "ver", "saldo", "resumo", "extrato",
+        "quanto tenho", "como estou", "estourei", "relatorio",
+        "relatório", "projeção", "projeta", "tendência", "evolução",
+        "comparar", "analisar", "detalha", "detalhe"
+    )
+    verbos_lancamento = (
+        "paguei", "gastei", "comprei", "recebi", "ganhei",
+        "depositei", "saquei", "transferi", "lancei", "registrei"
+    )
     tem_numero = bool(re.search(r"\d", t))
     
+    # Pergunta explícita
     if t.endswith("?"): return True
+    # Começa com palavra interrogativa
     if any(t.startswith(i) for i in interrogativas): return True
+    # Verbos de consulta sem número (consulta, não lançamento)
     if any(v in t for v in verbos_consulta) and not tem_numero: return True
+    # Verbos de lançamento com número = lançamento, sem número = consulta
+    if any(v in t for v in verbos_lancamento) and not tem_numero: return True
+    # Texto curto sem número quase sempre é consulta (ex: "saldo", "resumo")
+    if len(t) < 20 and not tem_numero: return True
     
     return False
 
@@ -769,28 +790,30 @@ def _processar_callback(cb: dict) -> None:
 
 
 def cmd_ajuda(chat_id: str, uid: Optional[int]) -> None:
-    vinculado = "✅ Canal Seguro Estabelecido" if uid else "⚠️ <i>Canal Não Sincronizado — exija o comando /vincular</i>"
+    vinculado = "✅ Conta vinculada" if uid else "⚠️ <i>Não vinculado — use /vincular SEU_TOKEN</i>"
     enviar_mensagem(chat_id, (
-        f"🏛️ <b>Painel Operacional Bot {APP_VERSION}</b>\n{vinculado}\n\n"
-        "<b>🤖 Auditoria Neural (IA)</b>\n"
-        "/ia &lt;consulta&gt; — Aciona o motor analítico\n"
-        "  Ex: <code>/ia detalhe as saídas desta semana</code>\n\n"
-        "<b>💳 Posição e Relatórios</b>\n"
-        "/saldo — Status de liquidez em contas\n"
-        "/resumo [mes] — DRE e Fechamento Executivo\n"
-        "/extrato [n] — Histórico do Livro Caixa\n"
-        "/categorias — Análise de Centros de Custo\n"
-        "/pendentes — Listagem de Obrigações\n"
-        "/metas — Monitoramento de Metas Globais\n"
-        "/orcamento — Auditoria de Limites de Gastos\n\n"
-        "<b>✍️ Aportes e Entradas</b>\n"
-        "/lancar &lt;texto&gt; — Disparar processamento semântico\n"
-        "  Ex: <code>/lancar uber 40 reais crédito</code>\n\n"
-        "<b>📂 OCR e Extração</b>\n"
-        "Envie a foto de um comprovante (JPG/PNG) ou documento PDF/CSV/OFX para extração robótica de dados.\n\n"
-        "<b>⚙️ Configurações do App</b>\n"
-        "/alertas — Gerenciar permissões de PUSH\n"
-        "/vincular &lt;token&gt; — Autorizar este dispositivo"
+        f"💰 <b>FinançasPro Bot</b> {APP_VERSION}\n{vinculado}\n\n"
+        "<b>💬 Registrar gastos (é só digitar!)</b>\n"
+        "<code>paguei 45 no mercado hoje</code>\n"
+        "<code>recebi 3500 de salário</code>\n"
+        "<code>uber 22 reais no crédito</code>\n\n"
+        "<b>🤖 Perguntar à IA</b>\n"
+        "/ia &lt;pergunta&gt; — Consulta inteligente\n"
+        "  <code>/ia como estão meus gastos este mês?</code>\n"
+        "  <code>/ia minha reserva de emergência está ok?</code>\n\n"
+        "<b>📊 Consultas rápidas</b>\n"
+        "/saldo — Saldo atual das contas\n"
+        "/resumo — Resumo do mês atual\n"
+        "/extrato — Últimas transações\n"
+        "/pendentes — Contas a pagar\n"
+        "/metas — Progresso das metas\n"
+        "/orcamento — Limites de gastos\n"
+        "/categorias — Gastos por categoria\n\n"
+        "<b>📎 Arquivos e fotos</b>\n"
+        "Envie foto de recibo/cupom ou arquivo CSV/OFX/PDF para importar automaticamente.\n\n"
+        "<b>⚙️ Configuração</b>\n"
+        "/vincular &lt;token&gt; — Vincular sua conta\n"
+        "/alertas — Configurar notificações"
     ))
 
 
