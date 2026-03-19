@@ -30,12 +30,12 @@
     {# ══════════════════════════ ABA USUÁRIOS ══════════════════════════ #}
     <div class="tab-pane fade show active" id="tab-usuarios">
       <div class="row g-3 mb-4">
-        <div class="col-6 col-md-4 col-xl-2"><div class="kpi-card h-100" style="border-top:3px solid var(--text-2);"><div class="kpi-label">Usuários</div><div class="kpi-value text-dark fs-3">{{ usuarios|length }}</div></div></div>
-        <div class="col-6 col-md-4 col-xl-2"><div class="kpi-card h-100" style="border-top:3px solid var(--success);"><div class="kpi-label">Ativos</div><div class="kpi-value text-success fs-3">{{ usuarios|selectattr('ativo','eq',1)|list|length }}</div></div></div>
-        <div class="col-6 col-md-4 col-xl-2"><div class="kpi-card h-100" style="border-top:3px solid var(--brand);"><div class="kpi-label">Registros no BD</div><div class="kpi-value" style="color:var(--brand);font-size:1.6rem;">{{ stats.total_lancamentos }}</div></div></div>
-        <div class="col-6 col-md-4 col-xl-2"><div class="kpi-card h-100" style="border-top:3px solid var(--purple);"><div class="kpi-label">Bancos Lidos</div><div class="kpi-value" style="color:var(--purple);font-size:1.6rem;">{{ stats.total_contas }}</div></div></div>
-        <div class="col-6 col-md-4 col-xl-2"><div class="kpi-card h-100" style="border-top:3px solid var(--pendente);"><div class="kpi-label">Metas Ativas</div><div class="kpi-value valor-pendente fs-3">{{ stats.total_metas }}</div></div></div>
-        <div class="col-6 col-md-4 col-xl-2"><div class="kpi-card h-100" style="border-top:3px solid #229ED9;"><div class="kpi-label">Aparelhos TG</div><div class="kpi-value fs-3" style="color:#229ED9;">{{ stats.total_telegram }}</div></div></div>
+        <div class="col-6 col-md-4 col-xl-2"><div class="kpi-card kpi-card--neutro h-100"><div class="kpi-label">Usuários</div><div class="kpi-value kpi-valor-neutro fs-3">{{ usuarios|length }}</div></div></div>
+        <div class="col-6 col-md-4 col-xl-2"><div class="kpi-card kpi-card--positivo h-100"><div class="kpi-label">Ativos</div><div class="kpi-value kpi-valor-positivo fs-3">{{ usuarios|selectattr('ativo','eq',1)|list|length }}</div></div></div>
+        <div class="col-6 col-md-4 col-xl-2"><div class="kpi-card kpi-card--brand h-100"><div class="kpi-label">Registros no BD</div><div class="kpi-value kpi-valor-brand fs-4">{{ stats.total_lancamentos }}</div></div></div>
+        <div class="col-6 col-md-4 col-xl-2"><div class="kpi-card kpi-card--info h-100"><div class="kpi-label">Contas cadastradas</div><div class="kpi-value kpi-valor-info fs-4">{{ stats.total_contas }}</div></div></div>
+        <div class="col-6 col-md-4 col-xl-2"><div class="kpi-card kpi-card--alerta h-100"><div class="kpi-label">Metas Ativas</div><div class="kpi-value kpi-valor-alerta fs-3">{{ stats.total_metas }}</div></div></div>
+        <div class="col-6 col-md-4 col-xl-2"><div class="kpi-card kpi-card--neutro h-100"><div class="kpi-label">Aparelhos Telegram</div><div class="kpi-value kpi-valor-neutro fs-3">{{ stats.total_telegram }}</div></div></div>
       </div>
 
       <div class="card shadow-sm border-0" style="border-radius:var(--r-xl);overflow:hidden;">

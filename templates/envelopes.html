@@ -22,27 +22,27 @@
 
   <div class="row g-3 mb-5">
     <div class="col-6 col-md-3">
-      <div class="kpi-card text-center h-100" style="border-top:3px solid var(--text-2);">
+      <div class="kpi-card kpi-card--neutro text-center h-100">
         <div class="kpi-label">Cofres Ativos</div>
-        <div class="kpi-value fs-3 text-dark">{{ envelopes|length }}</div>
+        <div class="kpi-value kpi-valor-neutro fs-3">{{ envelopes|length }}</div>
       </div>
     </div>
     <div class="col-6 col-md-3">
-      <div class="kpi-card text-center h-100" style="border-top:3px solid var(--brand);">
+      <div class="kpi-card kpi-card--brand text-center h-100">
         <div class="kpi-label">Objetivo Global</div>
-        <div class="kpi-value fs-4" style="color:var(--brand);">{{ total_meta | brl }}</div>
+        <div class="kpi-value kpi-valor-brand fs-4">{{ total_meta | brl }}</div>
       </div>
     </div>
     <div class="col-6 col-md-3">
-      <div class="kpi-card text-center h-100" style="border-top:3px solid var(--despesa);">
-        <div class="kpi-label">Capital Alocado</div>
-        <div class="kpi-value fs-4" style="color:var(--despesa);">{{ total_alocado | brl }}</div>
+      <div class="kpi-card kpi-card--info text-center h-100">
+        <div class="kpi-label">Já guardado</div>
+        <div class="kpi-value kpi-valor-info fs-4">{{ total_alocado | brl }}</div>
       </div>
     </div>
     <div class="col-6 col-md-3">
-      <div class="kpi-card text-center h-100" style="border-top:3px solid {% if total_saldo >= 0 %}var(--receita){% else %}var(--despesa){% endif %};">
+      <div class="kpi-card {% if total_saldo >= 0 %}kpi-card--positivo{% else %}kpi-card--negativo{% endif %} text-center h-100">
         <div class="kpi-label">Saldo Restante</div>
-        <div class="kpi-value fs-4" style="color:{% if total_saldo >= 0 %}var(--receita){% else %}var(--despesa){% endif %};">{{ total_saldo | brl }}</div>
+        <div class="kpi-value {% if total_saldo >= 0 %}kpi-valor-positivo{% else %}kpi-valor-negativo{% endif %} fs-4">{{ total_saldo | brl }}</div>
       </div>
     </div>
   </div>

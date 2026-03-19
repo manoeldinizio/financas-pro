@@ -33,29 +33,29 @@
 
   <div class="row g-3 mb-4">
     <div class="col-6 col-lg-3">
-      <div class="kpi-card text-center h-100" style="border-top:3px solid var(--receita);">
-        <div class="kpi-label"><i class="bi bi-graph-up-arrow text-success me-1"></i>Volume de Entradas</div>
-        <div class="kpi-value text-success">{{ total_receitas | brl }}</div>
+      <div class="kpi-card kpi-card--positivo text-center h-100">
+        <div class="kpi-label"><i class="bi bi-graph-up-arrow me-1"></i>Volume de Entradas</div>
+        <div class="kpi-value kpi-valor-positivo">{{ total_receitas | brl }}</div>
       </div>
     </div>
     <div class="col-6 col-lg-3">
-      <div class="kpi-card text-center h-100" style="border-top:3px solid var(--despesa);">
-        <div class="kpi-label"><i class="bi bi-graph-down-arrow text-danger me-1"></i>Volume de Saídas</div>
-        <div class="kpi-value text-danger">{{ total_despesas | brl }}</div>
+      <div class="kpi-card kpi-card--negativo text-center h-100">
+        <div class="kpi-label"><i class="bi bi-graph-down-arrow me-1"></i>Volume de Saídas</div>
+        <div class="kpi-value kpi-valor-negativo">{{ total_despesas | brl }}</div>
       </div>
     </div>
     <div class="col-6 col-lg-3">
-      <div class="kpi-card text-center h-100" style="border-top:3px solid var(--brand);">
-        <div class="kpi-label"><i class="bi bi-piggy-bank-fill text-brand me-1"></i>Resultado do Período</div>
-        <div class="kpi-value fw-black {% if saldo >= 0 %}text-primary{% else %}text-danger{% endif %}">
+      <div class="kpi-card kpi-card--brand text-center h-100">
+        <div class="kpi-label"><i class="bi bi-piggy-bank-fill me-1"></i>Resultado do Período</div>
+        <div class="kpi-value {% if saldo >= 0 %}kpi-valor-positivo{% else %}kpi-valor-negativo{% endif %}">
           {{ saldo | brl }}
         </div>
       </div>
     </div>
     <div class="col-6 col-lg-3">
-      <div class="kpi-card text-center h-100" style="border-top:3px solid var(--purple);">
-        <div class="kpi-label"><i class="bi bi-battery-charging text-purple me-1"></i>Margem de Retenção</div>
-        <div class="kpi-value fw-black {% if taxa_poupanca >= 20 %}text-success{% elif taxa_poupanca >= 10 %}text-dark{% else %}text-danger{% endif %}">
+      <div class="kpi-card kpi-card--info text-center h-100">
+        <div class="kpi-label"><i class="bi bi-battery-charging me-1"></i>Margem de Retenção</div>
+        <div class="kpi-value {% if taxa_poupanca >= 20 %}kpi-valor-positivo{% elif taxa_poupanca >= 10 %}kpi-valor-neutro{% else %}kpi-valor-negativo{% endif %}">
           {{ "%.1f"|format(taxa_poupanca) }}%
         </div>
       </div>

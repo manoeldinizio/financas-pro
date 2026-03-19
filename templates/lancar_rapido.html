@@ -188,6 +188,14 @@
   </style>
 </head>
 <body>
+  <!-- Botão instalar PWA -->
+  <div id="pwa-install-bar" style="display:none;background:var(--brand);color:#fff;padding:10px 16px;display:flex;align-items:center;gap:10px;">
+    <i class="bi bi-lightning-charge-fill" style="font-size:1.1rem;"></i>
+    <span style="flex:1;font-size:.85rem;font-weight:600;">Instale o Lançar Agora na sua tela inicial</span>
+    <button id="btn-pwa-install" style="background:#fff;color:var(--brand);border:none;border-radius:8px;padding:4px 12px;font-size:.8rem;font-weight:700;cursor:pointer;">Instalar</button>
+    <button onclick="document.getElementById('pwa-install-bar').style.display='none';localStorage.setItem('pwa_quick_dismissed','1');" style="background:none;border:none;color:rgba(255,255,255,.7);cursor:pointer;font-size:1rem;padding:0 4px;"><i class="bi bi-x-lg"></i></button>
+  </div>
+
 
 <!-- Top bar -->
 <div class="top-bar">
@@ -642,6 +650,35 @@ document.addEventListener('DOMContentLoaded', function() {
   carregarSnapshot('all');
   // Redireciona para login se sessão expirou (fetch retorna 401)
 });
+</script>
+<script>
+(function(){
+  var dismissed = localStorage.getItem('pwa_quick_dismissed');
+  var installed = localStorage.getItem('pwa_quick_installed');
+  if(dismissed || installed) return;
+  var deferredPrompt;
+  window.addEventListener('beforeinstallprompt', function(e){
+    e.preventDefault();
+    deferredPrompt = e;
+    var bar = document.getElementById('pwa-install-bar');
+    if(bar) bar.style.display = 'flex';
+    var btn = document.getElementById('btn-pwa-install');
+    if(btn) btn.addEventListener('click', function(){
+      deferredPrompt.prompt();
+      deferredPrompt.userChoice.then(function(r){
+        if(r.outcome==='accepted') localStorage.setItem('pwa_quick_installed','1');
+        var b = document.getElementById('pwa-install-bar');
+        if(b) b.style.display='none';
+        deferredPrompt=null;
+      });
+    });
+  });
+  window.addEventListener('appinstalled', function(){
+    localStorage.setItem('pwa_quick_installed','1');
+    var b = document.getElementById('pwa-install-bar');
+    if(b) b.style.display='none';
+  });
+})();
 </script>
 </body>
 </html>

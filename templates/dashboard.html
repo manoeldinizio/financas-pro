@@ -173,6 +173,56 @@
 </div>
 {% endif %}
 
+<!-- Banner Lançar Agora PWA -->
+<div id="banner-lancar-agora" class="mb-4" style="display:none;">
+  <div style="border-radius:var(--r-xl);background:linear-gradient(135deg,var(--brand),var(--brand-dk));padding:1px;">
+    <div style="border-radius:calc(var(--r-xl) - 1px);background:var(--surface);padding:14px 18px;display:flex;align-items:center;gap:14px;">
+      <div style="width:44px;height:44px;border-radius:12px;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.3rem;flex-shrink:0;">
+        <i class="bi bi-lightning-charge-fill"></i>
+      </div>
+      <div style="flex:1;min-width:0;">
+        <div class="fw-bold" style="font-size:.95rem;color:var(--text-1);">Lançar Agora — instale na tela inicial</div>
+        <div style="font-size:.78rem;color:var(--text-2);margin-top:2px;">Mini-app para registrar gastos em segundos, sem abrir o navegador.</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-shrink:0;align-items:center;">
+        <button id="btn-instalar-pwa" class="btn btn-brand btn-sm fw-bold" style="white-space:nowrap;">
+          <i class="bi bi-download me-1"></i>Instalar
+        </button>
+        <button onclick="document.getElementById('banner-lancar-agora').style.display='none';localStorage.setItem('pwa_banner_dismissed','1');" style="background:none;border:none;color:var(--text-3);cursor:pointer;font-size:1.1rem;padding:4px;" aria-label="Fechar">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  var dismissed = localStorage.getItem('pwa_banner_dismissed');
+  var installed = localStorage.getItem('pwa_installed');
+  if (dismissed || installed) return;
+  var deferredPrompt;
+  window.addEventListener('beforeinstallprompt', function(e){
+    e.preventDefault();
+    deferredPrompt = e;
+    document.getElementById('banner-lancar-agora').style.display = 'block';
+    document.getElementById('btn-instalar-pwa').addEventListener('click', function(){
+      deferredPrompt.prompt();
+      deferredPrompt.userChoice.then(function(r){
+        if(r.outcome === 'accepted'){
+          localStorage.setItem('pwa_installed','1');
+        }
+        document.getElementById('banner-lancar-agora').style.display = 'none';
+        deferredPrompt = null;
+      });
+    });
+  });
+  window.addEventListener('appinstalled', function(){
+    localStorage.setItem('pwa_installed','1');
+    document.getElementById('banner-lancar-agora').style.display='none';
+  });
+})();
+</script>
+
 <div class="panel-card p-3 p-lg-4 mb-4">
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
@@ -182,9 +232,9 @@
     <span class="badge rounded-pill text-bg-light border">Uso rápido</span>
   </div>
   <div class="quick-actions-grid dashboard-quick-actions">
-    <a class="quick-action-tile" href="{{ url_for('config.implantacao_inicial') }}"><i class="bi bi-clipboard-data-fill"></i><span class="quick-action-text">Implantação inicial</span></a>
+    <a class="quick-action-tile" href="{{ url_for('config.implantacao_inicial') }}"><i class="bi bi-clipboard-data-fill"></i><span class="quick-action-text">Configuração Inicial</span></a>
     <a class="quick-action-tile" href="{{ url_for('lancamentos.lancar') }}"><i class="bi bi-plus-circle-fill"></i><span class="quick-action-text">Novo lançamento</span></a>
-    <a class="quick-action-tile" href="{{ url_for('lancar_texto.lancar_texto') }}"><i class="bi bi-chat-dots-fill"></i><span class="quick-action-text">Lançamento inteligente</span></a>
+    <a class="quick-action-tile" href="{{ url_for('lancar_texto.lancar_texto') }}"><i class="bi bi-chat-dots-fill"></i><span class="quick-action-text">Registrar por Texto (IA)</span></a>
     <a class="quick-action-tile" href="{{ url_for('orcamento.orcamento', mes=mes) }}"><i class="bi bi-bullseye"></i><span class="quick-action-text">Planejamento</span></a>
     <a class="quick-action-tile" href="{{ url_for('contas.conta_cartao') }}"><i class="bi bi-credit-card-2-front-fill"></i><span class="quick-action-text">Contas e cartões</span></a>
   </div>

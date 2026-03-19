@@ -487,10 +487,6 @@ body[data-page-key="lancamento-editar"] .fab-lancamento {
         box-shadow: 0 6px 16px rgba(234, 29, 44, .18);
     }
 
-    .fab-lancamento {
-        display: none !important;
-    }
-
     .mobile-nav {
         box-shadow: 0 -8px 22px rgba(17, 24, 39, .08);
     }

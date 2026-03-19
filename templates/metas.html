@@ -17,27 +17,27 @@
 
   <div class="row g-3 mb-4">
     <div class="col-6 col-md-3">
-      <div class="kpi-card text-center h-100" style="border-top:3px solid var(--text-2);">
+      <div class="kpi-card kpi-card--neutro text-center h-100">
         <div class="kpi-label">Metas em Execução</div>
-        <div class="kpi-value valor-neutro">{{ metas | selectattr('ativa','equalto',1) | list | length }}</div>
+        <div class="kpi-value kpi-valor-neutro">{{ metas | selectattr('ativa','equalto',1) | list | length }}</div>
       </div>
     </div>
     <div class="col-6 col-md-3">
-      <div class="kpi-card text-center h-100" style="border-top:3px solid var(--purple);">
-        <div class="kpi-label">Montante Alvo Total</div>
-        <div class="kpi-value" style="color:var(--purple);">{{ total_alvo|brl }}</div>
+      <div class="kpi-card kpi-card--info text-center h-100">
+        <div class="kpi-label">Total das metas</div>
+        <div class="kpi-value kpi-valor-info">{{ total_alvo|brl }}</div>
       </div>
     </div>
     <div class="col-6 col-md-3">
-      <div class="kpi-card text-center h-100" style="border-top:3px solid var(--receita);">
-        <div class="kpi-label">Capital Alocado</div>
-        <div class="kpi-value valor-positivo">{{ total_atual|brl }}</div>
+      <div class="kpi-card kpi-card--positivo text-center h-100">
+        <div class="kpi-label">Total guardado</div>
+        <div class="kpi-value kpi-valor-positivo">{{ total_atual|brl }}</div>
       </div>
     </div>
     <div class="col-6 col-md-3">
-      <div class="kpi-card text-center h-100" style="border-top:3px solid var(--brand);">
+      <div class="kpi-card kpi-card--brand text-center h-100">
         <div class="kpi-label">Metas Atingidas</div>
-        <div class="kpi-value" style="color:var(--brand);">{{ metas_concluidas }}</div>
+        <div class="kpi-value kpi-valor-brand">{{ metas_concluidas }}</div>
       </div>
     </div>
   </div>

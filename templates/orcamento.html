@@ -105,9 +105,9 @@
 <div class="row g-3 mb-4">
 
   <div class="col-12 col-md-4 col-lg-3">
-    <div class="kpi-card h-100" style="border-top:4px solid var(--receita);background:var(--surface);">
-      <div class="kpi-label text-muted"><i class="bi bi-arrow-up-right-circle-fill text-success me-1"></i>PROJEÇÃO DE ENTRADAS</div>
-      <div class="kpi-value text-success mb-1">{{ total_orc_rec|brl }}</div>
+    <div class="kpi-card kpi-card--positivo h-100">
+      <div class="kpi-label"><i class="bi bi-arrow-up-right-circle-fill me-1"></i>Projeção de entradas</div>
+      <div class="kpi-value kpi-valor-positivo mb-1">{{ total_orc_rec|brl }}</div>
       <div class="kpi-sub d-flex justify-content-between border-top pt-2 mt-2">
           <span>Realizado:</span> <strong class="text-dark">{{ total_real_rec|brl }}</strong>
       </div>
@@ -115,9 +115,9 @@
   </div>
   
   <div class="col-12 col-md-4 col-lg-3">
-    <div class="kpi-card h-100" style="border-top:4px solid var(--despesa);background:var(--surface);">
-      <div class="kpi-label text-muted"><i class="bi bi-arrow-down-right-circle-fill text-danger me-1"></i>TETO DE SAÍDAS</div>
-      <div class="kpi-value text-danger mb-1">{{ total_orc_desp|brl }}</div>
+    <div class="kpi-card kpi-card--negativo h-100">
+      <div class="kpi-label"><i class="bi bi-arrow-down-right-circle-fill me-1"></i>Teto de saídas</div>
+      <div class="kpi-value kpi-valor-negativo mb-1">{{ total_orc_desp|brl }}</div>
       <div class="kpi-sub d-flex justify-content-between border-top pt-2 mt-2">
           <span>Consumido:</span> <strong class="text-dark">{{ total_real_desp|brl }}</strong>
       </div>

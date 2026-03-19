@@ -25,27 +25,27 @@
 
   <div class="row g-3 mb-4">
     <div class="col-6 col-md-3">
-      <div class="kpi-card text-center h-100" style="border-top:3px solid var(--text-2);">
+      <div class="kpi-card kpi-card--neutro text-center h-100">
         <div class="kpi-label">Participantes</div>
-        <div class="kpi-value valor-neutro">{{ membros|length }}</div>
+        <div class="kpi-value kpi-valor-neutro">{{ membros|length }}</div>
       </div>
     </div>
     <div class="col-6 col-md-3">
-      <div class="kpi-card text-center h-100" style="border-top:3px solid var(--purple);">
+      <div class="kpi-card kpi-card--info text-center h-100">
         <div class="kpi-label">Despesas do Ciclo</div>
-        <div class="kpi-value" style="color:var(--purple);">{{ despesas|length }}</div>
+        <div class="kpi-value kpi-valor-info">{{ despesas|length }}</div>
       </div>
     </div>
     <div class="col-6 col-md-3">
-      <div class="kpi-card text-center h-100" style="border-top:3px solid var(--despesa);">
+      <div class="kpi-card kpi-card--negativo text-center h-100">
         <div class="kpi-label">Volume Total</div>
-        <div class="kpi-value valor-negativo">{{ total_despesas | brl }}</div>
+        <div class="kpi-value kpi-valor-negativo">{{ total_despesas | brl }}</div>
       </div>
     </div>
     <div class="col-6 col-md-3">
-      <div class="kpi-card text-center h-100" style="border-top:3px solid var(--pendente);">
-        <div class="kpi-label">Liquidações Pendentes</div>
-        <div class="kpi-value valor-pendente">{{ acertos_list|length }}</div>
+      <div class="kpi-card kpi-card--alerta text-center h-100">
+        <div class="kpi-label">A pagar</div>
+        <div class="kpi-value kpi-valor-alerta">{{ acertos_list|length }}</div>
       </div>
     </div>
   </div>
@@ -56,7 +56,7 @@
 
       <div class="card mb-4 shadow-sm border-0" style="border-radius:var(--r-xl);overflow:hidden;">
         <div class="card-header bg-white p-3 border-bottom d-flex justify-content-between align-items-center">
-          <span class="fw-bold text-dark"><i class="bi bi-arrow-left-right me-2" style="color:var(--brand);"></i>Mapa de Liquidação</span>
+          <span class="fw-bold text-dark"><i class="bi bi-arrow-left-right me-2" style="color:var(--brand);"></i>Quem paga quem</span>
         </div>
         {% if acertos_list %}
         <ul class="list-group list-group-flush">
@@ -74,7 +74,7 @@
         {% else %}
         <div class="card-body text-center text-muted py-5 bg-light">
           <i class="bi bi-check-circle-fill fs-1 d-block mb-2 text-success opacity-50"></i>
-          {% if despesas %}<span class="fw-bold">Saldos Liquidados!</span> Nenhuma transferência pendente no grupo.{% else %}Nenhum registro de gasto no período.{% endif %}
+          {% if despesas %}<span class="fw-bold">Tudo pago!</span> Nenhuma transferência pendente no grupo.{% else %}Nenhum registro de gasto no período.{% endif %}
         </div>
         {% endif %}
       </div>
@@ -138,7 +138,7 @@
                 <div class="text-muted small mt-1">
                   <span class="badge bg-light border text-dark me-1"><i class="bi bi-calendar-event me-1"></i>{{ d.data_competencia | dataBR }}</span>
                   {% if d.cat_nome %}<span class="badge" style="background:var(--brand-lt);color:var(--brand);">{{ d.cat_nome }}</span>{% endif %}
-                  <div class="mt-2"><i class="bi bi-person-check-fill me-1 text-success"></i>Liquidação original por: <strong class="text-dark">{{ d.pago_por_nome }}</strong></div>
+                  <div class="mt-2"><i class="bi bi-person-check-fill me-1 text-success"></i>Pago por: <strong class="text-dark">{{ d.pago_por_nome }}</strong></div>
                 </div>
               </div>
               <div class="text-end">
@@ -167,12 +167,12 @@
                     <form method="POST" action="{{ url_for('split.marcar_pago', div_id=div.id) }}" class="m-0 ms-1 form-loading">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                       <input type="hidden" name="mes" value="{{ mes }}">
-                      <button type="submit" class="btn btn-sm btn-outline-success border-0 rounded-circle p-0 d-flex align-items-center justify-content-center" style="width:24px;height:24px;" title="Confirmar Liquidação">
+                      <button type="submit" class="btn btn-sm btn-outline-success border-0 rounded-circle p-0 d-flex align-items-center justify-content-center" style="width:24px;height:24px;" title="Confirmar pagamento">
                         <i class="bi bi-check-lg"></i>
                       </button>
                     </form>
                     {% else %}
-                    <i class="bi bi-check-circle-fill text-success ms-1" title="Liquidado em {{ div.data_pagamento | dataBR }}"></i>
+                    <i class="bi bi-check-circle-fill text-success ms-1" title="Pago em {{ div.data_pagamento | dataBR }}"></i>
                     {% endif %}
                   </div>
                   {% endfor %}
