@@ -437,11 +437,11 @@ def avaliar_coerencia_implantacao(
                 'reflexo': 'Orçamento do mês-base existe e cobre o piso financeiro recorrente.' if (ok_orc and ok_piso) else ('Orçamento existe, mas ficou abaixo do piso financeiro esperado.' if ok_orc else 'Mês-base com compromissos recorrentes, mas sem orçamento útil cadastrado.'),
                 'detalhe': f"{mes_ref} · peças={qtd_orc} · orçado={_centavos_to_reais(total_orc, 0.0):.2f} · piso={_centavos_to_reais(piso['total_cent'], 0.0):.2f} (rec={_centavos_to_reais(piso['recorrentes_cent'], 0.0):.2f}, contratos={_centavos_to_reais(piso['contratos_cent'], 0.0):.2f}, faturas={_centavos_to_reais(piso['faturas_impl_cent'], 0.0):.2f})",
                 'ok': bool(ok_orc and ok_piso),
-                'impacto': 'Orçamento desalinhado com a realidade' if not ok else '—',
-            'acao_label': 'Ver planejamento' if not ok else '—',
-            'acao_url': '/orcamento',
-            'acao_tipo': 'link',
-        }))
+                'impacto': 'Orçamento desalinhado com a realidade' if not (ok_orc and ok_piso) else '—',
+                'acao_label': 'Ver planejamento' if not (ok_orc and ok_piso) else '—',
+                'acao_url': '/orcamento',
+                'acao_tipo': 'link',
+            })
             resumo['orcamento_alertas'] = 0 if (ok_orc and ok_piso) else 1
 
         fluxo_mes = resumo_fluxo_mes(conn, uid, mes_ref, contexto='coerencia:resumo_mes')
