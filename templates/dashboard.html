@@ -687,18 +687,23 @@
 {% block scripts %}
 <script>
 // Constantes de Tema para os Gráficos
+// FIX: lê CSS vars após o DOM estar pronto para garantir que o tema do usuário já foi aplicado
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const THEME = {
-    green:    css('--receita')  || '#00A699',
-    red:      css('--despesa')  || '#C13515',
-    orange:   '#FC642D',
-    purple:   css('--purple')   || '#7C3AED',
-    brand:    css('--brand')    || '#EA1D2C', // Adaptado para iFood
-    dark:     css('--text-1')   || '#111827',
-    foggy:    css('--text-3')   || '#9CA3AF',
-    bg:       css('--surface')  || '#FFFFFF',
-    border:   css('--border')   || '#E5E7EB'
-};
+function _buildTheme() {
+    return {
+        green:    css('--receita')  || '#00A699',
+        red:      css('--despesa')  || '#C13515',
+        orange:   '#FC642D',
+        purple:   css('--purple')   || '#7C3AED',
+        brand:    css('--brand')    || '#EA1D2C',
+        dark:     css('--text-1')   || '#111827',
+        foggy:    css('--text-3')   || '#9CA3AF',
+        bg:       css('--surface')  || '#FFFFFF',
+        border:   css('--border')   || '#E5E7EB'
+    };
+}
+// Leitura inicial (para variáveis que não dependem do tema dinâmico)
+const THEME = _buildTheme();
 const GRID = 'rgba(0,0,0,0.05)';
 
 function hexToRgba(hex, a) {
@@ -834,7 +839,7 @@ async function _drillDownCategoria(catNome, mes) {
             labels,
             datasets:[
                 {label:'Entradas', data:rec,  borderColor:THEME.green, backgroundColor:hexToRgba(THEME.green,.15), tension:.4, fill:true, pointRadius:4, pointBackgroundColor:THEME.green, borderWidth:2},
-                {label:'Saídas', data:desp, borderColor:THEME.brand, backgroundColor:hexToRgba(THEME.brand,.10), tension:.4, fill:true, pointRadius:4, pointBackgroundColor:THEME.brand, borderWidth:2}
+                {label:'Saídas', data:desp, borderColor:THEME.red,   backgroundColor:hexToRgba(THEME.red,.10),   tension:.4, fill:true, pointRadius:4, pointBackgroundColor:THEME.red,   borderWidth:2}
             ]
         },
         options:{
@@ -962,9 +967,11 @@ function fpExplicarBurnRate(btn) {
   var entradas = rawData.map(function(d){ return d.entradas; });
   var saidas   = rawData.map(function(d){ return d.saidas; });
 
-  var brandColor = getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() || '#EA1D2C';
-  var recColor   = getComputedStyle(document.documentElement).getPropertyValue('--receita').trim() || '#22c55e';
-  var despColor  = getComputedStyle(document.documentElement).getPropertyValue('--despesa').trim() || '#ef4444';
+  // FIX: usa _buildTheme() para garantir leitura das CSS vars após aplicação do tema do usuário
+  var _ft = _buildTheme();
+  var brandColor = _ft.brand;
+  var recColor   = _ft.green;
+  var despColor  = _ft.red;
 
   new Chart(fluxo30Ctx, {
     type: 'line',

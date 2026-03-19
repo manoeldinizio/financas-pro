@@ -239,7 +239,25 @@ html[data-theme="dark"] {
     --bs-btn-disabled-bg:     var(--pendente);
     color: #fff !important;
 }
-.btn-warning.text-dark { color: #fff !important; }
+.btn-warning.text-dark, .btn-warning.text-dark:hover, .btn-warning.text-dark:active, 
+.btn-warning.text-dark:focus { color: #fff !important; }
+/* FIX: Bootstrap .text-dark sobrescreve cor dos botões de warning/info quando tema laranja */
+.btn-warning .bi, .btn-warning i { color: inherit !important; }
+
+/* ── Compatibilidade de contraste entre brand e investido no tema azul ──
+   Quando --brand = azul (#2563EB), --investido também é azul → conflito visual.
+   Ícones text-info/text-primary sobre fundo brand ficam invisíveis.
+   Fix: ícones dentro de fundos brand usam cor branca explícita */
+[style*="background:var(--brand)"] .bi,
+[style*="background:var(--brand)"] i,
+.bg-brand .bi,
+.bg-brand i { color: #fff; }
+
+/* nav-pills active text sempre branco independente do tema brand */
+.nav-pills .nav-link.active *,
+.nav-pills .nav-link.active i,
+.nav-pills .nav-link.active .bi { color: #fff !important; }
+
 
 /* btn-danger usa despesa */
 .btn-danger {
@@ -321,6 +339,13 @@ body {
 .nav-link { color: var(--text-1)!important; font-weight: 600; font-size: var(--text-sm); display: flex; align-items: center; gap: 5px; white-space: nowrap; border-radius: var(--r-full); padding: .42rem .85rem!important; transition: background .15s, color .15s; text-decoration: none; }
 .nav-link:hover { background: var(--surface-3); color: var(--brand)!important; }
 .nav-link.active { background: var(--brand-lt); color: var(--brand)!important; font-weight: 700; }
+/* FIX: Bootstrap .nav-pills .nav-link.active usa --bs-primary sólido — override para brand do sistema */
+.nav-pills .nav-link.active,
+.nav-pills .show > .nav-link {
+    background-color: var(--brand) !important;
+    color: #fff !important;
+    font-weight: 700;
+}
 
 .dropdown-menu { z-index: 1050!important; border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-xl); background: var(--surface); padding: 6px; min-width: 220px; }
 .dropdown-menu-scroll { max-height: calc(100vh - 90px); overflow-y: auto; overscroll-behavior: contain; }
