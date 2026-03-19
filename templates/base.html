@@ -31,11 +31,18 @@
     
     <style>
         :root {
-            /* Padrão Fintech Premium */
-            --brand: {{ brand_color|default('#EA1D2C') }};
-            --brand-dk: {{ brand_dk_color|default('#C71724') }};
-            --brand-lt: {{ brand_lt_color|default('rgba(234,29,44,.12)') }};
+            /* ── Tema brand dinâmico (injetado pelo servidor por usuário) ── */
+            --brand:        {{ brand_color|default('#EA1D2C') }};
+            --brand-dk:     {{ brand_dk_color|default('#C71724') }};
+            --brand-lt:     {{ brand_lt_color|default('rgba(234,29,44,.12)') }};
             --brand-border: {{ brand_border_color|default('rgba(234,29,44,.25)') }};
+            --brand-rgb:    {{ brand_rgb|default('234,29,44') }};
+            /* Bootstrap primary apontando para o brand dinâmico */
+            --bs-primary:          {{ brand_color|default('#EA1D2C') }};
+            --bs-primary-rgb:      {{ brand_rgb|default('234,29,44') }};
+            --bs-link-color:       {{ brand_color|default('#EA1D2C') }};
+            --bs-link-color-rgb:   {{ brand_rgb|default('234,29,44') }};
+            --bs-link-hover-color: {{ brand_dk_color|default('#C71724') }};
             
             --receita: #00A699; --receita-bg: rgba(0,166,153,.10); --receita-b: rgba(0,166,153,.22);
             --despesa: #C13515; --despesa-bg: rgba(193,53,21,.09); --despesa-b: rgba(193,53,21,.22);
