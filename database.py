@@ -652,12 +652,26 @@ def _normalizar_taxonomia_cadastrada(conn: sqlite3.Connection) -> None:
             nome_atual = str(row['nome'] or '').strip()
             nome_canon = canonicalize_category_name(row['tipo'], nome_atual)
             if nome_canon and nome_canon != nome_atual:
-                conn.execute("UPDATE categorias SET nome = ? WHERE id = ?", (nome_canon, int(row['id'])))
+                # Verifica se já existe outra categoria com o nome canônico
+                existing = conn.execute(
+                    "SELECT id FROM categorias WHERE tipo=? AND nome=? AND COALESCE(ativo,1)=1 AND id!=?",
+                    (row['tipo'], nome_canon, int(row['id']))
+                ).fetchone()
+                if existing:
+                    # Já existe canonical → remapeia refs e desativa duplicata
+                    _remap_categoria_refs(conn, int(row['id']), int(existing['id']))
+                    if _col_exists(conn, 'categorias', 'ativo'):
+                        conn.execute("UPDATE categorias SET ativo = 0 WHERE id = ?", (int(row['id']),))
+                else:
+                    try:
+                        conn.execute("UPDATE categorias SET nome = ? WHERE id = ?", (nome_canon, int(row['id'])))
+                    except Exception:
+                        pass  # Conflito UNIQUE: ignora silenciosamente
 
     if _table_exists(conn, 'subcategorias') and _table_exists(conn, 'categorias'):
         rows = conn.execute(
             """
-            SELECT s.id, s.nome, s.id_categoria, c.nome AS categoria_nome, c.tipo AS categoria_tipo
+            SELECT s.id, s.nome, s.id_categoria, s.usuario_id, c.nome AS categoria_nome, c.tipo AS categoria_tipo
               FROM subcategorias s
               JOIN categorias c ON c.id = s.id_categoria
              WHERE COALESCE(s.ativo,1)=1 AND COALESCE(c.ativo,1)=1
@@ -667,7 +681,21 @@ def _normalizar_taxonomia_cadastrada(conn: sqlite3.Connection) -> None:
             nome_atual = str(row['nome'] or '').strip()
             nome_canon = canonicalize_subcategory_name(row['categoria_tipo'], row['categoria_nome'], nome_atual)
             if nome_canon and nome_canon != nome_atual:
-                conn.execute("UPDATE subcategorias SET nome = ? WHERE id = ?", (nome_canon, int(row['id'])))
+                # Verifica se já existe outra subcategoria com o nome canônico na mesma categoria/dono
+                existing = conn.execute(
+                    "SELECT id FROM subcategorias WHERE id_categoria=? AND nome=? AND COALESCE(ativo,1)=1 AND id!=?",
+                    (int(row['id_categoria']), nome_canon, int(row['id']))
+                ).fetchone()
+                if existing:
+                    # Já existe canonical → remapeia refs e desativa duplicata
+                    _remap_subcategoria_refs(conn, int(row['id']), int(existing['id']))
+                    if _col_exists(conn, 'subcategorias', 'ativo'):
+                        conn.execute("UPDATE subcategorias SET ativo = 0 WHERE id = ?", (int(row['id']),))
+                else:
+                    try:
+                        conn.execute("UPDATE subcategorias SET nome = ? WHERE id = ?", (nome_canon, int(row['id'])))
+                    except Exception:
+                        pass  # Conflito UNIQUE: ignora silenciosamente
 
 
 def _dedupe_categorias_subcategorias(conn: sqlite3.Connection) -> None:
