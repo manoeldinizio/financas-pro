@@ -1069,7 +1069,7 @@ function fpExplicarRitmoDastas(btn) {
   function fetchInsight() {
     fetch('/api/ia/insight-dashboard', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
       credentials: 'same-origin'
     })
     .then(function(r) { return r.ok ? r.json() : null; })
