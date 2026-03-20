@@ -597,3 +597,237 @@ small, .small { font-size: var(--text-sm) !important; }
     .pwa-install-actions { width: 100%; }
     .pwa-install-actions .btn { flex: 1 1 auto; }
 }
+
+/* ==========================================================================
+   MODERNIZAÇÃO NÍVEL 1 — v2026
+   Filosofia: superfícies mais limpas, tipografia mais firme,
+   raios maiores, sombras mais suaves. Zero mudança de HTML.
+   ========================================================================== */
+
+/* ── Superfícies mais modernas ── */
+:root {
+  --surface:   #FFFFFF;
+  --surface-2: #F8F9FB;        /* era #F9FAFB — levemente mais frio */
+  --surface-3: #F1F3F7;        /* era #F3F4F6 */
+  --border:    #E8EAEE;        /* era #E5E7EB — mais suave */
+  --border-dk: #D4D8E0;
+
+  /* Raios maiores — sensação de app moderno */
+  --r-sm:  8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-xl: 20px;
+  --r-2xl:28px;
+  --r-full: 9999px;
+
+  /* Sombras mais suaves e difusas */
+  --shadow-xs: 0 1px 3px rgba(0,0,0,.04);
+  --shadow-sm: 0 2px 8px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
+  --shadow-md: 0 4px 16px rgba(0,0,0,.08), 0 2px 4px rgba(0,0,0,.04);
+  --shadow-lg: 0 8px 28px rgba(0,0,0,.09), 0 4px 8px rgba(0,0,0,.04);
+  --shadow-xl: 0 16px 40px rgba(0,0,0,.10), 0 6px 12px rgba(0,0,0,.04);
+}
+
+html[data-theme="dark"] {
+  --surface:   #0F1117;
+  --surface-2: #181C25;
+  --surface-3: #222634;
+  --border:    #2C3044;
+  --border-dk: #3A4058;
+}
+
+/* ── Navbar — mais limpa, sem blur pesado ── */
+.navbar-custom {
+  background: rgba(255,255,255,.98) !important;
+  border-bottom: 1px solid var(--border) !important;
+  box-shadow: none !important;
+  height: 60px;
+}
+html[data-theme="dark"] .navbar-custom {
+  background: rgba(15,17,23,.98) !important;
+}
+
+/* ── Cards — raios maiores, hover mais sutil ── */
+.card {
+  border-radius: var(--r-xl) !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: var(--shadow-xs) !important;
+}
+.card:hover {
+  box-shadow: var(--shadow-sm) !important;
+  transform: none !important;   /* Remove o translateY que parece nervoso */
+}
+
+/* ── KPI cards — faixa mais fina, visual mais limpo ── */
+.kpi-card {
+  border-radius: var(--r-xl) !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: var(--shadow-xs) !important;
+  transition: box-shadow .2s !important;
+}
+.kpi-card:hover {
+  box-shadow: var(--shadow-sm) !important;
+  transform: none !important;
+}
+.kpi-card::after {
+  height: 2px !important;         /* era 3px — mais delicada */
+  border-radius: var(--r-xl) var(--r-xl) 0 0 !important;
+}
+
+/* ── Inputs — borda mais suave, foco mais limpo ── */
+.form-control, .form-select {
+  border: 1.5px solid var(--border) !important;
+  border-radius: var(--r-md) !important;
+  background: var(--surface) !important;
+  transition: border-color .15s, box-shadow .15s !important;
+}
+.form-control:focus, .form-select:focus {
+  border-color: var(--brand) !important;
+  box-shadow: 0 0 0 3px rgba(var(--brand-rgb,234,29,44),.12) !important;
+}
+
+/* ── Dropdowns — raio maior, sombra mais limpa ── */
+.dropdown-menu {
+  border-radius: var(--r-xl) !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: var(--shadow-lg) !important;
+  padding: 8px !important;
+}
+.dropdown-item {
+  border-radius: var(--r-md) !important;
+}
+
+/* ── Modais — raio maior ── */
+.modal-content {
+  border-radius: var(--r-2xl) !important;
+  border: none !important;
+  box-shadow: var(--shadow-xl) !important;
+}
+.modal-header { border-bottom: 1px solid var(--border) !important; }
+.modal-footer { border-top:    1px solid var(--border) !important; }
+
+/* ── Offcanvas — mais largo e limpo ── */
+.offcanvas {
+  border-left: none !important;
+  box-shadow: var(--shadow-xl) !important;
+}
+
+/* ── Badges — raio full por padrão ── */
+.badge {
+  border-radius: var(--r-full) !important;
+  font-weight: 700 !important;
+  letter-spacing: .02em !important;
+}
+
+/* ── Tabelas — linhas mais suaves ── */
+.table-panel .table thead th {
+  background: var(--surface-2) !important;
+  font-size: .7rem !important;
+  letter-spacing: .07em !important;
+  border-bottom: 1px solid var(--border) !important;
+}
+.table-panel .table tbody tr:hover {
+  background: var(--surface-2) !important;
+}
+
+/* ── Bottom nav mobile — altura ligeiramente menor, mais compacta ── */
+.mobile-nav {
+  background: rgba(255,255,255,.98) !important;
+  box-shadow: 0 -1px 0 var(--border) !important;
+  border-top: none !important;
+}
+html[data-theme="dark"] .mobile-nav {
+  background: rgba(15,17,23,.98) !important;
+}
+.nav-tab.active::after {
+  width: 20px !important;
+  height: 2px !important;
+}
+
+/* ── Buttons — brand mais firme ── */
+.btn-brand {
+  border-radius: var(--r-full) !important;
+  font-weight: 700 !important;
+  letter-spacing: -.01em !important;
+}
+.btn-brand:hover {
+  transform: none !important;
+  box-shadow: 0 4px 16px rgba(var(--brand-rgb,234,29,44),.30) !important;
+}
+
+/* ── Page sections — tipografia mais firme ── */
+.section-title {
+  font-size: 1.4rem !important;
+  font-weight: 900 !important;
+  letter-spacing: -.03em !important;
+}
+.section-subtitle { color: var(--text-3) !important; }
+
+/* ── Menu offcanvas items ── */
+.menu-item {
+  border-radius: var(--r-md) !important;
+  margin: 0 6px 2px !important;
+  padding: 10px 12px !important;
+}
+.menu-item:hover { background: var(--surface-2) !important; }
+
+/* ── Panel cards — header mais limpo ── */
+.panel-card {
+  border-radius: var(--r-xl) !important;
+  box-shadow: var(--shadow-xs) !important;
+}
+.panel-card-header {
+  background: var(--surface) !important;
+  border-bottom: 1px solid var(--border) !important;
+}
+
+/* ── Form label mais compacto ── */
+.form-label {
+  font-size: .78rem !important;
+  font-weight: 700 !important;
+  color: var(--text-2) !important;
+  margin-bottom: .3rem !important;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+
+/* ── Scrollbar mais discreta ── */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-thumb {
+  background: var(--border-dk);
+  border-radius: 4px;
+}
+
+/* ── Transições globais mais suaves ── */
+.card, .kpi-card, .btn, .btn-brand, .form-control,
+.dropdown-item, .menu-item, .nav-tab {
+  transition-duration: .15s !important;
+}
+
+/* ── KPI valor e label refinados ── */
+.kpi-value {
+  font-size: clamp(1.15rem, 2vw, 1.9rem) !important;
+  font-weight: 900 !important;
+  letter-spacing: -.04em !important;
+}
+.kpi-label {
+  font-size: .68rem !important;
+  font-weight: 800 !important;
+  letter-spacing: .06em !important;
+  color: var(--text-3) !important;
+}
+
+/* ── Active filter chips ── */
+.active-filter-chip {
+  border-radius: var(--r-full) !important;
+  font-size: .72rem !important;
+}
+
+/* ── Helper banners ── */
+.helper-banner {
+  border-radius: var(--r-xl) !important;
+  border: 1px solid var(--border) !important;
+  background: var(--surface) !important;
+  box-shadow: none !important;
+}
+
