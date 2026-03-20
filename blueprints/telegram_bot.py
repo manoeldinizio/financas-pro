@@ -153,8 +153,7 @@ def _registrar_comandos_bot() -> None:
         _api("setMyCommands", commands=comandos)
     except Exception as e:
         _log.warning('[telegram_bot] Erro em _api(setMyCommands, commands=comandos): %s', e)
-        import logging as _log
-        _log.warning("[Telegram] Falha ao registrar comandos: %s", e)
+        logging.getLogger(__name__).warning("[Telegram] Falha ao registrar comandos: %s", e)
 
 
 # ── Formatação ───────────────────────────────────────────────────────────────

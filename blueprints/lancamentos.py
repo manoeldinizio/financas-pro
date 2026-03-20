@@ -1619,18 +1619,25 @@ def api_quick_lancar():
     with get_db_connection() as conn:
         _ensure_lancamentos_runtime(conn, "quick:lancar")
 
+        categoria_row = None
         # Valida categoria (se informada)
         if id_cat:
             try:
                 id_cat = int(id_cat)
-                cat_ok = conn.execute(
-                    "SELECT id FROM categorias WHERE id=? AND (usuario_id=? OR usuario_id IS NULL) AND ativo=1",
+                categoria_row = conn.execute(
+                    "SELECT id, tipo FROM categorias WHERE id=? AND (usuario_id=? OR usuario_id IS NULL) AND ativo=1",
                     (id_cat, uid),
                 ).fetchone()
-                if not cat_ok:
+                if not categoria_row:
                     id_cat = None
             except (TypeError, ValueError):
                 id_cat = None
+                categoria_row = None
+
+        tipo_categoria_esperado = "Receita" if tipo == "receita" else "Despesa"
+        if categoria_row and categoria_row["tipo"] != tipo_categoria_esperado:
+            id_cat = None
+            categoria_row = None
 
         id_sub_int = None
         if id_sub and id_cat:
@@ -1645,7 +1652,12 @@ def api_quick_lancar():
             except (TypeError, ValueError):
                 id_sub_int = None
 
-        # Normaliza sinal pelo tipo de categoria
+        if tipo == "receita":
+            valor_cents = abs(valor_cents)
+        else:
+            valor_cents = -abs(valor_cents)
+
+        # Reaproveita regra de sinal baseada em categoria apenas quando compatível
         valor_cents = _normalizar_valor_por_categoria(conn, id_cat, valor_cents)
         created_ids = []
         lanc_id = None

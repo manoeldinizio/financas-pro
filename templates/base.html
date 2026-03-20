@@ -326,17 +326,17 @@
     <a href="{{ url_for('orcamento.orcamento') }}" class="nav-tab {% if request.endpoint and 'orcamento' in request.endpoint %}active{% endif %}">
       <span class="tab-ico"><i class="bi bi-bullseye{% if request.endpoint and 'orcamento' in request.endpoint %} text-brand{% endif %}"></i></span>Orçamento
     </a>
-    <button class="nav-tab" type="button" data-bs-toggle="offcanvas" data-bs-target="#offcanvasMenu">
+    <button class="nav-tab" type="button" data-bs-toggle="offcanvas" data-bs-target="#offcanvasMenu" aria-controls="offcanvasMenu" aria-label="Abrir menu principal">
       <span class="tab-ico"><i class="bi bi-list"></i></span>Menu
     </button>
   </div>
 </nav>
 
-<div class="offcanvas offcanvas-end" tabindex="-1" id="offcanvasMenu" style="max-width:320px;width:88%;">
+<div class="offcanvas offcanvas-end mobile-offcanvas-menu" tabindex="-1" id="offcanvasMenu" aria-labelledby="offcanvasMenuLabel" data-bs-scroll="true" style="max-width:320px;width:88%;">
   <div class="offcanvas-header">
     <div class="d-flex align-items-center gap-2">
         <img src="{{ url_for('static', filename='icons/icon-512.png') }}" width="30" height="30" style="border-radius:7px;" alt="">
-        <span class="fw-bold">FinançasPro</span>
+        <span class="fw-bold" id="offcanvasMenuLabel">FinançasPro</span>
     </div>
     <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fechar menu"></button>
   </div>
@@ -506,63 +506,94 @@ document.querySelectorAll('form.form-loading').forEach(function(form) {
     });
 });
 
+function _cleanupMobileOffcanvasState(){
+  try {
+    document.querySelectorAll('.offcanvas-backdrop').forEach(function(el){ el.remove(); });
+    document.body.classList.remove('offcanvas-open');
+    if (document.body.style.overflow === 'hidden') document.body.style.overflow = '';
+    if (document.body.style.paddingRight) document.body.style.paddingRight = '';
+  } catch(_){}
+}
+
 function _menuIr(e, el) {
   e.preventDefault();
   var href = el.getAttribute('href');
+  if (!href) return;
+
   // Registra no histórico de recentes (exceto Novo lançamento que está sempre visível)
   if (href && !href.includes('/lancar')) {
     try {
       var label = el.textContent.trim().replace(/\s+/g,' ').substring(0, 40);
-      var icon  = el.querySelector('.menu-icon') ? el.querySelector('.menu-icon').innerHTML : '';
+      var iconNode = el.querySelector('.menu-icon i');
+      var iconClass = iconNode ? String(iconNode.className || '').trim() : '';
       var recentes = JSON.parse(localStorage.getItem('fpro_menu_recentes') || '[]');
       recentes = recentes.filter(function(r){ return r.url !== href; });
-      recentes.unshift({ url: href, label: label, icon: icon });
+      recentes.unshift({ url: href, label: label, iconClass: iconClass });
       recentes = recentes.slice(0, 4);
       localStorage.setItem('fpro_menu_recentes', JSON.stringify(recentes));
     } catch(_){}
   }
-  var oc = document.getElementById('offcanvasMenu');
-  var inst = oc && bootstrap.Offcanvas.getInstance(oc);
-  if (inst) {
-    oc.addEventListener('hidden.bs.offcanvas', function go() {
-      oc.removeEventListener('hidden.bs.offcanvas', go);
-      showSpinner();
-      window.location.href = href;
-    });
-    inst.hide();
-  } else {
+
+  var redirected = false;
+  function go(){
+    if (redirected) return;
+    redirected = true;
+    _cleanupMobileOffcanvasState();
     showSpinner();
     window.location.href = href;
   }
+
+  var oc = document.getElementById('offcanvasMenu');
+  if (!oc || !window.bootstrap || !bootstrap.Offcanvas) { go(); return; }
+
+  var inst = bootstrap.Offcanvas.getOrCreateInstance(oc);
+  var isOpen = oc.classList.contains('show');
+  if (!isOpen) { go(); return; }
+
+  var fallbackTimer = window.setTimeout(go, 420);
+  oc.addEventListener('hidden.bs.offcanvas', function onHidden() {
+    window.clearTimeout(fallbackTimer);
+    _cleanupMobileOffcanvasState();
+    go();
+  }, { once: true });
+  inst.hide();
 }
 
 // Renderiza seção "Recentes" no menu ao abrir
 (function(){
   var oc = document.getElementById('offcanvasMenu');
   if (!oc) return;
-  oc.addEventListener('show.bs.offcanvas', function(){
-    // Scroll to active menu item after offcanvas animation
-    setTimeout(function(){
-      try {
-        var activeItem = oc.querySelector('.menu-item.active');
-        if (activeItem) {
-          var body = oc.querySelector('.offcanvas-body');
-          if (body) body.scrollTop = Math.max(0, activeItem.offsetTop - 80);
-        }
-      } catch(_){}
-    }, 200);
+
+  function iconMarkup(iconClass){
+    var cls = String(iconClass || '').trim();
+    if (!/^bi(?:\s+[a-z0-9_-]+)+$/i.test(cls)) cls = 'bi bi-clock-history';
+    return '<i class="' + cls + '"></i>';
+  }
+
+  oc.addEventListener('hidden.bs.offcanvas', _cleanupMobileOffcanvasState);
+  window.addEventListener('pageshow', _cleanupMobileOffcanvasState);
+
+  oc.addEventListener('shown.bs.offcanvas', function(){
+    try {
+      var activeItem = oc.querySelector('.menu-item.active');
+      if (activeItem) {
+        var body = oc.querySelector('.offcanvas-body');
+        if (body) body.scrollTop = Math.max(0, activeItem.offsetTop - 80);
+      }
+    } catch(_){}
+
     try {
       var recentes = JSON.parse(localStorage.getItem('fpro_menu_recentes') || '[]');
       var container = document.getElementById('menu-recentes-items');
       var section = document.getElementById('menu-recentes-section');
       if (!container || !section) return;
-      if (recentes.length === 0) { section.style.display = 'none'; return; }
+      if (recentes.length === 0) { section.style.display = 'none'; container.innerHTML = ''; return; }
       section.style.display = '';
       const _escH_r = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
       const _safeUrl = u => (u && String(u).startsWith('/')) ? u : '/';
       container.innerHTML = recentes.map(function(r){
         return '<a onclick="_menuIr(event,this)" href="' + _safeUrl(r.url) + '" class="menu-item">'
-          + '<span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);">' + _escH_r(r.icon) + '</span>'
+          + '<span class="menu-icon" style="background:var(--surface-3);color:var(--text-2);">' + iconMarkup(r.iconClass) + '</span>'
           + _escH_r(r.label) + '</a>';
       }).join('');
     } catch(_){}

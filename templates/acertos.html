@@ -161,7 +161,7 @@
                     
                     <span class="fw-bold" style="font-size:0.85rem;color:var(--text-1);">{{ div.membro_nome }}</span>
                     <strong class="{% if div.pago %}text-success{% else %}text-danger{% endif %}" style="font-size:0.85rem;">{{ div.valor | brl }}</strong>
-                    <span class="text-muted" style="font-size:0.75rem;">({{ div.percentual | round(1) }}%)</span>
+                    <span class="text-muted" style="font-size:0.75rem;">({{ (div.percentual or 0) | round(1) }}%)</span>
                     
                     {% if not div.pago %}
                     <form method="POST" action="{{ url_for('split.marcar_pago', div_id=div.id) }}" class="m-0 ms-1 form-loading">

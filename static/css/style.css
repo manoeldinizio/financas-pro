@@ -770,6 +770,25 @@ html[data-theme="dark"] .mobile-nav {
   padding: 10px 12px !important;
 }
 .menu-item:hover { background: var(--surface-2) !important; }
+.mobile-offcanvas-menu {
+  width: min(320px, calc(100vw - 18px)) !important;
+  max-width: 320px !important;
+  border-radius: 18px 0 0 18px;
+}
+.mobile-offcanvas-menu .offcanvas-header {
+  padding-top: calc(.9rem + env(safe-area-inset-top, 0px));
+}
+.mobile-offcanvas-menu .offcanvas-body {
+  padding-bottom: calc(var(--botnav-h) + 18px + env(safe-area-inset-bottom, 0px));
+  overscroll-behavior: contain;
+}
+.offcanvas-backdrop.show {
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+}
+@media (max-width: 991.98px) {
+  .mobile-offcanvas-menu { height: 100dvh; }
+}
 
 /* ── Panel cards — header mais limpo ── */
 .panel-card {

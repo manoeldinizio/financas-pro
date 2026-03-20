@@ -51,6 +51,7 @@ def acertos():
         ).fetchall()]
 
         for d in despesas:
+            valor_total_cent = abs(int(d.get("valor_total") or 0))
             d["valor_total"] = _centavos_to_reais(d.get("valor_total"), 0.0)
             # divisões dessa despesa
             divs = [dict(r) for r in conn.execute(
@@ -61,6 +62,11 @@ def acertos():
                 (d["id"],)
             ).fetchall()]
             for div in divs:
+                valor_div_cent = abs(int(div.get("valor") or 0))
+                percentual = div.get("percentual")
+                if percentual is None:
+                    percentual = round((valor_div_cent / valor_total_cent) * 100, 2) if valor_total_cent else 0.0
+                div["percentual"] = float(percentual or 0.0)
                 div["valor"] = _centavos_to_reais(div.get("valor"), 0.0)
             d["divisoes"] = divs
 
