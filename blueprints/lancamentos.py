@@ -1440,11 +1440,25 @@ def lancar_rapido():
         cartoes = [dict(r) for r in conn.execute(
             "SELECT id, nome FROM cartoes WHERE usuario_id=? ORDER BY nome", (uid,)
         ).fetchall()]
+        # Busca subcategorias agrupadas por categoria
+        subs_raw = conn.execute(
+            "SELECT id, nome, id_categoria FROM subcategorias "
+            "WHERE (usuario_id=? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1 "
+            "ORDER BY id_categoria, nome",
+            (uid,)
+        ).fetchall()
+        subcategorias_map = {}
+        for s in subs_raw:
+            cid = s["id_categoria"]
+            if cid not in subcategorias_map:
+                subcategorias_map[cid] = []
+            subcategorias_map[cid].append({"id": s["id"], "nome": s["nome"]})
     return render_template(
         "lancar_rapido.html",
         categorias=categorias,
         contas=contas,
         cartoes=cartoes,
+        subcategorias_map=subcategorias_map,
         app_version=APP_VERSION,
     )
 
