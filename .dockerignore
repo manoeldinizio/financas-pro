@@ -1,0 +1,64 @@
+# ── FinançasPro — .dockerignore ──────────────────────────────
+# Arquivos excluídos do contexto de build do Docker
+# (reduz tamanho da imagem e tempo de build)
+
+# ── Arquivos de ambiente e segredos ──────────────────────────
+.env
+.env.*
+.secret_key
+*.pem
+*.key
+
+# ── Logs e dados locais ───────────────────────────────────────
+logs/
+*.log
+*.sqlite
+*.db
+
+# ── Caches Python ────────────────────────────────────────────
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# ── Ambientes virtuais ────────────────────────────────────────
+venv/
+.venv/
+env/
+ENV/
+
+# ── IDEs e editores ───────────────────────────────────────────
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# ── Git ───────────────────────────────────────────────────────
+.git/
+.gitignore
+
+# ── Outros arquivos de deploy (não usados pelo Railway) ──────
+render.yaml
+nixpacks.toml
+
+# ── Backups e uploads temporários ────────────────────────────
+backups/
+uploads/
+tmp/
+
+# ── Testes ────────────────────────────────────────────────────
+tests/
+test_*.py
+*_test.py
+pytest.ini
+.pytest_cache/
+coverage.xml
+.coverage
+htmlcov/

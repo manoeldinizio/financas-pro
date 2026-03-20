@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}Mapear colunas — FinançasPro {% endblock %}
+
+{% block content %}
+<div class="py-3 py-lg-4">
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+  <div>
+    <h1 class="section-title mb-1"><i class="bi bi-puzzle-fill me-2" style="color:var(--brand);"></i>Mapear colunas</h1>
+    <p class="section-subtitle mb-0">Indique qual coluna do seu arquivo corresponde a data, valor e descrição.</p>
+  </div>
+  <a class="btn btn-outline-secondary fw-bold rounded-pill bg-white shadow-sm" href="{{ url_for('importacao.importar') }}">
+      <i class="bi bi-arrow-left me-2"></i>Abortar
+  </a>
+</div>
+
+<div class="card shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);overflow:hidden;">
+  <div class="card-header bg-white p-4 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div>
+      <div class="text-muted small fw-bold">ARQUIVO EM PROCESSAMENTO</div>
+      <div class="fw-bold fs-5 text-dark"><i class="bi bi-file-earmark-spreadsheet-fill text-success me-2"></i>{{ filename }}</div>
+    </div>
+    <span class="badge rounded-pill bg-success shadow-sm px-3 py-2 fw-bold" style="letter-spacing:1px;">FORMATO CSV</span>
+  </div>
+
+  <div class="card-body p-4 bg-light">
+      <form method="POST" class="row g-4 form-loading">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="token" value="{{ token }}">
+        <input type="hidden" name="acao" value="mapear">
+
+        <div class="col-12 col-md-4">
+          <label class="form-label text-muted small fw-bold"><i class="bi bi-calendar-event text-primary me-1"></i>Coluna referente à Data</label>
+          <select class="form-select form-select-lg fw-bold" name="col_data" required>
+            <option value="">Encontrar Coluna...</option>
+            {% for c in cols %}<option value="{{ c }}" {% if sugestao.data == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+          </select>
+        </div>
+
+        <div class="col-12 col-md-4">
+          <label class="form-label text-muted small fw-bold"><i class="bi bi-card-text text-primary me-1"></i>Coluna referente à Descrição</label>
+          <select class="form-select form-select-lg fw-bold" name="col_desc" required>
+            <option value="">Encontrar Coluna...</option>
+            {% for c in cols %}<option value="{{ c }}" {% if sugestao.descricao == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+          </select>
+        </div>
+
+        <div class="col-12 col-md-4">
+          <label class="form-label text-muted small fw-bold"><i class="bi bi-shop text-primary me-1"></i>Beneficiário / Estabelecimento (Opcional)</label>
+          <select class="form-select form-select-lg fw-bold" name="col_forn">
+            <option value="">Ignorar esta coluna</option>
+            {% for c in cols %}<option value="{{ c }}" {% if sugestao.fornecedor == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+          </select>
+        </div>
+
+        <div class="col-12 mt-4 pt-4 border-top">
+          <h6 class="fw-bold text-dark mb-3"><i class="bi bi-cash-stack text-success me-2"></i>Estrutura Contábil de Valores</h6>
+          <div class="d-flex flex-wrap gap-4 align-items-center mb-4 p-3 bg-white rounded-3 border">
+            <div class="form-check m-0">
+              <input class="form-check-input mt-1" type="radio" name="modo_valor" id="modo_valor" value="valor" checked style="width:20px;height:20px;">
+              <label class="form-check-label text-dark fw-bold ms-2 mt-1" for="modo_valor">Coluna Única (Positivo e Negativo)</label>
+            </div>
+            <div class="form-check m-0">
+              <input class="form-check-input mt-1" type="radio" name="modo_valor" id="modo_creddeb" value="creddeb" style="width:20px;height:20px;">
+              <label class="form-check-label text-dark fw-bold ms-2 mt-1" for="modo_creddeb">Colunas Distintas (Crédito e Débito)</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-12 col-md-6" id="box_valor">
+          <label class="form-label text-muted small fw-bold">Coluna do Valor</label>
+          <select class="form-select form-select-lg fw-bold border-success" name="col_val">
+            <option value="">Selecionar a coluna matemática...</option>
+            {% for c in cols %}<option value="{{ c }}" {% if sugestao.valor == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+          </select>
+          <div class="form-text mt-2"><i class="bi bi-info-circle-fill me-1"></i>O motor fará a higienização automática de caracteres monetários.</div>
+        </div>
+
+        <div class="col-12 col-md-6 d-none" id="box_cred">
+          <label class="form-label text-success small fw-bold">Coluna de Entradas (Créditos)</label>
+          <select class="form-select form-select-lg fw-bold border-success" name="col_cred">
+            <option value="">Ignorar</option>
+            {% for c in cols %}<option value="{{ c }}" {% if sugestao.credito == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+          </select>
+        </div>
+
+        <div class="col-12 col-md-6 d-none" id="box_deb">
+          <label class="form-label text-danger small fw-bold">Coluna de Saídas (Débitos)</label>
+          <select class="form-select form-select-lg fw-bold border-danger" name="col_deb">
+            <option value="">Ignorar</option>
+            {% for c in cols %}<option value="{{ c }}" {% if sugestao.debito == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+          </select>
+        </div>
+
+        <div class="col-12 mt-5 text-end border-top pt-4">
+          <button class="btn btn-outline-danger fw-bold rounded-pill px-4 me-2" type="submit" name="acao" value="cancel">Cancelar Operação</button>
+          <button class="btn btn-brand fw-bold rounded-pill px-5 shadow-sm btn-lg" type="submit"><i class="bi bi-cpu-fill me-2"></i>Executar Mapeamento</button>
+        </div>
+      </form>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0" style="border-radius:var(--r-xl);overflow:hidden;">
+  <div class="card-header bg-white p-4 border-bottom">
+      <h6 class="fw-bold text-dark mb-0"><i class="bi bi-eyeglasses text-info me-2"></i>Amostragem de Dados Brutos</h6>
+  </div>
+  <div class="table-responsive bg-white" style="max-height:400px;overflow-y:auto;">
+    <table class="table table-hover align-middle mb-0" style="min-width: 900px;">
+      <thead style="background:var(--surface-2);position:sticky;top:0;">
+        <tr>
+          {% for c in cols %}<th class="text-muted small fw-bold py-3">{{ c }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in preview_rows %}
+          <tr>
+            {% for c in cols %}<td class="text-dark py-2" style="font-size:0.85rem;">{{ r[c] }}</td>{% endfor %}
+          </tr>
+        {% else %}
+          <tr><td colspan="{{ cols|length }}" class="text-center text-muted py-5"><i class="bi bi-bug fs-3 d-block mb-2"></i>Falha na leitura do arquivo. Verifique a formatação exportada pelo seu banco.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  const radioValor = document.getElementById('modo_valor');
+  const radioCredDeb = document.getElementById('modo_creddeb');
+  const boxValor = document.getElementById('box_valor');
+  const boxCred = document.getElementById('box_cred');
+  const boxDeb = document.getElementById('box_deb');
+
+  function syncModo(){
+    if(radioCredDeb.checked){
+      boxValor.classList.add('d-none');
+      boxCred.classList.remove('d-none');
+      boxDeb.classList.remove('d-none');
+    } else {
+      boxValor.classList.remove('d-none');
+      boxCred.classList.add('d-none');
+      boxDeb.classList.add('d-none');
+    }
+  }
+  radioValor.addEventListener('change', syncModo);
+  radioCredDeb.addEventListener('change', syncModo);
+  syncModo();
+</script>
+</div>
+{% endblock %}

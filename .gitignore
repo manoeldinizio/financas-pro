@@ -1,0 +1,59 @@
+# ── FinançasPro — .gitignore ──────────────────────────────────────────────
+# Gerado automaticamente — v37-patch
+
+# ── Segredos e ambiente ───────────────────────────────────────────────────
+.env
+.env.*
+.secret_key
+*.pem
+*.key
+*.secret
+
+# ── Banco de dados local ──────────────────────────────────────────────────
+instance/
+*.sqlite
+*.db
+
+# ── Logs ──────────────────────────────────────────────────────────────────
+logs/
+*.log
+
+# ── Caches Python ─────────────────────────────────────────────────────────
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# ── Ambientes virtuais ────────────────────────────────────────────────────
+venv/
+.venv/
+env/
+ENV/
+
+# ── IDEs e editores ───────────────────────────────────────────────────────
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# ── Backups, uploads e temp ───────────────────────────────────────────────
+backups/
+uploads/
+tmp/
+
+# ── Testes ────────────────────────────────────────────────────────────────
+tests/
+test_*.py
+*_test.py
+pytest.ini
+.pytest_cache/
+coverage.xml
+.coverage
+htmlcov/

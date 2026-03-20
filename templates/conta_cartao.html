@@ -1,0 +1,302 @@
+{% extends "base.html" %}
+{% block title %}Contas e Cartões — FinançasPro{% endblock %}
+{% block page_key %}conta_cartao{% endblock %}
+
+{% block head %}
+<style>
+.metric-soft {
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  padding: 1rem 1.15rem;
+  height: 100%;
+}
+.metric-soft .label { color: var(--text-2); font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+.metric-soft .value { color: var(--text-1); font-size: 1.55rem; font-weight: 900; line-height: 1.05; margin-top: .35rem; }
+.metric-soft .sub { color: var(--text-2); font-size: .78rem; margin-top: .35rem; }
+.status-chip { font-size: .72rem; font-weight: 800; padding: .45rem .7rem; border-radius: 999px; display: inline-flex; align-items: center; gap: .35rem; }
+.table-section-card { border: 1px solid var(--border); border-radius: var(--r-xl); overflow: hidden; box-shadow: var(--shadow-sm); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-shell">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+    <div>
+      <h1 class="section-title mb-1"><i class="bi bi-wallet2 me-2" style="color:var(--brand);"></i>Contas e cartões</h1>
+      <p class="section-subtitle mb-0">Visão central do caixa, dos cartões e do impacto das faturas na sua operação.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      <form method="GET" action="{{ url_for('contas.conta_cartao') }}" class="d-flex gap-2 align-items-center form-loading">
+        <div class="input-group shadow-sm" style="border-radius:var(--r-md);overflow:hidden;">
+          <span class="input-group-text bg-white border-end-0 fw-bold text-muted small"><i class="bi bi-calendar-event me-2"></i>Competência</span>
+          <input type="month" name="mes" value="{{ mes }}" class="form-control border-start-0 fw-bold" onchange="this.form.submit()" style="max-width:160px;cursor:pointer;">
+        </div>
+      </form>
+      <a class="btn btn-outline-secondary fw-bold" href="{{ url_for('contas.faturas', mes=mes) }}"><i class="bi bi-receipt me-1"></i>Faturas</a>
+      <a class="btn btn-outline-secondary fw-bold" href="{{ url_for('config.index_contas') }}"><i class="bi bi-gear-fill me-1"></i>Gerenciar</a>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-12 col-md-6 col-xl-3">
+      <div class="metric-soft">
+        <div class="label">Saldo atual em contas</div>
+        <div class="value" style="color:{% if resumo.saldo_total >= 0 %}var(--receita){% else %}var(--despesa){% endif %};">{{ resumo.saldo_total|brl }}</div>
+        <div class="sub">{{ resumo.qtd_contas }} conta(s) acompanhada(s)</div>
+      </div>
+    </div>
+    <div class="col-12 col-md-6 col-xl-3">
+      <div class="metric-soft">
+        <div class="label">Movimento do mês</div>
+        <div class="value">{{ resumo.saldo_mes|brl }}</div>
+        <div class="sub">Entradas {{ resumo.entradas|brl }} · Saídas {{ resumo.saidas|brl }}</div>
+      </div>
+    </div>
+    <div class="col-12 col-md-6 col-xl-3">
+      <div class="metric-soft">
+        <div class="label">Limite disponível</div>
+        <div class="value" style="color:var(--purple);">{{ resumo.disponivel_cartoes|brl }}</div>
+        <div class="sub">Limite total {{ resumo.limite_total|brl }}</div>
+      </div>
+    </div>
+    <div class="col-12 col-md-6 col-xl-3">
+      <div class="metric-soft">
+        <div class="label">Fatura / pendências</div>
+        <div class="value" style="color:var(--warning);">{{ resumo.pendente_cartoes|brl }}</div>
+        <div class="sub">Ciclo {{ resumo.fatura_ciclo|brl }} · {{ resumo.alertas_cartoes }} alerta(s)</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="table-section-card mb-4 bg-white">
+    <div class="card-header p-4 bg-white border-bottom d-flex justify-content-between align-items-center">
+      <div>
+        <h5 class="mb-1 fw-bold text-dark"><i class="bi bi-bank me-2" style="color:var(--receita);"></i>Contas</h5>
+        <div class="small text-muted">Saldo anterior, entradas, saídas e saldo consolidado do período.</div>
+      </div>
+      <a class="btn btn-sm btn-outline-secondary fw-bold rounded-pill px-3 shadow-sm" href="{{ url_for('config.index_contas') }}"><i class="bi bi-gear-fill me-1"></i>Gerenciar</a>
+    </div>
+    <div class="table-responsive bg-white">
+      <table class="table table-hover align-middle mb-0" style="min-width:860px;">
+        <thead style="background:var(--surface-2);">
+          <tr>
+            <th class="ps-4 py-3 text-muted small fw-bold">Conta</th>
+            <th class="text-end py-3 text-muted small fw-bold">Saldo anterior</th>
+            <th class="text-end py-3 text-muted small fw-bold">Entradas</th>
+            <th class="text-end py-3 text-muted small fw-bold">Saídas</th>
+            <th class="text-end py-3 text-muted small fw-bold">Saldo do mês</th>
+            <th class="text-end pe-4 py-3 text-muted small fw-bold">Saldo atual</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in contas %}
+          <tr id="conta_{{ c.id }}" class="{% if request.args.get('highlight') == ('conta_' ~ c.id) %}table-warning{% endif %}" style="border-left:4px solid var(--receita);">
+            <td class="ps-4 py-3">
+              <div class="fw-bold text-dark">{{ c.nome }}</div>
+              {% if c.compartilhada %}
+              <span class="badge mt-1" style="background:var(--purple-bg);color:var(--purple);border:1px solid rgba(124,58,237,.2);font-size:0.72rem;"><i class="bi bi-house-door-fill me-1"></i>Compartilhada</span>
+              {% else %}
+              <span class="badge mt-1 bg-light border text-muted" style="font-size:0.72rem;"><i class="bi bi-person-fill me-1"></i>Privada</span>
+              {% endif %}
+            </td>
+            <td class="text-end text-muted fw-medium">{{ c.saldo_ini|brl }}</td>
+            <td class="text-end fw-bold text-success">{{ c.entradas|brl }}</td>
+            <td class="text-end fw-bold text-danger">{{ c.saidas|brl }}</td>
+            <td class="text-end fw-bold text-dark">{{ c.saldo_fim|brl }}</td>
+            <td class="text-end pe-4 fw-black fs-5 {% if c.saldo_atual >= 0 %}text-success{% else %}text-danger{% endif %}">{{ c.saldo_atual|brl }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="text-center text-muted py-5"><i class="bi bi-bank fs-1 d-block mb-3 opacity-25"></i>Nenhuma conta cadastrada. Configure ao menos uma conta para acompanhar seu caixa.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="table-section-card bg-white">
+    <div class="card-header p-4 bg-white border-bottom d-flex justify-content-between align-items-center">
+      <div>
+        <h5 class="mb-1 fw-bold text-dark"><i class="bi bi-credit-card-2-front-fill me-2" style="color:var(--purple);"></i>Cartões</h5>
+        <div class="small text-muted">Uso do limite, valor do ciclo, pendências e vínculo com a conta de pagamento.</div>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <a class="btn btn-sm btn-outline-secondary fw-bold rounded-pill px-3 shadow-sm" href="{{ url_for('contas.faturas', mes=mes) }}"><i class="bi bi-receipt me-1"></i>Ver faturas</a>
+        <a class="btn btn-sm btn-outline-secondary fw-bold rounded-pill px-3 shadow-sm" href="{{ url_for('assistente.assistente', mes=mes) }}#simDataCompra"><i class="bi bi-stars me-1"></i>Simular com IA</a>
+      </div>
+    </div>
+    <div class="table-responsive bg-white">
+      <table class="table table-hover align-middle mb-0" style="min-width:1080px;">
+        <thead style="background:var(--surface-2);">
+          <tr>
+            <th class="ps-4 py-3 text-muted small fw-bold">Cartão</th>
+            <th class="text-end py-3 text-muted small fw-bold">Limite</th>
+            <th class="py-3 text-muted small fw-bold" style="width:220px;">Uso do limite</th>
+            <th class="text-end py-3 text-muted small fw-bold">Fatura do ciclo</th>
+            <th class="text-end py-3 text-muted small fw-bold">Pendente</th>
+            <th class="text-end pe-4 py-3 text-muted small fw-bold">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in cartoes %}
+          <tr id="cartao_{{ c.id }}" class="{% if request.args.get('highlight') == ('cartao_' ~ c.id) %}table-warning{% endif %}" style="border-left:4px solid {% if c.pct_uso >= 85 %}var(--despesa){% else %}var(--purple){% endif %};">
+            <td class="ps-4 py-3">
+              <div class="fw-bold text-dark">{{ c.nome }}</div>
+              <div class="small text-muted mt-1">
+                <i class="bi bi-arrow-return-right me-1"></i>Conta de pagamento: <span class="fw-bold text-dark">{{ c.conta_nome }}</span>
+              </div>
+              <div class="d-flex flex-wrap gap-2 mt-2">
+                <span class="badge bg-light border text-dark">Fecha dia {{ c.fechamento }}</span>
+                <span class="badge" style="background:var(--brand-lt);color:var(--brand);border:1px solid var(--brand-border);">Vence dia {{ c.vencimento }}</span>
+                <span class="badge bg-light border text-muted">{{ c.total_lancamentos }} lançamento(s)</span>
+                {% if c.usa_snapshot_implantacao %}<span class="badge bg-info-subtle text-info border">Implantação ativa</span>{% endif %}
+              </div>
+            </td>
+            <td class="text-end fw-bold text-dark">{{ c.limite|brl }}</td>
+            <td class="px-3">
+              <div class="d-flex justify-content-between mb-1" style="font-size:.74rem;">
+                <span class="fw-bold {% if c.pct_uso >= 85 %}text-danger{% else %}text-muted{% endif %}">{{ '%.0f'|format(c.pct_uso) }}% utilizado</span>
+                <span class="fw-bold text-success">Livre {{ c.disponivel|brl }}</span>
+              </div>
+              <div class="progress shadow-sm" style="height:8px;border-radius:999px;background:var(--surface-3);">
+                <div class="progress-bar {% if c.pct_uso >= 85 %}bg-danger{% else %}bg-purple{% endif %}" style="width:{{ [c.pct_uso, 100]|min }}%;{% if c.pct_uso < 85 %}background-color:var(--purple);{% endif %}"></div>
+              </div>
+            </td>
+            <td class="text-end fw-black fs-5 text-dark">{{ c.total_ciclo|brl }}</td>
+            <td class="text-end fw-bold {% if c.pendente > 0 %}text-warning{% else %}text-success{% endif %}">{{ c.pendente|brl }}</td>
+            <td class="text-end pe-4">
+              {% if c.fatura_paga %}
+                <span class="status-chip" style="background:var(--receita-bg);color:var(--receita);border:1px solid rgba(15,138,86,.15);"><i class="bi bi-check-circle-fill"></i>Liquidada</span>
+                <div class="text-muted mt-1" style="font-size:.68rem;">Pagamento {{ c.fatura_pago_valor|brl }} em {{ c.fatura_pago_data | dataBR }}</div>
+              {% elif c.pendente > 0 %}
+                <span class="status-chip" style="background:var(--despesa-bg);color:var(--despesa);border:1px solid rgba(193,53,21,.15);"><i class="bi bi-exclamation-triangle-fill"></i>Em aberto</span>
+                <div class="text-muted mt-1" style="font-size:.68rem;">{% if c.implantada_fatura_aberta > 0 %}Inclui {{ c.implantada_fatura_aberta|brl }} trazido da implantação{% else %}Pendência do ciclo atual{% endif %}</div>
+              {% else %}
+                <span class="status-chip" style="background:var(--surface-2);color:var(--text-2);border:1px solid var(--border);"><i class="bi bi-check2"></i>Livre</span>
+                <div class="text-muted mt-1" style="font-size:.68rem;">Sem pendências abertas</div>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="text-center text-muted py-5"><i class="bi bi-credit-card-2-front fs-1 d-block mb-3 opacity-25"></i>Nenhum cartão cadastrado. Cadastre um cartão para acompanhar limite, fatura e melhor prazo de compra.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% if cartoes %}
+  <div class="card p-4 mt-4 shadow-sm border-0" style="border-radius:var(--r-xl);border-top:4px solid var(--purple)!important;">
+    <div class="d-flex align-items-center gap-3 mb-4">
+      <div style="width:44px;height:44px;border-radius:12px;background:var(--purple-bg);color:var(--purple);display:flex;align-items:center;justify-content:center;font-size:1.3rem;flex-shrink:0;">
+        <i class="bi bi-calculator-fill"></i>
+      </div>
+      <div>
+        <h5 class="fw-bold mb-0 text-dark">Qual cartão usar?</h5>
+        <p class="text-muted small mb-0">Considere data da compra, valor e limite disponível para escolher o melhor prazo.</p>
+      </div>
+    </div>
+    <div class="row g-3 align-items-end">
+      <div class="col-12 col-md-4">
+        <label class="form-label text-muted small fw-bold">Data da compra</label>
+        <input type="date" id="simDataCompra" class="form-control form-control-lg" oninput="calcularMelhorCartao()">
+      </div>
+      <div class="col-12 col-md-4">
+        <label class="form-label text-muted small fw-bold">Valor da compra (opcional)</label>
+        <input type="text" id="simValor" class="form-control form-control-lg" placeholder="R$ 0,00" oninput="calcularMelhorCartao()">
+      </div>
+      <div class="col-12 col-md-4">
+        <button type="button" class="btn btn-lg w-100 fw-bold" style="background:var(--purple);color:#fff;" onclick="calcularMelhorCartao()">
+          <i class="bi bi-search me-2"></i>Calcular melhor opção
+        </button>
+      </div>
+    </div>
+    <div id="simResultado" class="mt-4" style="display:none;"></div>
+  </div>
+  {% endif %}
+
+  <script>
+  (function(){
+    const hoje = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const el = document.getElementById('simDataCompra');
+    if (el) el.value = hoje.getFullYear() + '-' + pad(hoje.getMonth()+1) + '-' + pad(hoje.getDate());
+    window._cartoesSim = {{ cartoes | tojson | safe }};
+    calcularMelhorCartao();
+  })();
+
+  function _parseValorBR(str){
+    const raw = String(str || '').replace(/[^\d,.-]/g, '').trim();
+    if (!raw) return 0;
+    if (raw.includes(',')) return parseFloat(raw.replace(/\./g, '').replace(',', '.')) || 0;
+    return parseFloat(raw) || 0;
+  }
+
+  function calcularMelhorCartao(){
+    const dataStr = document.getElementById('simDataCompra')?.value;
+    const valor = _parseValorBR(document.getElementById('simValor')?.value || '0');
+    const resultado = document.getElementById('simResultado');
+    if (!dataStr || !resultado) { if (resultado) resultado.style.display = 'none'; return; }
+
+    const dataCompra = new Date(dataStr + 'T12:00:00');
+    const diaCompra = dataCompra.getDate();
+    const cartoes = window._cartoesSim || [];
+    const fmtDate = (d) => ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth()+1)).slice(-2) + '/' + d.getFullYear();
+    const fmtMoney = (n) => (Number(n || 0)).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+
+    const resultados = cartoes.map(function(c){
+      const diaFech = parseInt(c.fechamento || c.dia_fechamento || 5, 10) || 5;
+      const diaVenc = parseInt(c.vencimento || c.dia_vencimento || 10, 10) || 10;
+      let anoFech = dataCompra.getFullYear();
+      let mesFech = dataCompra.getMonth();
+      if (diaCompra > diaFech) { mesFech += 1; if (mesFech > 11) { mesFech = 0; anoFech += 1; } }
+      const dataFechamento = new Date(anoFech, mesFech, Math.min(diaFech, 28));
+      let anoVenc = anoFech, mesVenc = mesFech + 1;
+      if (mesVenc > 11) { mesVenc = 0; anoVenc += 1; }
+      const dataVencimento = new Date(anoVenc, mesVenc, Math.min(diaVenc, 28));
+      const prazo = Math.round((dataVencimento - dataCompra) / 86400000);
+      const disponivel = Number(c.disponivel || 0);
+      const cabe = valor <= 0 ? true : valor <= disponivel;
+      return {
+        nome: c.nome,
+        fechamento: dataFechamento,
+        vencimento: dataVencimento,
+        prazo: prazo,
+        diaFech: diaFech,
+        diaVenc: diaVenc,
+        disponivel: disponivel,
+        cabe: cabe,
+      };
+    });
+
+    resultados.sort((a, b) => {
+      if (a.cabe !== b.cabe) return a.cabe ? -1 : 1;
+      if (b.prazo !== a.prazo) return b.prazo - a.prazo;
+      return b.disponivel - a.disponivel;
+    });
+
+    let html = '<div class="row g-3">';
+    resultados.forEach(function(r, idx){
+      const isBest = idx === 0;
+      const bg = isBest ? 'var(--purple-bg)' : 'var(--surface-2)';
+      const bd = isBest ? 'var(--purple)' : 'var(--border)';
+      const badge = isBest ? '<span class="badge ms-2" style="background:var(--purple);color:#fff;font-size:.65rem;">Melhor opção</span>' : '';
+      const cabeBadge = r.cabe ? '<span class="badge bg-success-subtle text-success border">Cabe no limite</span>' : '<span class="badge bg-danger-subtle text-danger border">Não cabe</span>';
+      html += '<div class="col-12 col-md-6 col-xl-4">'
+        + '<div class="p-3 rounded-4 h-100" style="background:' + bg + ';border:1.5px solid ' + bd + ';">'
+        + '<div class="fw-bold text-dark mb-1">' + r.nome + badge + '</div>'
+        + '<div class="text-muted small">Fechamento: <strong>' + fmtDate(r.fechamento) + '</strong> (dia ' + r.diaFech + ')</div>'
+        + '<div class="text-muted small">Vencimento: <strong>' + fmtDate(r.vencimento) + '</strong> (dia ' + r.diaVenc + ')</div>'
+        + '<div class="mt-2 fw-black" style="font-size:1.15rem;color:' + (isBest ? 'var(--purple)' : 'var(--text-1)') + ';">' + r.prazo + ' dias de prazo</div>'
+        + '<div class="mt-2 small text-muted">Disponível: <strong>' + fmtMoney(r.disponivel) + '</strong></div>'
+        + '<div class="mt-2">' + cabeBadge + '</div>'
+        + '</div></div>';
+    });
+    html += '</div>';
+    resultado.innerHTML = html;
+    resultado.style.display = '';
+  }
+  </script>
+</div>
+{% endblock %}

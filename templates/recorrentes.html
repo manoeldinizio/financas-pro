@@ -1,0 +1,288 @@
+{% extends "base.html" %}
+{% block title %}Assinaturas Fixas — FinançasPro{% endblock %}
+{% block page_key %}recorrentes{% endblock %}
+
+{% block head %}
+<style>
+.metric-soft {
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  padding: 1rem 1.1rem;
+  height: 100%;
+}
+.metric-soft .label { color: var(--text-2); font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+.metric-soft .value { color: var(--text-1); font-size: 1.45rem; font-weight: 900; line-height: 1.05; margin-top: .35rem; }
+.next-chip { font-size: .72rem; font-weight: 800; padding: .42rem .66rem; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-shell">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+    <div>
+      <h1 class="section-title mb-1"><i class="bi bi-arrow-repeat me-2" style="color:var(--brand);"></i>Assinaturas Fixas</h1>
+      <p class="section-subtitle mb-0">Gerencie assinaturas e cobranças que se repetem todo mês.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{{ url_for('lancamentos.lancar') }}" class="btn btn-outline-secondary fw-bold"><i class="bi bi-plus-circle me-1"></i>Novo lançamento</a>
+      <a href="{{ url_for('assistente.assistente') }}" class="btn btn-outline-secondary fw-bold"><i class="bi bi-stars me-1"></i>Assistente IA</a>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-12 col-md-6 col-xl-3">
+      <div class="metric-soft">
+        <div class="label">Itens ativos</div>
+        <div class="value">{{ resumo.ativos }}</div>
+        <div class="small text-muted mt-2">Contratos e automações em execução</div>
+      </div>
+    </div>
+    <div class="col-12 col-md-6 col-xl-3">
+      <div class="metric-soft">
+        <div class="label">Entradas programadas</div>
+        <div class="value text-success">{{ resumo.entradas|brl }}</div>
+        <div class="small text-muted mt-2">Valor contratado para entradas</div>
+      </div>
+    </div>
+    <div class="col-12 col-md-6 col-xl-3">
+      <div class="metric-soft">
+        <div class="label">Saídas programadas</div>
+        <div class="value text-danger">{{ resumo.saidas|brl }}</div>
+        <div class="small text-muted mt-2">Valor contratado para saídas</div>
+      </div>
+    </div>
+    <div class="col-12 col-md-6 col-xl-3">
+      <div class="metric-soft">
+        <div class="label">Débito automático</div>
+        <div class="value">{{ resumo.debito_automatico }}</div>
+        <div class="small text-muted mt-2">Itens com baixa automática</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-12 col-xl-4">
+      <div class="card shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;">
+        <div class="card-header bg-white p-4 border-bottom">
+          <h5 class="fw-bold text-dark mb-1"><i class="bi bi-plus-circle-fill me-2 text-brand"></i>Nova recorrência</h5>
+          <div class="small text-muted">Crie uma assinatura, cobrança fixa ou recebimento periódico.</div>
+        </div>
+        <div class="card-body p-4 bg-light">
+          <form method="POST" class="row g-3 form-loading">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="acao" value="add">
+
+            <div class="col-12">
+              <label class="form-label text-muted small fw-bold">Descrição</label>
+              <input type="text" name="descricao" class="form-control" placeholder="Ex.: Netflix, aluguel, mensalidade" required>
+            </div>
+            <div class="col-12 col-md-6">
+              <label class="form-label text-muted small fw-bold">Valor</label>
+              <input type="text" name="valor" class="form-control" placeholder="R$ 0,00" required>
+            </div>
+            <div class="col-12 col-md-6">
+              <label class="form-label text-muted small fw-bold">Frequência</label>
+              <select class="form-select" name="frequencia" id="sel_frequencia" onchange="toggleFrequenciaOpts()">
+                <option value="mensal">Mensal</option>
+                <option value="semanal">Semanal</option>
+                <option value="anual">Anual</option>
+              </select>
+            </div>
+            <div class="col-12 col-md-6" id="bloco_dia_mes">
+              <label class="form-label text-muted small fw-bold" id="label_dia_mes">Dia da execução</label>
+              <input type="number" min="1" max="31" name="dia_vencimento" id="dia_vencimento" class="form-control" value="1" required>
+            </div>
+            <div class="col-12 col-md-6" id="bloco_dia_semana" style="display:none;">
+              <label class="form-label text-muted small fw-bold">Dia da semana</label>
+              <select class="form-select" name="dia_semana">
+                <option value="0">Segunda</option>
+                <option value="1">Terça</option>
+                <option value="2">Quarta</option>
+                <option value="3">Quinta</option>
+                <option value="4">Sexta</option>
+                <option value="5">Sábado</option>
+                <option value="6">Domingo</option>
+              </select>
+            </div>
+            <div class="col-12 col-md-6" id="bloco_mes_anual" style="display:none;">
+              <label class="form-label text-muted small fw-bold">Mês</label>
+              <select class="form-select" name="mes_vencimento">
+                <option value="1">Janeiro</option><option value="2">Fevereiro</option><option value="3">Março</option><option value="4">Abril</option><option value="5">Maio</option><option value="6">Junho</option>
+                <option value="7">Julho</option><option value="8">Agosto</option><option value="9">Setembro</option><option value="10">Outubro</option><option value="11">Novembro</option><option value="12">Dezembro</option>
+              </select>
+            </div>
+            <div class="col-12">
+              <label class="form-label text-muted small fw-bold">Origem financeira</label>
+              <select class="form-select" name="meio_pagamento" required>
+                <option value="dinheiro">💵 Dinheiro</option>
+                {% for conta in contas %}<option value="conta_{{ conta['id'] }}">🏦 Conta: {{ conta['nome'] }}</option>{% endfor %}
+                {% for cartao in cartoes %}<option value="cartao_{{ cartao['id'] }}">💳 Cartão: {{ cartao['nome'] }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="col-12">
+              <label class="form-label text-muted small fw-bold">Categoria</label>
+              <select class="form-select" name="id_categoria" id="id_categoria" onchange="carregarSubcategorias()" required>
+                <option value="">Selecione</option>
+                {% set receitas = categorias | selectattr('tipo', 'equalto', 'Receita') | list %}
+                {% set despesas = categorias | rejectattr('tipo', 'equalto', 'Receita') | list %}
+                {% if receitas %}
+                <optgroup label="Entradas">
+                  {% for cat in receitas %}<option value="{{ cat['id'] }}">{{ cat['nome'] }}</option>{% endfor %}
+                </optgroup>
+                {% endif %}
+                {% if despesas %}
+                <optgroup label="Saídas">
+                  {% for cat in despesas %}<option value="{{ cat['id'] }}">{{ cat['nome'] }}</option>{% endfor %}
+                </optgroup>
+                {% endif %}
+              </select>
+            </div>
+            <div class="col-12">
+              <label class="form-label text-muted small fw-bold">Subcategoria (opcional)</label>
+              <select class="form-select" name="id_subcategoria" id="id_subcategoria" disabled>
+                <option value="">Selecione a categoria primeiro</option>
+              </select>
+            </div>
+            <div class="col-12">
+              <div class="form-check form-switch ps-0 d-flex align-items-center gap-2">
+                <input class="form-check-input ms-0" type="checkbox" name="debito_automatico" id="debito_automatico" value="1" role="switch" style="width:2.5em;height:1.4em;cursor:pointer;">
+                <label class="form-check-label fw-bold small" for="debito_automatico" style="cursor:pointer;">Marcar como débito automático / baixa automática</label>
+              </div>
+            </div>
+            <div class="col-12">
+              <button type="submit" class="btn btn-brand w-100 fw-bold"><i class="bi bi-save2-fill me-2"></i>Salvar recorrência</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-xl-8">
+      <div class="card shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;">
+        <div class="card-header bg-white p-4 border-bottom d-flex justify-content-between align-items-center">
+          <div>
+            <h5 class="fw-bold text-dark mb-1"><i class="bi bi-list-columns-reverse me-2 text-muted"></i>Itens ativos</h5>
+            <div class="small text-muted">Próxima execução, origem financeira, natureza e valor contratado.</div>
+          </div>
+          <span class="badge bg-light text-dark border">{{ recorrentes|length }} ativo(s)</span>
+        </div>
+        <div class="table-responsive bg-white" style="max-height:720px;overflow:auto;">
+          <table class="table table-hover align-middle mb-0" style="min-width:980px;">
+            <thead style="background:var(--surface-2);position:sticky;top:0;z-index:2;">
+              <tr>
+                <th class="ps-4 py-3 text-muted small fw-bold">Próxima execução</th>
+                <th class="py-3 text-muted small fw-bold">Descrição / origem</th>
+                <th class="py-3 text-muted small fw-bold">Natureza / plano de contas</th>
+                <th class="text-end py-3 text-muted small fw-bold">Valor</th>
+                <th class="text-end pe-4 py-3 text-muted small fw-bold">Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for rec in recorrentes %}
+              <tr id="recorrente_{{ rec['id'] }}" class="{% if request.args.get('highlight') == ('' ~ rec['id']) %}table-warning{% endif %}" style="border-left:4px solid {% if rec['natureza'] == 'Entrada' %}var(--receita){% else %}var(--despesa){% endif %};">
+                <td class="ps-4 py-3">
+                  <div class="fw-bold text-dark">{{ rec['proxima_execucao'] }}</div>
+                  <div class="mt-2 d-flex flex-wrap gap-2">
+                    <span class="next-chip"><i class="bi bi-arrow-repeat me-1"></i>{{ rec['frequencia_label'] }}</span>
+                    {% if rec.get('debito_automatico') %}
+                    <span class="next-chip" style="background:#e0f0ff;color:#1a6fc4;border-color:#bfdbfe;"><i class="bi bi-bank me-1"></i>Débito automático</span>
+                    {% endif %}
+                  </div>
+                </td>
+                <td>
+                  <div class="fw-bold text-dark">{{ rec['descricao'] }}</div>
+                  <div class="small text-muted mt-1">
+                    {% if rec['meio_tipo'] == 'Conta' %}<i class="bi bi-bank me-1 text-primary"></i>{% elif rec['meio_tipo'] == 'Cartão' %}<i class="bi bi-credit-card-2-front me-1" style="color:var(--purple);"></i>{% elif rec['meio_tipo'] == 'Pix' %}<i class="bi bi-qr-code-scan me-1 text-info"></i>{% else %}<i class="bi bi-cash-stack me-1 text-muted"></i>{% endif %}
+                    {{ rec['meio_tipo'] }} · <span class="fw-bold">{{ rec['meio_nome'] }}</span>
+                  </div>
+                </td>
+                <td>
+                  <div class="d-flex flex-column gap-1 align-items-start">
+                    {% if rec['natureza'] == 'Entrada' %}
+                    <span class="badge" style="background:var(--receita-bg);color:var(--receita);font-size:.68rem;">Entrada</span>
+                    {% else %}
+                    <span class="badge" style="background:var(--despesa-bg);color:var(--despesa);font-size:.68rem;">Saída</span>
+                    {% endif %}
+                    <span class="text-muted fw-bold" style="font-size:.78rem;">{{ rec['cat_nome'] or 'Sem categoria' }}{% if rec['sub_nome'] %} › {{ rec['sub_nome'] }}{% endif %}</span>
+                  </div>
+                </td>
+                <td class="text-end fw-black fs-6 {% if rec['natureza'] == 'Entrada' %}text-success{% else %}text-danger{% endif %}">{{ rec['valor'] | brl }}</td>
+                <td class="text-end pe-4">
+                  <form action="{{ url_for('patrimonio.deletar_recorrente', id=rec['id']) }}" method="POST" class="d-inline form-loading" onsubmit="return confirm('Cancelar esta recorrência interrompe novas gerações automáticas, mas mantém o histórico passado. Deseja continuar?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger shadow-sm rounded-pill px-3 fw-bold"><i class="bi bi-x-circle-fill me-1"></i>Cancelar</button>
+                  </form>
+                </td>
+              </tr>
+              {% else %}
+              <tr><td colspan="5" class="text-center text-muted py-5"><i class="bi bi-wind fs-1 d-block mb-3 opacity-25"></i>Nenhuma recorrência cadastrada. Use o formulário ao lado para ativar assinaturas e cobranças fixas.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleFrequenciaOpts() {
+  const freq = document.getElementById('sel_frequencia').value;
+  const blocoMes = document.getElementById('bloco_dia_mes');
+  const blocoSem = document.getElementById('bloco_dia_semana');
+  const blocoAnual = document.getElementById('bloco_mes_anual');
+  const labelDia = document.getElementById('label_dia_mes');
+  const inputDia = document.getElementById('dia_vencimento');
+
+  if (freq === 'mensal') {
+    blocoMes.style.display = '';
+    blocoSem.style.display = 'none';
+    blocoAnual.style.display = 'none';
+    labelDia.textContent = 'Dia da execução';
+    inputDia.required = true;
+  } else if (freq === 'semanal') {
+    blocoMes.style.display = 'none';
+    blocoSem.style.display = '';
+    blocoAnual.style.display = 'none';
+    inputDia.required = false;
+  } else {
+    blocoMes.style.display = '';
+    blocoSem.style.display = 'none';
+    blocoAnual.style.display = '';
+    labelDia.textContent = 'Dia do vencimento anual';
+    inputDia.required = true;
+  }
+}
+
+async function carregarSubcategorias() {
+  const idCategoria = document.getElementById('id_categoria').value;
+  const selectSub = document.getElementById('id_subcategoria');
+  selectSub.innerHTML = '<option value="">Carregando...</option>';
+  selectSub.disabled = true;
+  if (!idCategoria) {
+    selectSub.innerHTML = '<option value="">Selecione a categoria primeiro</option>';
+    return;
+  }
+  try {
+    const resp = await fetch(`/api/subcategorias/${idCategoria}`);
+    const data = await resp.json();
+    selectSub.innerHTML = '<option value="">Sem subcategoria</option>';
+    (data || []).forEach(item => {
+      const op = document.createElement('option');
+      op.value = item.id;
+      op.textContent = item.nome;
+      selectSub.appendChild(op);
+    });
+    selectSub.disabled = false;
+  } catch (e) {
+    selectSub.innerHTML = '<option value="">Não foi possível carregar</option>';
+  }
+}
+
+document.addEventListener('DOMContentLoaded', toggleFrequenciaOpts);
+</script>
+{% endblock %}

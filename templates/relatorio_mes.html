@@ -1,0 +1,284 @@
+{% extends "base.html" %}
+{% block title %}Relatório mensal — FinançasPro {% endblock %}
+{% block page_key %}relatorio_mes{% endblock %}
+
+
+{% block head %}
+<style>
+.relatorio-table td, .relatorio-table th { vertical-align: middle; }
+.relatorio-table thead th { white-space: nowrap; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-shell">
+
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div>
+      <h1 class="section-title mb-1"><i class="bi bi-file-earmark-text-fill text-brand me-2"></i>Relatório mensal — {{ mes | mesBR }}</h1>
+      <p class="section-subtitle mb-0">Livro razão analítico do período, com plano de contas, origem financeira e status de cada lançamento.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      <form method="GET" class="d-flex align-items-center gap-2 form-loading m-0">
+        <input type="month" name="mes" value="{{ mes }}" class="form-control form-control-sm fw-bold shadow-sm" style="width:160px;" onchange="this.form.submit()">
+      </form>
+      <a class="btn btn-sm btn-outline-danger fw-bold rounded-pill px-3 shadow-sm bg-white" href="{{ url_for('relatorio.relatorio_mes', mes=mes, export='pdf') }}">
+          <i class="bi bi-filetype-pdf me-1"></i>Exportar PDF
+      </a>
+      <a class="btn btn-sm btn-outline-success fw-bold rounded-pill px-3 shadow-sm bg-white" href="{{ url_for('relatorio.relatorio_mes', mes=mes, export='xlsx') }}">
+          <i class="bi bi-file-earmark-excel-fill me-1"></i>Exportar Excel
+      </a>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+      <div class="kpi-card kpi-card--positivo text-center h-100">
+        <div class="kpi-label"><i class="bi bi-graph-up-arrow me-1"></i>Volume de Entradas</div>
+        <div class="kpi-value kpi-valor-positivo">{{ total_receitas | brl }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="kpi-card kpi-card--negativo text-center h-100">
+        <div class="kpi-label"><i class="bi bi-graph-down-arrow me-1"></i>Volume de Saídas</div>
+        <div class="kpi-value kpi-valor-negativo">{{ total_despesas | brl }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="kpi-card kpi-card--brand text-center h-100">
+        <div class="kpi-label"><i class="bi bi-piggy-bank-fill me-1"></i>Resultado do Período</div>
+        <div class="kpi-value {% if saldo >= 0 %}kpi-valor-positivo{% else %}kpi-valor-negativo{% endif %}">
+          {{ saldo | brl }}
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="kpi-card kpi-card--info text-center h-100">
+        <div class="kpi-label"><i class="bi bi-battery-charging me-1"></i>Margem de Retenção</div>
+        <div class="kpi-value {% if taxa_poupanca >= 20 %}kpi-valor-positivo{% elif taxa_poupanca >= 10 %}kpi-valor-neutro{% else %}kpi-valor-negativo{% endif %}">
+          {{ "%.1f"|format(taxa_poupanca) }}%
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4 mb-5">
+    <div class="col-12 col-xl-7">
+      <div class="card border-0 shadow-sm p-4 h-100" style="border-radius:var(--r-xl);">
+        <h6 class="fw-bold mb-4 text-dark"><i class="bi bi-activity text-primary me-2"></i>Evolução do Fluxo de Caixa (6 Meses)</h6>
+        <div class="chart-container" style="position:relative; height:280px; width:100%;">
+          <canvas id="chartHistorico"></canvas>
+        </div>
+      </div>
+    </div>
+    
+    <div class="col-12 col-xl-5">
+      <div class="card border-0 shadow-sm p-4 h-100" style="border-radius:var(--r-xl);">
+        <h6 class="fw-bold mb-4 text-dark"><i class="bi bi-pie-chart-fill text-warning me-2"></i>Composição das Saídas</h6>
+        <div class="d-flex align-items-center justify-content-center h-100 pb-3">
+          {% if por_categoria %}
+          <div class="chart-container" style="position:relative; height:240px; width:100%;">
+            <canvas id="chartCategorias"></canvas>
+          </div>
+          {% else %}
+          <div class="text-muted text-center"><i class="bi bi-slash-circle fs-1 d-block mb-2 opacity-25"></i>Mês sem atividade registrada.</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h4 class="fw-bold text-dark mb-3"><i class="bi bi-hdd-rack-fill text-muted me-2"></i>Movimentações do Período</h4>
+  
+  <div class="accordion accordion-flush shadow-sm border" id="accordionLancamentos" style="border-radius:var(--r-xl);overflow:hidden;background:var(--surface);">
+    
+    <div class="accordion-item border-0 border-bottom">
+      <h2 class="accordion-header">
+        <button class="accordion-button fw-bold py-4" type="button" data-bs-toggle="collapse" data-bs-target="#collapseReceitas" style="font-size:1.1rem;background:var(--surface);">
+          <div class="d-flex align-items-center w-100 justify-content-between pe-3">
+              <div class="text-success"><i class="bi bi-arrow-up-circle-fill me-2"></i>Entradas <span class="badge bg-success rounded-pill ms-2" style="font-size:0.7rem;">{{ receitas|length }} registros</span></div>
+              <div class="fs-5 text-success">{{ total_receitas | brl }}</div>
+          </div>
+        </button>
+      </h2>
+      <div id="collapseReceitas" class="accordion-collapse collapse show" data-bs-parent="#accordionLancamentos">
+        <div class="accordion-body p-0">
+          {% if receitas %}
+          <div class="table-responsive bg-light">
+            <table class="table table-hover align-middle mb-0 relatorio-table" style="min-width:760px;">
+              <thead style="background:var(--surface-2);">
+                <tr>
+                  <th class="ps-4 py-3 text-muted small fw-bold">DATA</th>
+                  <th class="py-3 text-muted small fw-bold">DESCRIÇÃO</th>
+                  <th class="py-3 text-muted small fw-bold">PLANO DE CONTAS</th>
+                  <th class="py-3 text-muted small fw-bold">CONTA / CARTÃO</th>
+                  <th class="pe-4 text-end py-3 text-muted small fw-bold">VALOR</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for r in receitas %}
+                <tr style="border-left:3px solid var(--receita);">
+                  <td class="ps-4" style="font-size:0.9rem;">
+                    <span class="natureza-chip natureza-chip-entrada"><i class="bi bi-arrow-up-circle-fill"></i>Entrada</span>
+                    <div class="text-muted mt-1" style="font-size:.78rem;">{{ r.data_competencia | dataBR }}</div>
+                  </td>
+                  <td>
+                      <div class="fw-bold text-dark">{% if r.descricao.startswith('[REC]') %}<span class="rec-chip me-1">🔁 Recorrente</span>{{ r.descricao[5:].strip() }}{% else %}{{ r.descricao }}{% endif %}</div>
+                      {% if r.cliente_fornecedor %}<div class="text-muted small">{{ r.cliente_fornecedor }}</div>{% endif %}
+                  </td>
+                  <td><div class="d-flex flex-wrap gap-1"><span class="plano-chip">{{ r.cat_nome or 'Sem categoria' }}</span>{% if r.sub_nome %}<span class="subplano-chip">{{ r.sub_nome }}</span>{% endif %}</div></td>
+                  <td>{% if r.meio_tipo == 'Conta' %}<span class="fonte-chip fonte-chip-conta"><i class="bi bi-bank"></i>{{ r.meio_nome }}</span>{% elif r.meio_tipo == 'Cartão' %}<span class="fonte-chip fonte-chip-cartao"><i class="bi bi-credit-card-2-front-fill"></i>{{ r.meio_nome }}</span>{% elif r.meio_tipo == 'Pix' %}<div class="source-stack"><span class="fonte-chip fonte-chip-pix"><i class="bi bi-lightning-charge-fill"></i>Pix</span>{% if r.meio_nome and r.meio_nome != 'Pix' %}<div class="source-note">Conta vinculada: <strong>{{ r.meio_nome }}</strong></div>{% endif %}</div>{% else %}<span class="fonte-chip fonte-chip-dinheiro"><i class="bi bi-cash-coin"></i>{{ r.meio_nome }}</span>{% endif %}</td>
+                  <td class="pe-4 text-end fw-black text-success">{{ r.valor | brl }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <div class="text-muted p-5 text-center bg-light"><i class="bi bi-wind fs-3 d-block mb-2 opacity-50"></i>Nenhum aporte ou receita registrada neste período.</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="accordion-item border-0">
+      <h2 class="accordion-header">
+        <button class="accordion-button collapsed fw-bold py-4" type="button" data-bs-toggle="collapse" data-bs-target="#collapseDespesas" style="font-size:1.1rem;background:var(--surface);">
+          <div class="d-flex align-items-center w-100 justify-content-between pe-3">
+              <div class="text-danger"><i class="bi bi-arrow-down-circle-fill me-2"></i>Saídas <span class="badge bg-danger rounded-pill ms-2" style="font-size:0.7rem;">{{ despesas|length }} registros</span></div>
+              <div class="fs-5 text-danger">{{ total_despesas | brl }}</div>
+          </div>
+        </button>
+      </h2>
+      <div id="collapseDespesas" class="accordion-collapse collapse" data-bs-parent="#accordionLancamentos">
+        <div class="accordion-body p-0">
+          {% if despesas %}
+          <div class="table-responsive bg-light">
+            <table class="table table-hover align-middle mb-0 relatorio-table" style="min-width:980px;">
+              <thead style="background:var(--surface-2);">
+                <tr>
+                  <th class="ps-4 py-3 text-muted small fw-bold">DATA</th>
+                  <th class="py-3 text-muted small fw-bold">DESCRIÇÃO</th>
+                  <th class="py-3 text-muted small fw-bold">PLANO DE CONTAS</th>
+                  <th class="py-3 text-muted small fw-bold">CONTA / CARTÃO</th>
+                  <th class="py-3 text-center text-muted small fw-bold">STATUS</th>
+                  <th class="pe-4 text-end py-3 text-muted small fw-bold">VALOR</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for r in despesas %}
+                <tr class="{% if r.realizado == 'NAO' %}opacity-75{% endif %}" style="border-left:3px solid var(--despesa);">
+                  <td class="ps-4 text-dark fw-bold" style="font-size:0.9rem;">{{ r.data_competencia | dataBR }}</td>
+                  <td>
+                      <div class="fw-bold text-dark">{{ r.descricao }}</div>
+                      {% if r.cliente_fornecedor %}<div class="text-primary fw-semibold small">{{ r.cliente_fornecedor }}</div>{% endif %}
+                  </td>
+                  <td>
+                      <div class="d-flex flex-wrap gap-1"><span class="plano-chip">{{ r.cat_nome or 'Sem categoria' }}</span>{% if r.sub_nome %}<span class="subplano-chip">{{ r.sub_nome }}</span>{% endif %}</div>
+                  </td>
+                  <td>{% if r.meio_tipo == 'Conta' %}<span class="fonte-chip fonte-chip-conta"><i class="bi bi-bank"></i>{{ r.meio_nome }}</span>{% elif r.meio_tipo == 'Cartão' %}<div class="info-stack"><span class="fonte-chip fonte-chip-cartao"><i class="bi bi-credit-card-2-front-fill"></i>{{ r.meio_nome }}</span></div>{% elif r.meio_tipo == 'Pix' %}<div class="source-stack"><span class="fonte-chip fonte-chip-pix"><i class="bi bi-lightning-charge-fill"></i>Pix</span>{% if r.meio_nome and r.meio_nome != 'Pix' %}<div class="source-note">Conta vinculada: <strong>{{ r.meio_nome }}</strong></div>{% endif %}</div>{% else %}<span class="fonte-chip fonte-chip-dinheiro"><i class="bi bi-cash-coin"></i>{{ r.meio_nome }}</span>{% endif %}</td>
+                  <td class="text-center">
+                    {% if r.realizado == 'SIM' %}
+                    <span class="status-chip status-chip-liquidado"><i class="bi bi-check-circle-fill"></i>Pago</span>
+                    {% else %}
+                    <span class="status-chip status-chip-pendente"><i class="bi bi-hourglass-split"></i>A pagar</span>
+                    {% endif %}
+                  </td>
+                  <td class="pe-4 text-end fw-black text-danger">{{ r.valor | brl }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <div class="text-muted p-5 text-center bg-light"><i class="bi bi-shield-check fs-3 d-block mb-2 text-success"></i>Orçamento intacto! Nenhuma saída registrada no período.</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// INTEGRAÇÃO DE TEMA DINÂMICO
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+document.addEventListener('DOMContentLoaded', function() {
+    const THEME = {
+      blue: css('--investido') || '#2563eb',
+      green: css('--receita') || '#10B981',
+      red: css('--despesa') || '#EF4444',
+      yellow: css('--pendente') || '#d97706',
+      purple: css('--purple') || '#7c3aed',
+      brand: css('--brand') || '#FF385C',
+      textMuted: css('--text-3') || '#9CA3AF',
+      text: css('--text-1') || '#111827',
+      bg: css('--surface') || '#ffffff',
+      border: css('--border') || '#e5e7eb'
+    };
+
+    function hexToRgba(hex, a){
+      const h = String(hex||'').replace('#','').trim();
+      const full = (h.length===3) ? h.split('').map(c=>c+c).join('') : h;
+      const n = parseInt(full || '000000', 16);
+      return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`;
+    }
+
+    // ── Gráfico Histórico 6 meses ──────────────────────────────────────────────
+    const histData = {{ historico_meses | tojson }};
+    
+    new Chart(document.getElementById('chartHistorico'), {
+      type: 'bar',
+      data: {
+        labels: histData.map(h => h.mes),
+        datasets: [
+          { label: 'Entradas (+)',  data: histData.map(h => h.receitas), backgroundColor: hexToRgba(THEME.green, 0.7), borderColor: THEME.green, borderWidth:1, borderRadius:4, barPercentage: 0.7 },
+          { label: 'Saídas (-)',  data: histData.map(h => h.despesas), backgroundColor: hexToRgba(THEME.red, 0.7), borderColor: THEME.red, borderWidth:1, borderRadius:4, barPercentage: 0.7 },
+          { label: 'Margem Líquida', data: histData.map(h => +(h.receitas - h.despesas).toFixed(2)), type: 'line', borderColor: THEME.brand, backgroundColor: hexToRgba(THEME.brand, 0.1), borderWidth:3, tension:0.4, pointRadius:5, fill:true }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { 
+            legend: { labels: { color:THEME.text, boxWidth:12, font:{weight:'bold'} } },
+            tooltip: { callbacks: { label: ctx => ` R$ ${ctx.parsed.y.toLocaleString('pt-BR',{minimumFractionDigits:2})}` } }
+        },
+        scales: {
+          x: { ticks: { color:THEME.textMuted, font:{weight:'bold'} }, grid: { display: false } },
+          y: { ticks: { color:THEME.textMuted, callback: v => 'R$ '+(v/1000).toFixed(0)+'k' }, grid: { color: THEME.border, borderDash: [5, 5] } }
+        }
+      }
+    });
+
+    // ── Gráfico Categorias (pizza) ─────────────────────────────────────────────
+    {% if por_categoria %}
+    const catData = {{ por_categoria | tojson }};
+    const PALETTE = [THEME.brand, THEME.purple, THEME.yellow, THEME.blue, THEME.green, '#EC4899', '#14B8A6', '#F97316', '#6366F1', '#8B5CF6'];
+    
+    new Chart(document.getElementById('chartCategorias'), {
+      type: 'doughnut',
+      data: {
+        labels: catData.map(c => c.cat),
+        datasets: [{ 
+            data: catData.map(c => c.valor), 
+            backgroundColor: PALETTE, 
+            borderWidth: 2,
+            borderColor: THEME.bg,
+            hoverOffset: 8
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, cutout: '65%',
+        plugins: {
+          legend: { position:'bottom', labels: { color:THEME.textMuted, boxWidth:10, font:{size:11} } },
+          tooltip: { callbacks: { label: ctx => ` R$ ${ctx.parsed.toLocaleString('pt-BR',{minimumFractionDigits:2})}` } }
+        }
+      }
+    });
+    {% endif %}
+});
+</script>
+{% endblock %}

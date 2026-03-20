@@ -1,0 +1,436 @@
+{% extends "base.html" %}
+{% block title %}Cofrinhos — FinançasPro {% endblock %}
+{% block page_key %}envelopes{% endblock %}
+
+{% block content %}
+<div class="py-3 py-lg-4">
+
+  <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-3">
+    <div>
+      <h1 class="section-title mb-1"><i class="bi bi-envelope-paper-fill me-2" style="color:var(--brand);"></i>Cofrinhos</h1>
+      <p class="section-subtitle mb-0">Separe dinheiro por objetivo — viagem, reserva, reforma...</p>
+    </div>
+    <div class="d-flex gap-2">
+      <button class="btn btn-outline-secondary btn-sm fw-bold rounded-pill shadow-sm" data-bs-toggle="modal" data-bs-target="#modalAlocar">
+        <i class="bi bi-box-arrow-in-down me-1"></i>Transferir Fundos
+      </button>
+      <button class="btn btn-brand btn-sm fw-bold rounded-pill shadow-sm" data-bs-toggle="modal" data-bs-target="#modalNovoEnvelope">
+        <i class="bi bi-plus-lg me-1"></i>Novo Cofre
+      </button>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-5">
+    <div class="col-6 col-md-3">
+      <div class="kpi-card kpi-card--neutro text-center h-100">
+        <div class="kpi-label">Cofrinhos ativos</div>
+        <div class="kpi-value kpi-valor-neutro fs-3">{{ envelopes|length }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="kpi-card kpi-card--brand text-center h-100">
+        <div class="kpi-label">Objetivo Global</div>
+        <div class="kpi-value kpi-valor-brand fs-4">{{ total_meta | brl }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="kpi-card text-center h-100" style="border-top:3px solid var(--despesa);">
+        <div class="kpi-label">Já guardado</div>
+        <div class="kpi-value fs-4" style="color:var(--despesa);">{{ total_alocado | brl }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="kpi-card {% if total_saldo >= 0 %}kpi-card--positivo{% else %}kpi-card--negativo{% endif %} text-center h-100">
+        <div class="kpi-label">Saldo Restante</div>
+        <div class="kpi-value {% if total_saldo >= 0 %}kpi-valor-positivo{% else %}kpi-valor-negativo{% endif %} fs-4">{{ total_saldo | brl }}</div>
+      </div>
+    </div>
+  </div>
+
+  {% if envelopes %}
+  <div class="row g-4 mb-5">
+    {% for env in envelopes %}
+    <div class="col-12 col-md-6 col-xl-4">
+      <div class="card h-100 shadow-sm border-0" style="border-top:5px solid {{ env.cor }} !important; border-radius:var(--r-xl); overflow:hidden;">
+        <div class="card-body p-4 d-flex flex-column">
+          
+          <div class="d-flex justify-content-between align-items-start mb-3">
+            <div class="d-flex align-items-center gap-3">
+              <div class="shadow-sm" style="width:48px;height:48px;border-radius:14px;background:var(--surface-2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:1.6rem;">
+                  {{ env.icone }}
+              </div>
+              <div>
+                <div class="fw-black text-dark" style="font-size:1.1rem;line-height:1.2;">{{ env.nome }}</div>
+                {% if env.descricao %}<div class="text-muted" style="font-size:0.75rem;">{{ env.descricao }}</div>{% endif %}
+              </div>
+            </div>
+            
+            <div class="dropdown">
+              <button class="btn btn-sm btn-outline-secondary border-0" data-bs-toggle="dropdown" style="background:transparent;"><i class="bi bi-three-dots-vertical"></i></button>
+              <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                <li>
+                  <button class="dropdown-item fw-bold" onclick="document.getElementById('alocarEnvelopeId').value='{{ env.id }}'; new bootstrap.Modal(document.getElementById('modalAlocar')).show();">
+                    <i class="bi bi-box-arrow-in-down me-2 text-success"></i>Adicionar Fundos
+                  </button>
+                </li>
+                <li><hr class="dropdown-divider"></li>
+                <li>
+                  <button class="dropdown-item" onclick="abrirEdicao({{ env.id }}, '{{ env.nome|e }}', '{{ env.descricao or '' }}', {{ env.valor_meta }}, '{{ env.cor }}', '{{ env.icone }}')">
+                    <i class="bi bi-pencil-fill me-2 text-muted"></i>Editar Cofre
+                  </button>
+                </li>
+                <li>
+                  <form method="POST" action="{{ url_for('envelopes.arquivar_envelope', env_id=env.id) }}" class="m-0 form-loading" onsubmit="return confirm('Ocultar este cofre do painel principal. Deseja continuar?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button type="submit" class="dropdown-item text-warning"><i class="bi bi-archive-fill me-2"></i>Ocultar / Arquivar</button>
+                  </form>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="mb-3 p-3 rounded-4" style="background:var(--surface-2);border:1px solid var(--border);">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="text-muted small fw-bold"><i class="bi bi-bullseye me-1"></i>Evolução</span>
+              <span class="fw-black {% if env.pct_gasto >= 100 %}text-success{% elif env.pct_gasto >= 80 %}text-warning{% else %}text-dark{% endif %}" style="font-size:1.1rem;">
+                {{ env.pct_gasto }}%
+              </span>
+            </div>
+            <div class="progress shadow-sm" style="height:10px;border-radius:99px;background:var(--surface-3);">
+              <div class="progress-bar progress-bar-striped {% if env.pct_gasto >= 100 %}bg-success progress-bar-animated{% elif env.pct_gasto >= 80 %}bg-warning{% endif %}"
+                   style="width:{{ env.pct_gasto }}%; {% if env.pct_gasto < 80 %}background-color:{{ env.cor }};{% endif %}" role="progressbar"></div>
+            </div>
+            <div class="d-flex justify-content-between mt-2" style="font-size:0.75rem;">
+                <span class="text-dark fw-bold">{{ env.total_alocado | brl }} alocado</span>
+                <span class="text-muted">Meta: {{ env.valor_meta | brl }}</span>
+            </div>
+          </div>
+
+          {% if env.alocacoes_recentes %}
+          <div class="mt-auto">
+            <div class="text-uppercase text-muted fw-bold mb-2" style="font-size:0.65rem;letter-spacing:1px;">Extrato de Movimentações</div>
+            <div style="max-height:120px;overflow-y:auto;padding-right:5px;">
+                {% for a in env.alocacoes_recentes %}
+                <div class="d-flex justify-content-between align-items-center py-2 border-bottom" style="border-color:var(--border)!important;">
+                  <div class="text-truncate pe-2">
+                    <div class="fw-bold text-dark" style="font-size:0.8rem;">{{ a.descricao or a.lanc_desc or 'Origem Não Identificada' }}</div>
+                    <div class="text-muted" style="font-size:0.7rem;"><i class="bi bi-calendar-event me-1"></i>{{ a.data }}</div>
+                  </div>
+                  <div class="d-flex align-items-center gap-2">
+                    <strong class="text-success" style="font-size:0.85rem;">+{{ a.valor | brl }}</strong>
+                    <form method="POST" action="{{ url_for('envelopes.remover_alocacao', aloc_id=a.id) }}" class="m-0 form-loading" onsubmit="return confirm('Estornar esta movimentação do cofre?');">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                      <button type="submit" class="btn btn-link btn-sm text-danger p-0 border-0 text-decoration-none"><i class="bi bi-x-circle-fill"></i></button>
+                    </form>
+                  </div>
+                </div>
+                {% endfor %}
+            </div>
+          </div>
+          {% else %}
+          <div class="mt-auto text-center text-muted py-3 small bg-light rounded-3 border" style="border-style:dashed!important;">
+              <i class="bi bi-piggy-bank d-block fs-3 mb-1 opacity-50"></i>
+              Cofre vazio. Realize a primeira alocação.
+          </div>
+          {% endif %}
+          
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  {% else %}
+  <div class="card shadow-sm border-0 mb-5" style="border-radius:var(--r-xl);">
+    <div class="card-body text-center py-5">
+      <div class="fs-1 mb-3 opacity-50">📦</div>
+      <h4 class="fw-bold text-dark">Nenhum Cofre Ativo</h4>
+      <p class="text-muted mb-4">Crie cofres para organizar seu capital em projetos futuros de forma inteligente.<br>
+        Ex: <strong><i class="bi bi-house me-1"></i>Reforma da Casa</strong>, <strong><i class="bi bi-car-front me-1"></i>Troca de Carro</strong></p>
+      <button class="btn btn-brand btn-lg fw-bold rounded-pill px-4 shadow-sm" data-bs-toggle="modal" data-bs-target="#modalNovoEnvelope">
+        <i class="bi bi-plus-lg me-2"></i>Criar Primeiro Cofre
+      </button>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if lancamentos_livres %}
+  <div class="card shadow-sm border-0" style="border-radius:var(--r-xl);overflow:hidden;">
+    <div class="card-header bg-white p-4 border-bottom d-flex align-items-center gap-2">
+      <i class="bi bi-exclamation-triangle-fill text-warning fs-5"></i>
+      <div>
+          <div class="fw-bold text-dark">Despesas Pendentes de Alocação</div>
+          <div class="text-muted small">As transações abaixo debitaram do seu saldo bancário, mas não foram associadas a nenhum Cofre.</div>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead style="background:var(--surface-2);">
+          <tr>
+            <th class="ps-4 text-muted small fw-bold">DESCRIÇÃO E DATA</th>
+            <th class="text-end text-muted small fw-bold">VALOR (R$)</th>
+            <th class="pe-4 text-end text-muted small fw-bold">SUGESTÃO DA IA</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for l in lancamentos_livres %}
+          <tr>
+            <td class="ps-4">
+                <div class="fw-bold text-dark" style="font-size:0.95rem;">{% if l.descricao.startswith('[REC]') %}<span class="badge me-1" style="background:#e0f7ff;color:#0077aa;border:1px solid #b3e5fc;font-size:.6rem;font-weight:800;vertical-align:middle;">🔁 REC</span>{{ l.descricao[5:].strip() }}{% else %}{{ l.descricao }}{% endif %}</div>
+                <div class="text-muted small"><i class="bi bi-calendar3 me-1"></i>{{ l.data_competencia | dataBR }}</div>
+            </td>
+            <td class="text-end fw-bold text-danger fs-6">{{ l.valor | brl }}</td>
+            <td class="pe-4 text-end">
+              {% if envelopes %}
+                {% if l.sugestao_envelope_id %}
+                    <span class="badge bg-success me-2"><i class="bi bi-stars me-1"></i>Conexão Identificada</span>
+                    <button class="btn btn-sm btn-brand fw-bold rounded-pill px-3 shadow-sm"
+                            onclick="vincularLancamento('{{ l.id }}', '{{ l.descricao|e }}', {{ l.valor }}, '{{ l.data_competencia | dataBR }}', '{{ l.sugestao_envelope_id }}')">
+                        Associar
+                    </button>
+                {% else %}
+                    <button class="btn btn-sm btn-outline-secondary fw-bold rounded-pill px-3"
+                            onclick="vincularLancamento('{{ l.id }}', '{{ l.descricao|e }}', {{ l.valor }}, '{{ l.data_competencia | dataBR }}')">
+                        Alocar no Cofre
+                    </button>
+                {% endif %}
+              {% else %}
+                <span class="text-muted small">Crie cofres primeiro.</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+</div>
+
+<div class="modal fade" id="modalNovoEnvelope" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content shadow-lg border-0" style="border-radius:var(--r-xl);">
+      <form method="POST" action="{{ url_for('envelopes.criar_envelope') }}" class="form-loading">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="modal-header border-bottom">
+          <h5 class="modal-title fw-bold"><i class="bi bi-envelope-paper-fill me-2 text-brand"></i>Novo Cofre Virtual</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4">
+          <div class="row g-3">
+            <div class="col-12 col-md-8">
+              <label class="form-label text-muted fw-bold small">Nome do Cofre *</label>
+              <input type="text" name="nome" class="form-control form-control-lg fw-bold" placeholder="Ex: Reserva Viagem" required>
+            </div>
+            <div class="col-12 col-md-4">
+              <label class="form-label text-muted fw-bold small">Logotipo</label>
+              <select name="icone" class="form-select form-select-lg fw-bold text-center">
+                {% for ic in icones %}<option value="{{ ic }}">{{ ic }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="col-12">
+              <label class="form-label text-muted fw-bold small">Descrição ou propósito do cofre</label>
+              <input type="text" name="descricao" class="form-control" placeholder="Detalhes estratégicos...">
+            </div>
+            <div class="col-12 col-md-6">
+              <label class="form-label text-muted fw-bold small">Qual a sua meta de valor? (R$)</label>
+              <div class="input-group">
+                <span class="input-group-text bg-light fw-bold border-end-0">R$</span>
+                <input type="text" inputmode="numeric" name="valor_meta" class="form-control money-input fw-bold border-start-0" placeholder="0,00">
+              </div>
+            </div>
+            <div class="col-12 col-md-6">
+              <label class="form-label text-muted fw-bold small">Cor de Destaque</label>
+              <div class="d-flex flex-wrap gap-2 mt-1">
+                {% for cor in cores %}
+                <label style="cursor:pointer;" title="Cor: {{ cor }}">
+                  <input type="radio" name="cor" value="{{ cor }}" class="d-none cor-radio">
+                  <span class="d-block rounded-circle shadow-sm" style="width:26px;height:26px;background:{{ cor }};border:3px solid transparent;transition:transform 0.1s;" 
+                        onclick="selecionarCor(this, '{{ cor }}')"></span>
+                </label>
+                {% endfor %}
+                <input type="hidden" name="cor" id="corSelecionada" value="#EA1D2C">
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer border-top bg-light" style="border-radius:0 0 var(--r-xl) var(--r-xl);">
+          <button type="button" class="btn btn-outline-secondary fw-bold rounded-pill px-4" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-brand fw-bold rounded-pill px-4 shadow-sm">Criar Cofre</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="modalEditarEnvelope" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content shadow-lg border-0" style="border-radius:var(--r-xl);">
+      <form method="POST" id="formEditarEnvelope" class="form-loading">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="modal-header border-bottom">
+          <h5 class="modal-title fw-bold"><i class="bi bi-pencil-square me-2 text-muted"></i>Configurar Cofre</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4">
+          <div class="mb-3">
+            <label class="form-label text-muted fw-bold small">Nome da Estrutura</label>
+            <input type="text" name="nome" id="editNome" class="form-control fw-bold" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label text-muted fw-bold small">Finalidade (Descrição)</label>
+            <input type="text" name="descricao" id="editDescricao" class="form-control">
+          </div>
+          <div class="mb-3">
+            <label class="form-label text-muted fw-bold small">Meta Financeira (R$)</label>
+            <div class="input-group">
+              <span class="input-group-text bg-light border-end-0 fw-bold">R$</span>
+              <input type="text" inputmode="numeric" name="valor_meta" id="editMeta" class="form-control money-input fw-bold border-start-0">
+            </div>
+          </div>
+          <div class="row g-2 mb-2">
+              <div class="col-6">
+                <label class="form-label text-muted fw-bold small">Ícone Visual</label>
+                <select name="icone" id="editIcone" class="form-select text-center fw-bold">
+                  {% for ic in icones %}<option value="{{ ic }}">{{ ic }}</option>{% endfor %}
+                </select>
+              </div>
+              <div class="col-6 text-center">
+                <label class="form-label text-muted fw-bold small">Cor do Painel</label>
+                <input type="color" name="cor" id="editCor" class="form-control form-control-color w-100" style="height:38px;padding:0.2rem;">
+              </div>
+          </div>
+        </div>
+        <div class="modal-footer border-top bg-light" style="border-radius:0 0 var(--r-xl) var(--r-xl);">
+          <button type="button" class="btn btn-outline-secondary fw-bold rounded-pill px-4" data-bs-dismiss="modal">Fechar</button>
+          <button type="submit" class="btn btn-brand fw-bold rounded-pill px-4 shadow-sm">Salvar Configurações</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="modalAlocar" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content shadow-lg border-0" style="border-radius:var(--r-xl);">
+      <form method="POST" action="{{ url_for('envelopes.alocar') }}" class="form-loading">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="modal-header border-bottom" style="background:var(--brand-lt);">
+          <h5 class="modal-title fw-bold text-brand"><i class="bi bi-box-arrow-in-down me-2"></i>Alocar Fundos</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4">
+            
+          <div class="alert alert-info border-0 shadow-sm mb-4" style="border-radius:12px;font-size:0.85rem;">
+              <i class="bi bi-info-circle-fill me-2"></i>A alocação em Cofres serve apenas para organização visual e não afeta o saldo real da sua conta bancária.
+          </div>
+            
+          <div class="mb-3">
+            <label class="form-label text-muted fw-bold small">Cofre de Destino *</label>
+            <select name="envelope_id" id="alocarEnvelopeId" class="form-select form-select-lg fw-bold" required>
+              <option value="">Para qual cofre deseja enviar?</option>
+              {% for env in envelopes %}
+              <option value="{{ env.id }}">{{ env.icone }} {{ env.nome }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          
+          <div class="mb-3 p-3 rounded-4" style="background:var(--surface-2);border:1px dashed var(--border);">
+              <label class="form-label text-dark fw-black mb-1">Valor da Alocação *</label>
+              <div class="input-group input-group-lg shadow-sm">
+                <span class="input-group-text bg-white border-end-0 fw-bold text-success">R$</span>
+                <input type="text" inputmode="numeric" name="valor" class="form-control text-success fw-black border-start-0" id="alocarValor" placeholder="0,00" required>
+              </div>
+          </div>
+          
+          <div class="mb-3">
+            <label class="form-label text-muted fw-bold small">Descrição da Movimentação</label>
+            <input type="text" name="descricao" id="alocarDesc" class="form-control" placeholder="Ex: Sobras do salário do mês">
+          </div>
+          
+          <div class="mb-3">
+            <label class="form-label text-muted fw-bold small">Data do Aporte</label>
+            <input type="date" name="data" class="form-control text-muted" id="alocarData">
+          </div>
+          
+          <div class="mt-4 pt-3 border-top">
+            <label class="form-label text-muted fw-bold small"><i class="bi bi-link-45deg me-1"></i>Opcional: Associar a uma Despesa Existente</label>
+            <select name="lancamento_id" class="form-select" id="select_lancamento_vincular">
+              <option value="">Transferência Avulsa (Sem Vínculo)</option>
+              <optgroup label="Despesas Não Alocadas">
+                  {% for l in lancamentos_livres %}
+                  <option value="{{ l.id }}">{{ l.descricao }} — {{ l.valor | brl }} ({{ l.data_competencia | dataBR }})</option>
+                  {% endfor %}
+              </optgroup>
+            </select>
+            <div class="form-text" style="font-size:0.7rem;">Ao associar, o sistema entende que o valor já foi debitado na sua conta bancária e abaterá do cofre.</div>
+          </div>
+        </div>
+        <div class="modal-footer border-top border-0 pb-4 px-4">
+          <button type="button" class="btn btn-outline-secondary flex-fill fw-bold rounded-pill" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-brand flex-fill fw-bold rounded-pill shadow-sm">Confirmar Alocação</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function selecionarCor(el, cor) {
+    document.querySelectorAll('.cor-radio').forEach(r => {
+        const span = r.closest('label').querySelector('span');
+        span.style.border = '3px solid transparent';
+        span.style.transform = 'scale(1)';
+    });
+    el.style.border = '3px solid var(--text-1)';
+    el.style.transform = 'scale(1.15)';
+    document.getElementById('corSelecionada').value = cor;
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const primeiraCorSpan = document.querySelector('.cor-radio')?.closest('label').querySelector('span');
+    if(primeiraCorSpan) {
+        primeiraCorSpan.style.border = '3px solid var(--text-1)';
+        primeiraCorSpan.style.transform = 'scale(1.15)';
+    }
+
+    const dataField = document.getElementById('alocarData');
+    if(dataField && !dataField.value) dataField.value = localDateStr();
+});
+
+function abrirEdicao(id, nome, desc, meta, cor, icone) {
+    document.getElementById('formEditarEnvelope').action = `/envelopes/editar/${id}`;
+    document.getElementById('editNome').value = nome;
+    document.getElementById('editDescricao').value = desc;
+    document.getElementById('editMeta').value = meta.toFixed(2).replace('.', ',');
+    document.getElementById('editCor').value = cor;
+    
+    const sel = document.getElementById('editIcone');
+    if(sel) {
+        for(let i=0; i<sel.options.length; i++) {
+            if(sel.options[i].value === icone) { sel.selectedIndex = i; break; }
+        }
+    }
+    new bootstrap.Modal(document.getElementById('modalEditarEnvelope')).show();
+}
+
+function vincularLancamento(lid, desc, valor, data, sugestaoEnvId = null) {
+    document.getElementById('alocarEnvelopeId').value = sugestaoEnvId || '';
+    document.getElementById('alocarDesc').value = desc;
+    document.getElementById('alocarValor').value = Math.abs(valor).toFixed(2).replace('.', ',');
+    document.getElementById('alocarData').value = data;
+    
+    const sel = document.getElementById('select_lancamento_vincular');
+    if(sel) {
+        for(let i=0; i<sel.options.length; i++) {
+            if(sel.options[i].value === String(lid)) { sel.selectedIndex = i; break; }
+        }
+    }
+    new bootstrap.Modal(document.getElementById('modalAlocar')).show();
+}
+</script>
+{% endblock %}

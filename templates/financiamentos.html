@@ -1,0 +1,317 @@
+{% extends "base.html" %}
+{% block title %}Financiamentos — FinançasPro{% endblock %}
+{% block page_key %}financiamentos{% endblock %}
+
+{% block content %}
+<div class="py-3 py-lg-4">
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+  <div>
+    <h1 class="section-title mb-1"><i class="bi bi-bank me-2" style="color:var(--brand);"></i>Financiamentos</h1>
+    <p class="section-subtitle mb-0">Controle de amortização SAC e Price com saldo devedor e projeção de juros.</p>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Formulário -->
+  <div class="col-12 col-xl-4">
+    <div class="card p-4 shadow-sm border-0" style="border-radius:var(--r-xl);border-top:5px solid var(--brand)!important;">
+      <h5 class="fw-bold mb-4"><i class="bi bi-plus-circle-fill text-brand me-2"></i>Novo Financiamento</h5>
+      <form method="POST" class="form-loading row g-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="acao" value="add">
+
+        <div class="col-12">
+          <label class="form-label text-muted small fw-bold">Descrição</label>
+          <input type="text" class="form-control form-control-lg fw-bold" name="nome" placeholder="Ex: Financiamento do Apartamento" required>
+        </div>
+        <div class="col-12 col-md-6">
+          <label class="form-label text-muted small fw-bold">Valor Total do Bem (R$)</label>
+          <input type="text" inputmode="numeric" class="form-control fw-bold money-input" name="valor_total" placeholder="0,00" required>
+        </div>
+        <div class="col-12 col-md-6">
+          <label class="form-label text-muted small fw-bold">Entrada (R$)</label>
+          <input type="text" inputmode="numeric" class="form-control fw-bold money-input" name="valor_entrada" placeholder="0,00">
+        </div>
+        <div class="col-12 col-md-6">
+          <label class="form-label text-muted small fw-bold">Taxa de Juros ao Mês (%)</label>
+          <input type="number" step="0.01" class="form-control fw-bold" name="taxa_juros_mes" placeholder="Ex: 0,80" min="0" max="10">
+        </div>
+        <div class="col-12 col-md-6">
+          <label class="form-label text-muted small fw-bold">Prazo (meses)</label>
+          <input type="number" class="form-control fw-bold" name="prazo_meses" placeholder="Ex: 360" min="1" max="480" required>
+        </div>
+        <div class="col-12">
+          <label class="form-label text-muted small fw-bold">Sistema de Amortização</label>
+          <div class="d-flex gap-2">
+            <label class="flex-fill p-3 rounded-3 border text-center" style="cursor:pointer;background:var(--surface-2);">
+              <input type="radio" name="sistema" value="PRICE" checked class="form-check-input me-1">
+              <strong>Price</strong><div class="text-muted" style="font-size:.75rem;">Prestação fixa</div>
+            </label>
+            <label class="flex-fill p-3 rounded-3 border text-center" style="cursor:pointer;background:var(--surface-2);">
+              <input type="radio" name="sistema" value="SAC" class="form-check-input me-1">
+              <strong>SAC</strong><div class="text-muted" style="font-size:.75rem;">Amortização fixa</div>
+            </label>
+          </div>
+        </div>
+        <div class="col-12 col-md-6">
+          <label class="form-label text-muted small fw-bold">Status inicial</label>
+          <select class="form-select" name="status">
+            <option value="EM_ANDAMENTO" selected>Em andamento</option>
+            <option value="PAUSADO">Pausado</option>
+          </select>
+        </div>
+        <div class="col-12">
+          <label class="form-label text-muted small fw-bold">Data de Início</label>
+          <input type="date" class="form-control fw-bold" name="data_inicio" value="{{ hoje }}" required>
+        </div>
+        <div class="col-12">
+          <label class="form-label text-muted small fw-bold">Categoria (opcional)</label>
+          <select class="form-select" name="id_categoria">
+            <option value="">Sem categoria</option>
+            {% for cat in categorias %}
+            <option value="{{ cat['id'] }}">{{ cat['nome'] | icone }} {{ cat['nome'] }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- Simulador em tempo real + Comparativo SAC vs Price (NOVO-SAC-PRICE-001 v50) -->
+        <div class="col-12 mt-2 d-flex gap-2">
+          <button type="button" onclick="simularFinanciamento()" class="btn btn-outline-secondary flex-fill fw-bold">
+            <i class="bi bi-table me-2"></i>Ver Amortização
+          </button>
+          <button type="button" onclick="verComparativo()" class="btn btn-outline-warning flex-fill fw-bold">
+            <i class="bi bi-bar-chart-steps me-1"></i>SAC × Price
+          </button>
+        </div>
+        <div id="simFinanciamento" class="col-12" style="display:none;">
+          <div id="simFinanciamentoBody" class="p-3 rounded-3" style="background:var(--surface-2);max-height:300px;overflow-y:auto;font-size:.78rem;"></div>
+        </div>
+        <div id="simComparativo" class="col-12" style="display:none;">
+          <div id="simComparativoBody" class="p-3 rounded-3" style="background:var(--surface-2);max-height:420px;overflow-y:auto;font-size:.78rem;"></div>
+        </div>
+
+        <div class="col-12">
+          <label class="form-label text-muted small fw-bold">Conta para pagamento das prestações</label>
+          <select class="form-select" name="id_conta">
+            <option value="">Selecionar conta (opcional)</option>
+            {% for conta in contas %}
+            <option value="{{ conta['id'] }}">{{ conta['nome'] }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-12 mt-2">
+          <button type="submit" class="btn btn-brand w-100 fw-bold btn-lg">
+            <i class="bi bi-save2-fill me-2"></i>Cadastrar Financiamento
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Lista -->
+  <div class="col-12 col-xl-8">
+    {% if not financiamentos %}
+    <div class="card p-5 text-center text-muted shadow-sm border-0" style="border-radius:var(--r-xl);">
+      <i class="bi bi-bank fs-1 d-block mb-3 opacity-25"></i>
+      <strong>Nenhum financiamento cadastrado.</strong><br>
+      <span class="small">Use o formulário ao lado para começar a monitorar seu financiamento.</span>
+    </div>
+    {% else %}
+    <div class="d-flex flex-column gap-3">
+    {% for f in financiamentos %}
+    <div class="card p-4 shadow-sm border-0" style="border-radius:var(--r-xl);border-left:5px solid var(--brand);">
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+        <div>
+          <div class="fw-bold fs-6">🏦 {{ f.nome }} <span class="badge ms-2" style="background:{% if f.status == "QUITADO" %}var(--receita-bg);color:var(--receita){% elif f.status == "PAUSADO" %}var(--surface-2);color:var(--text-2){% else %}var(--warning-bg);color:var(--warning){% endif %};font-size:.7rem;">{{ f.status_label }}</span></div>
+          <div class="text-muted small">
+            {{ f.sistema }} · Taxa {{ '%.2f'|format(f.taxa_mes) }}% a.m. · {{ f.prazo }} parcelas · Início {{ f.data_inicio | dataBR }}
+          </div>
+          {% if f.integrado_patrimonio %}<div class="small mt-1"><span class="badge rounded-pill" style="background:var(--receita-bg);color:var(--receita);"><i class="bi bi-box-seam me-1"></i>Integrado ao patrimônio</span></div>{% endif %}
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+          <form method="POST" class="form-loading">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="acao" value="pagar">
+            <input type="hidden" name="id" value="{{ f.id }}">
+            <button class="btn btn-sm btn-success rounded-pill fw-bold" {% if f.parcela_atual >= f.parcelas_total %}disabled{% endif %}>
+              <i class="bi bi-cash-coin me-1"></i>Pagar Prestação
+            </button>
+          </form>
+          <form method="POST" class="form-loading" onsubmit="return confirm('Arquivar este financiamento?');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="acao" value="del">
+            <input type="hidden" name="id" value="{{ f.id }}">
+            <button class="btn btn-sm btn-outline-danger rounded-pill"><i class="bi bi-archive-fill me-1"></i>Arquivar</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="row g-3 mb-3">
+        <div class="col-6 col-md-3 text-center">
+          <div class="text-muted small fw-bold">Saldo Devedor</div>
+          <div class="fw-black text-danger" style="font-size:1.1rem;">{{ f.saldo_devedor | brl }}</div>
+        </div>
+        <div class="col-6 col-md-3 text-center">
+          <div class="text-muted small fw-bold">Prestação Atual</div>
+          <div class="fw-black" style="font-size:1.1rem;">{{ f.prestacao_atual | brl }}</div>
+        </div>
+        <div class="col-6 col-md-3 text-center">
+          <div class="text-muted small fw-bold">Total de Juros</div>
+          <div class="fw-bold text-warning" style="font-size:1rem;">{{ f.total_juros | brl }}</div>
+        </div>
+        <div class="col-6 col-md-3 text-center">
+          <div class="text-muted small fw-bold">Parcela</div>
+          <div class="fw-black" style="font-size:1rem;">{{ f.parcela_atual }}/{{ f.parcelas_total }}</div>
+        </div>
+      </div>
+
+      <!-- Barra de progresso -->
+      {% set pct_pago = ((f.parcela_atual / f.parcelas_total) * 100)|round(0)|int %}
+      <div class="mb-1 d-flex justify-content-between" style="font-size:.75rem;">
+        <span class="text-muted">Progresso do pagamento</span>
+        <span class="fw-bold">{{ pct_pago }}%</span>
+      </div>
+      <div class="progress mb-2" style="height:8px;border-radius:99px;">
+        <div class="progress-bar" style="width:{{ pct_pago }}%;background:var(--brand);"></div>
+      </div>
+      <div class="text-muted" style="font-size:.72rem;">
+        Valor do bem: <strong>{{ f.valor_total | brl }}</strong> · Financiado: <strong>{{ f.pv | brl }}</strong> · Total pago previsto: <strong>{{ f.total_pago | brl }}</strong>
+        {% if f.cat_nome %} · <i class="bi bi-tag-fill me-1"></i>{{ f.cat_nome }}{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+</div>
+
+<script>
+var _hoje = '{{ hoje }}';
+
+function _getSimInputs() {
+  return {
+    vt:   parseFloat((document.querySelector('[name=valor_total]').value || '0').replace(/\./g,'').replace(',','.')) || 0,
+    ve:   parseFloat((document.querySelector('[name=valor_entrada]').value || '0').replace(/\./g,'').replace(',','.')) || 0,
+    taxa: parseFloat(document.querySelector('[name=taxa_juros_mes]').value) || 0,
+    n:    parseInt(document.querySelector('[name=prazo_meses]').value) || 0,
+    sis:  document.querySelector('[name=sistema]:checked')?.value || 'PRICE',
+  };
+}
+
+function simularFinanciamento() {
+  var inp = _getSimInputs();
+  if (inp.vt <= 0 || inp.n <= 0) { showToast('Preencha o valor total e o prazo.', 'warning'); return; } /* FIX-BUG-13 */
+  var box  = document.getElementById('simFinanciamento');
+  var body = document.getElementById('simFinanciamentoBody');
+  body.innerHTML = '<div class="text-muted text-center py-2"><span class="spinner-border spinner-border-sm me-2"></span>Calculando...</div>';
+  box.style.display = '';
+  fetch('/api/financiamento/tabela', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken()},
+    body: JSON.stringify({valor_total: inp.vt, valor_entrada: inp.ve, taxa_juros_mes: inp.taxa, prazo_meses: inp.n, sistema: inp.sis})
+  }).then(r => r.json()).then(data => {
+    if (!data.ok) { const _elMsg1 = document.createElement('div');
+    _elMsg1.className = 'text-danger';
+    _elMsg1.textContent = data.mensagem;
+    body.innerHTML = '';
+    body.appendChild(_elMsg1); return; }
+    var rows = data.tabela.slice(0, 12);
+    var html = '<table class="table table-sm mb-1"><thead><tr>'
+      + '<th>#</th><th>Prestação</th><th>Juros</th><th>Amort.</th><th>Saldo</th></tr></thead><tbody>';
+    rows.forEach(function(r) {
+      html += '<tr><td>' + r.parcela + '</td>'
+        + '<td><strong>R$ ' + r.prestacao.toFixed(2) + '</strong></td>'
+        + '<td class="text-danger">R$ ' + r.juros.toFixed(2) + '</td>'
+        + '<td class="text-success">R$ ' + r.amortizacao.toFixed(2) + '</td>'
+        + '<td>R$ ' + r.saldo.toFixed(2) + '</td></tr>';
+    });
+    html += '</tbody></table>';
+    if (data.tabela.length > 12) html += '<div class="text-muted text-center" style="font-size:.72rem;">Exibindo 12 de ' + data.tabela.length + ' parcelas</div>';
+    html += '<div class="mt-2 fw-bold" style="font-size:.82rem;">Total pago: R$ ' + data.total_pago.toFixed(2) + ' · Juros: R$ ' + data.total_juros.toFixed(2) + '</div>';
+    body.innerHTML = html;
+  }).catch(() => { body.innerHTML = '<div class="text-danger">Erro ao calcular.</div>'; });
+}
+
+/* NOVO-SAC-PRICE-001 (v50): Comparativo detalhado SAC vs Price */
+function verComparativo() {
+  var inp = _getSimInputs();
+  if (inp.vt <= 0 || inp.n <= 0) { showToast('Preencha o valor total e o prazo.', 'warning'); return; } /* FIX-BUG-13 */
+  var box  = document.getElementById('simComparativo');
+  var body = document.getElementById('simComparativoBody');
+  // Fecha tabela individual se aberta
+  document.getElementById('simFinanciamento').style.display = 'none';
+  body.innerHTML = '<div class="text-muted text-center py-2"><span class="spinner-border spinner-border-sm me-2"></span>Processando comparativo...</div>';
+  box.style.display = '';
+
+  fetch('/api/financiamento/comparativo', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken()},
+    body: JSON.stringify({valor_total: inp.vt, valor_entrada: inp.ve, taxa_juros_mes: inp.taxa, prazo_meses: inp.n})
+  }).then(r => r.json()).then(data => {
+    if (!data.ok) { const _elMsg1 = document.createElement('div');
+    _elMsg1.className = 'text-danger';
+    _elMsg1.textContent = data.mensagem;
+    body.innerHTML = '';
+    body.appendChild(_elMsg1); return; }
+
+    var sac = data.sac; var price = data.price;
+    var sacGanha = data.economia_juros > 0;
+    var R = v => 'R$ ' + v.toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
+    // ── Painel de resumo ──────────────────────────────────────────────────────
+    var html = '<div class="fw-bold mb-2" style="font-size:.88rem;color:var(--text-1);">📊 Comparativo SAC × Price — Financiamento de ' + R(data.pv) + ' em ' + data.prazo + 'x à taxa de ' + data.taxa_mes.toFixed(2) + '% a.m.</div>';
+
+    html += '<div class="row g-2 mb-3">';
+    html += '<div class="col-6"><div class="p-2 rounded" style="background:#fff7ed;border:1px solid #fed7aa;">'
+          + '<div class="fw-bold text-warning-emphasis" style="font-size:.72rem;">💰 PRICE — Parcela Fixa</div>'
+          + '<div style="font-size:.78rem;">1ª parcela: <strong>' + R(price.prestacao_inicial) + '</strong></div>'
+          + '<div style="font-size:.78rem;">Ú ltima: <strong>' + R(price.prestacao_final) + '</strong></div>'
+          + '<div style="font-size:.78rem;">Juros totais: <strong class="text-danger">' + R(price.total_juros) + '</strong></div>'
+          + '<div style="font-size:.78rem;">Total pago: <strong>' + R(price.total_pago) + '</strong></div>'
+          + '</div></div>';
+    html += '<div class="col-6"><div class="p-2 rounded" style="background:#f0fdf4;border:1px solid #bbf7d0;">'
+          + '<div class="fw-bold text-success" style="font-size:.72rem;">🏦 SAC — Amort. Fixa</div>'
+          + '<div style="font-size:.78rem;">1ª parcela: <strong>' + R(sac.prestacao_inicial) + '</strong></div>'
+          + '<div style="font-size:.78rem;">Última: <strong>' + R(sac.prestacao_final) + '</strong></div>'
+          + '<div style="font-size:.78rem;">Juros totais: <strong class="text-success">' + R(sac.total_juros) + '</strong></div>'
+          + '<div style="font-size:.78rem;">Total pago: <strong>' + R(sac.total_pago) + '</strong></div>'
+          + '</div></div>';
+    html += '</div>';
+
+    if (sacGanha) {
+      html += '<div class="alert py-1 px-2 mb-2" style="background:#dcfce7;border:1px solid #86efac;font-size:.78rem;">'
+            + '<i class="bi bi-piggy-bank-fill text-success me-1"></i><strong>Economia com SAC:</strong> '
+            + 'Você pagaria <strong>' + R(data.economia_juros) + '</strong> a menos em juros e '
+            + '<strong>' + R(data.economia_total) + '</strong> a menos no total. No entanto, a 1ª parcela do SAC é maior.'
+            + '</div>';
+    }
+
+    // ── Tabela comparativa (12 primeiras) ────────────────────────────────────
+    var rows = data.comparativo.slice(0, 12);
+    html += '<div class="fw-bold mb-1" style="font-size:.75rem;color:var(--text-2);">Tabela Comparativa (primeiras 12 parcelas)</div>';
+    html += '<table class="table table-sm table-bordered mb-1" style="font-size:.72rem;">';
+    html += '<thead class="table-light"><tr><th>#</th>'
+          + '<th class="text-warning-emphasis">Price Prest.</th><th class="text-warning-emphasis">Price Juros</th><th class="text-warning-emphasis">Price Saldo</th>'
+          + '<th class="text-success">SAC Prest.</th><th class="text-success">SAC Juros</th><th class="text-success">SAC Saldo</th>'
+          + '</tr></thead><tbody>';
+    rows.forEach(function(r) {
+      html += '<tr><td>' + r.parcela + '</td>'
+        + '<td>' + R(r.price_prestacao) + '</td>'
+        + '<td class="text-danger">' + R(r.price_juros) + '</td>'
+        + '<td>' + R(r.price_saldo) + '</td>'
+        + '<td>' + R(r.sac_prestacao) + '</td>'
+        + '<td class="text-success">' + R(r.sac_juros) + '</td>'
+        + '<td>' + R(r.sac_saldo) + '</td>'
+        + '</tr>';
+    });
+    html += '</tbody></table>';
+    if (data.comparativo.length > 12) html += '<div class="text-muted" style="font-size:.68rem;">Exibindo 12 de ' + data.comparativo.length + ' parcelas.</div>';
+
+    body.innerHTML = html;
+  }).catch(() => { body.innerHTML = '<div class="text-danger">Erro ao processar comparativo.</div>'; });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,243 @@
+{% extends "base.html" %}
+{% block title %}Editar lançamento — FinançasPro{% endblock %}
+
+{% block head %}
+<style>
+.form-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r-xl);
+    box-shadow: var(--shadow-sm);
+    padding: 2rem;
+}
+.form-section-header {
+    display:flex; align-items:center; gap:15px;
+    margin-bottom: 2rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--border);
+}
+.icon-box {
+    width: 48px; height: 48px; border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.4rem;
+    background: var(--brand-lt); color: var(--brand);
+}
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="py-3 py-lg-4" style="max-width:900px;margin:auto;">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+        <div>
+            <h1 class="section-title mb-1"><i class="bi bi-pencil-square me-2" style="color:var(--brand);"></i>Editar lançamento</h1>
+            <p class="section-subtitle mb-0">Corrija os dados deste lançamento</p>
+        </div>
+        <a href="{{ url_for('lancamentos.lancamentos') }}" class="btn btn-outline-secondary fw-bold rounded-pill">
+            <i class="bi bi-arrow-left me-1"></i>Voltar
+        </a>
+    </div>
+
+    <div class="form-section">
+        <div class="form-section-header">
+            <div class="icon-box" style="{% if lanc['valor'] > 0 %}background:var(--receita-bg);color:var(--receita);{% else %}background:var(--despesa-bg);color:var(--despesa);{% endif %}">
+                <i class="bi bi-receipt"></i>
+            </div>
+            <div>
+                <div class="fw-bold fs-5">Lançamento #{{ lanc['id'] }}</div>
+                <div class="text-muted small">Registrado inicialmente na competência de <span class="fw-bold">{{ lanc['data_competencia'] | dataBR }}</span></div>
+            </div>
+        </div>
+
+        <form method="POST" class="row g-4 form-loading" id="formLancamento">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+            <div class="col-12 col-md-4">
+                <label class="form-label text-muted fw-bold">Data Contábil</label>
+                <input type="date" class="form-control form-control-lg" name="data_competencia" id="data_principal"
+                       value="{{ lanc['data_competencia'] | dataBR }}" required onchange="sincronizarDatas()">
+            </div>
+
+            <div class="col-12 col-md-4">
+                <label class="form-label text-muted fw-bold">Valor Nominal (R$)</label>
+                <input type="text" inputmode="numeric"
+                       class="form-control form-control-lg fw-bold text-end money-input"
+                       name="valor" value="{{ '%.2f'|format(lanc['valor']|abs) }}" required>
+            </div>
+            
+            <div class="col-12 col-md-4">
+                <label class="form-label text-muted fw-bold">Status da Operação</label>
+                <select class="form-select form-select-lg fw-bold" name="realizado" id="selectRealizado" required onchange="toggleDataPagamento()">
+                    <option value="SIM" {% if lanc['realizado'] == 'SIM' %}selected{% endif %} class="text-success">✅ Pago</option>
+                    <option value="NAO" {% if lanc['realizado'] == 'NAO' %}selected{% endif %} class="text-warning">⏳ Pendente</option>
+                </select>
+            </div>
+
+            <div class="col-12 col-md-6">
+                <label class="form-label text-muted fw-bold">Descrição da Movimentação</label>
+                <input type="text" class="form-control" name="descricao" value="{{ lanc['descricao'] }}" required>
+            </div>
+
+            <div class="col-12 col-md-6">
+                <label class="form-label text-muted fw-bold">Beneficiário / Estabelecimento</label>
+                <input type="text" class="form-control" name="cliente_fornecedor"
+                       id="cliente_fornecedor" list="datalist_fornecedores"
+                       value="{{ lanc['cliente_fornecedor'] or '' }}" placeholder="Ex: iFood, Posto Ipiranga, Empresa X...">
+                <datalist id="datalist_fornecedores"></datalist>
+            </div>
+
+            <div class="col-12 col-md-4">
+                <label class="form-label text-muted fw-bold">Origem / Destino</label>
+                <select class="form-select" name="meio_pagamento" id="meio_pagamento" required onchange="autoConfigurarEstado()">
+                    <option value="dinheiro" {% if lanc['meio_pagamento'] == 'dinheiro' %}selected{% endif %}>💵 Dinheiro em Espécie</option>
+                    <option value="pix" {% if lanc['meio_pagamento'] == 'pix' %}selected{% endif %}>🔑 Pix</option>
+                    <optgroup label="Contas Bancárias Ativas">
+                        {% for conta in contas %}
+                            <option value="conta_{{ conta['id'] }}" {% if lanc['meio_pagamento'] == 'conta_' ~ conta['id'] %}selected{% endif %}>
+                                🏦 {{ conta['nome'] }}
+                            </option>
+                        {% endfor %}
+                    </optgroup>
+                    <optgroup label="Cartões de Crédito">
+                        {% for cartao in cartoes %}
+                            <option value="cartao_{{ cartao['id'] }}" {% if lanc['meio_pagamento'] == 'cartao_' ~ cartao['id'] %}selected{% endif %}>
+                                💳 {{ cartao['nome'] }}
+                            </option>
+                        {% endfor %}
+                    </optgroup>
+                </select>
+            </div>
+
+            <div class="col-12 col-md-4">
+                <label class="form-label text-muted fw-bold">Categoria</label>
+                <select class="form-select" name="id_categoria" id="id_categoria" required onchange="carregarSubcategorias()">
+                    <option value="">Carregando base de dados...</option>
+                    {% set receitas = categorias | selectattr('tipo', 'equalto', 'Receita') | list %}
+                    {% set despesas = categorias | selectattr('tipo', 'ne', 'Receita') | list %}
+                    {% if receitas %}
+                    <optgroup label="📈 ENTRADAS (Receitas)">
+                        {% for cat in receitas %}
+                        <option value="{{ cat['id'] }}" {% if lanc['id_categoria'] == cat['id'] %}selected{% endif %}>{{ cat['nome'] }}</option>
+                        {% endfor %}
+                    </optgroup>
+                    {% endif %}
+                    {% if despesas %}
+                    <optgroup label="📉 SAÍDAS (Despesas)">
+                        {% for cat in despesas %}
+                        <option value="{{ cat['id'] }}" {% if lanc['id_categoria'] == cat['id'] %}selected{% endif %}>{{ cat['nome'] }}</option>
+                        {% endfor %}
+                    </optgroup>
+                    {% endif %}
+                </select>
+            </div>
+
+            <div class="col-12 col-md-4">
+                <label class="form-label text-muted fw-bold">Subcategoria</label>
+                <select class="form-select" name="id_subcategoria" id="id_subcategoria">
+                    <option value="">Carregando...</option>
+                </select>
+            </div>
+
+            <div class="col-12">
+                <div class="row g-3 p-4 rounded-4" style="background:var(--surface-2);border:1px dashed var(--border);">
+                    <div class="col-12 col-md-6">
+                        <label class="form-label text-muted fw-bold"><i class="bi bi-clock-history me-1"></i>Data de Vencimento</label>
+                        <input type="date" class="form-control" name="vencimento" id="inputVencimento"
+                               value="{{ lanc['vencimento'] or lanc['data_competencia'] }}">
+                        <div class="form-text" style="font-size:0.7rem;">O dia limite para pagamento sem juros ou multas.</div>
+                    </div>
+                    <div class="col-12 col-md-6" id="divDataPagamento">
+                        <label class="form-label text-muted fw-bold"><i class="bi bi-check2-circle me-1"></i>Data de Liquidação</label>
+                        <input type="date" class="form-control" name="data_pagamento" id="inputDataPagamento"
+                               value="{{ lanc['data_pagamento'] or '' }}">
+                        <div class="form-text" style="font-size:0.7rem;">O dia em que o saldo movimentou na instituição financeira.</div>
+                    </div>
+                    
+                    <div class="col-12 col-md-6">
+                        <label class="form-label text-muted fw-bold">Tags / Filtros</label>
+                        <input type="text" class="form-control" name="tags" placeholder="Ex: viagem_sp, carro, urgente" value="{{ lanc.get('tags') or '' }}">
+                    </div>
+                    
+                    <div class="col-12 col-md-6">
+                        <label class="form-label text-muted fw-bold">Anotações Internas</label>
+                        <textarea class="form-control" name="notas" rows="2" placeholder="Detalhes, justificativas ou número da NFe...">{{ lanc.get('notas') or '' }}</textarea>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 pt-2 border-top form-submit-bar">
+                <div class="form-check form-switch ps-0 d-flex align-items-center gap-2">
+                    <input class="form-check-input ms-0 mt-0" type="checkbox" name="compartilhada" id="compartilhada" role="switch" style="width:40px;height:20px;" {% if lanc['compartilhada'] %}checked{% endif %}>
+                    <label class="form-check-label fw-bold text-muted mt-1" for="compartilhada">
+                        <i class="bi bi-people-fill me-1" style="color:var(--purple);"></i>Visível na Casa
+                    </label>
+                </div>
+                
+                <button type="submit" class="btn btn-brand btn-lg fw-bold rounded-pill px-5 shadow">
+                    <i class="bi bi-save-fill me-2"></i>Salvar Alterações
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+    toggleDataPagamento();
+    await carregarSubcategorias(true);
+});
+
+function sincronizarDatas(force=false) {
+    if (!force) return;
+    const d = document.getElementById('data_principal').value;
+    const v = document.getElementById('inputVencimento');
+    const p = document.getElementById('inputDataPagamento');
+    if (!v.value) v.value = d;
+    if (!p.value) p.value = d;
+}
+
+function autoConfigurarEstado() {
+    const meio = document.getElementById('meio_pagamento').value;
+    const sel  = document.getElementById('selectRealizado');
+    if (meio.startsWith('cartao_')) sel.value = 'NAO';
+    else if (meio.startsWith('conta_')) sel.value = 'SIM';
+    toggleDataPagamento();
+}
+
+function toggleDataPagamento() {
+    const realizado = document.getElementById('selectRealizado').value;
+    const divData   = document.getElementById('divDataPagamento');
+    const inputData = document.getElementById('inputDataPagamento');
+    if (realizado === 'SIM') {
+        divData.classList.remove('opacity-50');
+        if (!inputData.value) inputData.value = document.getElementById('data_principal').value;
+    } else {
+        divData.classList.add('opacity-50');
+    }
+}
+
+async function carregarSubcategorias(isInit=false) {
+    const idCat = document.getElementById('id_categoria').value;
+    const sel   = document.getElementById('id_subcategoria');
+    const saved = "{{ lanc['id_subcategoria'] or '' }}";
+    sel.disabled = true;
+    sel.innerHTML = '<option value="">Consultando base...</option>';
+    
+    if (!idCat) { sel.innerHTML = '<option value="">Nenhuma categoria selecionada</option>'; return; }
+    
+    try {
+        const subs = await (await fetch(`/api/subcategorias/${idCat}`)).json();
+        sel.innerHTML = '<option value="">Padrão (Sem subcategoria)</option>';
+        const _e = s => String(s||'').replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+        (subs||[]).forEach(s => {
+            const isSel = (isInit && String(s.id) === String(saved)) ? 'selected' : '';
+            sel.innerHTML += `<option value="${s.id}" ${isSel}>${_e(s.nome)}</option>`;
+        });
+        sel.disabled = false;
+    } catch(e) { sel.innerHTML = '<option value="">Falha de comunicação.</option>'; }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,957 @@
+{% extends "base.html" %}
+
+{% block title %}Orçamento — FinançasPro {% endblock %}
+{% block page_key %}orcamento{% endblock %}
+
+{% block content %}
+<div class="py-3 py-lg-4">
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+  <div>
+    <h1 class="section-title mb-1"><i class="bi bi-bullseye me-2" style="color:var(--brand);"></i>Planejamento</h1>
+    <p class="section-subtitle mb-0">Comece rápido, ajuste só o essencial e use a projeção inteligente para decidir quanto cabe em cada categoria.</p>
+  </div>
+
+  <form method="GET" action="{{ url_for('orcamento.orcamento') }}" class="d-flex gap-2 align-items-center form-loading">
+    <div class="input-group shadow-sm" style="border-radius:var(--r-md);overflow:hidden;">
+        <span class="input-group-text bg-white border-end-0 fw-bold text-muted small"><i class="bi bi-calendar-event me-2"></i>COMPETÊNCIA</span>
+        <input type="month" name="mes" value="{{ mes }}" class="form-control border-start-0 fw-bold" onchange="this.form.submit()" style="max-width:160px;cursor:pointer;">
+    </div>
+  </form>
+
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-12 col-xl-8">
+    <div class="panel-card p-4 h-100">
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+        <div>
+          <span class="section-kicker"><i class="bi bi-stars"></i>Comece por aqui</span>
+          <h2 class="h5 fw-black mt-3 mb-1">Planejamento simplificado</h2>
+          <p class="text-muted mb-0">Use a renda média recente e seus compromissos fixos para montar um orçamento útil em poucos minutos.</p>
+        </div>
+        <div class="small text-muted">
+          <div><strong>Renda média 3M:</strong> {{ planejamento_resumo.media_entradas | brl }}</div>
+          <div><strong>Saídas médias 3M:</strong> {{ planejamento_resumo.media_saidas | brl }}</div>
+        </div>
+      </div>
+      <div class="row g-3">
+        <div class="col-6 col-lg-3">
+          <div class="metric-soft-card h-100">
+            <div class="metric-soft-label">Compromissos fixos</div>
+            <div class="metric-soft-value">{{ planejamento_resumo.recorrentes_fixos | brl }}</div>
+            <div class="metric-soft-note">Recorrências ativas por mês</div>
+          </div>
+        </div>
+        <div class="col-6 col-lg-3">
+          <div class="metric-soft-card h-100">
+            <div class="metric-soft-label">Débito automático</div>
+            <div class="metric-soft-value">{{ planejamento_resumo.debito_automatico | brl }}</div>
+            <div class="metric-soft-note">Sai sem confirmação manual</div>
+          </div>
+        </div>
+        <div class="col-6 col-lg-3">
+          <div class="metric-soft-card h-100">
+            <div class="metric-soft-label">Folga estimada</div>
+            <div class="metric-soft-value">{{ planejamento_resumo.folga_planejada | brl }}</div>
+            <div class="metric-soft-note">Após compromissos fixos</div>
+          </div>
+        </div>
+        <div class="col-6 col-lg-3">
+          <div class="metric-soft-card h-100">
+            <div class="metric-soft-label">Gasto semanal sugerido</div>
+            <div class="metric-soft-value">{{ planejamento_resumo.gasto_semanal_sugerido | brl }}</div>
+            <div class="metric-soft-note">Para manter o mês sob controle</div>
+          </div>
+        </div>
+      </div>
+      <div class="mt-3 d-flex flex-wrap gap-2 align-items-center">
+        <span class="badge rounded-pill text-bg-light border px-3 py-2">Comprometimento fixo: {{ planejamento_resumo.comprometimento_pct }}% da renda média</span>
+        {% if planejamento_resumo.contratos_mensais %}
+        <span class="badge rounded-pill text-bg-light border px-3 py-2">Contratos em andamento: {{ planejamento_resumo.contratos_mensais | brl }}/mês</span>
+        {% endif %}
+        {% if planejamento_resumo.faturas_implantadas %}
+        <span class="badge rounded-pill text-bg-warning-subtle border px-3 py-2">Faturas trazidas da implantação: {{ planejamento_resumo.faturas_implantadas | brl }}</span>
+        {% endif %}
+        {% if planejamento_resumo.usa_implantacao and planejamento_resumo.saldo_base_implantacao %}
+        <span class="badge rounded-pill text-bg-light border px-3 py-2">Saldo-base da implantação: {{ planejamento_resumo.saldo_base_implantacao | brl }}</span>
+        {% endif %}
+        <span class="small text-muted">Dica: comece pelas saídas fixas e deixe a IA sugerir o restante.</span>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-xl-4">
+    <div class="panel-card p-4 h-100">
+      <span class="section-kicker"><i class="bi bi-graph-up-arrow"></i>Próximos 3 meses</span>
+      <h2 class="h6 fw-black mt-3 mb-1">Projeção rápida de caixa</h2>
+      <p class="text-muted small mb-3">Estimativa baseada na renda média recente, recorrências e ritmo atual de saída.</p>
+      <div class="d-grid gap-2">
+        {% for item in projecao_trimestral %}
+        <div class="projection-row">
+          <div>
+            <div class="fw-bold">{{ item.mes | mesBR }}</div>
+            <div class="small text-muted">Entradas {{ item.entradas | brl }} · Saídas {{ item.saidas | brl }}</div>
+          </div>
+          <div class="text-end">
+            <div class="fw-black {% if item.saldo >= 0 %}text-success{% else %}text-danger{% endif %}">{{ item.saldo | brl }}</div>
+            <div class="small text-muted">saldo projetado{% if item.inclui_fatura_implantada %} • inclui fatura implantada{% endif %}</div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+
+  <div class="col-12 col-md-4 col-lg-3">
+    <div class="kpi-card kpi-card--positivo h-100">
+      <div class="kpi-label"><i class="bi bi-arrow-up-right-circle-fill me-1"></i>Projeção de entradas</div>
+      <div class="kpi-value kpi-valor-positivo mb-1">{{ total_orc_rec|brl }}</div>
+      <div class="kpi-sub d-flex justify-content-between border-top pt-2 mt-2">
+          <span>Realizado:</span> <strong class="text-dark">{{ total_real_rec|brl }}</strong>
+      </div>
+    </div>
+  </div>
+  
+  <div class="col-12 col-md-4 col-lg-3">
+    <div class="kpi-card kpi-card--negativo h-100">
+      <div class="kpi-label"><i class="bi bi-arrow-down-right-circle-fill me-1"></i>Teto de saídas</div>
+      <div class="kpi-value kpi-valor-negativo mb-1">{{ total_orc_desp|brl }}</div>
+      <div class="kpi-sub d-flex justify-content-between border-top pt-2 mt-2">
+          <span>Consumido:</span> <strong class="text-dark">{{ total_real_desp|brl }}</strong>
+      </div>
+    </div>
+  </div>
+  
+  <div class="col-12 col-md-4 col-lg-6">
+    <div class="card p-3 h-100 shadow-sm" style="background:linear-gradient(135deg, var(--surface), var(--surface-2));border:1px solid var(--border);">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <span class="fw-bold text-dark"><i class="bi bi-lightning-charge-fill text-warning me-2"></i>Automações do Mês</span>
+        <span class="badge bg-warning text-dark shadow-sm" style="font-size:0.6rem;letter-spacing:1px;">PRO</span>
+      </div>
+      <p class="text-muted small mb-3">Gere seu orçamento instantaneamente baseando-se no histórico ou projeções neurais.</p>
+      
+      <div class="d-flex gap-2 flex-wrap mt-auto">
+        <form method="POST" onsubmit="return confirm('Deseja replicar a estrutura orçamentária do mês anterior para {{ mes }}? (Os valores já definidos no mês atual serão preservados).');" class="form-loading flex-fill">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="acao" value="copiar_mes_anterior">
+          <input type="hidden" name="mes" value="{{ mes }}">
+          <button class="btn btn-sm btn-outline-secondary w-100 fw-bold" style="background:var(--surface);"><i class="bi bi-files me-2"></i>Clonar Mês Anterior</button>
+        </form>
+        
+        <form method="POST" onsubmit="return confirm('Análise Preditiva: A IA calculará a média ponderada do seu padrão de consumo recente para sugerir os limites ideais. Deseja prosseguir?');" class="form-loading flex-fill">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="acao" value="preencher_preditivo">
+          <input type="hidden" name="mes" value="{{ mes }}">
+          <button type="button" onclick="abrirPreviewIA('{{ mes }}')" class="btn btn-sm w-100 fw-bold shadow-sm" style="background:var(--brand-lt);color:var(--brand);border:1px solid var(--brand-border);">
+            <i class="bi bi-magic me-2"></i>Projetar com IA
+          </button>
+        </form>
+
+        <button type="button" onclick="abrirWizard()" class="btn btn-sm w-100 fw-bold" style="background:var(--surface-2);color:var(--text-1);border:1px solid var(--border);">
+          <i class="bi bi-list-check me-2"></i>Wizard Guiado
+        </button>
+
+        <button type="button" onclick="abrirSugerirIA('{{ mes }}')" class="btn btn-sm w-100 fw-bold shadow-sm" style="background:var(--brand);color:#fff;border-radius:10px;">
+          <i class="bi bi-stars me-2"></i>Sugerir com IA
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<form method="POST" class="card shadow-sm border-0 mb-5" style="border-radius:var(--r-xl);overflow:hidden;">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="mes" value="{{ mes }}">
+
+  <div class="card-header p-4 d-flex flex-wrap justify-content-between align-items-center gap-3" style="background:var(--surface);border-bottom:1px solid var(--border);">
+    <div>
+        <h5 class="fw-bold text-dark mb-1">Centros de Custo (Categorias)</h5>
+        <div class="text-muted small">Defina o teto de capital alocado para cada área da sua rotina.</div>
+    </div>
+    
+    <div class="d-flex align-items-center gap-3 bg-light p-2 px-3 rounded-pill border">
+      <div class="form-check form-switch m-0 d-flex align-items-center gap-2">
+        <input class="form-check-input mt-0" type="checkbox" id="incluir_pendentes" name="incluir_pendentes" value="1" {% if incluir_pendentes %}checked{% endif %} style="cursor:pointer;">
+        <label class="form-check-label text-dark fw-semibold small" for="incluir_pendentes" style="cursor:pointer;">
+          Computar <span class="text-warning fw-bold">Pendências</span> no uso?
+        </label>
+      </div>
+      <div style="width:1px;height:20px;background:var(--border);"></div>
+      <button type="submit" class="btn btn-brand btn-sm fw-bold px-4 rounded-pill shadow-sm"><i class="bi bi-save2-fill me-2"></i>Gravar Parâmetros</button>
+    </div>
+  </div>
+
+  <div class="accordion accordion-flush" id="accOrcamento">
+    {% for c in categorias %}
+      {% set cid = c.id %}
+      <div class="accordion-item" style="background:var(--surface);border-bottom:1px solid var(--border);">
+        <h2 class="accordion-header" id="h_{{ cid }}">
+          <button class="accordion-button collapsed px-4 py-3" type="button" data-bs-toggle="collapse" data-bs-target="#c_{{ cid }}" style="font-size:1.05rem;font-weight:700;">
+            <div class="w-100 d-flex justify-content-between pe-3 align-items-center">
+              <div class="d-flex align-items-center gap-2">
+                <div style="width:10px;height:10px;border-radius:50%;background:{% if c.tipo == 'Receita' %}var(--receita){% else %}var(--despesa){% endif %};"></div>
+                <span class="text-dark">{{ c.nome }}</span>
+              </div>
+              
+              <div class="text-end d-flex align-items-center gap-3">
+                {% set orc_total_c = orc_cat_total.get(cid, 0.0) %}
+                {% set ns_real = namespace(v=(real_map.get((cid, None), 0.0) or 0.0)) %}
+                {% if c.subs %}
+                  {% for s in c.subs %}
+                    {% set ns_real.v = ns_real.v + (real_map.get((cid, s.id), 0.0) or 0.0) %}
+                  {% endfor %}
+                {% endif %}
+                {% set real_total_c = ns_real.v %}
+                
+                <span class="text-muted small fw-normal d-none d-sm-inline">Alocado: <strong class="text-dark">{{ orc_total_c|brl }}</strong></span>
+                
+                {% if orc_total_c > 0 %}
+                  {% set pct_header = ([((real_total_c / orc_total_c * 100) if orc_total_c > 0 else 0), 150]|min) %}
+                  <span class="badge rounded-pill shadow-sm" style="background:{% if pct_header >= 100 %}var(--despesa){% elif pct_header >= 80 %}#F5A623{% else %}var(--receita){% endif %};font-size:0.8rem;padding:6px 10px;">{{ "%.0f"|format(pct_header) }}%</span>
+                {% else %}
+                  <span class="badge bg-light text-muted border rounded-pill fw-normal" style="font-size:0.75rem;">Não Parametrizado</span>
+                {% endif %}
+              </div>
+            </div>
+          </button>
+        </h2>
+        
+        <div id="c_{{ cid }}" class="accordion-collapse collapse" data-bs-parent="#accOrcamento">
+          <div class="accordion-body px-4 py-4" style="background:var(--surface-2);border-top:1px dashed var(--border);">
+
+            {# Usa o teto total da categoria (inclui subcategorias) para meta e margem #}
+            {% set meta_cat = orc_cat_total.get(cid, 0.0) %}
+            {# FIX: usa namespace para que o acumulador seja visível fora do for loop (Jinja2 scoping) #}
+            {% set ns_rc = namespace(v=(real_map.get((cid, None), 0.0) or 0.0)) %}
+            {% if c.subs %}
+              {% for s in c.subs %}
+                {% set ns_rc.v = ns_rc.v + (real_map.get((cid, s.id), 0.0) or 0.0) %}
+              {% endfor %}
+            {% endif %}
+            {% set real_cat = ns_rc.v %}
+            {% set dif_cat = (meta_cat - real_cat) %}
+            {% set pct_cat = ([((real_cat / meta_cat * 100) if meta_cat > 0 else 0), 150]|min) %}
+
+            <div class="row g-3 align-items-center p-3 rounded-4 bg-white border mb-3 shadow-sm">
+              <div class="col-12 col-md-4">
+                <label class="form-label text-muted small fw-bold mb-2"><i class="bi bi-wallet2 me-1"></i>TETO GLOBAL (R$)</label>
+                <div class="input-group">
+                  <input type="text" inputmode="numeric" class="form-control form-control-lg money-input fw-bold text-dark" name="orc_cat_{{ cid }}" value="{{ "%.2f"|format(meta_cat) if meta_cat else '' }}" placeholder="0,00" id="orc-cat-input-{{ cid }}" data-orc-cat="{{ cid }}">
+                  <button type="button" class="btn btn-light border btn-sugestao-pred" data-cat-id="{{ cid }}" data-mes="{{ mes }}" data-target="orc-cat-input-{{ cid }}" title="Projetar teto sugerido com IA">
+                    <i class="bi bi-magic" style="color:var(--brand);"></i>
+                  </button>
+                </div>
+              </div>
+              
+              <div class="col-4 col-md-2 text-center border-start">
+                <div class="text-uppercase text-muted fw-bold" style="font-size:0.65rem;letter-spacing:1px;">REALIZADO</div>
+                <div class="fw-bold fs-6 {% if real_cat > meta_cat and meta_cat > 0 %}text-danger{% else %}text-dark{% endif %}">{{ real_cat|brl }}</div>
+              </div>
+              
+              <div class="col-4 col-md-3 text-center border-start">
+                <div class="text-uppercase text-muted fw-bold" style="font-size:0.65rem;letter-spacing:1px;">MARGEM DISPONÍVEL</div>
+                <div class="fw-bold fs-6 {% if dif_cat < 0 %}text-danger{% else %}text-success{% endif %}">{{ dif_cat|brl }}</div>
+              </div>
+              
+              <div class="col-4 col-md-3 text-center border-start">
+                <div class="text-uppercase text-muted fw-bold" style="font-size:0.65rem;letter-spacing:1px;">BURN RATE</div>
+                {% if meta_cat > 0 %}
+                  <div class="fw-black fs-5 {% if pct_cat >= 100 %}text-danger{% elif pct_cat >= 80 %}text-warning{% else %}text-success{% endif %}">{{ "%.0f"|format(pct_cat) }}%</div>
+                {% else %}
+                  <span class="text-muted small">Livre</span>
+                {% endif %}
+              </div>
+              
+              {% if meta_cat > 0 %}
+              <div class="col-12 mt-3 pt-2">
+                <div class="progress shadow-sm" style="height:8px;border-radius:99px;background:var(--surface-3);">
+                  <div class="progress-bar {% if pct_cat >= 100 %}bg-danger{% elif pct_cat >= 80 %}bg-warning{% else %}bg-success{% endif %}" role="progressbar" style="width:{{ [pct_cat, 100]|min|round(0) }}%;"></div>
+                </div>
+              </div>
+              {% endif %}
+            </div>
+
+            {% if c.subs %}
+              <div class="mt-4">
+                <h6 class="fw-bold text-dark small mb-2"><i class="bi bi-diagram-3-fill text-muted me-2"></i>Detalhamento (Subcategorias)</h6>
+                <div class="table-responsive rounded-3 border bg-white">
+                  
+{# FIX: Guia de início rápido para novos usuários #}
+{% if not categorias_orcamento or categorias_orcamento|length == 0 %}
+<div class="card border-0 shadow-sm mb-4" style="border-radius:16px;background:linear-gradient(135deg,var(--brand-lt),var(--surface));border:1px solid var(--brand-border)!important;">
+  <div class="card-body p-4">
+    <div class="d-flex align-items-start gap-3">
+      <div style="font-size:2.5rem;">🚀</div>
+      <div class="flex-grow-1">
+        <h5 class="fw-bold mb-1" style="color:var(--brand);">Seu orçamento está vazio!</h5>
+        <p class="text-muted mb-3" style="font-size:.9rem;">Crie limites por categoria para controlar seus gastos. Escolha uma das opções abaixo para começar rapidamente:</p>
+        <div class="d-flex flex-wrap gap-2">
+          <form method="POST" class="form-loading d-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="mes" value="{{ mes }}">
+            <input type="hidden" name="acao" value="preencher_preditivo">
+            <button type="submit" class="btn btn-sm fw-bold" style="background:var(--brand);color:#fff;border-radius:10px;padding:8px 16px;">
+              <i class="bi bi-robot me-2"></i>🤖 Projetar com IA
+            </button>
+          </form>
+          <form method="POST" class="form-loading d-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="mes" value="{{ mes }}">
+            <input type="hidden" name="acao" value="copiar_mes_anterior">
+            <button type="submit" class="btn btn-sm btn-outline-secondary fw-bold" style="border-radius:10px;padding:8px 16px;">
+              <i class="bi bi-files me-2"></i>Clonar Mês Anterior
+            </button>
+          </form>
+          <button type="button" onclick="abrirWizard()" class="btn btn-sm fw-bold" style="background:var(--surface-2);border:1px solid var(--border);color:var(--text-1);border-radius:10px;padding:8px 16px;">
+            <i class="bi bi-magic me-2"></i>Usar Assistente Guiado
+          </button>
+        </div>
+        <div class="mt-3 p-3 rounded-3" style="background:var(--surface-2);border:1px dashed var(--border);font-size:.82rem;color:var(--text-2);">
+          <strong>💡 Como funciona o Orçamento?</strong><br>
+          Defina um <strong>teto de gasto</strong> para cada categoria (ex: Alimentação: R$800/mês). O sistema avisa automaticamente quando você se aproximar do limite. Use <strong>"Projetar com IA"</strong> para preencher automaticamente com base nos seus gastos anteriores!
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+<table class="table table-sm table-hover align-middle mb-0">
+                    <thead style="background:var(--surface-2);">
+                      <tr>
+                        <th class="ps-3 py-2 text-muted small fw-bold">NOMENCLATURA</th>
+                        <th style="width:160px;" class="py-2 text-muted small fw-bold">ALOCAÇÃO (R$)</th>
+                        <th class="text-end py-2 text-muted small fw-bold">CONSUMO</th>
+                        <th class="text-end pe-3 py-2 text-muted small fw-bold">MARGEM</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {% for s in c.subs %}
+                        {% set sid = s.id %}
+                        {% set meta = orc_map.get((cid, sid), 0.0) %}
+                        {% set real = real_map.get((cid, sid), 0.0) %}
+                        {% set dif = (meta - real) %}
+                        <tr>
+                          <td class="ps-3 fw-semibold text-dark" style="font-size:0.9rem;">{{ s.nome }}</td>
+                          <td>
+                            <input type="text" inputmode="numeric" class="form-control form-control-sm money-input fw-bold" name="orc_sub_{{ sid }}" value="{{ "%.2f"|format(meta) if meta else '' }}" placeholder="0,00" style="background:var(--surface-2);">
+                          </td>
+                          <td class="text-end fw-medium" style="font-size:0.9rem;">{{ real|brl }}</td>
+                          <td class="text-end pe-3 fw-bold {% if dif < 0 %}text-danger{% else %}text-success{% endif %}" style="font-size:0.9rem;">{{ dif|brl }}</td>
+                        </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            {% else %}
+              <div class="text-muted small mt-2 px-2"><i class="bi bi-info-circle me-1"></i>Classificação não subdividida. O controle algorítmico é aplicado apenas no teto global.</div>
+            {% endif %}
+            
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</form>
+
+<!-- Modal Sugerir com IA (Etapa 3) -->
+<div class="modal fade" id="modalSugerirIA" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="modalSugerirIATitle">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content" style="border-radius:20px;border:none;">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title fw-bold" id="modalSugerirIATitle">
+          <i class="bi bi-stars me-2" style="color:var(--brand);"></i>Sugestão de Orçamento por IA
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+      </div>
+      <div class="modal-body pt-2">
+        <p class="text-muted small mb-3">
+          A IA analisou sua média dos últimos 3 meses e sugeriu limites por categoria.
+          Clique em <strong>Usar</strong> nas categorias que desejar — os valores só são salvos quando você clicar em <strong>Gravar Parâmetros</strong> no formulário.
+        </p>
+        <div id="sugerirIAConteudo">
+          <div class="text-center py-5">
+            <div class="spinner-border" style="color:var(--brand);"></div>
+            <div class="text-muted small mt-2">Analisando histórico dos últimos 3 meses...</div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer border-0 d-flex justify-content-between align-items-center gap-2 flex-wrap">
+        <span id="sugerirIATotalLabel" class="small text-muted"></span>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Fechar</button>
+          <button type="button" id="btnUsarTodasSugestoes" class="btn fw-bold px-4" style="background:var(--brand);color:#fff;border-radius:12px;display:none;" onclick="usarTodasSugestoes()">
+            <i class="bi bi-check-all me-2"></i>Usar Todos
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- F2: Modal Prévia Projetar com IA -->
+<div class="modal fade" id="modalPreviewIA" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="modalPreviewIATitle">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content" style="border-radius:20px;border:none;">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title fw-bold" id="modalPreviewIATitle"><i class="bi bi-magic me-2" style="color:var(--brand);"></i>Projeção IA — Prévia dos Valores</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+      </div>
+      <div class="modal-body pt-2">
+        <p class="text-muted small mb-3">A IA calculou a média ponderada do seu histórico de consumo. Revise os valores sugeridos antes de aplicar.</p>
+        <div id="previewIAConteudo">
+          <div class="text-center py-4"><div class="spinner-border" style="color:var(--brand);"></div><div class="text-muted small mt-2">Analisando histórico...</div></div>
+        </div>
+      </div>
+      <div class="modal-footer border-0">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <form method="POST" class="form-loading d-inline" id="formAplicarIA">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="acao" value="preencher_preditivo">
+          <input type="hidden" name="mes" value="{{ mes }}">
+          <button type="button" class="btn fw-bold px-4" style="background:var(--brand);color:#fff;border-radius:12px;" onclick="aplicarProjecaoIA('{{ mes }}')">
+            <i class="bi bi-check-lg me-2"></i>Aplicar Todos
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+<!-- F3: Wizard de Orçamento 3 Passos -->
+<div class="modal fade" id="modalWizard" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content" style="border-radius:20px;border:none;">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title fw-bold"><i class="bi bi-list-check me-2" style="color:var(--brand);"></i>Wizard de Orçamento</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+      </div>
+      <div class="modal-body pt-2">
+
+        <!-- Barra de progresso -->
+        <div class="d-flex gap-2 mb-4 align-items-center">
+          <div id="wz-step-indicator" class="d-flex gap-2 w-100">
+            <div class="wz-step active flex-fill text-center p-2 rounded-3 fw-bold small" data-step="1" style="background:var(--brand);color:#fff;">1. Renda</div>
+            <div class="wz-step flex-fill text-center p-2 rounded-3 fw-bold small" data-step="2" style="background:var(--surface-2);color:var(--text-2);">2. Categorias</div>
+            <div class="wz-step flex-fill text-center p-2 rounded-3 fw-bold small" data-step="3" style="background:var(--surface-2);color:var(--text-2);">3. Revisão</div>
+          </div>
+        </div>
+
+        <!-- Passo 1: Renda -->
+        <div id="wz-passo1">
+          <p class="text-muted small mb-3">Informe sua renda mensal líquida para calcular os limites recomendados pela regra 50/30/20.</p>
+          <div class="mb-3">
+            <label class="form-label fw-bold">Renda Mensal Líquida (R$)</label>
+            <input type="text" id="wz-renda" class="form-control form-control-lg fw-bold money-input" placeholder="0,00" inputmode="numeric">
+          </div>
+          <div id="wz-preview-5030" class="row g-2 mt-2" style="display:none!important;"></div>
+        </div>
+
+        <!-- Passo 2: Categorias prioritárias -->
+        <div id="wz-passo2" style="display:none;">
+          <p class="text-muted small mb-3">Selecione as categorias que fazem parte do seu orçamento. Os valores são sugeridos com base na renda informada.</p>
+          <div id="wz-cats" class="row g-2"></div>
+        </div>
+
+        <!-- Passo 3: Revisão -->
+        <div id="wz-passo3" style="display:none;">
+          <p class="text-muted small mb-3">Revise os valores finais antes de aplicar ao orçamento do mês.</p>
+          <div id="wz-revisao" class="row g-2"></div>
+          <div id="wz-totais" class="mt-3"></div>
+        </div>
+      </div>
+      <div class="modal-footer border-0 d-flex justify-content-between">
+        <button type="button" id="wz-btn-voltar" class="btn btn-outline-secondary" style="display:none;" onclick="wzVoltar()">
+          <i class="bi bi-chevron-left me-1"></i>Voltar
+        </button>
+        <button type="button" id="wz-btn-avancar" class="btn fw-bold px-4" style="background:var(--brand);color:#fff;border-radius:12px;margin-left:auto;" onclick="wzAvancar()">
+          Próximo <i class="bi bi-chevron-right ms-1"></i>
+        </button>
+        <button type="button" id="wz-btn-aplicar" style="display:none;background:var(--receita);color:#fff;border-radius:12px;" class="btn fw-bold px-4" onclick="wzAplicar()">
+          <i class="bi bi-check-lg me-2"></i>Aplicar Orçamento
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+{% block scripts %}
+<script>
+const CSRF = getCsrfToken();
+(function () {
+
+  document.querySelectorAll('.btn-sugestao-pred').forEach(btn => {
+    btn.addEventListener('click', async function () {
+      const catId  = this.dataset.catId;
+      const mes    = this.dataset.mes;
+      const target = document.getElementById(this.dataset.target);
+      if (!target) return;
+
+      const origHtml = this.innerHTML;
+      this.disabled = true;
+      this.innerHTML = '<span class="spinner-border spinner-border-sm" style="color:var(--brand);"></span>';
+
+      try {
+        const resp = await fetch(`/api/orcamento/sugestao_preditiva?cat_id=${catId}&mes=${mes}`, { headers: { 'X-CSRFToken': CSRF } });
+        const data = await resp.json();
+        
+        if (data.ok && data.valor_reais > 0) {
+          const formatted = data.valor_reais.toFixed(2).replace('.', ',');
+          target.value = formatted;
+          target.dispatchEvent(new Event('input'));
+          
+          target.style.transition = 'all 0.3s ease';
+          target.style.backgroundColor = 'var(--receita-bg)';
+          target.style.color = 'var(--receita)';
+          setTimeout(() => {
+              target.style.backgroundColor = '';
+              target.style.color = '';
+          }, 1500);
+          
+          showToast('Projeção Neural aplicada: R$ ' + formatted, 'success');
+        } else {
+          showToast('Histórico de transações insuficiente para gerar projeção algorítmica.', 'warning');
+        }
+      } catch (e) {
+        showToast('Falha de comunicação com o servidor preditivo.', 'danger');
+      } finally {
+        this.disabled = false;
+        this.innerHTML = origHtml;
+      }
+    });
+  });
+})();
+
+// F2 - Preview modal antes de aplicar IA em lote
+async function abrirPreviewIA(mes) {
+  const modal = new bootstrap.Modal(document.getElementById('modalPreviewIA'));
+  modal.show();
+  const container = document.getElementById('previewIAConteudo');
+  try {
+    const resp = await fetch(`/api/orcamento/preview_ia?mes=${mes}`, { headers: {'X-CSRFToken': CSRF} });
+    const data = await resp.json();
+    if (!data.ok || !data.sugestoes.length) {
+      container.innerHTML = '<div class="alert alert-warning">Histórico insuficiente para projeção.</div>';
+      return;
+    }
+    const _brl = v => 'R$ ' + v.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    let html = '<div class="table-responsive"><table class="table table-sm align-middle"><thead><tr>'
+      + '<th>Categoria</th><th class="text-end">Sugestão IA</th>'
+      + '<th class="text-end d-none d-md-table-cell">Mês -1</th>'
+      + '<th class="text-end d-none d-md-table-cell">Mês -2</th>'
+      + '<th class="text-end d-none d-md-table-cell">Mês -3</th>'
+      + '</tr></thead><tbody>';
+    data.sugestoes.forEach(function(s) {
+      const trend = s.historico_3m[0] > 0 && s.sugestao_reais > s.historico_3m[0]
+        ? '<i class="bi bi-arrow-up-short text-danger"></i>'
+        : '<i class="bi bi-arrow-down-short text-success"></i>';
+      html += `<tr>
+        <td class="fw-bold">${s.nome}</td>
+        <td class="text-end fw-black" style="color:var(--brand);">${trend}${_brl(s.sugestao_reais)}</td>
+        <td class="text-end text-muted small d-none d-md-table-cell">${s.historico_3m[0] ? _brl(s.historico_3m[0]) : '—'}</td>
+        <td class="text-end text-muted small d-none d-md-table-cell">${s.historico_3m[1] ? _brl(s.historico_3m[1]) : '—'}</td>
+        <td class="text-end text-muted small d-none d-md-table-cell">${s.historico_3m[2] ? _brl(s.historico_3m[2]) : '—'}</td>
+      </tr>`;
+    });
+    html += '</tbody></table></div>';
+    container.innerHTML = html;
+  } catch(e) {
+    container.innerHTML = '<div class="alert alert-danger">Erro ao carregar prévia.</div>';
+  }
+}
+  // F2 - Projetar com IA: abre modal com prévia dos valores antes de aplicar
+  window.abrirPreviewIA = async function(mes) {
+    const modal = new bootstrap.Modal(document.getElementById('modalPreviewIA'));
+    modal.show();
+    const conteudo = document.getElementById('previewIAConteudo');
+    conteudo.innerHTML = '<div class="text-center py-4"><div class="spinner-border" style="color:var(--brand);"></div><div class="text-muted small mt-2">Analisando histórico dos últimos 3 meses...</div></div>';
+    try {
+      const resp = await fetch(`/api/orcamento/preview_ia?mes=${mes}`, { headers: {'X-CSRFToken': CSRF} });
+      const data = await resp.json();
+      if (!data.ok || !data.sugestoes || !data.sugestoes.length) {
+        conteudo.innerHTML = '<div class="alert alert-info"><i class="bi bi-info-circle me-2"></i>Histórico insuficiente. Registre pelo menos 1 mês de dados para gerar projeções.</div>';
+        return;
+      }
+      let html = '<div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Categoria</th><th class="text-end">Média 3M</th><th class="text-end">Sugestão</th><th class="text-end">Confiança</th></tr></thead><tbody>';
+      data.sugestoes.forEach(r => {
+        html += `<tr><td class="fw-semibold">${r.nome}</td><td class="text-end">R$ ${r.media_3m_reais.toFixed(2).replace('.',',')}</td><td class="text-end fw-bold" style="color:var(--brand);">R$ ${r.sugestao_reais.toFixed(2).replace('.',',')}</td><td class="text-end">${r.confianca}%</td></tr>`;
+      });
+      html += '</tbody></table></div>';
+      html += `<div class="mt-3 p-3 rounded-3 fw-bold text-center" style="background:var(--brand-lt);color:var(--brand);">Total projetado: R$ ${data.total_sugerido_reais.toFixed(2).replace('.',',')} / mês</div>`;
+      if (data.analise_ia) {
+        const _safe_analise = (typeof DOMPurify !== "undefined") ? DOMPurify.sanitize(data.analise_ia) : data.analise_ia;
+        html += `<div class="mt-3 p-3 rounded-3" style="background:var(--surface-2);border:1px solid var(--border);">${_safe_analise}</div>`;
+      }
+      conteudo.innerHTML = html;
+    } catch(e) {
+      conteudo.innerHTML = '<div class="alert alert-danger">Erro ao calcular projeção. Tente novamente.</div>';
+    }
+  };
+
+
+  // F3 - Wizard de Orçamento 3 Passos
+  const WZ = {
+    passo: 1,
+    renda: 0,
+    cats: [],   // {id, nome, pct_sugerido, valor_manual}
+    mes: document.querySelector('input[name="mes"]')?.value || ''
+  };
+
+  window.abrirWizard = function() {
+    WZ.passo = 1; WZ.renda = 0; WZ.cats = [];
+    wzRenderPasso();
+    new bootstrap.Modal(document.getElementById('modalWizard')).show();
+  };
+
+  function wzRenderPasso() {
+    [1,2,3].forEach(i => {
+      const el = document.querySelector('.wz-step[data-step="'+i+'"]');
+      if (!el) return;
+      el.style.background = i === WZ.passo ? 'var(--brand)' : 'var(--surface-2)';
+      el.style.color = i === WZ.passo ? '#fff' : 'var(--text-2)';
+    });
+    document.getElementById('wz-passo1').style.display = WZ.passo === 1 ? '' : 'none';
+    document.getElementById('wz-passo2').style.display = WZ.passo === 2 ? '' : 'none';
+    document.getElementById('wz-passo3').style.display = WZ.passo === 3 ? '' : 'none';
+    document.getElementById('wz-btn-voltar').style.display = WZ.passo > 1 ? '' : 'none';
+    document.getElementById('wz-btn-avancar').style.display = WZ.passo < 3 ? '' : 'none';
+    document.getElementById('wz-btn-aplicar').style.display = WZ.passo === 3 ? '' : 'none';
+  }
+
+  window.wzAvancar = function() {
+    if (WZ.passo === 1) {
+      const rendaStr = document.getElementById('wz-renda').value.replace(/\./g,'').replace(',','.');
+      WZ.renda = parseFloat(rendaStr) || 0;
+      if (WZ.renda < 100) { showToast('Informe uma renda válida para o orçamento.', 'warning'); return; } /* FIX-BUG-15 */
+      // Regra 50/30/20: Necessidades=50%, Desejos=30%, Poupança=20%
+      WZ.cats = [
+        {id:null, nome:'🏠 Moradia (Aluguel/Financiamento)',    pct:0.30, valor: Math.round(WZ.renda*0.30*100)},
+        {id:null, nome:'🛒 Alimentação',                        pct:0.12, valor: Math.round(WZ.renda*0.12*100)},
+        {id:null, nome:'🚗 Transporte',                         pct:0.10, valor: Math.round(WZ.renda*0.10*100)},
+        {id:null, nome:'❤️ Saúde',                              pct:0.08, valor: Math.round(WZ.renda*0.08*100)},
+        {id:null, nome:'🎓 Educação',                           pct:0.05, valor: Math.round(WZ.renda*0.05*100)},
+        {id:null, nome:'📱 Assinaturas',                        pct:0.05, valor: Math.round(WZ.renda*0.05*100)},
+        {id:null, nome:'🎭 Lazer',                              pct:0.05, valor: Math.round(WZ.renda*0.05*100)},
+        {id:null, nome:'💸 Outras Despesas',                    pct:0.05, valor: Math.round(WZ.renda*0.05*100)},
+        {id:null, nome:'📈 Poupança / Investimento',            pct:0.20, valor: Math.round(WZ.renda*0.20*100)},
+      ];
+      wzRenderPasso2();
+    } else if (WZ.passo === 2) {
+      wzRenderPasso3();
+    }
+    WZ.passo = Math.min(3, WZ.passo + 1);
+    wzRenderPasso();
+  };
+
+  window.wzVoltar = function() {
+    WZ.passo = Math.max(1, WZ.passo - 1);
+    wzRenderPasso();
+  };
+
+  function wzRenderPasso2() {
+    const container = document.getElementById('wz-cats');
+    container.innerHTML = WZ.cats.map((c, i) => {
+      const vr = (c.valor / 100).toFixed(2).replace('.',',');
+      const pct = Math.round(c.pct * 100);
+      return `<div class="col-12 col-md-6">
+        <div class="p-3 rounded-3" style="background:var(--surface-2);border:1px solid var(--border);">
+          <div class="fw-bold small mb-2">${c.nome}</div>
+          <div class="d-flex align-items-center gap-2">
+            <span class="text-muted small">${pct}%</span>
+            <input type="text" class="form-control form-control-sm fw-bold text-end wz-val-input"
+              data-idx="${i}" value="${vr}" inputmode="numeric"
+              style="max-width:110px;" oninput="wzAtualizarValor(this)">
+          </div>
+        </div></div>`;
+    }).join('');
+  }
+
+  window.wzAtualizarValor = function(el) {
+    const i = parseInt(el.dataset.idx);
+    const v = parseFloat(el.value.replace(/\./g,'').replace(',','.')) || 0;
+    WZ.cats[i].valor = Math.round(v * 100);
+  };
+
+  function wzRenderPasso3() {
+    const revisao = document.getElementById('wz-revisao');
+    let total = 0;
+    revisao.innerHTML = WZ.cats.map(c => {
+      total += c.valor;
+      const vr = (c.valor / 100).toFixed(2).replace('.',',');
+      return `<div class="col-12 col-md-6">
+        <div class="d-flex justify-content-between align-items-center p-3 rounded-3" style="background:var(--surface-2);border:1px solid var(--border);">
+          <span class="fw-bold small">${c.nome}</span>
+          <span class="fw-black" style="color:var(--brand);">R$ ${vr}</span>
+        </div></div>`;
+    }).join('');
+    const pct_renda = WZ.renda > 0 ? Math.round((total/100 / WZ.renda)*100) : 0;
+    const cor = pct_renda > 100 ? 'var(--despesa)' : pct_renda > 80 ? 'var(--pendente)' : 'var(--receita)';
+    document.getElementById('wz-totais').innerHTML = `
+      <div class="p-3 rounded-3 fw-bold text-center mt-2" style="background:var(--brand-lt);color:var(--brand);">
+        Total orçado: R$ ${(total/100).toFixed(2).replace('.',',')} / mês
+        <span class="ms-2 small" style="color:${cor};">(${pct_renda}% da renda)</span>
+      </div>`;
+  }
+
+  // ── Sugerir com IA (Etapa 3) ────────────────────────────────────────────────
+  var _sugestoesSalvas = []; // cache das sugestões carregadas
+
+  window.abrirSugerirIA = async function(mes) {
+    _sugestoesSalvas = [];
+    const modal = new bootstrap.Modal(document.getElementById('modalSugerirIA'));
+    modal.show();
+    const conteudo = document.getElementById('sugerirIAConteudo');
+    const totalLabel = document.getElementById('sugerirIATotalLabel');
+    const btnUsar = document.getElementById('btnUsarTodasSugestoes');
+    conteudo.innerHTML = '<div class="text-center py-5"><div class="spinner-border" style="color:var(--brand);"></div><div class="text-muted small mt-2">Analisando histórico dos últimos 3 meses...</div></div>';
+    totalLabel.textContent = '';
+    btnUsar.style.display = 'none';
+
+    try {
+      const resp = await fetch('/api/ia/sugerir-orcamento', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json','X-CSRFToken': CSRF},
+        body: JSON.stringify({mes: mes}),
+        credentials: 'same-origin',
+      });
+      const data = await resp.json();
+
+      if (!data.ok || !data.sugestoes || !data.sugestoes.length) {
+        const _orc_msg_el = document.createElement('div');
+        _orc_msg_el.className = 'alert alert-info';
+        _orc_msg_el.innerHTML = '<i class="bi bi-info-circle me-2"></i>';
+        _orc_msg_el.appendChild(document.createTextNode(data.mensagem || 'Histórico insuficiente. Registre pelo menos 1 mês de lançamentos para gerar sugestões.'));
+        conteudo.innerHTML = '';
+        conteudo.appendChild(_orc_msg_el);
+        return;
+      }
+
+      _sugestoesSalvas = data.sugestoes;
+
+      const _brl = v => 'R$ ' + Number(v).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
+      let html = '<div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr>'
+        + '<th>Categoria</th>'
+        + '<th class="text-end d-none d-md-table-cell">Média 3M</th>'
+        + '<th class="text-end">Sugestão</th>'
+        + '<th class="text-end small text-muted d-none d-md-table-cell">Critério</th>'
+        + '<th></th>'
+        + '</tr></thead><tbody>';
+
+      data.sugestoes.forEach(function(s) {
+        const alertaVar = s.variacao_alta ? ' <i class="bi bi-exclamation-triangle-fill text-warning ms-1" title="Gasto muito variável"></i>' : '';
+        const jaDefinido = document.getElementById('orc-cat-input-' + s.id_categoria)?.value;
+        const jaDefinidoHtml = jaDefinido ? ' <span class="badge text-bg-light border ms-1" style="font-size:.65rem;">atual: R$&nbsp;' + jaDefinido + '</span>' : '';
+        html += `<tr id="sugestao-row-${s.id_categoria}">
+          <td class="fw-semibold">${s.nome}${jaDefinidoHtml}</td>
+          <td class="text-end text-muted small d-none d-md-table-cell">${_brl(s.media_3m_reais)}</td>
+          <td class="text-end fw-bold" style="color:var(--brand);">${_brl(s.valor_sugerido_reais)}</td>
+          <td class="text-end small text-muted d-none d-md-table-cell" style="max-width:180px;white-space:normal;">${s.justificativa || ''}${alertaVar}</td>
+          <td class="text-end ps-2">
+            <button type="button" class="btn btn-sm fw-bold px-3" style="background:var(--brand-lt);color:var(--brand);border:1px solid var(--brand-border);white-space:nowrap;"
+              onclick="usarSugestao(${s.id_categoria}, ${s.valor_sugerido_reais}, this)">
+              <i class="bi bi-check-lg me-1"></i>Usar
+            </button>
+          </td>
+        </tr>`;
+      });
+
+      html += '</tbody></table></div>';
+      html += `<div class="mt-3 p-3 rounded-3 fw-bold d-flex justify-content-between align-items-center" style="background:var(--brand-lt);color:var(--brand);border:1px solid var(--brand-border);">
+        <span><i class="bi bi-sigma me-2"></i>Total projetado</span>
+        <span>${_brl(data.total_sugerido_reais)} / mês</span>
+      </div>`;
+
+      conteudo.innerHTML = html;
+      totalLabel.textContent = data.sugestoes.length + ' categoria(s) analisada(s)';
+      btnUsar.style.display = '';
+
+    } catch(e) {
+      conteudo.innerHTML = '<div class="alert alert-danger"><i class="bi bi-x-circle me-2"></i>Erro ao calcular sugestões. Tente novamente.</div>';
+    }
+  };
+
+  window.usarSugestao = function(catId, valorReais, btn) {
+    const input = document.getElementById('orc-cat-input-' + catId);
+    if (!input) {
+      showToast('Campo da categoria não encontrado no formulário.', 'warning');
+      return;
+    }
+    input.value = Number(valorReais).toFixed(2).replace('.', ',');
+    input.dispatchEvent(new Event('input'));
+    // Feedback visual no input
+    input.style.transition = 'all 0.3s';
+    input.style.background = 'var(--receita-bg)';
+    input.style.color = 'var(--receita)';
+    setTimeout(function() { input.style.background = ''; input.style.color = ''; }, 1500);
+    // Feedback no botão
+    const orig = btn.innerHTML;
+    btn.innerHTML = '<i class="bi bi-check2-all me-1"></i>Aplicado';
+    btn.disabled = true;
+    btn.style.opacity = '0.6';
+  };
+
+  window.usarTodasSugestoes = function() {
+    var aplicados = 0;
+    _sugestoesSalvas.forEach(function(s) {
+      const input = document.getElementById('orc-cat-input-' + s.id_categoria);
+      if (input) {
+        input.value = Number(s.valor_sugerido_reais).toFixed(2).replace('.', ',');
+        input.dispatchEvent(new Event('input'));
+        aplicados++;
+      }
+    });
+    // Desabilita todos os botões "Usar"
+    document.querySelectorAll('[id^="sugestao-row-"] button').forEach(function(b) {
+      b.innerHTML = '<i class="bi bi-check2-all me-1"></i>Aplicado';
+      b.disabled = true;
+      b.style.opacity = '0.6';
+    });
+    bootstrap.Modal.getInstance(document.getElementById('modalSugerirIA'))?.hide();
+    showToast(aplicados + ' sugestão(ões) aplicada(s). Clique em Gravar Parâmetros para salvar.', 'success');
+  };
+
+  window.aplicarProjecaoIA = async function(mes) {
+    try {
+      const resp = await fetch('/api/orcamento/projetar-ia', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json','X-CSRFToken':CSRF},
+        body: JSON.stringify({mes_alvo: mes})
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) throw new Error(data.mensagem || 'Falha ao projetar orçamento.');
+      data.sugestoes.forEach(function(s) {
+        const target = document.getElementById('orc-cat-input-' + s.id_categoria);
+        if (target) {
+          target.value = s.sugestao_reais.toFixed(2).replace('.', ',');
+          target.dispatchEvent(new Event('input'));
+        }
+      });
+      bootstrap.Modal.getInstance(document.getElementById('modalPreviewIA'))?.hide();
+      showToast('Sugestões aplicadas ao formulário. Clique em Gravar Parâmetros para confirmar.', 'success');
+    } catch (e) {
+      showToast(e.message || 'Falha ao aplicar projeção.', 'danger');
+    }
+  };
+
+  window.wzAplicar = async function() {
+    // Acha ids de categoria por nome aproximado nos selects existentes
+    const selects = [...document.querySelectorAll('select.cat-select, [data-cat-id]')];
+    const catMap = {};
+    document.querySelectorAll('[data-cat-id]').forEach(el => {
+      const label = el.closest('tr,div.card,.row')?.querySelector('.fw-bold');
+      if (label) catMap[label.textContent.trim().substring(0,20).toLowerCase()] = el.dataset.catId;
+    });
+
+    const btn = document.getElementById('wz-btn-aplicar');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Aplicando...';
+
+    let ok = 0;
+    // FIX-BUG-WZ-04: resolve IDs das categorias pelo nome quando id é null
+    const allInputs = document.querySelectorAll('[id^="orc-cat-input-"]');
+    const idByName = {};
+    allInputs.forEach(function(inp) {
+      const row = inp.closest('tr') || inp.closest('.row') || inp.closest('div');
+      const labelEl = row && (row.querySelector('.fw-bold') || row.querySelector('label'));
+      if (labelEl) {
+        const k = labelEl.textContent.trim().substring(0, 30).toLowerCase();
+        const catId = inp.id.replace('orc-cat-input-', '');
+        idByName[k] = catId;
+      }
+    });
+    for (const c of WZ.cats) {
+      if (!c.valor) continue;
+      let catId = c.id;
+      if (!catId) {
+        // Tenta resolver pelo nome
+        const nameKey = c.nome.replace(/[^\w\s]/g,'').trim().substring(0, 30).toLowerCase();
+        catId = idByName[nameKey] || null;
+        // Fallback: procura input pelo índice do nome via dataset
+        if (!catId) {
+          const match = [...allInputs].find(inp => {
+            const row = inp.closest('tr') || inp.closest('.row') || inp.closest('div');
+            const lbl = row && (row.querySelector('.fw-bold') || row.querySelector('label'));
+            return lbl && lbl.textContent.toLowerCase().includes(c.nome.substring(2, 8).toLowerCase());
+          });
+          if (match) catId = match.id.replace('orc-cat-input-', '');
+        }
+      }
+      if (!catId) continue;
+      try {
+        await fetch('/api/orcamento/definir', {
+          method: 'POST',
+          headers: {'Content-Type':'application/json','X-CSRFToken':CSRF},
+          body: JSON.stringify({mes: WZ.mes, id_categoria: catId, valor_centavos: c.valor})
+        });
+        ok++;
+      } catch(_) {}
+    }
+
+    bootstrap.Modal.getInstance(document.getElementById('modalWizard'))?.hide();
+    if (ok > 0) {
+      showSpinner();
+      location.reload();
+    } else {
+      showToast('Nenhuma categoria foi associada automaticamente. Use Projetar com IA para aplicar os valores.', 'warning'); /* FIX-BUG-15 */
+      btn.disabled = false;
+      btn.innerHTML = '<i class="bi bi-check-lg me-2"></i>Aplicar Orçamento';
+    }
+  };
+
+
+
+// ── WIZARD GUIADO ─────────────────────────────────────────────────────────
+function abrirWizard() {
+  var modal = new bootstrap.Modal(document.getElementById('modalWizard'));
+  modal.show();
+}
+
+var _wzStep = 1;
+var _wzTotalSteps = 3;
+
+function wzNext() {
+  if (_wzStep < _wzTotalSteps) {
+    document.getElementById('wz-step-' + _wzStep).style.display = 'none';
+    _wzStep++;
+    document.getElementById('wz-step-' + _wzStep).style.display = '';
+    wzAtualizarIndicador();
+  }
+}
+
+function wzBack() {
+  if (_wzStep > 1) {
+    document.getElementById('wz-step-' + _wzStep).style.display = 'none';
+    _wzStep--;
+    document.getElementById('wz-step-' + _wzStep).style.display = '';
+    wzAtualizarIndicador();
+  }
+}
+
+function wzAtualizarIndicador() {
+  var ind = document.getElementById('wz-step-indicator');
+  if (ind) ind.textContent = 'Passo ' + _wzStep + ' de ' + _wzTotalSteps;
+}
+
+// FIX-BUG-WZ-03: função wzAplicar duplicada removida — a versão async (window.wzAplicar) no bloco IIFE acima é a correta.
+
+// Inicializa wizard ao abrir modal
+document.addEventListener('DOMContentLoaded', function() {
+  var wzEl = document.getElementById('modalWizard');
+  if (wzEl) {
+    wzEl.addEventListener('show.bs.modal', function() {
+      _wzStep = 1;
+      document.querySelectorAll('[id^="wz-step-"]').forEach(function(el) {
+        el.style.display = 'none';
+      });
+      var first = document.getElementById('wz-step-1');
+      if (first) first.style.display = '';
+      wzAtualizarIndicador();
+    });
+  }
+});
+</script>
+{% endblock %}
