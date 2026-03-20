@@ -213,7 +213,11 @@ function simularFinanciamento() {
     headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken()},
     body: JSON.stringify({valor_total: inp.vt, valor_entrada: inp.ve, taxa_juros_mes: inp.taxa, prazo_meses: inp.n, sistema: inp.sis})
   }).then(r => r.json()).then(data => {
-    if (!data.ok) { body.innerHTML = '<div class="text-danger">' + data.mensagem + '</div>'; return; }
+    if (!data.ok) { const _elMsg1 = document.createElement('div');
+    _elMsg1.className = 'text-danger';
+    _elMsg1.textContent = data.mensagem;
+    body.innerHTML = '';
+    body.appendChild(_elMsg1); return; }
     var rows = data.tabela.slice(0, 12);
     var html = '<table class="table table-sm mb-1"><thead><tr>'
       + '<th>#</th><th>Prestação</th><th>Juros</th><th>Amort.</th><th>Saldo</th></tr></thead><tbody>';
@@ -247,7 +251,11 @@ function verComparativo() {
     headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken()},
     body: JSON.stringify({valor_total: inp.vt, valor_entrada: inp.ve, taxa_juros_mes: inp.taxa, prazo_meses: inp.n})
   }).then(r => r.json()).then(data => {
-    if (!data.ok) { body.innerHTML = '<div class="text-danger">' + data.mensagem + '</div>'; return; }
+    if (!data.ok) { const _elMsg1 = document.createElement('div');
+    _elMsg1.className = 'text-danger';
+    _elMsg1.textContent = data.mensagem;
+    body.innerHTML = '';
+    body.appendChild(_elMsg1); return; }
 
     var sac = data.sac; var price = data.price;
     var sacGanha = data.economia_juros > 0;

@@ -26,8 +26,7 @@ import hashlib
 import hmac
 import json
 import logging
-_log = logging.getLogger(__name__)
-import os
+_import os
 import re
 import secrets
 import sqlite3
@@ -43,7 +42,6 @@ from common import _lancamentos_sql_ctx
 from financial_queries import resumo_fluxo_mes, top_categorias_despesa, transacoes_recentes, resumo_fluxo_intervalo
 from settings import TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, APP_BASE_URL, APP_VERSION
 
-log = logging.getLogger(__name__)
 bp = Blueprint("telegram_bot", __name__)
 
 # TG-009: rate limiting em memória {chat_id: [timestamps]}
@@ -80,7 +78,7 @@ def _api(method: str, **kwargs) -> dict:
         return r.json()
     except Exception as e:
         _log.warning('[telegram_bot] Erro em return r.json(): %s', e)
-        log.error("[Telegram] Erro na chamada %s: %s", method, e)
+        _log.error("[Telegram] Erro na chamada %s: %s", method, e)
         return {}
 
 
@@ -118,7 +116,7 @@ def enviar_para_usuario(usuario_id: int, texto: str) -> bool:
         return ok
     except Exception as e:
         _log.warning('[telegram_bot] Erro em return ok: %s', e)
-        log.error("[Telegram] enviar_para_usuario erro: %s", e)
+        _log.error("[Telegram] enviar_para_usuario erro: %s", e)
         return False
 
 
@@ -154,7 +152,7 @@ def _registrar_comandos_bot() -> None:
     except Exception as e:
         _log.warning('[telegram_bot] Erro em _api(setMyCommands, commands=comandos): %s', e)
         import logging as _log
-        log.warning("[Telegram] Falha ao registrar comandos: %s", e)
+        _log.warning("[Telegram] Falha ao registrar comandos: %s", e)
 
 
 # ── Formatação ───────────────────────────────────────────────────────────────
@@ -196,7 +194,7 @@ def _get_usuario_id(chat_id: str) -> Optional[int]:
         return int(row["usuario_id"]) if row else None
     except Exception as _e:
         _log.warning('[telegram_bot] Erro em return int(row[usuario_id]) if row else None: %s', _e)
-        log.warning('[telegram_bot] Erro silenciado (linha ~188): %s', _e)  # auto-logged
+        _log.warning('[telegram_bot] Erro silenciado (linha ~188): %s', _e)  # auto-logged
         return None
 
 
@@ -285,7 +283,7 @@ def cmd_vincular(chat_id: str, uid: Optional[int], args: str) -> None:
         ))
     except Exception as e:
         _log.warning('[telegram_bot] Erro em )): %s', e)
-        log.error("[Telegram] cmd_vincular erro: %s", e)
+        _log.error("[Telegram] cmd_vincular erro: %s", e)
         enviar_mensagem(chat_id, "❌ Falha na autenticação do dispositivo. Tente novamente.")
 
 
@@ -301,7 +299,7 @@ def cmd_saldo(chat_id: str, uid: int) -> None:
                     conn.commit()
                 except Exception as _e:
                     _log.warning('[telegram_bot] Erro em conn.commit(): %s', _e)
-                    log.warning('[telegram_bot] Erro silenciado (linha ~302): %s', _e)  # auto-logged
+                    _log.warning('[telegram_bot] Erro silenciado (linha ~302): %s', _e)  # auto-logged
                     pass
                     
             contas = conn.execute("SELECT nome, saldo_atual FROM contas WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall()
@@ -341,7 +339,7 @@ def cmd_saldo(chat_id: str, uid: int) -> None:
         enviar_mensagem(chat_id, "\n".join(linhas))
     except Exception as e:
         _log.warning('[telegram_bot] Erro em enviar_mensagem(chat_id, n.join(linhas)): %s', e)
-        log.error("[Telegram] cmd_saldo erro: %s", e)
+        _log.error("[Telegram] cmd_saldo erro: %s", e)
         enviar_mensagem(chat_id, f"❌ Falha ao extrair saldos das instituições bancárias.")
 
 
@@ -383,7 +381,7 @@ def cmd_resumo(chat_id: str, uid: int, args: str = "") -> None:
         enviar_mensagem(chat_id, "\n".join(linhas))
     except Exception as e:
         _log.warning('[telegram_bot] Erro em enviar_mensagem(chat_id, n.join(linhas)): %s', e)
-        log.error("[Telegram] cmd_resumo erro: %s", e)
+        _log.error("[Telegram] cmd_resumo erro: %s", e)
         enviar_mensagem(chat_id, "❌ Falha ao compilar o relatório executivo.")
 
 
@@ -399,7 +397,7 @@ def cmd_lancar(chat_id: str, uid: int, texto: str) -> None:
         return
         
     try:
-        from blueprints.lancar_texto import _parse_linguagem_natural
+        from lancar_texto import _parse_linguagem_natural
         
         with get_db_connection() as conn:
             parsed = _parse_linguagem_natural(texto, conn, uid)
@@ -450,7 +448,7 @@ def cmd_lancar(chat_id: str, uid: int, texto: str) -> None:
             
     except Exception as e:
         _log.warning('[telegram_bot] Erro em ), reply_markup=teclado): %s', e)
-        log.error("[Telegram] cmd_lancar: %s", e)
+        _log.error("[Telegram] cmd_lancar: %s", e)
         enviar_mensagem(chat_id, "❌ Falha ao processar o motor de linguagem natural.")
 
 
@@ -663,7 +661,7 @@ def _get_cfg_usuario(conn, uid: int) -> dict:
         return _ensure_user_config(conn, uid)
     except Exception as _e:
         _log.warning('[telegram_bot] Erro em return _ensure_user_config(conn, uid): %s', _e)
-        log.warning('[telegram_bot] Erro silenciado (linha ~637): %s', _e)  # auto-logged
+        _log.warning('[telegram_bot] Erro silenciado (linha ~637): %s', _e)  # auto-logged
         return {}
 
 
@@ -683,7 +681,7 @@ def cmd_ia(chat_id: str, uid: int, pergunta: str) -> None:
         
     enviar_mensagem(chat_id, "🧠 Processando análise neural do seu banco de dados...")
     try:
-        from blueprints.ai_services import build_ai_snapshot, gerar_resposta_assistente
+        from ai_services import build_ai_snapshot, gerar_resposta_assistente
         from common import _visao_where
         
         with get_db_connection() as conn:
@@ -697,7 +695,7 @@ def cmd_ia(chat_id: str, uid: int, pergunta: str) -> None:
         enviar_mensagem(chat_id, resposta)
     except Exception as e:
         _log.warning('[telegram_bot] Erro em enviar_mensagem(chat_id, resposta): %s', e)
-        log.error("[Telegram] cmd_ia: %s", e)
+        _log.error("[Telegram] cmd_ia: %s", e)
         enviar_mensagem(chat_id, "❌ Falha no motor preditivo. Confirme se as chaves da API de Inteligência Artificial estão configuradas no servidor.")
 
 
@@ -725,7 +723,7 @@ def _processar_callback(cb: dict) -> None:
     if data.startswith("confirm_lancar:"):
         temp_id = data.split(":", 1)[1]
         try:
-            from blueprints.common import _inserir_lancamento
+            from common import _inserir_lancamento
             with get_db_connection() as conn:
                 row = conn.execute("SELECT dados FROM telegram_pendentes WHERE id=?", (temp_id,)).fetchone()
                 if not row:
@@ -752,7 +750,7 @@ def _processar_callback(cb: dict) -> None:
             ))
         except Exception as e:
             _log.warning('[telegram_bot] Erro em )): %s', e)
-            log.error("[Telegram] confirm_lancar: %s", e)
+            _log.error("[Telegram] confirm_lancar: %s", e)
             enviar_mensagem(chat_id, "❌ Falha ao consolidar transação na base oficial.")
 
     elif data.startswith("cancel_lancar:"):
@@ -763,7 +761,7 @@ def _processar_callback(cb: dict) -> None:
                 conn.commit()
         except Exception as _e:
             _log.warning('[telegram_bot] Erro em conn.commit(): %s', _e)
-            log.warning('[telegram_bot] Erro silenciado (linha ~733): %s', _e)  # auto-logged
+            _log.warning('[telegram_bot] Erro silenciado (linha ~733): %s', _e)  # auto-logged
             pass
         enviar_mensagem(chat_id, "🛑 Operação abortada com sucesso.")
 
@@ -859,7 +857,7 @@ def _processar_documento(chat_id: str, uid: int, doc: dict) -> None:
                 os.unlink(tmp_path)
             except Exception as _e:
                 _log.warning('[telegram_bot] Erro em os.unlink(tmp_path): %s', _e)
-                log.warning('[telegram_bot] Erro silenciado (linha ~827): %s', _e)  # auto-logged
+                _log.warning('[telegram_bot] Erro silenciado (linha ~827): %s', _e)  # auto-logged
                 pass
 
         if resultado.get("ok"):
@@ -881,7 +879,7 @@ def _processar_documento(chat_id: str, uid: int, doc: dict) -> None:
 
     except Exception as e:
         _log.warning('[telegram_bot] Erro em enviar_mensagem(chat_id, f❌ <b>Bloqueio no Motor d: %s', e)
-        log.error("[Telegram] Erro a baixar documento: %s", e)
+        _log.error("[Telegram] Erro a baixar documento: %s", e)
         enviar_mensagem(chat_id, f"❌ Ocorreu um curto-circuito na extração do lote de arquivos.")
 
 
@@ -926,7 +924,7 @@ def _importar_arquivo_via_telegram(tmp_path: str, ext: str, uid: int, nome_origi
             """)
         except Exception as _e:
             _log.warning('[telegram_bot] Erro em ): %s', _e)
-            log.warning('[telegram_bot] Erro silenciado (linha ~890): %s', _e)  # auto-logged
+            _log.warning('[telegram_bot] Erro silenciado (linha ~890): %s', _e)  # auto-logged
             pass
 
         conn.execute("INSERT INTO importacoes (usuario_id, nome_arquivo) VALUES (?, ?)", (uid, nome_original))
@@ -967,7 +965,7 @@ def _importar_arquivo_via_telegram(tmp_path: str, ext: str, uid: int, nome_origi
                         cat_id = sug["id_categoria"]
                 except Exception as _e:
                     _log.warning('[telegram_bot] Erro em cat_id = sug[id_categoria]: %s', _e)
-                    log.warning('[telegram_bot] Erro silenciado (linha ~928): %s', _e)  # auto-logged
+                    _log.warning('[telegram_bot] Erro silenciado (linha ~928): %s', _e)  # auto-logged
                     pass
 
                 # Se a tabela tiver coluna de categoria, grava
@@ -1129,7 +1127,7 @@ def _transcrever_audio_openai(audio_bytes: bytes, filename: str, api_key: str) -
 
 def _transcrever_audio(audio_bytes: bytes, cfg: dict, mime_hint: str = "audio/ogg") -> Optional[str]:
     """Orquestra a transcrição: tenta Gemini primeiro, depois Whisper, depois falha graciosamente."""
-    from blueprints.ai_services import _limpar_var
+    from ai_services import _limpar_var
     provider = _limpar_var(cfg.get("ai_provider") or "off").lower()
     model    = _limpar_var(cfg.get("ai_model") or "")
     habil    = bool(int(cfg.get("ai_habilitada", 0)) == 1)
@@ -1226,7 +1224,7 @@ def processar_update(update: dict) -> None:
             _processar_callback(cb)
         except Exception as e:
             _log.warning('[telegram_bot] Erro em _processar_callback(cb): %s', e)
-            log.error("[Telegram] callback_query error: %s", e)
+            _log.error("[Telegram] callback_query error: %s", e)
         return
 
     msg = update.get("message") or update.get("edited_message")
@@ -1272,7 +1270,7 @@ def processar_update(update: dict) -> None:
             conn.commit()
     except Exception as _e:
         _log.warning('[telegram_bot] Erro em conn.commit(): %s', _e)
-        log.warning('[telegram_bot] Erro silenciado (linha ~1044): %s', _e)  # auto-logged
+        _log.warning('[telegram_bot] Erro silenciado (linha ~1044): %s', _e)  # auto-logged
         pass
 
     if texto_raw.startswith("/"):
@@ -1317,7 +1315,7 @@ def processar_update(update: dict) -> None:
             handler()
         except Exception as e:
             _log.warning('[telegram_bot] Erro em handler(): %s', e)
-            log.error("[Telegram] Erro no handler %s: %s", cmd, e)
+            _log.error("[Telegram] Erro no handler %s: %s", cmd, e)
             enviar_mensagem(chat_id, "❌ Sobrecarga do motor interno. Repita o comando.")
     else:
         if uid:
@@ -1331,7 +1329,7 @@ def webhook():
     secret = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
     
     if not TELEGRAM_WEBHOOK_SECRET:
-        log.warning("[Telegram] Webhook recebido mas TELEGRAM_WEBHOOK_SECRET não configurado — rejeitando.")
+        _log.warning("[Telegram] Webhook recebido mas TELEGRAM_WEBHOOK_SECRET não configurado — rejeitando.")
         return jsonify({"ok": False, "error": "Webhook não autenticado"}), 403
         
     if not hmac.compare_digest(secret or "", TELEGRAM_WEBHOOK_SECRET or ""):  # BUG-004 FIX: timing-safe
@@ -1342,7 +1340,7 @@ def webhook():
         processar_update(update)
     except Exception as e:
         _log.warning('[telegram_bot] Erro em processar_update(update): %s', e)
-        log.error("[Telegram] Erro no webhook: %s", e)
+        _log.error("[Telegram] Erro no webhook: %s", e)
 
     return jsonify({"ok": True})
 
@@ -1385,7 +1383,7 @@ def api_status():
             ).fetchall()]
         except Exception as e:
             _log.warning('[telegram_bot] Erro em ).fetchall()]: %s', e)
-            log.error(f"[Telegram Status] Erro ao buscar chats do usuario: {e}")
+            _log.error(f"[Telegram Status] Erro ao buscar chats do usuario: {e}")
             
         admin_users = []
         if current_user.is_admin:
@@ -1399,7 +1397,7 @@ def api_status():
                 ).fetchall()]
             except Exception as e:
                 _log.warning('[telegram_bot] Erro em ).fetchall()]: %s', e)
-                log.error(f"[Telegram Status] Erro admin_users: {e}")
+                _log.error(f"[Telegram Status] Erro admin_users: {e}")
                 
         bot_info = {}
         if bot_ok:
@@ -1514,7 +1512,7 @@ def notificar_vencimentos_telegram() -> None:
                 enviar_mensagem(chat_id, "\n".join(linhas))
     except Exception as e:
         _log.warning('[telegram_bot] Erro em enviar_mensagem(chat_id, n.join(linhas)): %s', e)
-        log.error("[Telegram] notificar_vencimentos: %s", e)
+        _log.error("[Telegram] notificar_vencimentos: %s", e)
 
 
 def notificar_resumo_semanal_telegram() -> None:
@@ -1550,14 +1548,14 @@ def notificar_resumo_semanal_telegram() -> None:
                 saldo = rec - desp
                 enviar_mensagem(chat_id, (
                     f"📅 <b>Balanço Semanal</b> ({inicio} → {fim})\n\n"
-                    f"📥 Volume de Entradas:  {_brl_r(row['rec'])}\n"
-                    f"📤 Volume de Saídas:  {_brl_r(row['desp'])}\n"
+                    f"📥 Volume de Entradas:  {_brl_r(rec)}\n"
+                    f"📤 Volume de Saídas:  {_brl_r(desp)}\n"
                     f"{'📈' if saldo>=0 else '📉'} Resultado Líquido:     {_brl_r(saldo)}\n\n"
                     "Envie /resumo para o Dossiê Mensal."
                 ))
     except Exception as e:
         _log.warning('[telegram_bot] Erro em )): %s', e)
-        log.error("[Telegram] notificar_resumo_semanal: %s", e)
+        _log.error("[Telegram] notificar_resumo_semanal: %s", e)
 
 
 def notificar_orcamento_telegram(usuario_id: int, categoria: str, pct: float) -> None:
@@ -1576,7 +1574,7 @@ def notificar_orcamento_telegram(usuario_id: int, categoria: str, pct: float) ->
             ))
     except Exception as e:
         _log.warning('[telegram_bot] Erro em )): %s', e)
-        log.error("[Telegram] notificar_orcamento: %s", e)
+        _log.error("[Telegram] notificar_orcamento: %s", e)
 
 
 @bp.route("/telegram/configurar")

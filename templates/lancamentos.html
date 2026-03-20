@@ -1130,11 +1130,12 @@ window.abrirCategorizarIA = async function() {
       + '</div><div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr>'
       + '<th style="width:32px;"></th><th>Descrição</th><th>Categoria sugerida</th>'
       + '</tr></thead><tbody>';
+    const _escH_ia = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     data.sugestoes.forEach(function(s) {
-      const sub = s.sub_nome ? ' <span class="badge text-bg-light border ms-1" style="font-size:.65rem;">' + s.sub_nome + '</span>' : '';
+      const sub = s.sub_nome ? ' <span class="badge text-bg-light border ms-1" style="font-size:.65rem;">' + _escH_ia(s.sub_nome) + '</span>' : '';
       html += `<tr><td><input type="checkbox" class="form-check-input cat-ia-check" data-id="${s.id}" checked></td>
-        <td class="small" style="max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${s.descricao}">${s.descricao}</td>
-        <td><span class="fw-semibold" style="color:var(--brand);">${s.cat_nome}</span>${sub}</td></tr>`;
+        <td class="small" style="max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${_escH_ia(s.descricao)}">${_escH_ia(s.descricao)}</td>
+        <td><span class="fw-semibold" style="color:var(--brand);">${_escH_ia(s.cat_nome)}</span>${sub}</td></tr>`;
     });
     html += '</tbody></table></div>';
     const naoClass = data.nao_classificados || 0;

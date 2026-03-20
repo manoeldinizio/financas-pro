@@ -511,7 +511,7 @@ def _gerar_projecao_orcamento_ia(conn, uid: int, mes_alvo: str):
     analise_ia = ''
     if cfg.get('ai_habilitada') and cfg.get('ai_provider') not in ('off', 'local', None):
         try:
-            from blueprints.ai_services import build_ai_snapshot, gerar_resposta_assistente
+            from ai_services import build_ai_snapshot, gerar_resposta_assistente
             snap = build_ai_snapshot(conn, uid, hoje.strftime('%Y-%m'), cfg)
             snap['projecao_sugestoes'] = sugestoes[:10]
             res = gerar_resposta_assistente(

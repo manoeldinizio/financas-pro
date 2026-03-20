@@ -6,8 +6,7 @@ from __future__ import annotations
 
 import json
 import logging
-_log = logging.getLogger(__name__)
-from datetime import date, timedelta
+_from datetime import date, timedelta
 
 from flask import Blueprint, jsonify, request
 from flask_login import current_user, login_required
@@ -15,7 +14,6 @@ from flask_login import current_user, login_required
 from database import get_db_connection
 
 bp = Blueprint("push", __name__)
-log = logging.getLogger(__name__)
 
 # ── Verifica se pywebpush está disponível ────────────────────────────────────
 try:
@@ -24,7 +22,7 @@ try:
 except ImportError:
     _log.warning('[push_notifications] Erro silencioso em: _WEBPUSH_AVAILABLE = True')
     _WEBPUSH_AVAILABLE = False
-    log.warning("[Push] pywebpush não instalado. Instale com: pip install pywebpush")
+    _log.warning("[Push] pywebpush não instalado. Instale com: pip install pywebpush")
 
 
 def _get_vapid_keys():
@@ -43,7 +41,7 @@ def _send_push(subscription_info: dict, payload: dict) -> bool:
         return False
     priv_key, pub_key, email = _get_vapid_keys()
     if not priv_key or not pub_key:
-        log.warning("[Push] VAPID keys não configuradas.")
+        _log.warning("[Push] VAPID keys não configuradas.")
         return False
     try:
         webpush(
@@ -55,11 +53,11 @@ def _send_push(subscription_info: dict, payload: dict) -> bool:
         return True
     except WebPushException as e:
         _log.warning('[push_notifications] Erro em return True: %s', e)
-        log.error(f"[Push] Erro ao enviar: {e}")
+        _log.error(f"[Push] Erro ao enviar: {e}")
         return False
     except Exception as e:
         _log.warning('[push_notifications] Erro em return False: %s', e)
-        log.error(f"[Push] Erro inesperado: {e}")
+        _log.error(f"[Push] Erro inesperado: {e}")
         return False
 
 
@@ -97,11 +95,13 @@ def subscribe():
         # Migração silenciosa caso o banco já exista mas não tenha a coluna endpoint
         try:
             conn.execute("ALTER TABLE push_subscriptions ADD COLUMN endpoint TEXT")
+        except Exception:
+            pass  # coluna já existe — esperado
+
+        try:
             conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_push_endpoint ON push_subscriptions(usuario_id, endpoint)")
-        except Exception as _e:
-            _log.warning('[push_notifications] Erro em conn.execute(CREATE UNIQUE INDEX IF NOT EXISTS idx: %s', _e)
-            log.warning('[push_notifications] Erro silenciado (linha ~95): %s', _e)  # auto-logged
-            pass
+        except Exception:
+            pass  # índice já existe — esperado
 
         # Apaga registros antigos daquele mesmo dispositivo antes de salvar o novo
         conn.execute("DELETE FROM push_subscriptions WHERE usuario_id = ? AND (endpoint = ? OR subscription LIKE ?)", 
@@ -180,11 +180,11 @@ def _disparar_push_usuario(uid: int, payload: dict) -> int:
                         enviados += 1
                 except Exception as _e:
                     _log.warning('[push_notifications] Erro em enviados += 1: %s', _e)
-                    log.warning('[push_notifications] Erro silenciado (linha ~173): %s', _e)  # auto-logged
+                    _log.warning('[push_notifications] Erro silenciado (linha ~173): %s', _e)  # auto-logged
                     continue
     except Exception as e:
         _log.warning('[push_notifications] Erro em continue: %s', e)
-        log.error(f"[Push] Erro ao buscar subscrições: {e}")
+        _log.error(f"[Push] Erro ao buscar subscrições: {e}")
 
     return enviados
 
@@ -234,7 +234,7 @@ def job_lembretes_vencimentos():
             })
     except Exception as e:
         _log.warning('[push_notifications] Erro em }): %s', e)
-        log.error(f"[Push] Erro no job_lembretes_vencimentos: {e}")
+        _log.error(f"[Push] Erro no job_lembretes_vencimentos: {e}")
 
 
 # 🚀 NOVIDADE: Alerta Proativo de Orçamento Estourado

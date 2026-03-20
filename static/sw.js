@@ -1,5 +1,5 @@
 /* ================================================================
-   SERVICE WORKER — FinançasPro v48 (Robusto e Confiável)
+   SERVICE WORKER — FinançasPro v53-stable
    Estratégia Híbrida: 
      - Estáticos (CSS/JS/Imagens): Cache-First
      - Navegação (HTML/APIs): Network-First

@@ -582,7 +582,8 @@ async function abrirPreviewIA(mes) {
       html += '</tbody></table></div>';
       html += `<div class="mt-3 p-3 rounded-3 fw-bold text-center" style="background:var(--brand-lt);color:var(--brand);">Total projetado: R$ ${data.total_sugerido_reais.toFixed(2).replace('.',',')} / mês</div>`;
       if (data.analise_ia) {
-        html += `<div class="mt-3 p-3 rounded-3" style="background:var(--surface-2);border:1px solid var(--border);">${data.analise_ia}</div>`;
+        const _safe_analise = (typeof DOMPurify !== "undefined") ? DOMPurify.sanitize(data.analise_ia) : data.analise_ia;
+        html += `<div class="mt-3 p-3 rounded-3" style="background:var(--surface-2);border:1px solid var(--border);">${_safe_analise}</div>`;
       }
       conteudo.innerHTML = html;
     } catch(e) {
@@ -719,7 +720,12 @@ async function abrirPreviewIA(mes) {
       const data = await resp.json();
 
       if (!data.ok || !data.sugestoes || !data.sugestoes.length) {
-        conteudo.innerHTML = '<div class="alert alert-info"><i class="bi bi-info-circle me-2"></i>' + (data.mensagem || 'Histórico insuficiente. Registre pelo menos 1 mês de lançamentos para gerar sugestões.') + '</div>';
+        const _orc_msg_el = document.createElement('div');
+        _orc_msg_el.className = 'alert alert-info';
+        _orc_msg_el.innerHTML = '<i class="bi bi-info-circle me-2"></i>';
+        _orc_msg_el.appendChild(document.createTextNode(data.mensagem || 'Histórico insuficiente. Registre pelo menos 1 mês de lançamentos para gerar sugestões.'));
+        conteudo.innerHTML = '';
+        conteudo.appendChild(_orc_msg_el);
         return;
       }
 

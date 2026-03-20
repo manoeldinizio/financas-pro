@@ -321,7 +321,7 @@
     } else {
         // Usa marked.js para a IA (listas, negritos)
         try {
-            bubble.innerHTML = marked.parse(html);
+            bubble.innerHTML = (typeof DOMPurify !== "undefined") ? DOMPurify.sanitize(marked.parse(html)) : marked.parse(html);
         } catch(e) {
             bubble.innerHTML = _escHtml(html).replace(/\n/g, '<br>');
         }

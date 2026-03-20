@@ -172,10 +172,11 @@ async function carregarStatus() {
             if (d.admin_users.length === 0) {
                 tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-4">Nenhum utilizador conectado ao bot no momento.</td></tr>';
             } else {
+                const _escH_tg = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
                 tbody.innerHTML = d.admin_users.map(u => `
                     <tr>
-                        <td class="ps-4 fw-bold text-dark">${u.nome || 'Usuário do Sistema'}</td>
-                        <td><span class="badge bg-light text-dark border font-monospace">${u.chat_id}</span></td>
+                        <td class="ps-4 fw-bold text-dark">${_escH_tg(u.nome || 'Usuário do Sistema')}</td>
+                        <td><span class="badge bg-light text-dark border font-monospace">${_escH_tg(String(u.chat_id||''))}</span></td>
                         <td class="pe-4 text-end text-success fw-bold small"><i class="bi bi-check-circle-fill me-1"></i>Sincronizado</td>
                     </tr>
                 `).join('');

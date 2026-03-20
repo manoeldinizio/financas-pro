@@ -116,6 +116,7 @@ def login():
 
 # ── 2FA ───────────────────────────────────────────────────────────────────
 @bp.route("/login/2fa", methods=["GET", "POST"])
+@_rate_limit("5 per minute")
 def login_2fa():
     uid = session.get("2fa_uid")
     if not uid:

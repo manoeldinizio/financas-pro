@@ -893,7 +893,8 @@ async function _drillDownCategoria(catNome, mes) {
       }
       
       const badge = data.ok ? `<span class="badge bg-success me-1 mb-1"><i class="bi bi-check-circle-fill me-1\"></i>Viável</span>` : `<span class="badge bg-danger me-1 mb-1"><i class="bi bi-exclamation-octagon-fill me-1\"></i>Alerta de Risco</span>`;
-      out.innerHTML = `${badge} <strong style="color:var(--text-1);">${data.titulo || ""}</strong><div class="mt-1" style="font-size:0.8rem;line-height:1.4;">${data.resumo || ""}</div>`;
+      const _purified_dash = (typeof DOMPurify !== "undefined") ? DOMPurify.sanitize(`${badge} <strong style="color:var(--text-1);">${data.titulo || ""}</strong><div class="mt-1" style="font-size:0.8rem;line-height:1.4;">${data.resumo || ""}</div>`) : `${badge} <strong style="color:var(--text-1);">${data.titulo || ""}</strong><div class="mt-1" style="font-size:0.8rem;line-height:1.4;">${data.resumo || ""}</div>`;
+      out.innerHTML = _purified_dash;
       
     } catch(err){
       out.innerHTML = "<span class=\"text-danger fw-bold\"><i class=\"bi bi-x-circle-fill me-1\"></i>Falha de conexão à rede neural.</span>";

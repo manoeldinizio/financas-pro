@@ -15,8 +15,7 @@ from __future__ import annotations
 
 import gzip
 import logging
-_log = logging.getLogger(__name__)
-import os
+_import os
 import shutil
 import sqlite3
 import tempfile
@@ -24,7 +23,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-log = logging.getLogger(__name__)
 
 def _resolve_backup_dir() -> str:
     """Escolhe um diretório de backup gravável, co-localizado com o banco de dados."""
@@ -46,7 +44,7 @@ def _resolve_backup_dir() -> str:
             _test = _Path(_bdir) / ".write_test"
             _test.write_text("ok", encoding="utf-8")
             try: _test.unlink()
-            except Exception as _te: log.debug("[backup] Falha ao remover .write_test em %s: %s", _bdir, _te)
+            except Exception as _te: _log.debug("[backup] Falha ao remover .write_test em %s: %s", _bdir, _te)
             return _bdir
         except Exception:
             _log.warning('[backup_scheduler] Erro silencioso em: return _bdir')
@@ -63,7 +61,7 @@ def _criar_backup_local() -> Optional[str]:
     try:
         from database import DB_PATH
         if not os.path.exists(DB_PATH):
-            log.warning("[Backup] DB_PATH nao encontrado: %s", DB_PATH)
+            _log.warning("[Backup] DB_PATH nao encontrado: %s", DB_PATH)
             return None
 
         Path(BACKUP_DIR).mkdir(parents=True, exist_ok=True)
@@ -83,7 +81,7 @@ def _criar_backup_local() -> Optional[str]:
                         dst.execute("PRAGMA wal_checkpoint(FULL);")
                     except Exception as _we:
                         _log.warning('[backup_scheduler] Erro em dst.execute(PRAGMA wal_checkpoint(FULL);): %s', _we)
-                        log.debug("[Backup] WAL checkpoint falhou (não crítico): %s", _we)
+                        _log.debug("[Backup] WAL checkpoint falhou (não crítico): %s", _we)
 
             # 2) compacta o snapshot
             with open(tmp_path, "rb") as f_in, gzip.open(dest, "wb") as f_out:
@@ -93,14 +91,14 @@ def _criar_backup_local() -> Optional[str]:
                 os.remove(tmp_path)
             except Exception as _re:
                 _log.warning('[backup_scheduler] Erro em os.remove(tmp_path): %s', _re)
-                log.debug("[Backup] Falha ao remover tmp %s: %s", tmp_path, _re)
+                _log.debug("[Backup] Falha ao remover tmp %s: %s", tmp_path, _re)
 
-        log.info("[Backup] Backup criado: %s (%.1f KB)", dest, os.path.getsize(dest) / 1024)
+        _log.info("[Backup] Backup criado: %s (%.1f KB)", dest, os.path.getsize(dest) / 1024)
         return dest
 
     except Exception:
         _log.warning('[backup_scheduler] Erro silencioso em: return dest')
-        log.exception("[Backup] Erro ao criar backup local")
+        _log.exception("[Backup] Erro ao criar backup local")
         return None
 
 
@@ -112,10 +110,10 @@ def _limpar_backups_antigos():
         for f in Path(BACKUP_DIR).glob("controle_financeiro_*.db.gz"):
             if agora - f.stat().st_mtime > limite:
                 f.unlink()
-                log.info("[Backup] Arquivo antigo removido: %s", f.name)
+                _log.info("[Backup] Arquivo antigo removido: %s", f.name)
     except Exception as e:
-        _log.warning('[backup_scheduler] Erro em log.info([Backup] Arquivo antigo removido: %s, f.n: %s', e)
-        log.warning("[Backup] Erro ao limpar backups: %s", e)
+        _log.warning('[backup_scheduler] Erro em _log.info([Backup] Arquivo antigo removido: %s, f.n: %s', e)
+        _log.warning("[Backup] Erro ao limpar backups: %s", e)
 
 
 def _enviar_gdrive(caminho_arquivo: str) -> bool:
@@ -148,26 +146,26 @@ def _enviar_gdrive(caminho_arquivo: str) -> bool:
             media_body=media,
             fields="id",
         ).execute()
-        log.info("[Backup] Enviado para Google Drive: %s", file_name)
+        _log.info("[Backup] Enviado para Google Drive: %s", file_name)
         return True
     except ImportError:
         _log.warning('[backup_scheduler] Erro silencioso em: return True')
-        log.warning("[Backup] google-api-python-client nao instalado. Ignorando GDrive.")
+        _log.warning("[Backup] google-api-python-client nao instalado. Ignorando GDrive.")
         return False
     except Exception as e:
         _log.warning('[backup_scheduler] Erro em return False: %s', e)
-        log.error("[Backup] Erro ao enviar para Google Drive: %s", e)
+        _log.error("[Backup] Erro ao enviar para Google Drive: %s", e)
         return False
 
 
 def job_backup_diario():
     """Job principal de backup — chamado pelo APScheduler."""
-    log.info("[Backup] Iniciando backup diario...")
+    _log.info("[Backup] Iniciando backup diario...")
     arquivo = _criar_backup_local()
     if arquivo:
         _enviar_gdrive(arquivo)
     _limpar_backups_antigos()
-    log.info("[Backup] Concluido.")
+    _log.info("[Backup] Concluido.")
 
 
 # NOVIDADE: Auto-Manutenção do SQLite (Evita lentidão ao longo dos anos)
@@ -177,14 +175,14 @@ def job_manutencao_banco():
         from database import DB_PATH
         if not os.path.exists(DB_PATH):
             return
-        log.info("[Database] Iniciando manutencao semanal (VACUUM e ANALYZE)...")
+        _log.info("[Database] Iniciando manutencao semanal (VACUUM e ANALYZE)...")
         with sqlite3.connect(DB_PATH, timeout=60) as conn:
             conn.execute("VACUUM;")
             conn.execute("ANALYZE;")
-        log.info("[Database] Manutencao concluida com sucesso.")
+        _log.info("[Database] Manutencao concluida com sucesso.")
     except Exception as e:
-        _log.warning('[backup_scheduler] Erro em log.info([Database] Manutencao concluida com suces: %s', e)
-        log.error("[Database] Erro na manutencao do banco: %s", e)
+        _log.warning('[backup_scheduler] Erro em _log.info([Database] Manutencao concluida com suces: %s', e)
+        _log.error("[Database] Erro na manutencao do banco: %s", e)
 
 
 def init_scheduler(app):
@@ -194,7 +192,7 @@ def init_scheduler(app):
         from apscheduler.triggers.cron import CronTrigger
     except ImportError:
         _log.warning('[backup_scheduler] Erro silencioso em: from apscheduler.triggers.cron import CronTrigger')
-        log.warning(
+        _log.warning(
             "[Scheduler] APScheduler nao instalado. "
             "Instale com: pip install apscheduler"
         )
@@ -225,11 +223,11 @@ def init_scheduler(app):
 
     def _job_lembretes():
         try:
-            from blueprints.push_notifications import job_lembretes_vencimentos
+            from push_notifications import job_lembretes_vencimentos
             job_lembretes_vencimentos()
         except Exception as e:
             _log.warning('[backup_scheduler] Erro em job_lembretes_vencimentos(): %s', e)
-            log.error("[Scheduler] Erro no job de lembretes: %s", e)
+            _log.error("[Scheduler] Erro no job de lembretes: %s", e)
 
     # Vencimentos (Push Diário)
     scheduler.add_job(
@@ -278,7 +276,7 @@ def init_scheduler(app):
     )
 
     scheduler.start()
-    log.info("[Scheduler] Iniciado com %d job(s).", len(scheduler.get_jobs()))
+    _log.info("[Scheduler] Iniciado com %d job(s).", len(scheduler.get_jobs()))
 
     import atexit
     atexit.register(lambda: scheduler.shutdown(wait=False))
@@ -327,7 +325,7 @@ def job_resumo_semanal():
                 
                 try:
                     # BUGFIX: O Push Notification agora recebe um Dicionário de Payload
-                    from blueprints.push_notifications import _disparar_push_usuario
+                    from push_notifications import _disparar_push_usuario
                     payload = {
                         "title": "Resumo Semanal 📊",
                         "body": msg,
@@ -337,11 +335,11 @@ def job_resumo_semanal():
                     _disparar_push_usuario(uid, payload)
                 except Exception as push_err:
                     _log.warning('[backup_scheduler] Erro em _disparar_push_usuario(uid, payload): %s', push_err)
-                    log.error("[Scheduler] Erro ao enviar Push do Resumo Semanal: %s", push_err)
+                    _log.error("[Scheduler] Erro ao enviar Push do Resumo Semanal: %s", push_err)
                     
     except Exception as e:
-        _log.warning('[backup_scheduler] Erro em log.error([Scheduler] Erro ao enviar Push do Resum: %s', e)
-        log.error("[Scheduler] Erro no resumo semanal: %s", e)
+        _log.warning('[backup_scheduler] Erro em _log.error([Scheduler] Erro ao enviar Push do Resum: %s', e)
+        _log.error("[Scheduler] Erro no resumo semanal: %s", e)
 
 
 # ── v26: Job de aporte automático em metas ────────────────────────────────
@@ -391,12 +389,12 @@ def job_aporte_automatico_metas():
                     ) WHERE id=?""",
                     (meta_id, uid, meta_id)
                 )
-                log.info("[Scheduler] Aporte automático R$ %.2f na meta '%s' do usuário %d",
+                _log.info("[Scheduler] Aporte automático R$ %.2f na meta '%s' do usuário %d",
                          valor/100, r["meta_nome"], uid)
             conn.commit()
     except Exception as e:
         _log.warning('[backup_scheduler] Erro em conn.commit(): %s', e)
-        log.error("[Scheduler] Erro no aporte automático: %s", e)
+        _log.error("[Scheduler] Erro no aporte automático: %s", e)
 
 
 # ── Jobs do Telegram ─────────────────────────────────────────────────
@@ -404,18 +402,18 @@ def job_aporte_automatico_metas():
 def job_telegram_vencimentos():
     """Roda diariamente às 8h: avisa sobre vencimentos do dia e próximos 3 dias."""
     try:
-        from blueprints.telegram_bot import notificar_vencimentos_telegram
+        from telegram_bot import notificar_vencimentos_telegram
         notificar_vencimentos_telegram()
     except Exception as e:
         _log.warning('[backup_scheduler] Erro em notificar_vencimentos_telegram(): %s', e)
-        log.error("[Scheduler] Telegram vencimentos: %s", e)
+        _log.error("[Scheduler] Telegram vencimentos: %s", e)
 
 
 def job_telegram_resumo_semanal():
     """Roda toda segunda-feira às 8h junto com o push."""
     try:
-        from blueprints.telegram_bot import notificar_resumo_semanal_telegram
+        from telegram_bot import notificar_resumo_semanal_telegram
         notificar_resumo_semanal_telegram()
     except Exception as e:
         _log.warning('[backup_scheduler] Erro em notificar_resumo_semanal_telegram(): %s', e)
-        log.error("[Scheduler] Telegram resumo semanal: %s", e)
+        _log.error("[Scheduler] Telegram resumo semanal: %s", e)

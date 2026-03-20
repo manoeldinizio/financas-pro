@@ -230,7 +230,7 @@ def download_db():
 @login_required
 @admin_required
 def admin_registrar_webhook():
-    from blueprints.telegram_bot import registrar_webhook
+    from telegram_bot import registrar_webhook
     result = registrar_webhook()
     
     if result.get("ok"):
@@ -271,7 +271,7 @@ def resetar_gemini():
 @login_required
 @admin_required
 def logs():
-    from blueprints.app_logger import listar_arquivos_log, ler_ultimas_linhas, get_log_path
+    from app_logger import listar_arquivos_log, ler_ultimas_linhas, get_log_path
 
     nivel_filtro = (request.args.get("nivel") or "ALL").upper()
     n_linhas = max(50, min(2000, int(request.args.get("n", 500))))
@@ -303,7 +303,7 @@ def logs():
 @login_required
 @admin_required
 def logs_download():
-    from blueprints.app_logger import get_log_path
+    from app_logger import get_log_path
     import os
 
     log_path = get_log_path()
@@ -323,7 +323,7 @@ def logs_download():
 @login_required
 @admin_required
 def logs_download_arquivo(nome_arquivo: str):
-    from blueprints.app_logger import get_log_dir
+    from app_logger import get_log_dir
     import os
 
     nome_seguro = os.path.basename(nome_arquivo)
@@ -351,7 +351,7 @@ def logs_download_arquivo(nome_arquivo: str):
 @login_required
 @admin_required
 def logs_api():
-    from blueprints.app_logger import ler_ultimas_linhas
+    from app_logger import ler_ultimas_linhas
 
     nivel = (request.args.get("nivel") or "ALL").upper()
     n = max(10, min(500, int(request.args.get("n", 100))))
