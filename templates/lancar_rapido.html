@@ -144,7 +144,7 @@
 
     /* Sheet scroll area */
     #sheet-scroll {
-      flex: 1; overflow-y: auto; overflow-x: hidden;
+      flex: 1; overflow-y: auto; overflow-x: clip;
       -webkit-overflow-scrolling: touch;
       padding: 4px 18px calc(var(--nav-h) + env(safe-area-inset-bottom,0px) + 16px);
     }
@@ -222,10 +222,9 @@
 
     /* ── Categoria chips ── */
     .cat-chips {
-      display: flex; gap: 6px; overflow-x: auto;
-      padding: 2px 0 8px; scrollbar-width: none;
+      display: flex; flex-wrap: wrap; gap: 6px;
+      padding: 2px 0 8px;
     }
-    .cat-chips::-webkit-scrollbar { display: none; }
     .cat-chip {
       flex-shrink: 0; background: var(--sheet-2);
       border-radius: var(--r-2xl); padding: 5px 12px;
@@ -296,7 +295,11 @@
       border: none; border-radius: var(--r-xl); padding: 16px;
       font-size: 1rem; font-weight: 800; cursor: pointer;
       font-family: inherit; margin-top: 16px;
+      transition: opacity .15s, transform .1s;
+      letter-spacing: -.01em;
     }
+    #btn-transferir:active { opacity: .85; transform: scale(.98); }
+    #btn-transferir:disabled { opacity: .5; }
     .spin {
       display: inline-block; width: 16px; height: 16px;
       border: 2.5px solid rgba(255,255,255,.35); border-top-color: #fff;
@@ -571,7 +574,7 @@
                 <div class="fld-lbl">Categoria</div>
               </div>
             </div>
-            <div class="cat-chips" id="cat-chips" style="width:100%;padding-left:46px;"></div>
+            <div class="cat-chips" id="cat-chips" style="width:100%;padding-left:0;margin-left:-2px;"></div>
             <select id="quick-cat-select" onchange="onSelectCat(this.value)">
               <option value="">Sem categoria</option>
               {% for cat in categorias %}
@@ -586,7 +589,7 @@
               <div class="fld-icon meio"><i class="bi bi-wallet2"></i></div>
               <div class="fld-body"><div class="fld-lbl">Como pagou</div></div>
             </div>
-            <div class="meio-chips" id="meio-chips" style="padding-left:46px;width:100%;">
+            <div class="meio-chips" id="meio-chips" style="padding-left:0;width:100%;">
               <div class="meio-chip sel" data-val="pix"      onclick="setMeio('pix',this)">Pix</div>
               <div class="meio-chip"    data-val="dinheiro"  onclick="setMeio('dinheiro',this)">Dinheiro</div>
               <div class="meio-chip"    data-val="debito"    onclick="setMeio('debito',this)">Débito</div>
@@ -866,12 +869,12 @@ function setTipo(tipo) {
     if(el) el.className = 'tipo-chip' + (t===tipo?' active-'+t:'');
   });
   const isTrf = tipo === 'transferencia';
-  document.getElementById('form-padrao').style.display      = isTrf ? 'none' : '';
-  document.getElementById('form-transferencia').style.display = isTrf ? '' : 'none';
-  document.getElementById('row-parcelas').style.display     = tipo==='parcelado'    ? '' : 'none';
-  document.getElementById('row-assinatura').style.display   = tipo==='assinatura'   ? '' : 'none';
+  document.getElementById('form-padrao').style.display      = isTrf ? 'none' : 'block';
+  document.getElementById('form-transferencia').style.display = isTrf ? 'block' : 'none';
+  document.getElementById('row-parcelas').style.display     = tipo==='parcelado'    ? 'block' : 'none';
+  document.getElementById('row-assinatura').style.display   = tipo==='assinatura'   ? 'block' : 'none';
   const el = document.getElementById('ext-links-row');
-  if(el) el.style.display = isTrf ? 'none' : '';
+  if(el) el.style.display = isTrf ? 'none' : 'flex';
   if(!isTrf) renderCatChips();
   document.getElementById('sheet-scroll').scrollTop = 0;
 }
@@ -932,7 +935,7 @@ function restaurarMeio() {
 let maisAberto = false;
 function toggleMais() {
   maisAberto = !maisAberto;
-  document.getElementById('mais-body').style.display = maisAberto ? '' : 'none';
+  document.getElementById('mais-body').style.display = maisAberto ? 'block' : 'none';
   document.getElementById('mais-icon').className = maisAberto ? 'bi bi-chevron-up' : 'bi bi-chevron-down';
 }
 
@@ -1057,10 +1060,16 @@ function resetForm() {
   document.getElementById('quick-desc').value='';
   document.getElementById('quick-notas').value='';
   document.getElementById('ia-chip').classList.remove('show');
-  catSel=null; renderCatChips();
+  catSel=null;
   document.getElementById('quick-data').value=hj();
   document.getElementById('quick-sub').innerHTML='<option value="">Nenhuma</option>';
   restaurarMeio();
+  // Fecha mais opções
+  maisAberto=false;
+  document.getElementById('mais-body').style.display='none';
+  document.getElementById('mais-icon').className='bi bi-chevron-down';
+  // Volta para tipo Gasto
+  setTipo('gasto');
   document.getElementById('sheet-scroll').scrollTop=0;
 }
 

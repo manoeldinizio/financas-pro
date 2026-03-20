@@ -157,16 +157,15 @@
     <a href="{{ url_for('patrimonio.recorrentes') }}" class="btn btn-sm btn-outline-secondary fw-bold"><i class="bi bi-arrow-repeat me-1"></i>Assinaturas</a>
 </div>
 
-{% if ultimos_modelos or audit_recente %}
+{% if ultimos_modelos %}
 <div class="row g-3 mb-4">
-    {% if ultimos_modelos %}
-    <div class="col-12 {% if audit_recente %}col-xl-8{% endif %}">
-        <div class="card shadow-sm border-0 h-100" style="border-radius:var(--r-xl);">
+    <div class="col-12">
+        <div class="card shadow-sm border-0" style="border-radius:var(--r-xl);">
             <div class="card-body">
                 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
                     <div>
-                        <div class="small text-uppercase fw-bold" style="letter-spacing:.08em;color:var(--text-3);">Produtividade</div>
-                        <h6 class="mb-0 fw-bold">Últimos modelos usados</h6>
+                        <div class="small text-uppercase fw-bold" style="letter-spacing:.08em;color:var(--text-3);">Reaproveitar</div>
+                        <h6 class="mb-0 fw-bold">Últimos lançamentos</h6>
                     </div>
                     <span class="badge text-bg-light border">1 toque para reaproveitar</span>
                 </div>
@@ -185,28 +184,6 @@
             </div>
         </div>
     </div>
-    {% endif %}
-    {% if audit_recente %}
-    <div class="col-12 {% if ultimos_modelos %}col-xl-4{% endif %}">
-        <div class="card shadow-sm border-0 h-100" style="border-radius:var(--r-xl);">
-            <div class="card-body">
-                <div class="small text-uppercase fw-bold mb-1" style="letter-spacing:.08em;color:var(--text-3);">Confiabilidade</div>
-                <h6 class="mb-3 fw-bold">Últimas ações registradas</h6>
-                <div class="d-flex flex-column gap-2">
-                    {% for a in audit_recente[:5] %}
-                    <div class="d-flex justify-content-between gap-2 small" style="padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2);">
-                        <div>
-                            <div class="fw-semibold text-dark">{{ a.acao|replace('_',' ')|title }}</div>
-                            {% if a.detalhes %}<div class="text-muted">{{ a.detalhes }}</div>{% endif %}
-                        </div>
-                        <div class="text-muted text-nowrap">{{ a.criado_em[:16] if a.criado_em else '' }}</div>
-                    </div>
-                    {% endfor %}
-                </div>
-            </div>
-        </div>
-    </div>
-    {% endif %}
 </div>
 {% endif %}
 
