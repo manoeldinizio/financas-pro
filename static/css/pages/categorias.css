@@ -1,0 +1,4 @@
+/* Extraído de templates/categorias.html */
+
+.categorias-table td, .categorias-table th { vertical-align: middle; }
+.categorias-table thead th { white-space: nowrap; }

@@ -1,0 +1,41 @@
+/* Extraído de templates/faturas.html */
+
+.fatura-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  box-shadow: var(--shadow-sm);
+  padding: 1.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  height: 100%;
+}
+.fatura-card:hover { box-shadow: var(--shadow-md); transform: translateY(-1px); }
+.metric-mini {
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  padding: 1rem 1.1rem;
+  height: 100%;
+}
+.metric-mini .label { color: var(--text-2); font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+.metric-mini .value { color: var(--text-1); font-size: 1.5rem; font-weight: 900; line-height: 1.05; margin-top: .35rem; }
+.fatura-total {
+  border: 1px dashed var(--despesa-b);
+  border-radius: var(--r-xl);
+  background: linear-gradient(180deg, var(--despesa-bg), #fff);
+  padding: 1rem 1.1rem;
+}
+.fatura-total .valor {
+  font-size: 2rem;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  color: var(--despesa);
+}
+.history-card {
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}

@@ -1,0 +1,55 @@
+<script>
+function scrollToBottom() {
+    const c = document.getElementById('logContainer');
+    if (c) c.scrollTop = c.scrollHeight;
+  }
+  function scrollToTop() {
+    const c = document.getElementById('logContainer');
+    if (c) c.scrollTop = 0;
+  }
+  scrollToBottom();
+
+  let refreshTimer = null;
+  document.getElementById('autoRefresh').addEventListener('change', function() {
+    if (this.checked) {
+        startRefresh();
+        document.getElementById('lastUpdate').innerHTML = '<span class="spinner-border spinner-border-sm text-warning me-2"></span>Consultando sensores...';
+        document.getElementById('lastUpdate').className = 'text-warning small fw-bold font-monospace';
+    } else {
+        stopRefresh();
+        document.getElementById('lastUpdate').innerHTML = '<i class="bi bi-pause-circle-fill me-2"></i>Sonda Pausada';
+        document.getElementById('lastUpdate').className = 'text-muted small fw-bold font-monospace';
+    }
+  });
+
+  function startRefresh() { refreshTimer = setInterval(fetchLogs, 5000); }
+  function stopRefresh() { clearInterval(refreshTimer); refreshTimer = null; }
+
+  function escapeHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+  function fetchLogs() {
+    const nivel = document.querySelector('select[name=nivel]').value;
+    const n     = document.querySelector('select[name=n]').value;
+    fetch(`{{ url_for('admin.logs_api') }}?nivel=${nivel}&n=${n}`)
+      .then(r => r.json())
+      .then(data => {
+        const c = document.getElementById('logContainer');
+        const atBottom = c.scrollTop + c.clientHeight >= c.scrollHeight - 20;
+        
+        c.innerHTML = data.linhas.map(l => {
+          let cls = '';
+          if (l.includes('| ERROR')) cls = 'log-error';
+          else if (l.includes('| WARNING')) cls = 'log-warn';
+          else if (l.includes('| INFO')) cls = 'log-info';
+          else if (l.includes('| DEBUG')) cls = 'log-debug';
+          return `<div class="mb-1 ${cls}">${escapeHtml(l)}</div>`;
+        }).join('');
+        
+        if (atBottom) scrollToBottom();
+        document.getElementById('lastUpdate').innerHTML = '<span class="spinner-grow spinner-grow-sm text-success me-2"></span>Ping em ' + new Date().toLocaleTimeString('pt-BR');
+        document.getElementById('lastUpdate').className = 'text-success small fw-bold font-monospace';
+      }).catch(() => {
+          document.getElementById('lastUpdate').innerHTML = '<i class="bi bi-wifi-off me-2 text-danger"></i>Falha no ping';
+      });
+  }
+</script>

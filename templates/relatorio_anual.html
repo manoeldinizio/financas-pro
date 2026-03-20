@@ -119,56 +119,6 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
-// Leitura dinâmica do tema injetado pelo layout
-const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-
-document.addEventListener('DOMContentLoaded', function() {
-    const corRec = css('--receita') || '#10B981';
-    const corDesp = css('--despesa') || '#EF4444';
-    const corTxt = css('--text-2') || '#4B5563';
-    const corGrid = css('--border') || 'rgba(0,0,0,0.05)';
-
-    const meses = {{ meses_data | tojson }};
-    
-    new Chart(document.getElementById('chartAnual'), {
-      type: 'bar',
-      data: {
-        labels: meses.map(m => m.mes_nome),
-        datasets: [
-          { 
-              label: 'Entradas (+)', 
-              data: meses.map(m => m.receitas), 
-              backgroundColor: corRec, 
-              borderRadius: 6,
-              barPercentage: 0.6
-          },
-          { 
-              label: 'Saídas (-)', 
-              data: meses.map(m => m.despesas), 
-              backgroundColor: corDesp, 
-              borderRadius: 6,
-              barPercentage: 0.6
-          },
-        ]
-      },
-      options: { 
-          responsive: true, 
-          maintainAspectRatio: false,
-          plugins: { 
-              legend: { position: 'top', labels: { color: corTxt, font: { weight: 'bold' } } },
-              tooltip: { callbacks: { label: ctx => ` R$ ${ctx.parsed.y.toLocaleString('pt-BR',{minimumFractionDigits:2})}` } }
-          }, 
-          scales: { 
-              x: { grid: { display: false }, ticks: { color: corTxt, font: { weight: 'bold' } } },
-              y: { 
-                  beginAtZero: true, 
-                  grid: { color: corGrid, borderDash: [5, 5] },
-                  ticks: { color: corTxt, callback: v => 'R$ '+(v/1000).toFixed(0)+'k' }
-              } 
-          } 
-      }
-    });
-});
-</script>
+{{ super() }}
+{% include 'includes/scripts/relatorio_anual.html' %}
 {% endblock %}

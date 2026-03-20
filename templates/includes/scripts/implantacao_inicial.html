@@ -1,0 +1,41 @@
+<script>
+(() => {
+  const categorias = {{ categorias | tojson }};
+  const catSel = document.getElementById('impl-categoria');
+  const subSel = document.getElementById('impl-subcategoria');
+  const freqSel = document.getElementById('impl-frequencia');
+  const wrapDiaSemana = document.getElementById('wrap-dia-semana');
+  const wrapMes = document.getElementById('wrap-mes-vencimento');
+
+  function refreshSubs() {
+    if (!catSel || !subSel) return;
+    const catId = Number(catSel.value || 0);
+    const cat = categorias.find(item => Number(item.id) === catId);
+    const current = subSel.value;
+    subSel.innerHTML = '<option value="">Opcional</option>';
+    (cat && cat.subs ? cat.subs : []).forEach(sub => {
+      const opt = document.createElement('option');
+      opt.value = sub.id;
+      opt.textContent = sub.nome;
+      if (String(sub.id) === String(current)) opt.selected = true;
+      subSel.appendChild(opt);
+    });
+  }
+
+  function refreshFreq() {
+    if (!freqSel) return;
+    const freq = freqSel.value || 'mensal';
+    wrapDiaSemana.classList.toggle('d-none', freq !== 'semanal');
+    wrapMes.classList.toggle('d-none', freq !== 'anual');
+  }
+
+  if (catSel) {
+    catSel.addEventListener('change', refreshSubs);
+    refreshSubs();
+  }
+  if (freqSel) {
+    freqSel.addEventListener('change', refreshFreq);
+    refreshFreq();
+  }
+})();
+</script>

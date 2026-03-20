@@ -4,10 +4,8 @@
 
 
 {% block head %}
-<style>
-.relatorio-table td, .relatorio-table th { vertical-align: middle; }
-.relatorio-table thead th { white-space: nowrap; }
-</style>
+{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/relatorio_mes.css', v='20260320c') }}">
 {% endblock %}
 
 {% block content %}
@@ -202,83 +200,6 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
-// INTEGRAÇÃO DE TEMA DINÂMICO
-const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-
-document.addEventListener('DOMContentLoaded', function() {
-    const THEME = {
-      blue: css('--investido') || '#2563eb',
-      green: css('--receita') || '#10B981',
-      red: css('--despesa') || '#EF4444',
-      yellow: css('--pendente') || '#d97706',
-      purple: css('--purple') || '#7c3aed',
-      brand: css('--brand') || '#FF385C',
-      textMuted: css('--text-3') || '#9CA3AF',
-      text: css('--text-1') || '#111827',
-      bg: css('--surface') || '#ffffff',
-      border: css('--border') || '#e5e7eb'
-    };
-
-    function hexToRgba(hex, a){
-      const h = String(hex||'').replace('#','').trim();
-      const full = (h.length===3) ? h.split('').map(c=>c+c).join('') : h;
-      const n = parseInt(full || '000000', 16);
-      return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`;
-    }
-
-    // ── Gráfico Histórico 6 meses ──────────────────────────────────────────────
-    const histData = {{ historico_meses | tojson }};
-    
-    new Chart(document.getElementById('chartHistorico'), {
-      type: 'bar',
-      data: {
-        labels: histData.map(h => h.mes),
-        datasets: [
-          { label: 'Entradas (+)',  data: histData.map(h => h.receitas), backgroundColor: hexToRgba(THEME.green, 0.7), borderColor: THEME.green, borderWidth:1, borderRadius:4, barPercentage: 0.7 },
-          { label: 'Saídas (-)',  data: histData.map(h => h.despesas), backgroundColor: hexToRgba(THEME.red, 0.7), borderColor: THEME.red, borderWidth:1, borderRadius:4, barPercentage: 0.7 },
-          { label: 'Margem Líquida', data: histData.map(h => +(h.receitas - h.despesas).toFixed(2)), type: 'line', borderColor: THEME.brand, backgroundColor: hexToRgba(THEME.brand, 0.1), borderWidth:3, tension:0.4, pointRadius:5, fill:true }
-        ]
-      },
-      options: {
-        responsive: true, maintainAspectRatio: false,
-        plugins: { 
-            legend: { labels: { color:THEME.text, boxWidth:12, font:{weight:'bold'} } },
-            tooltip: { callbacks: { label: ctx => ` R$ ${ctx.parsed.y.toLocaleString('pt-BR',{minimumFractionDigits:2})}` } }
-        },
-        scales: {
-          x: { ticks: { color:THEME.textMuted, font:{weight:'bold'} }, grid: { display: false } },
-          y: { ticks: { color:THEME.textMuted, callback: v => 'R$ '+(v/1000).toFixed(0)+'k' }, grid: { color: THEME.border, borderDash: [5, 5] } }
-        }
-      }
-    });
-
-    // ── Gráfico Categorias (pizza) ─────────────────────────────────────────────
-    {% if por_categoria %}
-    const catData = {{ por_categoria | tojson }};
-    const PALETTE = [THEME.brand, THEME.purple, THEME.yellow, THEME.blue, THEME.green, '#EC4899', '#14B8A6', '#F97316', '#6366F1', '#8B5CF6'];
-    
-    new Chart(document.getElementById('chartCategorias'), {
-      type: 'doughnut',
-      data: {
-        labels: catData.map(c => c.cat),
-        datasets: [{ 
-            data: catData.map(c => c.valor), 
-            backgroundColor: PALETTE, 
-            borderWidth: 2,
-            borderColor: THEME.bg,
-            hoverOffset: 8
-        }]
-      },
-      options: {
-        responsive: true, maintainAspectRatio: false, cutout: '65%',
-        plugins: {
-          legend: { position:'bottom', labels: { color:THEME.textMuted, boxWidth:10, font:{size:11} } },
-          tooltip: { callbacks: { label: ctx => ` R$ ${ctx.parsed.toLocaleString('pt-BR',{minimumFractionDigits:2})}` } }
-        }
-      }
-    });
-    {% endif %}
-});
-</script>
+{{ super() }}
+{% include 'includes/scripts/relatorio_mes.html' %}
 {% endblock %}

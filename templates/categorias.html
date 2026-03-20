@@ -4,10 +4,8 @@
 
 
 {% block head %}
-<style>
-.categorias-table td, .categorias-table th { vertical-align: middle; }
-.categorias-table thead th { white-space: nowrap; }
-</style>
+{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/categorias.css', v='20260320c') }}">
 {% endblock %}
 
 {% block content %}
@@ -187,13 +185,5 @@
     </div>
 </div>
 </div>
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-  document.querySelectorAll('.cat-icon-placeholder').forEach(function(el) {
-    if (typeof fpRenderIconCat === 'function') {
-      el.outerHTML = fpRenderIconCat(el.dataset.nome, el.dataset.tipo, 28);
-    }
-  });
-});
-</script>
+<script src="{{ url_for('static', filename='js/pages/categorias.js', v='20260320c') }}"></script>
 {% endblock %}

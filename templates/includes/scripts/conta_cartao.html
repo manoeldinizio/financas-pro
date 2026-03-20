@@ -1,0 +1,82 @@
+<script>
+(function(){
+    const hoje = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const el = document.getElementById('simDataCompra');
+    if (el) el.value = hoje.getFullYear() + '-' + pad(hoje.getMonth()+1) + '-' + pad(hoje.getDate());
+    window._cartoesSim = {{ cartoes | tojson | safe }};
+    calcularMelhorCartao();
+  })();
+
+  function _parseValorBR(str){
+    const raw = String(str || '').replace(/[^\d,.-]/g, '').trim();
+    if (!raw) return 0;
+    if (raw.includes(',')) return parseFloat(raw.replace(/\./g, '').replace(',', '.')) || 0;
+    return parseFloat(raw) || 0;
+  }
+
+  function calcularMelhorCartao(){
+    const dataStr = document.getElementById('simDataCompra')?.value;
+    const valor = _parseValorBR(document.getElementById('simValor')?.value || '0');
+    const resultado = document.getElementById('simResultado');
+    if (!dataStr || !resultado) { if (resultado) resultado.style.display = 'none'; return; }
+
+    const dataCompra = new Date(dataStr + 'T12:00:00');
+    const diaCompra = dataCompra.getDate();
+    const cartoes = window._cartoesSim || [];
+    const fmtDate = (d) => ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth()+1)).slice(-2) + '/' + d.getFullYear();
+    const fmtMoney = (n) => (Number(n || 0)).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+
+    const resultados = cartoes.map(function(c){
+      const diaFech = parseInt(c.fechamento || c.dia_fechamento || 5, 10) || 5;
+      const diaVenc = parseInt(c.vencimento || c.dia_vencimento || 10, 10) || 10;
+      let anoFech = dataCompra.getFullYear();
+      let mesFech = dataCompra.getMonth();
+      if (diaCompra > diaFech) { mesFech += 1; if (mesFech > 11) { mesFech = 0; anoFech += 1; } }
+      const dataFechamento = new Date(anoFech, mesFech, Math.min(diaFech, 28));
+      let anoVenc = anoFech, mesVenc = mesFech + 1;
+      if (mesVenc > 11) { mesVenc = 0; anoVenc += 1; }
+      const dataVencimento = new Date(anoVenc, mesVenc, Math.min(diaVenc, 28));
+      const prazo = Math.round((dataVencimento - dataCompra) / 86400000);
+      const disponivel = Number(c.disponivel || 0);
+      const cabe = valor <= 0 ? true : valor <= disponivel;
+      return {
+        nome: c.nome,
+        fechamento: dataFechamento,
+        vencimento: dataVencimento,
+        prazo: prazo,
+        diaFech: diaFech,
+        diaVenc: diaVenc,
+        disponivel: disponivel,
+        cabe: cabe,
+      };
+    });
+
+    resultados.sort((a, b) => {
+      if (a.cabe !== b.cabe) return a.cabe ? -1 : 1;
+      if (b.prazo !== a.prazo) return b.prazo - a.prazo;
+      return b.disponivel - a.disponivel;
+    });
+
+    let html = '<div class="row g-3">';
+    resultados.forEach(function(r, idx){
+      const isBest = idx === 0;
+      const bg = isBest ? 'var(--purple-bg)' : 'var(--surface-2)';
+      const bd = isBest ? 'var(--purple)' : 'var(--border)';
+      const badge = isBest ? '<span class="badge ms-2" style="background:var(--purple);color:#fff;font-size:.65rem;">Melhor opção</span>' : '';
+      const cabeBadge = r.cabe ? '<span class="badge bg-success-subtle text-success border">Cabe no limite</span>' : '<span class="badge bg-danger-subtle text-danger border">Não cabe</span>';
+      html += '<div class="col-12 col-md-6 col-xl-4">'
+        + '<div class="p-3 rounded-4 h-100" style="background:' + bg + ';border:1.5px solid ' + bd + ';">'
+        + '<div class="fw-bold text-dark mb-1">' + r.nome + badge + '</div>'
+        + '<div class="text-muted small">Fechamento: <strong>' + fmtDate(r.fechamento) + '</strong> (dia ' + r.diaFech + ')</div>'
+        + '<div class="text-muted small">Vencimento: <strong>' + fmtDate(r.vencimento) + '</strong> (dia ' + r.diaVenc + ')</div>'
+        + '<div class="mt-2 fw-black" style="font-size:1.15rem;color:' + (isBest ? 'var(--purple)' : 'var(--text-1)') + ';">' + r.prazo + ' dias de prazo</div>'
+        + '<div class="mt-2 small text-muted">Disponível: <strong>' + fmtMoney(r.disponivel) + '</strong></div>'
+        + '<div class="mt-2">' + cabeBadge + '</div>'
+        + '</div></div>';
+    });
+    html += '</div>';
+    resultado.innerHTML = html;
+    resultado.style.display = '';
+  }
+</script>

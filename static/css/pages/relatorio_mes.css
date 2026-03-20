@@ -1,0 +1,4 @@
+/* Extraído de templates/relatorio_mes.html */
+
+.relatorio-table td, .relatorio-table th { vertical-align: middle; }
+.relatorio-table thead th { white-space: nowrap; }

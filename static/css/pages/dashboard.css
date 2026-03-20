@@ -1,0 +1,107 @@
+/* Extraído de templates/dashboard.html */
+
+/* KPI customizações por tipo */
+.kpi-receita  { --kpi-accent: var(--receita);  --kpi-icon-bg: var(--receita-bg); }
+.kpi-despesa  { --kpi-accent: var(--despesa);  --kpi-icon-bg: var(--despesa-bg); }
+.kpi-saldo    { --kpi-accent: #484848;         --kpi-icon-bg: rgba(72,72,72,.08); }
+.kpi-poupanca { --kpi-accent: var(--pendente); --kpi-icon-bg: var(--pendente-bg); }
+.kpi-media    { --kpi-accent: var(--purple);   --kpi-icon-bg: var(--purple-bg); }
+.kpi-projetado{ --kpi-accent: var(--brand);    --kpi-icon-bg: var(--brand-lt); }
+
+.kpi-disponivel{ --kpi-accent: var(--receita); --kpi-icon-bg: var(--receita-bg); }
+.kpi-investido { --kpi-accent: var(--investido); --kpi-icon-bg: var(--investido-bg); }
+
+.chart-container { position: relative; }
+.trend-badge { display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:999px;font-size:.73rem;font-weight:700; }
+.trend-up    { background:var(--receita-bg); color:var(--receita); }
+.trend-down  { background:var(--despesa-bg); color:var(--despesa); }
+.trend-neutral{ background:rgba(72,72,72,.08); color:#484848; }
+
+/* Alertas dashboard */
+.alert-dash {
+    border-radius: var(--r-md);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--despesa);
+    background: var(--surface);
+    padding: 1rem 1.25rem;
+}
+
+/* Pendentes list */
+.pendente-item {
+    display:flex; justify-content:space-between; align-items:flex-start;
+    padding:.6rem 0; border-bottom:1px solid var(--border);
+}
+.pendente-item:last-child { border-bottom: none; }
+
+/* Contas table */
+.conta-row { display:flex; justify-content:space-between; align-items:center; padding:.5rem 0; border-bottom:1px solid var(--border); }
+.conta-row:last-child { border-bottom:none; }
+
+/* Score saúde */
+.health-score { font-size: 2.8rem; font-weight: 900; line-height:1; letter-spacing:-2px; }
+
+/* Progress metas */
+.meta-card { background:var(--surface-2); border:1px solid var(--border); border-radius:var(--r-md); padding:1rem; }
+
+/* ── Mobile Dashboard ─────────────────────────────────── */
+@media (max-width: 767px) {
+    .kpi-row-mobile .col-6 { flex: 0 0 50%; max-width: 50%; }
+    .chart-mobile-hide { display: none !important; }
+    .dash-header-mobile { flex-direction: column !important; gap: 8px !important; align-items: flex-start !important; }
+    .dash-header-mobile > div:last-child { width: 100%; justify-content: space-between; }
+    #chartDonut { max-height: 200px; }
+    .card.p-4 { padding: 1.25rem !important; }
+}
+
+@media (max-width: 576px) {
+    .table-responsive-mobile { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .kpi-card .kpi-value { word-break: break-all; }
+}
+
+/* NOVO-SKELETON-001 (v50): Skeleton loading para KPI cards */
+.kpi-skeleton {
+    background: var(--surface-2);
+    border-radius: var(--r-md);
+    padding: 1.25rem;
+    min-height: 100px;
+    position: relative;
+    overflow: hidden;
+}
+.kpi-skeleton::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.4) 50%, transparent 100%);
+    background-size: 200% 100%;
+    animation: skeletonShimmer 1.4s ease-in-out infinite;
+}
+@keyframes skeletonShimmer {
+    0%   { background-position: -200% 0; }
+    100% { background-position:  200% 0; }
+}
+.kpi-skeleton-line {
+    height: 12px;
+    background: rgba(0,0,0,.1);
+    border-radius: 4px;
+    margin-bottom: 8px;
+}
+.kpi-skeleton-line.wide  { width: 80%; }
+.kpi-skeleton-line.mid   { width: 55%; }
+.kpi-skeleton-line.short { width: 35%; }
+
+/* KPI row robusta em telas largas */
+@media (min-width: 1400px) {
+    .bento-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 1rem;
+        margin-left: 0;
+        margin-right: 0;
+    }
+    .bento-kpi-grid > [class*='col-'] {
+        width: 100%;
+        max-width: none;
+        padding-left: 0;
+        padding-right: 0;
+    }
+}
