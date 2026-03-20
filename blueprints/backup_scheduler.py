@@ -15,8 +15,10 @@ from __future__ import annotations
 
 import gzip
 import logging
-_import os
+import os
 import shutil
+
+_log = logging.getLogger(__name__)
 import sqlite3
 import tempfile
 from datetime import datetime

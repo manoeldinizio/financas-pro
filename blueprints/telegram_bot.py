@@ -26,8 +26,10 @@ import hashlib
 import hmac
 import json
 import logging
-_import os
+import os
 import re
+
+_log = logging.getLogger(__name__)
 import secrets
 import sqlite3
 from datetime import date, datetime

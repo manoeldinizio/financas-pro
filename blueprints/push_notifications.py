@@ -6,7 +6,9 @@ from __future__ import annotations
 
 import json
 import logging
-_from datetime import date, timedelta
+from datetime import date, timedelta
+
+_log = logging.getLogger(__name__)
 
 from flask import Blueprint, jsonify, request
 from flask_login import current_user, login_required
