@@ -986,6 +986,25 @@ def ensure_defensive_schema_compatibility(conn: sqlite3.Connection) -> None:
                 FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
             )
         """,
+        'ia_categorizacao_feedback': """
+            CREATE TABLE IF NOT EXISTS ia_categorizacao_feedback (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                usuario_id INTEGER NOT NULL,
+                descricao_norm TEXT NOT NULL,
+                descricao_hash TEXT NOT NULL,
+                meio_pagamento TEXT NOT NULL DEFAULT '',
+                id_categoria_sugerida INTEGER,
+                id_subcategoria_sugerida INTEGER,
+                id_categoria_aplicada INTEGER NOT NULL,
+                id_subcategoria_aplicada INTEGER,
+                fonte_sugestao TEXT NOT NULL DEFAULT '',
+                confianca_sugestao REAL,
+                aceita INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+                UNIQUE(usuario_id, descricao_hash, meio_pagamento)
+            )
+        """,
         'implantacao_patrimonio_snapshot': """
             CREATE TABLE IF NOT EXISTS implantacao_patrimonio_snapshot (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1285,6 +1304,7 @@ def iniciar_banco_automatico() -> None:
                 )
 
         conn.execute("CREATE INDEX IF NOT EXISTS idx_regras_user ON regras_categorizacao(usuario_id, ativo, prioridade);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_feedback_desc ON ia_categorizacao_feedback(usuario_id, descricao_hash, meio_pagamento);")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_imp_user ON importacoes(usuario_id, created_at);")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_extrato_imp ON extrato_itens(importacao_id, duplicado, aplicado);")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_pat_snap_user ON patrimonio_snapshots(usuario_id, ano_mes);")

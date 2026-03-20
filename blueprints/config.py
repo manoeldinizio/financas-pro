@@ -14,6 +14,7 @@ from database import get_db_connection, _ensure_user_config, ensure_defensive_sc
 from settings import APP_VERSION
 from common import _visao_where, _fetch_categorias_com_subs, _fetch_categorias_visiveis, _fetch_subcategorias_visiveis, _validar_categoria_subcategoria, gerar_recorrentes_do_mes
 from services import _parse_centavos, _centavos_to_reais, _add_months, _apply_regras, _sugerir_categoria_por_historico, _safe_ymd, _normalizar_valor_por_categoria, _conta_id_from_meio, _ajustar_saldo_conta, _calcular_ano_mes_fatura
+from services_v21_additions import sugerir_categoria_alta_confianca
 from flow_utils import criar_recorrencia, dia_referencia_para_recorrencia, resumo_meio_pagamento
 from financiamento import _ensure_table as _ensure_financiamentos_table, _upsert_patrimonio_financiamento, _label_status as _label_status_financiamento, _enrich as _enrich_financiamento
 from consorcio import _ensure_table as _ensure_consorcios_table, _upsert_patrimonio_consorcio, _label_status as _label_status_consorcio, _enrich as _enrich_consorcio
@@ -1189,18 +1190,21 @@ def api_fornecedores():
 @bp.route("/api/sugerir_categoria")
 @login_required
 def api_sugerir_categoria():
-    """API unificada de sugestão de categoria.
+    """API unificada de sugestão de categoria/subcategoria.
 
     Estratégia em cascata:
-    1. Tenta regras de categorização cadastradas pelo usuário (_apply_regras).
-    2. Se não encontrar, usa heurística por histórico (_sugerir_categoria_por_historico).
+    1. Regras manuais do usuário.
+    2. Aprendizado por feedback + histórico de alta confiança.
+    3. IA externa fica como fallback no frontend.
 
-    Resposta: {regra_id, id_categoria, id_subcategoria, nome_categoria, confianca}
+    Resposta: {regra_id, id_categoria, id_subcategoria, nome_categoria, nome_subcategoria,
+               confianca, fonte_categoria, auto_aprovavel}
     """
     uid = int(current_user.id)
-    descricao  = (request.args.get("descricao")  or "").strip()
+    descricao = (request.args.get("descricao") or "").strip()
     fornecedor = (request.args.get("fornecedor") or "").strip()
-    valor_str  = (request.args.get("valor")      or "0").strip()
+    valor_str = (request.args.get("valor") or "0").strip()
+    meio = (request.args.get("meio_pagamento") or request.args.get("meio") or "").strip()
 
     try:
         valor_cents = int(float(valor_str.replace(",", ".")) * 100)
@@ -1209,33 +1213,45 @@ def api_sugerir_categoria():
         valor_cents = 0
 
     with get_db_connection() as conn:
-        # 1ª tentativa: regras manuais
         regra_id, cat_id, sub_id = _apply_regras(conn, uid, descricao, fornecedor)
 
         nome_categoria = None
-        confianca      = None
+        nome_subcategoria = None
+        confianca = None
+        fonte_categoria = None
+        auto_aprovavel = False
 
         if cat_id:
-            # Enriquecer com nome da categoria
             row = conn.execute(
-                "SELECT nome FROM categorias WHERE id = ?", (cat_id,)
+                "SELECT c.nome AS cat_nome, s.nome AS sub_nome FROM categorias c LEFT JOIN subcategorias s ON s.id = ? WHERE c.id = ?",
+                (sub_id, cat_id),
             ).fetchone()
-            nome_categoria = row["nome"] if row else None
-            confianca      = 1.0  # regra manual = confiança máxima
+            nome_categoria = row["cat_nome"] if row else None
+            nome_subcategoria = row["sub_nome"] if row else None
+            confianca = 1.0
+            fonte_categoria = "regra"
+            auto_aprovavel = True
         else:
-            # 2ª tentativa: heurística por histórico
-            sugestao = _sugerir_categoria_por_historico(conn, uid, descricao, valor_cents)
+            texto_busca = " ".join(p for p in [descricao, fornecedor] if p).strip()
+            sugestao = sugerir_categoria_alta_confianca(conn, uid, texto_busca, valor_cents, limiar=0.95, meio_pagamento=meio)
             if sugestao:
-                cat_id         = sugestao.get("id_categoria")
+                cat_id = sugestao.get("id_categoria")
+                sub_id = sugestao.get("id_subcategoria")
                 nome_categoria = sugestao.get("nome_categoria")
-                confianca      = sugestao.get("confianca")
+                nome_subcategoria = sugestao.get("nome_subcategoria")
+                confianca = sugestao.get("confianca")
+                fonte_categoria = sugestao.get("fonte_categoria") or "historico"
+                auto_aprovavel = bool(sugestao.get("auto_aprovavel"))
 
     return jsonify({
-        "regra_id":       regra_id,
-        "id_categoria":   cat_id,
+        "regra_id": regra_id,
+        "id_categoria": cat_id,
         "id_subcategoria": sub_id,
         "nome_categoria": nome_categoria,
-        "confianca":      confianca,
+        "nome_subcategoria": nome_subcategoria,
+        "confianca": confianca,
+        "fonte_categoria": fonte_categoria,
+        "auto_aprovavel": auto_aprovavel,
     })
 
 

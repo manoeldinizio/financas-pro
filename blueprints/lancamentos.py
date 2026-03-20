@@ -37,6 +37,7 @@ from services import (
 )
 from flow_utils import normalizar_meio_pagamento, criar_recorrencia, dia_referencia_para_recorrencia
 from implantacao_snapshots import table_cols
+from services_v21_additions import registrar_feedback_categorizacao
 
 bp = Blueprint("lancamentos", __name__)
 
@@ -1618,26 +1619,20 @@ def api_quick_lancar():
 
     with get_db_connection() as conn:
         _ensure_lancamentos_runtime(conn, "quick:lancar")
+        ai_feedback = data.get("ai_feedback") if isinstance(data.get("ai_feedback"), dict) else None
 
-        categoria_row = None
         # Valida categoria (se informada)
         if id_cat:
             try:
                 id_cat = int(id_cat)
-                categoria_row = conn.execute(
-                    "SELECT id, tipo FROM categorias WHERE id=? AND (usuario_id=? OR usuario_id IS NULL) AND ativo=1",
+                cat_ok = conn.execute(
+                    "SELECT id FROM categorias WHERE id=? AND (usuario_id=? OR usuario_id IS NULL) AND ativo=1",
                     (id_cat, uid),
                 ).fetchone()
-                if not categoria_row:
+                if not cat_ok:
                     id_cat = None
             except (TypeError, ValueError):
                 id_cat = None
-                categoria_row = None
-
-        tipo_categoria_esperado = "Receita" if tipo == "receita" else "Despesa"
-        if categoria_row and categoria_row["tipo"] != tipo_categoria_esperado:
-            id_cat = None
-            categoria_row = None
 
         id_sub_int = None
         if id_sub and id_cat:
@@ -1652,12 +1647,7 @@ def api_quick_lancar():
             except (TypeError, ValueError):
                 id_sub_int = None
 
-        if tipo == "receita":
-            valor_cents = abs(valor_cents)
-        else:
-            valor_cents = -abs(valor_cents)
-
-        # Reaproveita regra de sinal baseada em categoria apenas quando compatível
+        # Normaliza sinal pelo tipo de categoria
         valor_cents = _normalizar_valor_por_categoria(conn, id_cat, valor_cents)
         created_ids = []
         lanc_id = None
@@ -1695,6 +1685,23 @@ def api_quick_lancar():
         else:
             lanc_id = _inserir_lancamento(conn, uid, valor_cents, descricao, None, id_cat, id_sub_int, meio, data_lanc, None, data_lanc if realizado == "SIM" else None, realizado, 0, parcelas_total=1, notas=notas)
             created_ids.append(int(lanc_id))
+
+        if ai_feedback and id_cat:
+            try:
+                registrar_feedback_categorizacao(
+                    conn,
+                    uid,
+                    descricao,
+                    id_cat,
+                    id_sub_int,
+                    id_categoria_sugerida=ai_feedback.get("id_categoria_sugerida"),
+                    id_subcategoria_sugerida=ai_feedback.get("id_subcategoria_sugerida"),
+                    fonte_sugestao=str(ai_feedback.get("fonte_sugestao") or "")[:40],
+                    confianca_sugestao=ai_feedback.get("confianca_sugestao"),
+                    meio_pagamento=meio,
+                )
+            except Exception as _e_feedback:
+                _log.warning("[lancamentos] quick:feedback uid=%s: %s", uid, _e_feedback)
         conn.commit()
 
     return jsonify({"ok": True, "id": lanc_id, "ids": created_ids, "parcelas": len(created_ids), "valor": round(abs(valor_cents) / 100, 2), "descricao": descricao})

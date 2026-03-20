@@ -61,10 +61,6 @@
       -webkit-tap-highlight-color: transparent;
       user-select: none;
     }
-    input, textarea, select {
-      user-select: text;
-      -webkit-user-select: text;
-    }
 
     /* ── App shell ── */
     #app { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
@@ -461,31 +457,24 @@
     /* ══════════════════════════════════════════
        DRAWER LATERAL
     ══════════════════════════════════════════ */
-    #drawer-overlay {
-      position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 1100;
-      backdrop-filter: blur(2px); opacity: 0; visibility: hidden;
-      transition: opacity .18s ease, visibility .18s ease;
-    }
+    #drawer-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 1100; backdrop-filter: blur(2px); }
     #side-drawer {
-      position: fixed; top: 0; right: 0; bottom: 0;
+      display: none; position: fixed; top: 0; right: 0; bottom: 0;
       width: 80%; max-width: 300px;
       background: var(--sheet); z-index: 1101;
       box-shadow: -8px 0 40px rgba(0,0,0,.2);
-      display: flex; flex-direction: column;
-      transform: translateX(100%);
-      visibility: hidden;
-      transition: transform .2s ease, visibility .2s ease;
+      flex-direction: column;
     }
-    #drawer-overlay.open { opacity: 1; visibility: visible; }
-    #side-drawer.open    { transform: translateX(0); visibility: visible; }
+    #drawer-overlay.open { display: block; }
+    #side-drawer.open    { display: flex; }
     .drawer-header {
-      padding: max(20px, calc(env(safe-area-inset-top, 0px) + 12px)) 20px 16px;
+      padding: 20px 20px 16px;
       border-bottom: 1px solid var(--border);
       display: flex; align-items: center; justify-content: space-between;
     }
     .drawer-title { font-weight: 900; font-size: 1rem; color: var(--text-1); }
     .drawer-close { background: none; border: none; font-size: 1.2rem; color: var(--text-3); cursor: pointer; }
-    .drawer-links { flex: 1; overflow-y: auto; padding: 8px 0 calc(20px + env(safe-area-inset-bottom,0px)); overscroll-behavior: contain; }
+    .drawer-links { flex: 1; overflow-y: auto; padding: 8px 0; }
     .drawer-section { font-size: .6rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--text-3); padding: 10px 20px 4px; }
     .drawer-link {
       display: flex; align-items: center; gap: 12px; padding: 11px 20px;
@@ -495,8 +484,6 @@
     .drawer-link:hover { background: var(--sheet-2); }
     .drawer-link i { font-size: 1rem; flex-shrink: 0; }
     .drawer-divider { height: 1px; background: var(--border); margin: 6px 0; }
-    body.drawer-open #sheet,
-    body.drawer-open #bottom-nav { pointer-events: none; }
   </style>
 </head>
 <body>
@@ -566,7 +553,7 @@
           <!-- Valor -->
           <div class="valor-area">
             <span class="valor-rs">R$</span>
-            <input id="quick-valor" type="text" inputmode="numeric" placeholder="0,00" autocomplete="off" enterkeyhint="done">
+            <input id="quick-valor" type="number" inputmode="decimal" placeholder="0,00" step="0.01" min="0" autocomplete="off">
           </div>
 
           <!-- Campos de linha -->
@@ -673,7 +660,7 @@
         <div id="form-transferencia">
           <div class="valor-area">
             <span class="valor-rs">R$</span>
-            <input id="trf-valor" type="text" inputmode="numeric" placeholder="0,00" autocomplete="off" enterkeyhint="done" style="font-size:2.6rem;font-weight:900;color:var(--text-1);border:none;outline:none;background:transparent;flex:1;min-width:0;font-family:inherit;letter-spacing:-.04em;">
+            <input id="trf-valor" type="number" inputmode="decimal" placeholder="0,00" step="0.01" min="0" autocomplete="off" style="font-size:2.6rem;font-weight:900;color:var(--text-1);border:none;outline:none;background:transparent;flex:1;min-width:0;font-family:inherit;letter-spacing:-.04em;">
           </div>
           <div class="fld">
             <div class="fld-icon" style="background:#EDE9FE;color:#7C3AED;"><i class="bi bi-box-arrow-right"></i></div>
@@ -796,8 +783,8 @@
 <div id="quick-toast"></div>
 
 <!-- Drawer lateral -->
-<div id="drawer-overlay" onclick="fecharMenu()" aria-hidden="true"></div>
-<div id="side-drawer" aria-hidden="true">
+<div id="drawer-overlay" onclick="fecharMenu()"></div>
+<div id="side-drawer">
   <div class="drawer-header">
     <div class="drawer-title">FinançasPro</div>
     <button class="drawer-close" onclick="fecharMenu()"><i class="bi bi-x-lg"></i></button>
@@ -852,75 +839,18 @@ const SUBS_MAP = {
 // ── Estado ────────────────────────────────────────────────────────────────────
 let tipoAtual = 'gasto';
 let catSel    = null;
-const MEIO_PADRAO = localStorage.getItem('fp_quick_meio') || 'pix';
-let meioSel   = MEIO_PADRAO;
+let meioSel   = localStorage.getItem('fp_quick_meio') || 'pix';
 let snapshot  = null;
 let iaTimer   = null;
 
 // ── Utils ─────────────────────────────────────────────────────────────────────
 const brlFmt = v => {
-  const n = Math.abs(parseMoneyInput(v)||0);
+  const n = Math.abs(parseFloat(v)||0);
   return n.toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,'.');
 };
 const brl  = v => 'R$ ' + brlFmt(v);
 const brlS = v => brlFmt(v);
 const brlR = v => 'R$ ' + brlFmt(v);
-const hj = () => {
-  const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-};
-
-function parseMoneyInput(value) {
-  if (value === null || value === undefined) return 0;
-  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
-  let s = String(value).trim();
-  if (!s) return 0;
-  s = s.replace(/\s+/g, '').replace(/R\$/gi, '');
-  const onlyDigits = s.replace(/\D/g, '');
-  if (onlyDigits && !/[,.]/.test(s)) {
-    return Number.parseInt(onlyDigits, 10) / 100;
-  }
-  if (s.includes(',') && s.includes('.')) {
-    if (s.lastIndexOf(',') > s.lastIndexOf('.')) s = s.replace(/\./g, '').replace(',', '.');
-    else s = s.replace(/,/g, '');
-  } else if (s.includes(',')) {
-    s = s.replace(/\./g, '').replace(',', '.');
-  }
-  const n = Number.parseFloat(s.replace(/[^\d.-]/g, ''));
-  return Number.isFinite(n) ? n : 0;
-}
-
-function maskMoneyValue(rawValue) {
-  const digits = String(rawValue ?? '').replace(/\D/g, '');
-  if (!digits) return '';
-  let v = String(Number.parseInt(digits, 10) || 0);
-  while (v.length < 3) v = '0' + v;
-  const reais = v.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  return (reais || '0') + ',' + v.slice(-2);
-}
-
-function bindMoneyMask(input) {
-  if (!input) return;
-  input.setAttribute('inputmode', 'numeric');
-
-  const applyMask = () => {
-    const masked = maskMoneyValue(input.value);
-    input.value = masked;
-    const pos = masked.length;
-    try { input.setSelectionRange(pos, pos); } catch (_) {}
-  };
-
-  input.addEventListener('input', applyMask);
-  input.addEventListener('blur', applyMask);
-  input.addEventListener('paste', () => requestAnimationFrame(applyMask));
-
-  if (input.value) {
-    input.value = maskMoneyValue(input.value);
-  }
-}
 
 function showToast(msg, tipo='') {
   const t = document.getElementById('quick-toast');
@@ -929,33 +859,15 @@ function showToast(msg, tipo='') {
   clearTimeout(t._t);
   t._t = setTimeout(()=>{ t.className=''; }, 2800);
 }
+const hj = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0,10); };
 
-function categoriaTipoAtual() {
-  return tipoAtual === 'receita' ? 'Receita' : 'Despesa';
-}
-
-function obterCategoria(catId) {
-  return CATS_RAW.find(c => c.id === Number(catId)) || null;
-}
-
-function limparCategoria() {
+// ── Tipo ──────────────────────────────────────────────────────────────────────
+function resetCategoriaSelecionada() {
   catSel = null;
-  const sel = document.getElementById('quick-cat-select');
-  if (sel) sel.value = '';
+  document.getElementById('quick-cat-select').value = '';
   carregarSubs(null);
 }
 
-function categoriaCompativel(catId) {
-  if (!catId) return true;
-  const cat = obterCategoria(catId);
-  return !!cat && cat.tipo === categoriaTipoAtual();
-}
-
-function garantirCategoriaCompativel() {
-  if (!categoriaCompativel(catSel)) limparCategoria();
-}
-
-// ── Tipo ──────────────────────────────────────────────────────────────────────
 function setTipo(tipo) {
   tipoAtual = tipo;
   const chips = {gasto:'chip-gasto',receita:'chip-receita',parcelado:'chip-parcelado',assinatura:'chip-assinatura',transferencia:'chip-transferencia'};
@@ -964,14 +876,16 @@ function setTipo(tipo) {
     if(el) el.className = 'tipo-chip' + (t===tipo?' active-'+t:'');
   });
   const isTrf = tipo === 'transferencia';
-  document.getElementById('form-padrao').style.display      = isTrf ? 'none' : 'block';
+  document.getElementById('form-padrao').style.display = isTrf ? 'none' : 'block';
   document.getElementById('form-transferencia').style.display = isTrf ? 'block' : 'none';
-  document.getElementById('row-parcelas').style.display     = tipo==='parcelado'    ? 'block' : 'none';
-  document.getElementById('row-assinatura').style.display   = tipo==='assinatura'   ? 'block' : 'none';
+  document.getElementById('row-parcelas').style.display = tipo==='parcelado' ? 'block' : 'none';
+  document.getElementById('row-assinatura').style.display = tipo==='assinatura' ? 'block' : 'none';
   const el = document.getElementById('ext-links-row');
   if(el) el.style.display = isTrf ? 'none' : 'flex';
   if(!isTrf) {
-    garantirCategoriaCompativel();
+    const tipoEsperado = tipoAtual==='receita' ? 'Receita' : 'Despesa';
+    const catAtual = CATS_RAW.find(c => c.id === catSel);
+    if(catAtual && catAtual.tipo !== tipoEsperado) resetCategoriaSelecionada();
     renderCatChips();
   }
   document.getElementById('sheet-scroll').scrollTop = 0;
@@ -979,7 +893,7 @@ function setTipo(tipo) {
 
 // ── Categoria chips ───────────────────────────────────────────────────────────
 function renderCatChips() {
-  const tf = categoriaTipoAtual();
+  const tf = tipoAtual==='receita' ? 'Receita' : 'Despesa';
   const cats = CATS_RAW.filter(c=>c.tipo===tf);
   const wrap = document.getElementById('cat-chips');
   let html = '';
@@ -990,45 +904,55 @@ function renderCatChips() {
   wrap.innerHTML = html;
   const sel = document.getElementById('quick-cat-select');
   Array.from(sel.options).forEach(o=>{ if(!o.value) return; o.style.display=(o.dataset.tipo===tf||!o.dataset.tipo)?'':'none'; });
-  sel.value = catSel || '';
 }
 
 function selCat(id, el) {
   catSel = id;
   document.querySelectorAll('#cat-chips .cat-chip').forEach(c=>c.classList.remove('sel'));
-  el.classList.add('sel');
+  if (el) el.classList.add('sel');
   document.getElementById('quick-cat-select').value = id;
   carregarSubs(id);
 }
 function onSelectCat(val) {
   catSel = val ? parseInt(val) : null;
   renderCatChips();
-  if(catSel) carregarSubs(catSel);
-  else carregarSubs(null);
+  carregarSubs(catSel);
 }
 function abrirSelectCat() {
   const s = document.getElementById('quick-cat-select');
   s.style.display='block'; s.focus();
   s.addEventListener('change', function h(){ onSelectCat(s.value); s.style.display='none'; s.removeEventListener('change',h); },{once:true});
 }
-function carregarSubs(catId) {
+function carregarSubs(catId, selectedId=null) {
   const sel = document.getElementById('quick-sub');
   sel.innerHTML = '<option value="">Nenhuma</option>';
-  if (!catId) return;
-  (SUBS_MAP[catId]||[]).forEach(s=>{ const o=document.createElement('option'); o.value=s.id; o.textContent=s.nome; sel.appendChild(o); });
+  (SUBS_MAP[catId]||[]).forEach(s=>{ const o=document.createElement('option'); o.value=s.id; o.textContent=s.nome; if(selectedId && Number(selectedId)===Number(s.id)) o.selected=true; sel.appendChild(o); });
+  if (!selectedId) sel.value = '';
 }
 
 // ── Meio ──────────────────────────────────────────────────────────────────────
+function agendarSugestaoIA(delay=450) {
+  clearTimeout(iaTimer);
+  const desc = document.getElementById('quick-desc').value.trim();
+  if(!desc || desc.length < 3 || tipoAtual === 'transferencia') {
+    esconderSugestaoIA();
+    return;
+  }
+  iaTimer = setTimeout(()=>sugerirIA(desc), delay);
+}
+
 function setMeio(val, el) {
   meioSel = val;
   localStorage.setItem('fp_quick_meio', val);
   document.querySelectorAll('.meio-chip').forEach(c=>c.classList.remove('sel'));
   if(el) el.classList.add('sel');
+  agendarSugestaoIA(250);
 }
 function restaurarMeio() {
-  const alvo = localStorage.getItem('fp_quick_meio') || MEIO_PADRAO;
-  const el = document.querySelector(`[data-val="${alvo}"]`);
-  if(el) setMeio(alvo, el);
+  const s = localStorage.getItem('fp_quick_meio');
+  if(!s) return;
+  const el = document.querySelector(`[data-val="${s}"]`);
+  if(el) setMeio(s, el);
 }
 
 // ── Mais opções ───────────────────────────────────────────────────────────────
@@ -1039,34 +963,102 @@ function toggleMais() {
   document.getElementById('mais-icon').className = maisAberto ? 'bi bi-chevron-up' : 'bi bi-chevron-down';
 }
 
-// ── IA — categorização em cascata: regras → histórico → Gemini ───────────────
-let iaSugCatId = null; // guarda o id sugerido para aceitarIA()
+// ── IA — regras → aprendizado/histórico → IA externa ────────────────────────
+let iaSugestao = null;
+let iaAutoAplicada = false;
+
+function valorDigitadoAtual() {
+  const bruto = String(document.getElementById('quick-valor').value || '0').replace(',', '.');
+  return parseFloat(bruto) || 0;
+}
+function nomeCategoriaPorId(id) {
+  const cat = CATS_RAW.find(c => Number(c.id) === Number(id));
+  return cat ? cat.nome : '';
+}
+function nomeSubcategoriaPorId(catId, subId) {
+  const subs = SUBS_MAP[catId] || [];
+  const sub = subs.find(s => Number(s.id) === Number(subId));
+  return sub ? sub.nome : '';
+}
+function categoriaCompativelComTipo(catId) {
+  const cat = CATS_RAW.find(c => Number(c.id) === Number(catId));
+  if(!cat) return false;
+  const tipoEsperado = tipoAtual === 'receita' ? 'Receita' : 'Despesa';
+  return cat.tipo === tipoEsperado;
+}
+function trilhaSugestao(sug) {
+  const catNome = sug.nome_categoria || nomeCategoriaPorId(sug.id_categoria);
+  const subNome = sug.nome_subcategoria || nomeSubcategoriaPorId(sug.id_categoria, sug.id_subcategoria);
+  return [catNome, subNome].filter(Boolean).join(' › ');
+}
+function rotuloFonteSugestao(fonte) {
+  return ({regra:'📋',historico:'🕐',aprendizado:'🧠',ia:'✦'})[fonte] || '✦';
+}
+function esconderSugestaoIA() {
+  iaSugestao = null;
+  iaAutoAplicada = false;
+  document.getElementById('ia-chip').classList.remove('show');
+}
+function mostrarSugestaoIA(sug, opts={}) {
+  if(!sug || !sug.id_categoria || !categoriaCompativelComTipo(sug.id_categoria)) {
+    esconderSugestaoIA();
+    return;
+  }
+  iaSugestao = {...sug};
+  iaAutoAplicada = !!opts.auto;
+  iaSugestao.auto_aplicada = iaAutoAplicada;
+  const nomeEl = document.getElementById('ia-nome');
+  const chip = document.getElementById('ia-chip');
+  const trilha = trilhaSugestao(iaSugestao);
+  const conf = iaSugestao.confianca ? ` · ${Math.round(Number(iaSugestao.confianca) * 100)}%` : '';
+  const prefixo = iaAutoAplicada ? 'Auto ' : '';
+  nomeEl.textContent = `${rotuloFonteSugestao(iaSugestao.fonte_categoria)} ${prefixo}${trilha}${conf}`;
+  chip.classList.add('show');
+}
+function aplicarSugestaoIA(sug, opts={}) {
+  if(!sug || !sug.id_categoria || !categoriaCompativelComTipo(sug.id_categoria)) {
+    esconderSugestaoIA();
+    return;
+  }
+  catSel = Number(sug.id_categoria);
+  document.getElementById('quick-cat-select').value = String(sug.id_categoria);
+  renderCatChips();
+  carregarSubs(sug.id_categoria, sug.id_subcategoria || null);
+  mostrarSugestaoIA(sug, opts);
+}
 
 async function sugerirIA(desc) {
   const chip = document.getElementById('ia-chip');
-  const nomeEl = document.getElementById('ia-nome');
-  if(!desc || desc.length < 3) { chip.classList.remove('show'); return; }
+  if(!desc || desc.length < 3 || tipoAtual === 'transferencia') { chip.classList.remove('show'); return; }
 
-  const valor = parseMoneyInput(document.getElementById('quick-valor').value);
+  const valor = valorDigitadoAtual();
 
   try {
-    // 1ª cascata: regras manuais + histórico (rápido, sem IA)
-    const params = new URLSearchParams({descricao: desc, valor: valor.toFixed(2)});
+    const params = new URLSearchParams({descricao: desc, valor: valor.toFixed(2), meio_pagamento: meioSel || ''});
     const r1 = await fetch('/api/sugerir_categoria?' + params, {credentials:'same-origin'});
     if(r1.ok) {
       const d1 = await r1.json();
-      if(d1.id_categoria && d1.nome_categoria && categoriaCompativel(d1.id_categoria)) {
-        iaSugCatId = d1.id_categoria;
-        const src = d1.confianca === 1.0 ? '📋' : '🕐';
-        nomeEl.textContent = src + ' ' + d1.nome_categoria;
-        chip.classList.add('show');
+      if(d1.id_categoria) {
+        const sug1 = {
+          id_categoria: d1.id_categoria,
+          id_subcategoria: d1.id_subcategoria || null,
+          nome_categoria: d1.nome_categoria || nomeCategoriaPorId(d1.id_categoria),
+          nome_subcategoria: d1.nome_subcategoria || nomeSubcategoriaPorId(d1.id_categoria, d1.id_subcategoria),
+          confianca: d1.confianca || null,
+          fonte_categoria: d1.fonte_categoria || (d1.confianca === 1 ? 'regra' : 'historico'),
+          auto_aprovavel: !!d1.auto_aprovavel,
+        };
+        if(sug1.auto_aprovavel && !catSel) {
+          aplicarSugestaoIA(sug1, {auto:true});
+        } else {
+          mostrarSugestaoIA(sug1);
+        }
         return;
       }
     }
   } catch(e) {}
 
   try {
-    // 2ª cascata: IA Gemini (só se habilitada no servidor)
     const r2 = await fetch('/api/ia/categorizar-lote', {
       method:'POST',
       headers:{'Content-Type':'application/json','X-CSRFToken':CSRF},
@@ -1076,34 +1068,34 @@ async function sugerirIA(desc) {
     if(r2.ok) {
       const d2 = await r2.json();
       const sug = (d2.sugestoes||[])[0];
-      if(sug && sug.id_categoria && sug.cat_nome && categoriaCompativel(sug.id_categoria)) {
-        iaSugCatId = sug.id_categoria;
-        nomeEl.textContent = '✦ ' + sug.cat_nome;
-        chip.classList.add('show');
+      if(sug && sug.id_categoria) {
+        mostrarSugestaoIA({
+          id_categoria: sug.id_categoria,
+          id_subcategoria: sug.id_subcategoria || null,
+          nome_categoria: sug.cat_nome || nomeCategoriaPorId(sug.id_categoria),
+          nome_subcategoria: sug.sub_nome || nomeSubcategoriaPorId(sug.id_categoria, sug.id_subcategoria),
+          fonte_categoria: 'ia',
+          confianca: null,
+          auto_aprovavel: false,
+        });
         return;
       }
     }
   } catch(e) {}
 
-  chip.classList.remove('show');
+  esconderSugestaoIA();
 }
 
 function aceitarIA() {
-  if(!iaSugCatId) {
-    document.getElementById('ia-chip').classList.remove('show');
+  if(!iaSugestao || !iaSugestao.id_categoria) {
+    esconderSugestaoIA();
     return;
   }
-  catSel = iaSugCatId;
-  renderCatChips();
-  carregarSubs(iaSugCatId);
-  document.getElementById('ia-chip').classList.remove('show');
-  iaSugCatId = null;
+  aplicarSugestaoIA(iaSugestao, {auto:false});
 }
 
 // ── Init ──────────────────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', ()=>{
-  bindMoneyMask(document.getElementById('quick-valor'));
-  bindMoneyMask(document.getElementById('trf-valor'));
   document.getElementById('quick-data').value = hj();
   document.getElementById('trf-data').value   = hj();
   setTipo('gasto');
@@ -1111,39 +1103,14 @@ document.addEventListener('DOMContentLoaded', ()=>{
   restaurarMeio();
   carregarSnapshot('header');
 
-  document.getElementById('quick-desc').addEventListener('input', function(){
-    clearTimeout(iaTimer);
-    iaTimer = setTimeout(()=>sugerirIA(this.value.trim()), 600);
-  });
-  document.querySelectorAll('.drawer-link').forEach(link => link.addEventListener('click', fecharMenu));
-  ['quick-desc','quick-notas'].forEach(id => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    el.addEventListener('keydown', function(ev){
-      if (ev.key === 'Enter') {
-        ev.preventDefault();
-        salvar();
-      }
-    });
-  });
-  const trfDesc = document.getElementById('trf-desc');
-  if (trfDesc) {
-    trfDesc.addEventListener('keydown', function(ev){
-      if (ev.key === 'Enter') {
-        ev.preventDefault();
-        salvarTransferencia();
-      }
-    });
-  }
-  document.addEventListener('keydown', function(ev){
-    if (ev.key === 'Escape') fecharMenu();
-  });
+  document.getElementById('quick-desc').addEventListener('input', function(){ agendarSugestaoIA(450); });
+  document.getElementById('quick-valor').addEventListener('input', function(){ agendarSugestaoIA(450); });
 });
 
 // ── Salvar ────────────────────────────────────────────────────────────────────
 async function salvar() {
   const btn   = document.getElementById('btn-salvar');
-  const valor = parseMoneyInput(document.getElementById('quick-valor').value);
+  const valor = valorDigitadoAtual();
   const desc  = document.getElementById('quick-desc').value.trim();
   if(!valor||valor<=0) { showToast('Informe o valor.','danger'); return; }
   if(!desc)             { showToast('Informe a descrição.','danger'); return; }
@@ -1154,6 +1121,14 @@ async function salvar() {
 
   btn.disabled=true; btn.innerHTML='<span class="spin"></span>';
   try {
+    const subSelecionada = document.getElementById('quick-sub').value ? parseInt(document.getElementById('quick-sub').value) : null;
+    const aiFeedback = iaSugestao && iaSugestao.id_categoria ? {
+      id_categoria_sugerida: iaSugestao.id_categoria,
+      id_subcategoria_sugerida: iaSugestao.id_subcategoria || null,
+      fonte_sugestao: iaSugestao.fonte_categoria || 'ia',
+      confianca_sugestao: iaSugestao.confianca || null,
+      auto_aplicada: !!iaAutoAplicada,
+    } : null;
     const r = await fetch('/api/quick/lancar',{
       method:'POST',
       headers:{'Content-Type':'application/json','X-CSRFToken':CSRF},
@@ -1161,12 +1136,13 @@ async function salvar() {
       body: JSON.stringify({
         valor: sinal*valor, descricao: desc,
         id_categoria: catSel||null,
-        id_subcategoria: document.getElementById('quick-sub').value ? parseInt(document.getElementById('quick-sub').value) : null,
+        id_subcategoria: subSelecionada,
         meio_pagamento: meioSel,
         data: document.getElementById('quick-data').value||hj(),
         notas: document.getElementById('quick-notas').value.trim()||null,
         tipo: tipoAtual, parcelas, dia_vencimento: diaVenc,
         periodicidade: tipoAtual==='assinatura' ? 'mensal' : '',
+        ai_feedback: aiFeedback,
       }),
     });
     const d = await r.json();
@@ -1184,19 +1160,18 @@ async function salvar() {
 // ── Transferência ─────────────────────────────────────────────────────────────
 async function salvarTransferencia() {
   const btn    = document.getElementById('btn-transferir');
-  const valorBruto  = document.getElementById('trf-valor').value.trim();
-  const valorNum = parseMoneyInput(valorBruto);
+  const valor  = document.getElementById('trf-valor').value.trim();
   const origem = document.getElementById('trf-origem').value;
   const dest   = document.getElementById('trf-destino').value;
   const desc   = document.getElementById('trf-desc').value.trim()||'Transferência';
   const data   = document.getElementById('trf-data').value||hj();
-  if(!valorNum||valorNum<=0) { showToast('Informe o valor.','danger'); return; }
+  if(!valor||parseFloat(valor)<=0) { showToast('Informe o valor.','danger'); return; }
   if(!origem)  { showToast('Selecione a conta de origem.','danger'); return; }
   if(!dest)    { showToast('Selecione a conta de destino.','danger'); return; }
   if(origem===dest) { showToast('Origem e destino iguais.','danger'); return; }
   btn.disabled=true; btn.innerHTML='<span class="spin"></span>';
   try {
-    const body = new URLSearchParams({csrf_token:CSRF,conta_origem:origem,conta_destino:dest,valor:String(valorNum.toFixed(2)),descricao:desc,data});
+    const body = new URLSearchParams({csrf_token:CSRF,conta_origem:origem,conta_destino:dest,valor,descricao:desc,data});
     const r = await fetch('/transferencias',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-CSRFToken':CSRF},credentials:'same-origin',redirect:'follow',body:body.toString()});
     if(r.ok||r.redirected) {
       showToast('Transferência realizada ✓','success');
@@ -1217,12 +1192,9 @@ function resetForm() {
   document.getElementById('quick-valor').value='';
   document.getElementById('quick-desc').value='';
   document.getElementById('quick-notas').value='';
-  document.getElementById('quick-cat-select').value='';
-  document.getElementById('quick-parcelas').value='2';
-  document.getElementById('quick-dia-venc').value='1';
-  document.getElementById('ia-chip').classList.remove('show');
-  iaSugCatId = null;
+  esconderSugestaoIA();
   catSel=null;
+  document.getElementById('quick-cat-select').value='';
   document.getElementById('quick-data').value=hj();
   document.getElementById('quick-sub').innerHTML='<option value="">Nenhuma</option>';
   restaurarMeio();
@@ -1408,27 +1380,8 @@ async function excluirLanc(id){
 }
 
 // ── Menu / Drawer ─────────────────────────────────────────────────────────────
-function abrirMenu(){
-  const drawer = document.getElementById('side-drawer');
-  const overlay = document.getElementById('drawer-overlay');
-  if (!drawer || !overlay) return;
-  drawer.classList.add('open');
-  overlay.classList.add('open');
-  drawer.setAttribute('aria-hidden', 'false');
-  overlay.setAttribute('aria-hidden', 'false');
-  document.body.classList.add('drawer-open');
-  requestAnimationFrame(()=>drawer.querySelector('.drawer-close')?.focus());
-}
-function fecharMenu(){
-  const drawer = document.getElementById('side-drawer');
-  const overlay = document.getElementById('drawer-overlay');
-  if (!drawer || !overlay) return;
-  drawer.classList.remove('open');
-  overlay.classList.remove('open');
-  drawer.setAttribute('aria-hidden', 'true');
-  overlay.setAttribute('aria-hidden', 'true');
-  document.body.classList.remove('drawer-open');
-}
+function abrirMenu(){ document.getElementById('side-drawer').classList.add('open'); document.getElementById('drawer-overlay').classList.add('open'); }
+function fecharMenu(){ document.getElementById('side-drawer').classList.remove('open'); document.getElementById('drawer-overlay').classList.remove('open'); }
 </script>
 
 <!-- PWA install logic -->
