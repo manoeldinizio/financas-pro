@@ -2,7 +2,7 @@
   "name": "FinançasPro",
   "short_name": "FinançasPro",
   "description": "Controle financeiro pessoal com planejamento inteligente, lançamento rápido e uso offline.",
-  "start_url": "/dashboard?source=pwa",
+  "start_url": "/lancar-rapido?source=pwa",
   "scope": "/",
   "display": "standalone",
   "display_override": [
@@ -104,9 +104,9 @@
   ],
   "shortcuts": [
     {
-      "name": "Início financeiro",
-      "short_name": "Início",
-      "url": "/dashboard",
+      "name": "Lançar Agora",
+      "short_name": "⚡ Lançar",
+      "url": "/lancar-rapido?source=shortcut",
       "icons": [
         {
           "src": "/static/icons/icon-96.png",
@@ -115,9 +115,9 @@
       ]
     },
     {
-      "name": "Novo lançamento",
-      "short_name": "Lançar",
-      "url": "/lancar",
+      "name": "Extrato",
+      "short_name": "📋 Extrato",
+      "url": "/lancamentos?source=shortcut",
       "icons": [
         {
           "src": "/static/icons/icon-96.png",
@@ -126,31 +126,9 @@
       ]
     },
     {
-      "name": "Planejamento",
-      "short_name": "Planejar",
-      "url": "/orcamento",
-      "icons": [
-        {
-          "src": "/static/icons/icon-96.png",
-          "sizes": "96x96"
-        }
-      ]
-    },
-    {
-      "name": "Assistente IA",
-      "short_name": "Assistente",
-      "url": "/assistente",
-      "icons": [
-        {
-          "src": "/static/icons/icon-96.png",
-          "sizes": "96x96"
-        }
-      ]
-    },
-    {
-      "name": "Telegram App",
-      "short_name": "Telegram",
-      "url": "/telegram/configurar",
+      "name": "Orçamento",
+      "short_name": "📊 Orçamento",
+      "url": "/orcamento?source=shortcut",
       "icons": [
         {
           "src": "/static/icons/icon-96.png",

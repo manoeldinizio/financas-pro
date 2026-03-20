@@ -170,9 +170,9 @@
 
     /* ── Valor ── */
     .valor-area {
-      display: flex; align-items: baseline; gap: 6px;
-      padding: 8px 0 14px; border-bottom: 1px solid var(--border);
-      margin-bottom: 14px;
+      display: flex; align-items: baseline; gap: 4px;
+      padding: 10px 0 16px; border-bottom: 1px solid var(--border);
+      margin-bottom: 12px;
     }
     .valor-rs {
       font-size: 1.1rem; font-weight: 800; color: var(--text-3);
@@ -567,14 +567,14 @@
           </div>
 
           <!-- Categoria -->
-          <div class="fld" style="flex-direction:column;align-items:flex-start;gap:8px;">
+          <div class="fld" style="flex-direction:column;align-items:flex-start;gap:6px;padding-bottom:12px;">
             <div style="display:flex;align-items:center;gap:12px;width:100%;">
               <div class="fld-icon cat"><i class="bi bi-tag-fill"></i></div>
               <div class="fld-body">
                 <div class="fld-lbl">Categoria</div>
               </div>
             </div>
-            <div class="cat-chips" id="cat-chips" style="width:100%;padding-left:0;margin-left:-2px;"></div>
+            <div class="cat-chips" id="cat-chips" style="width:100%;"></div>
             <select id="quick-cat-select" onchange="onSelectCat(this.value)">
               <option value="">Sem categoria</option>
               {% for cat in categorias %}
@@ -584,7 +584,7 @@
           </div>
 
           <!-- Meio -->
-          <div class="fld" style="flex-direction:column;align-items:flex-start;gap:8px;">
+          <div class="fld" style="flex-direction:column;align-items:flex-start;gap:6px;padding-bottom:12px;">
             <div style="display:flex;align-items:center;gap:12px;width:100%;">
               <div class="fld-icon meio"><i class="bi bi-wallet2"></i></div>
               <div class="fld-body"><div class="fld-lbl">Como pagou</div></div>
@@ -850,6 +850,7 @@ const brlS = v => {
   const n = Math.abs(parseFloat(v)||0);
   return n.toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,'.');
 };
+const brlR = v => 'R\u00a0' + brlS(v);
 
 function showToast(msg, tipo='') {
   const t = document.getElementById('quick-toast');
@@ -1107,11 +1108,11 @@ function renderSnapshot(aba) {
   const [y,mo] = m.split('-');
   const meses = ['','Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
   document.getElementById('bg-month').textContent = m ? meses[parseInt(mo)]+'/' + y : '';
-  document.getElementById('bg-entradas').textContent = brlS(d.entradas_mes);
-  document.getElementById('bg-saidas').textContent   = brlS(d.saidas_mes);
+  document.getElementById('bg-entradas').textContent = brlR(d.entradas_mes);
+  document.getElementById('bg-saidas').textContent   = brlR(d.saidas_mes);
   const dHoje = d.saldo_dia||0;
   const hdEl = document.getElementById('bg-hoje');
-  hdEl.textContent = brlS(Math.abs(dHoje));
+  hdEl.textContent = brlR(Math.abs(dHoje));
   hdEl.className = 'bg-kpi-value' + (dHoje<0?' neg':dHoje>0?' pos':'');
 
   if(aba==='header') return;
@@ -1131,7 +1132,7 @@ function renderSnapshot(aba) {
     sEl.textContent = brl(d.saldo_mes);
     sEl.className = 'kpi-mini-val' + (d.saldo_mes>=0?' pos':' neg');
     if(d.orc_pct>0) {
-      document.getElementById('orc-section').style.display='';
+      document.getElementById('orc-section').style.display='block';
       document.getElementById('orc-pct-lbl').textContent=d.orc_pct.toFixed(1)+'%';
       const fill=document.getElementById('orc-fill');
       fill.style.width=Math.min(d.orc_pct,100)+'%';
@@ -1139,7 +1140,7 @@ function renderSnapshot(aba) {
     }
     const cats=d.top_cats||[];
     if(cats.length) {
-      document.getElementById('top-cats-wrap').style.display='';
+      document.getElementById('top-cats-wrap').style.display='block';
       document.getElementById('top-cats-lista').innerHTML=cats.map(c=>`
         <div class="cat-line">
           <div class="cat-dot"></div>
@@ -1152,7 +1153,7 @@ function renderSnapshot(aba) {
     const wmEl=document.getElementById('ultimos-mes-wrap');
     const lmEl=document.getElementById('ultimos-mes-lista');
     if(wmEl&&lmEl&&lm.length) {
-      wmEl.style.display='';
+      wmEl.style.display='block';
       lmEl.innerHTML=lm.map(l=>{
         const eh=l.valor>0;
         return `<div class="swipe-item" style="cursor:default;">
