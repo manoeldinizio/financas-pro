@@ -73,6 +73,22 @@ function _menuIr(e, el) {
 })();
 
 (function(){
+  try {
+      var _root = getComputedStyle(document.documentElement);
+      var _palette = {
+          brand: (_root.getPropertyValue('--brand') || '{{ brand_color|default("#FF385C") }}').trim(),
+          brand_dk: (_root.getPropertyValue('--brand-dk') || '{{ brand_dk_color|default("#E31C5F") }}').trim(),
+          brand_lt: (_root.getPropertyValue('--brand-lt') || '{{ brand_lt_color|default("rgba(255,56,92,.12)") }}').trim(),
+          brand_border: (_root.getPropertyValue('--brand-border') || '{{ brand_border_color|default("rgba(255,56,92,.25)") }}').trim(),
+          brand_rgb: (_root.getPropertyValue('--brand-rgb') || '{{ brand_rgb|default("255,56,92") }}').trim(),
+          theme_name: '{{ tema_cor_nome|default("coral") }}'
+      };
+      localStorage.setItem('fp-brand-palette', JSON.stringify(_palette));
+      localStorage.setItem('fp-brand-name', _palette.theme_name);
+  } catch(_) {}
+})();
+
+(function(){
   function updateLabel(){
       var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
       document.querySelectorAll('.dark-toggle-label').forEach(function(el){ el.textContent = isDark ? 'Ativar Tema Claro' : 'Ativar Tema Escuro'; });

@@ -4,6 +4,26 @@
     var theme = saved || (prefers ? 'dark' : 'light');
 
     document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.style.colorScheme = theme;
+
+    function applySavedBrandPalette(){
+        try {
+            var palette = JSON.parse(localStorage.getItem('fp-brand-palette') || 'null');
+            if (!palette || !palette.brand) return null;
+            document.documentElement.style.setProperty('--brand', palette.brand);
+            document.documentElement.style.setProperty('--brand-dk', palette.brand_dk || palette.brand);
+            document.documentElement.style.setProperty('--brand-lt', palette.brand_lt || 'rgba(255,56,92,.12)');
+            document.documentElement.style.setProperty('--brand-border', palette.brand_border || 'rgba(255,56,92,.25)');
+            document.documentElement.style.setProperty('--brand-rgb', palette.brand_rgb || '255,56,92');
+            return palette.brand;
+        } catch(_) {
+            return null;
+        }
+    }
+
+    var lightBrand = applySavedBrandPalette()
+        || getComputedStyle(document.documentElement).getPropertyValue('--brand').trim()
+        || '#FF385C';
 
     function updateLabel(){
         var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
@@ -11,7 +31,7 @@
         var icon = document.querySelector('#darkToggleLogin .bi');
         if(icon) icon.className = isDark ? 'bi bi-sun-fill' : 'bi bi-moon-stars-fill';
         var m = document.getElementById('metaThemeColor');
-        if(m) m.setAttribute('content', isDark ? '#1F2937' : '#EA1D2C');
+        if(m) m.setAttribute('content', isDark ? '#1F2937' : lightBrand);
     }
 
     updateLabel();
@@ -22,6 +42,7 @@
             var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
             var next = isDark ? 'light' : 'dark';
             document.documentElement.setAttribute('data-theme', next);
+            document.documentElement.style.colorScheme = next;
             localStorage.setItem('fp-theme', next);
             updateLabel();
         });

@@ -32,7 +32,7 @@
     
     {% include 'includes/base_theme_vars.html' %}
     
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20260316g') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20260320z') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/layout-harmony.css', v='20260318a') }}">
     {% block head %}{% endblock %}
 </head>
@@ -109,15 +109,15 @@
 
     {# Ações direita — flex-shrink:0 garante que não seja comprimido pelo menu central #}
     <div style="flex-shrink:0;display:flex;align-items:center;gap:8px;padding-left:8px;">
-      <form class="d-flex" method="GET" action="{{ url_for('lancamentos.lancamentos') }}">
+      <form class="header-search-form" method="GET" action="{{ url_for('lancamentos.lancamentos') }}">
         <input type="hidden" name="mes" value="ANO"><input type="hidden" name="scope" value="ALL">
-        <div class="input-group input-group-sm" style="width:160px;">
-          <span class="input-group-text" style="background:var(--surface-2);border-color:var(--border);border-radius:99px 0 0 99px;border-right:none;"><i class="bi bi-search" style="color:var(--text-3);"></i></span>
-          <input class="form-control border-start-0 ps-0" type="search" name="busca" placeholder="Buscar lançamentos, contas ou categorias" style="border-radius:0 99px 99px 0;background:var(--surface-2);border-color:var(--border);" value="{{ request.args.get('busca','') if request.path == '/lancamentos' else '' }}">
+        <div class="header-search-shell">
+          <span class="header-search-icon" aria-hidden="true"><i class="bi bi-search"></i></span>
+          <input class="header-search-input" type="search" name="busca" placeholder="Buscar lançamento" aria-label="Buscar lançamento" value="{{ request.args.get('busca','') if request.path == '/lancamentos' else '' }}">
         </div>
       </form>
       <div class="dropdown">
-        <button class="btn-brand dropdown-toggle" type="button" data-bs-toggle="dropdown"><i class="bi bi-plus-lg"></i> Registrar</button>
+        <button class="btn-brand header-cta-btn dropdown-toggle" type="button" data-bs-toggle="dropdown"><i class="bi bi-plus-lg"></i> Registrar</button>
         <ul class="dropdown-menu dropdown-menu-end shadow">
           <li><a class="dropdown-item" href="{{ url_for('lancamentos.lancar') }}"><i class="bi bi-cash-stack me-2" style="color:var(--receita);"></i>Lançamento manual</a></li>
           <li>{% if request.endpoint == 'lancar_texto.lancar_texto' %}<a class="dropdown-item active" href="{{ url_for('lancar_texto.lancar_texto') }}">{% else %}<a class="dropdown-item" href="{{ url_for('lancar_texto.lancar_texto') }}">{% endif %}<i class="bi bi-chat-dots-fill me-2" style="color:var(--brand);"></i>Registrar por Texto (IA)</a></li>
@@ -129,7 +129,7 @@
         </ul>
       </div>
       <div id="notif-wrapper" style="position:relative;">
-        <button id="notif-btn" onclick="toggleNotifDropdown()" title="Alertas" style="width:36px;height:36px;border-radius:50%;border:1px solid var(--border);background:var(--surface);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:15px;position:relative;transition:background .15s;">
+        <button id="notif-btn" class="header-icon-btn" onclick="toggleNotifDropdown()" title="Alertas">
           🔔<span id="notif-badge" class="d-none" style="position:absolute;top:-3px;right:-3px;min-width:16px;height:16px;background:var(--brand);color:#fff;border-radius:99px;font-size:.6rem;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 3px;border:2px solid var(--surface);">0</span>
         </button>
         <div id="notif-dropdown" class="d-none" style="position:absolute;top:calc(100% + 8px);right:0;min-width:340px;background:var(--surface);border:1px solid var(--border);border-radius:20px;box-shadow:0 20px 25px rgba(0,0,0,.1);z-index:9999;overflow:hidden;">
