@@ -14,6 +14,7 @@ from datetime import date, datetime
 from typing import Any, Dict, List, Optional
 
 from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
+from werkzeug.exceptions import BadRequest
 from flask_login import current_user, login_required
 
 from database import get_db_connection, ensure_defensive_schema_compatibility
@@ -332,26 +333,31 @@ def financiamentos():
 @login_required
 def api_tabela():
     try:
-        data         = request.get_json(force=True) or {}
-        valor_total  = float(data.get("valor_total")  or 0)
-        valor_entrada= float(data.get("valor_entrada") or 0)
-        taxa_mes     = float(data.get("taxa_juros_mes") or 0)
-        prazo        = int(data.get("prazo_meses") or 0)
-        sistema      = str(data.get("sistema","PRICE")).upper()
-        pv           = max(0.0, valor_total - valor_entrada)
+        data = request.get_json(silent=True)
+        if data is None:
+            data = request.form.to_dict(flat=True) if request.form else {}
+
+        valor_total   = float(data.get("valor_total") or 0)
+        valor_entrada = float(data.get("valor_entrada") or 0)
+        taxa_mes      = float(data.get("taxa_juros_mes") or 0)
+        prazo         = int(data.get("prazo_meses") or 0)
+        sistema       = str(data.get("sistema", "PRICE")).upper()
+        pv            = max(0.0, valor_total - valor_entrada)
 
         if pv <= 0 or prazo < 1:
-            return jsonify({"ok":False,"mensagem":"Preencha valor e prazo."})
+            return jsonify({"ok": False, "mensagem": "Preencha valor e prazo."}), 400
 
-        tabela = _tabela_price(pv,taxa_mes,prazo) if sistema=="PRICE" else _tabela_sac(pv,taxa_mes,prazo)
+        tabela = _tabela_price(pv, taxa_mes, prazo) if sistema == "PRICE" else _tabela_sac(pv, taxa_mes, prazo)
         return jsonify({
-            "ok":True,
-            "tabela":tabela,
-            "total_pago":round(sum(r["prestacao"] for r in tabela),2),
-            "total_juros":round(sum(r["juros"] for r in tabela),2),
+            "ok": True,
+            "tabela": tabela,
+            "total_pago": round(sum(r["prestacao"] for r in tabela), 2),
+            "total_juros": round(sum(r["juros"] for r in tabela), 2),
         })
+    except (TypeError, ValueError, BadRequest):
+        return jsonify({"ok": False, "mensagem": "Parâmetros inválidos para simulação."}), 400
     except Exception as exc:
-        return jsonify({"ok":False,"mensagem":str(exc)}), 500
+        return jsonify({"ok": False, "mensagem": str(exc)}), 500
 
 
 @bp.route("/api/financiamento/comparativo", methods=["POST"])
@@ -362,15 +368,18 @@ def api_comparativo():
     Inclui tabela completa, totais, economia e gráfico de evolução de saldo devedor.
     """
     try:
-        data          = request.get_json(force=True) or {}
-        valor_total   = float(data.get("valor_total")  or 0)
+        data = request.get_json(silent=True)
+        if data is None:
+            data = request.form.to_dict(flat=True) if request.form else {}
+
+        valor_total   = float(data.get("valor_total") or 0)
         valor_entrada = float(data.get("valor_entrada") or 0)
         taxa_mes      = float(data.get("taxa_juros_mes") or 0)
         prazo         = int(data.get("prazo_meses") or 0)
         pv            = max(0.0, valor_total - valor_entrada)
 
         if pv <= 0 or prazo < 1:
-            return jsonify({"ok": False, "mensagem": "Preencha valor financiado e prazo."})
+            return jsonify({"ok": False, "mensagem": "Preencha valor financiado e prazo."}), 400
 
         tab_price = _tabela_price(pv, taxa_mes, prazo)
         tab_sac   = _tabela_sac(pv, taxa_mes, prazo)
@@ -383,54 +392,56 @@ def api_comparativo():
         economia_juros = round(price_total_juros - sac_total_juros, 2)
         economia_total = round(price_total_pago  - sac_total_pago,  2)
 
-        # Evolução do saldo devedor para gráfico (a cada 6 meses)
         grafico_saldos = []
-        step = max(1, prazo // 24)  # máximo 24 pontos
+        step = max(1, prazo // 24)
         for i in range(0, len(tab_price), step):
             grafico_saldos.append({
-                "parcela":     tab_price[i]["parcela"],
-                "saldo_price": round(tab_price[i]["saldo"], 2),
-                "saldo_sac":   round(tab_sac[i]["saldo"]   if i < len(tab_sac) else 0, 2),
-                "juros_price": round(tab_price[i]["juros"], 2),
-                "juros_sac":   round(tab_sac[i]["juros"]   if i < len(tab_sac) else 0, 2),
+                "parcela": i + 1,
+                "price": tab_price[i]["saldo"],
+                "sac": tab_sac[i]["saldo"],
+            })
+        if grafico_saldos and grafico_saldos[-1]["parcela"] != prazo:
+            grafico_saldos.append({
+                "parcela": prazo,
+                "price": tab_price[-1]["saldo"],
+                "sac": tab_sac[-1]["saldo"],
             })
 
-        # Comparativo parcela por parcela (limitado a 360)
         comparativo = []
-        for i in range(min(len(tab_price), len(tab_sac), 360)):
+        for i in range(prazo):
             comparativo.append({
-                "parcela":          tab_price[i]["parcela"],
-                "price_prestacao":  round(tab_price[i]["prestacao"],  2),
-                "price_juros":      round(tab_price[i]["juros"],      2),
-                "price_amort":      round(tab_price[i]["amortizacao"],2),
-                "price_saldo":      round(tab_price[i]["saldo"],      2),
-                "sac_prestacao":    round(tab_sac[i]["prestacao"],    2),
-                "sac_juros":        round(tab_sac[i]["juros"],        2),
-                "sac_amort":        round(tab_sac[i]["amortizacao"],  2),
-                "sac_saldo":        round(tab_sac[i]["saldo"],        2),
+                "parcela": i + 1,
+                "price_prestacao": tab_price[i]["prestacao"],
+                "price_juros": tab_price[i]["juros"],
+                "price_saldo": tab_price[i]["saldo"],
+                "sac_prestacao": tab_sac[i]["prestacao"],
+                "sac_juros": tab_sac[i]["juros"],
+                "sac_saldo": tab_sac[i]["saldo"],
             })
 
         return jsonify({
             "ok": True,
-            "pv": round(pv, 2),
+            "pv": pv,
             "prazo": prazo,
             "taxa_mes": taxa_mes,
             "price": {
-                "prestacao_inicial": round(tab_price[0]["prestacao"], 2) if tab_price else 0,
-                "prestacao_final":   round(tab_price[-1]["prestacao"],2) if tab_price else 0,
-                "total_pago":        price_total_pago,
-                "total_juros":       price_total_juros,
+                "prestacao_inicial": tab_price[0]["prestacao"],
+                "prestacao_final": tab_price[-1]["prestacao"],
+                "total_pago": price_total_pago,
+                "total_juros": price_total_juros,
             },
             "sac": {
-                "prestacao_inicial": round(tab_sac[0]["prestacao"], 2) if tab_sac else 0,
-                "prestacao_final":   round(tab_sac[-1]["prestacao"],2) if tab_sac else 0,
-                "total_pago":        sac_total_pago,
-                "total_juros":       sac_total_juros,
+                "prestacao_inicial": tab_sac[0]["prestacao"],
+                "prestacao_final": tab_sac[-1]["prestacao"],
+                "total_pago": sac_total_pago,
+                "total_juros": sac_total_juros,
             },
             "economia_juros": economia_juros,
-            "economia_total":  economia_total,
-            "grafico_saldos":  grafico_saldos,
-            "comparativo":     comparativo,
+            "economia_total": economia_total,
+            "grafico_saldos": grafico_saldos,
+            "comparativo": comparativo,
         })
+    except (TypeError, ValueError, BadRequest):
+        return jsonify({"ok": False, "mensagem": "Parâmetros inválidos para o comparativo."}), 400
     except Exception as exc:
         return jsonify({"ok": False, "mensagem": str(exc)}), 500

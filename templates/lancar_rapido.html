@@ -61,8 +61,10 @@
       -webkit-tap-highlight-color: transparent;
       user-select: none;
     }
-    input, textarea, select { user-select: text; }
-    button { touch-action: manipulation; }
+    input, textarea, select {
+      user-select: text;
+      -webkit-user-select: text;
+    }
 
     /* ── App shell ── */
     #app { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
@@ -459,24 +461,31 @@
     /* ══════════════════════════════════════════
        DRAWER LATERAL
     ══════════════════════════════════════════ */
-    #drawer-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 1100; backdrop-filter: blur(2px); }
+    #drawer-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 1100;
+      backdrop-filter: blur(2px); opacity: 0; visibility: hidden;
+      transition: opacity .18s ease, visibility .18s ease;
+    }
     #side-drawer {
-      display: none; position: fixed; top: 0; right: 0; bottom: 0;
+      position: fixed; top: 0; right: 0; bottom: 0;
       width: 80%; max-width: 300px;
       background: var(--sheet); z-index: 1101;
       box-shadow: -8px 0 40px rgba(0,0,0,.2);
-      flex-direction: column;
+      display: flex; flex-direction: column;
+      transform: translateX(100%);
+      visibility: hidden;
+      transition: transform .2s ease, visibility .2s ease;
     }
-    #drawer-overlay.open { display: block; }
-    #side-drawer.open    { display: flex; }
+    #drawer-overlay.open { opacity: 1; visibility: visible; }
+    #side-drawer.open    { transform: translateX(0); visibility: visible; }
     .drawer-header {
-      padding: 20px 20px 16px;
+      padding: max(20px, calc(env(safe-area-inset-top, 0px) + 12px)) 20px 16px;
       border-bottom: 1px solid var(--border);
       display: flex; align-items: center; justify-content: space-between;
     }
     .drawer-title { font-weight: 900; font-size: 1rem; color: var(--text-1); }
     .drawer-close { background: none; border: none; font-size: 1.2rem; color: var(--text-3); cursor: pointer; }
-    .drawer-links { flex: 1; overflow-y: auto; padding: 8px 0; }
+    .drawer-links { flex: 1; overflow-y: auto; padding: 8px 0 calc(20px + env(safe-area-inset-bottom,0px)); overscroll-behavior: contain; }
     .drawer-section { font-size: .6rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--text-3); padding: 10px 20px 4px; }
     .drawer-link {
       display: flex; align-items: center; gap: 12px; padding: 11px 20px;
@@ -486,6 +495,8 @@
     .drawer-link:hover { background: var(--sheet-2); }
     .drawer-link i { font-size: 1rem; flex-shrink: 0; }
     .drawer-divider { height: 1px; background: var(--border); margin: 6px 0; }
+    body.drawer-open #sheet,
+    body.drawer-open #bottom-nav { pointer-events: none; }
   </style>
 </head>
 <body>
@@ -555,7 +566,7 @@
           <!-- Valor -->
           <div class="valor-area">
             <span class="valor-rs">R$</span>
-            <input id="quick-valor" type="number" inputmode="decimal" placeholder="0,00" step="0.01" min="0" autocomplete="off">
+            <input id="quick-valor" type="text" inputmode="numeric" placeholder="0,00" autocomplete="off" enterkeyhint="done">
           </div>
 
           <!-- Campos de linha -->
@@ -662,7 +673,7 @@
         <div id="form-transferencia">
           <div class="valor-area">
             <span class="valor-rs">R$</span>
-            <input id="trf-valor" type="number" inputmode="decimal" placeholder="0,00" step="0.01" min="0" autocomplete="off" style="font-size:2.6rem;font-weight:900;color:var(--text-1);border:none;outline:none;background:transparent;flex:1;min-width:0;font-family:inherit;letter-spacing:-.04em;">
+            <input id="trf-valor" type="text" inputmode="numeric" placeholder="0,00" autocomplete="off" enterkeyhint="done" style="font-size:2.6rem;font-weight:900;color:var(--text-1);border:none;outline:none;background:transparent;flex:1;min-width:0;font-family:inherit;letter-spacing:-.04em;">
           </div>
           <div class="fld">
             <div class="fld-icon" style="background:#EDE9FE;color:#7C3AED;"><i class="bi bi-box-arrow-right"></i></div>
@@ -785,8 +796,8 @@
 <div id="quick-toast"></div>
 
 <!-- Drawer lateral -->
-<div id="drawer-overlay" onclick="fecharMenu()"></div>
-<div id="side-drawer">
+<div id="drawer-overlay" onclick="fecharMenu()" aria-hidden="true"></div>
+<div id="side-drawer" aria-hidden="true">
   <div class="drawer-header">
     <div class="drawer-title">FinançasPro</div>
     <button class="drawer-close" onclick="fecharMenu()"><i class="bi bi-x-lg"></i></button>
@@ -841,21 +852,19 @@ const SUBS_MAP = {
 // ── Estado ────────────────────────────────────────────────────────────────────
 let tipoAtual = 'gasto';
 let catSel    = null;
-let meioSel   = localStorage.getItem('fp_quick_meio') || 'pix';
+const MEIO_PADRAO = localStorage.getItem('fp_quick_meio') || 'pix';
+let meioSel   = MEIO_PADRAO;
 let snapshot  = null;
 let iaTimer   = null;
-const catState = { Despesa: { cat: null, sub: null }, Receita: { cat: null, sub: null } };
 
 // ── Utils ─────────────────────────────────────────────────────────────────────
 const brlFmt = v => {
-  const n = Math.abs(parseFloat(v)||0);
+  const n = Math.abs(parseMoneyInput(v)||0);
   return n.toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,'.');
 };
 const brl  = v => 'R$ ' + brlFmt(v);
 const brlS = v => brlFmt(v);
 const brlR = v => 'R$ ' + brlFmt(v);
-const escapeHtml = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
-const escapeAttr = s => escapeHtml(s).replace(/`/g, '&#96;');
 const hj = () => {
   const d = new Date();
   const y = d.getFullYear();
@@ -863,15 +872,54 @@ const hj = () => {
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
 };
+
 function parseMoneyInput(value) {
-  const raw = String(value ?? '').trim();
-  if (!raw) return 0;
-  const normalized = raw
-    .replace(/\s+/g, '')
-    .replace(/\.(?=\d{3}(?:\D|$))/g, '')
-    .replace(',', '.');
-  const parsed = Number(normalized);
-  return Number.isFinite(parsed) ? parsed : 0;
+  if (value === null || value === undefined) return 0;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+  let s = String(value).trim();
+  if (!s) return 0;
+  s = s.replace(/\s+/g, '').replace(/R\$/gi, '');
+  const onlyDigits = s.replace(/\D/g, '');
+  if (onlyDigits && !/[,.]/.test(s)) {
+    return Number.parseInt(onlyDigits, 10) / 100;
+  }
+  if (s.includes(',') && s.includes('.')) {
+    if (s.lastIndexOf(',') > s.lastIndexOf('.')) s = s.replace(/\./g, '').replace(',', '.');
+    else s = s.replace(/,/g, '');
+  } else if (s.includes(',')) {
+    s = s.replace(/\./g, '').replace(',', '.');
+  }
+  const n = Number.parseFloat(s.replace(/[^\d.-]/g, ''));
+  return Number.isFinite(n) ? n : 0;
+}
+
+function maskMoneyValue(rawValue) {
+  const digits = String(rawValue ?? '').replace(/\D/g, '');
+  if (!digits) return '';
+  let v = String(Number.parseInt(digits, 10) || 0);
+  while (v.length < 3) v = '0' + v;
+  const reais = v.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return (reais || '0') + ',' + v.slice(-2);
+}
+
+function bindMoneyMask(input) {
+  if (!input) return;
+  input.setAttribute('inputmode', 'numeric');
+
+  const applyMask = () => {
+    const masked = maskMoneyValue(input.value);
+    input.value = masked;
+    const pos = masked.length;
+    try { input.setSelectionRange(pos, pos); } catch (_) {}
+  };
+
+  input.addEventListener('input', applyMask);
+  input.addEventListener('blur', applyMask);
+  input.addEventListener('paste', () => requestAnimationFrame(applyMask));
+
+  if (input.value) {
+    input.value = maskMoneyValue(input.value);
+  }
 }
 
 function showToast(msg, tipo='') {
@@ -881,46 +929,34 @@ function showToast(msg, tipo='') {
   clearTimeout(t._t);
   t._t = setTimeout(()=>{ t.className=''; }, 2800);
 }
-// ── Tipo ──────────────────────────────────────────────────────────────────────
-function grupoTipo(tipo) {
-  return tipo === 'receita' ? 'Receita' : 'Despesa';
+
+function categoriaTipoAtual() {
+  return tipoAtual === 'receita' ? 'Receita' : 'Despesa';
 }
 
-function categoriaValidaParaGrupo(id, grupo) {
-  return !!CATS_RAW.find(c => c.id === id && c.tipo === grupo);
+function obterCategoria(catId) {
+  return CATS_RAW.find(c => c.id === Number(catId)) || null;
 }
 
-function salvarEstadoCategoriaAtual() {
-  const grupo = grupoTipo(tipoAtual);
-  const subVal = document.getElementById('quick-sub')?.value;
-  if (catSel && categoriaValidaParaGrupo(catSel, grupo)) {
-    catState[grupo] = { cat: catSel, sub: subVal ? parseInt(subVal, 10) : null };
-  } else {
-    catState[grupo] = { cat: null, sub: null };
-  }
-}
-
-function limparCategoriaSelecionada() {
+function limparCategoria() {
   catSel = null;
-  document.getElementById('quick-cat-select').value = '';
-  const sub = document.getElementById('quick-sub');
-  if (sub) sub.innerHTML = '<option value="">Nenhuma</option>';
+  const sel = document.getElementById('quick-cat-select');
+  if (sel) sel.value = '';
+  carregarSubs(null);
 }
 
-function restaurarCategoriaPorTipo() {
-  const grupo = grupoTipo(tipoAtual);
-  const saved = catState[grupo] || { cat: null, sub: null };
-  if (saved.cat && categoriaValidaParaGrupo(saved.cat, grupo)) {
-    catSel = saved.cat;
-    carregarSubs(saved.cat, saved.sub);
-  } else {
-    limparCategoriaSelecionada();
-  }
-  renderCatChips();
+function categoriaCompativel(catId) {
+  if (!catId) return true;
+  const cat = obterCategoria(catId);
+  return !!cat && cat.tipo === categoriaTipoAtual();
 }
 
+function garantirCategoriaCompativel() {
+  if (!categoriaCompativel(catSel)) limparCategoria();
+}
+
+// ── Tipo ──────────────────────────────────────────────────────────────────────
 function setTipo(tipo) {
-  if (tipoAtual !== tipo && tipoAtual !== 'transferencia') salvarEstadoCategoriaAtual();
   tipoAtual = tipo;
   const chips = {gasto:'chip-gasto',receita:'chip-receita',parcelado:'chip-parcelado',assinatura:'chip-assinatura',transferencia:'chip-transferencia'};
   Object.entries(chips).forEach(([t,id])=>{
@@ -928,34 +964,27 @@ function setTipo(tipo) {
     if(el) el.className = 'tipo-chip' + (t===tipo?' active-'+t:'');
   });
   const isTrf = tipo === 'transferencia';
-  document.getElementById('form-padrao').style.display = isTrf ? 'none' : 'block';
+  document.getElementById('form-padrao').style.display      = isTrf ? 'none' : 'block';
   document.getElementById('form-transferencia').style.display = isTrf ? 'block' : 'none';
-  document.getElementById('row-parcelas').style.display = tipo==='parcelado' ? 'block' : 'none';
-  document.getElementById('row-assinatura').style.display = tipo==='assinatura' ? 'block' : 'none';
+  document.getElementById('row-parcelas').style.display     = tipo==='parcelado'    ? 'block' : 'none';
+  document.getElementById('row-assinatura').style.display   = tipo==='assinatura'   ? 'block' : 'none';
   const el = document.getElementById('ext-links-row');
   if(el) el.style.display = isTrf ? 'none' : 'flex';
-  if(isTrf) {
-    limparCategoriaSelecionada();
-  } else {
-    restaurarCategoriaPorTipo();
+  if(!isTrf) {
+    garantirCategoriaCompativel();
+    renderCatChips();
   }
   document.getElementById('sheet-scroll').scrollTop = 0;
 }
 
 // ── Categoria chips ───────────────────────────────────────────────────────────
 function renderCatChips() {
-  const tf = grupoTipo(tipoAtual);
+  const tf = categoriaTipoAtual();
   const cats = CATS_RAW.filter(c=>c.tipo===tf);
   const wrap = document.getElementById('cat-chips');
-  if (!wrap) return;
   let html = '';
-  let visibleCats = cats.slice(0, 12);
-  const selected = cats.find(c => c.id === catSel);
-  if (selected && !visibleCats.some(c => c.id === selected.id)) {
-    visibleCats = [selected].concat(visibleCats.slice(0, 11));
-  }
-  visibleCats.forEach(c => {
-    html += `<div class="cat-chip${catSel===c.id?' sel':''}" onclick="selCat(${c.id},this)">${escapeHtml(c.nome)}</div>`;
+  cats.slice(0,12).forEach(c => {
+    html += `<div class="cat-chip${catSel===c.id?' sel':''}" onclick="selCat(${c.id},this)">${c.nome}</div>`;
   });
   if(cats.length>12) html += `<div class="cat-chip ver-todas" onclick="abrirSelectCat()"><i class="bi bi-grid"></i> Ver todas</div>`;
   wrap.innerHTML = html;
@@ -965,37 +994,28 @@ function renderCatChips() {
 }
 
 function selCat(id, el) {
-  catSel = id ? parseInt(id, 10) : null;
+  catSel = id;
   document.querySelectorAll('#cat-chips .cat-chip').forEach(c=>c.classList.remove('sel'));
-  if (el) el.classList.add('sel');
-  document.getElementById('quick-cat-select').value = catSel || '';
-  carregarSubs(catSel);
-  salvarEstadoCategoriaAtual();
+  el.classList.add('sel');
+  document.getElementById('quick-cat-select').value = id;
+  carregarSubs(id);
 }
 function onSelectCat(val) {
-  catSel = val ? parseInt(val, 10) : null;
-  if(catSel) carregarSubs(catSel);
-  else limparCategoriaSelecionada();
+  catSel = val ? parseInt(val) : null;
   renderCatChips();
-  salvarEstadoCategoriaAtual();
+  if(catSel) carregarSubs(catSel);
+  else carregarSubs(null);
 }
 function abrirSelectCat() {
   const s = document.getElementById('quick-cat-select');
-  const close = function(){ s.style.display='none'; };
-  s.style.display='block';
-  s.focus();
-  s.addEventListener('change', function h(){ onSelectCat(s.value); close(); s.removeEventListener('change',h); }, { once:true });
-  s.addEventListener('blur', close, { once:true });
+  s.style.display='block'; s.focus();
+  s.addEventListener('change', function h(){ onSelectCat(s.value); s.style.display='none'; s.removeEventListener('change',h); },{once:true});
 }
-function carregarSubs(catId, subSelecionada) {
+function carregarSubs(catId) {
   const sel = document.getElementById('quick-sub');
   sel.innerHTML = '<option value="">Nenhuma</option>';
+  if (!catId) return;
   (SUBS_MAP[catId]||[]).forEach(s=>{ const o=document.createElement('option'); o.value=s.id; o.textContent=s.nome; sel.appendChild(o); });
-  if (subSelecionada && Array.from(sel.options).some(o => parseInt(o.value || '0', 10) === parseInt(subSelecionada, 10))) {
-    sel.value = String(subSelecionada);
-  } else {
-    sel.value = '';
-  }
 }
 
 // ── Meio ──────────────────────────────────────────────────────────────────────
@@ -1006,10 +1026,9 @@ function setMeio(val, el) {
   if(el) el.classList.add('sel');
 }
 function restaurarMeio() {
-  const s = localStorage.getItem('fp_quick_meio');
-  if(!s) return;
-  const el = document.querySelector(`[data-val="${s}"]`);
-  if(el) setMeio(s, el);
+  const alvo = localStorage.getItem('fp_quick_meio') || MEIO_PADRAO;
+  const el = document.querySelector(`[data-val="${alvo}"]`);
+  if(el) setMeio(alvo, el);
 }
 
 // ── Mais opções ───────────────────────────────────────────────────────────────
@@ -1036,7 +1055,7 @@ async function sugerirIA(desc) {
     const r1 = await fetch('/api/sugerir_categoria?' + params, {credentials:'same-origin'});
     if(r1.ok) {
       const d1 = await r1.json();
-      if(d1.id_categoria && d1.nome_categoria) {
+      if(d1.id_categoria && d1.nome_categoria && categoriaCompativel(d1.id_categoria)) {
         iaSugCatId = d1.id_categoria;
         const src = d1.confianca === 1.0 ? '📋' : '🕐';
         nomeEl.textContent = src + ' ' + d1.nome_categoria;
@@ -1057,7 +1076,7 @@ async function sugerirIA(desc) {
     if(r2.ok) {
       const d2 = await r2.json();
       const sug = (d2.sugestoes||[])[0];
-      if(sug && sug.id_categoria && sug.cat_nome) {
+      if(sug && sug.id_categoria && sug.cat_nome && categoriaCompativel(sug.id_categoria)) {
         iaSugCatId = sug.id_categoria;
         nomeEl.textContent = '✦ ' + sug.cat_nome;
         chip.classList.add('show');
@@ -1077,17 +1096,17 @@ function aceitarIA() {
   catSel = iaSugCatId;
   renderCatChips();
   carregarSubs(iaSugCatId);
-  salvarEstadoCategoriaAtual();
   document.getElementById('ia-chip').classList.remove('show');
   iaSugCatId = null;
 }
 
 // ── Init ──────────────────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', ()=>{
+  bindMoneyMask(document.getElementById('quick-valor'));
+  bindMoneyMask(document.getElementById('trf-valor'));
   document.getElementById('quick-data').value = hj();
   document.getElementById('trf-data').value   = hj();
   setTipo('gasto');
-  document.getElementById('quick-sub').addEventListener('change', salvarEstadoCategoriaAtual);
   renderCatChips();
   restaurarMeio();
   carregarSnapshot('header');
@@ -1095,6 +1114,29 @@ document.addEventListener('DOMContentLoaded', ()=>{
   document.getElementById('quick-desc').addEventListener('input', function(){
     clearTimeout(iaTimer);
     iaTimer = setTimeout(()=>sugerirIA(this.value.trim()), 600);
+  });
+  document.querySelectorAll('.drawer-link').forEach(link => link.addEventListener('click', fecharMenu));
+  ['quick-desc','quick-notas'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('keydown', function(ev){
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        salvar();
+      }
+    });
+  });
+  const trfDesc = document.getElementById('trf-desc');
+  if (trfDesc) {
+    trfDesc.addEventListener('keydown', function(ev){
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        salvarTransferencia();
+      }
+    });
+  }
+  document.addEventListener('keydown', function(ev){
+    if (ev.key === 'Escape') fecharMenu();
   });
 });
 
@@ -1142,19 +1184,19 @@ async function salvar() {
 // ── Transferência ─────────────────────────────────────────────────────────────
 async function salvarTransferencia() {
   const btn    = document.getElementById('btn-transferir');
-  const valorRaw = document.getElementById('trf-valor').value.trim();
-  const valor = parseMoneyInput(valorRaw);
+  const valorBruto  = document.getElementById('trf-valor').value.trim();
+  const valorNum = parseMoneyInput(valorBruto);
   const origem = document.getElementById('trf-origem').value;
   const dest   = document.getElementById('trf-destino').value;
   const desc   = document.getElementById('trf-desc').value.trim()||'Transferência';
   const data   = document.getElementById('trf-data').value||hj();
-  if(!valor||valor<=0) { showToast('Informe o valor.','danger'); return; }
+  if(!valorNum||valorNum<=0) { showToast('Informe o valor.','danger'); return; }
   if(!origem)  { showToast('Selecione a conta de origem.','danger'); return; }
   if(!dest)    { showToast('Selecione a conta de destino.','danger'); return; }
   if(origem===dest) { showToast('Origem e destino iguais.','danger'); return; }
   btn.disabled=true; btn.innerHTML='<span class="spin"></span>';
   try {
-    const body = new URLSearchParams({csrf_token:CSRF,conta_origem:origem,conta_destino:dest,valor:String(valor).replace('.',','),descricao:desc,data});
+    const body = new URLSearchParams({csrf_token:CSRF,conta_origem:origem,conta_destino:dest,valor:String(valorNum.toFixed(2)),descricao:desc,data});
     const r = await fetch('/transferencias',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-CSRFToken':CSRF},credentials:'same-origin',redirect:'follow',body:body.toString()});
     if(r.ok||r.redirected) {
       showToast('Transferência realizada ✓','success');
@@ -1175,11 +1217,12 @@ function resetForm() {
   document.getElementById('quick-valor').value='';
   document.getElementById('quick-desc').value='';
   document.getElementById('quick-notas').value='';
+  document.getElementById('quick-cat-select').value='';
+  document.getElementById('quick-parcelas').value='2';
+  document.getElementById('quick-dia-venc').value='1';
   document.getElementById('ia-chip').classList.remove('show');
   iaSugCatId = null;
   catSel=null;
-  catState.Despesa = { cat: null, sub: null };
-  catState.Receita = { cat: null, sub: null };
   document.getElementById('quick-data').value=hj();
   document.getElementById('quick-sub').innerHTML='<option value="">Nenhuma</option>';
   restaurarMeio();
@@ -1260,20 +1303,15 @@ function renderSnapshot(aba) {
       orcEl.style.display='none';
     }
     const cats=d.top_cats||[];
-    const topCatsWrap = document.getElementById('top-cats-wrap');
-    const topCatsList = document.getElementById('top-cats-lista');
     if(cats.length) {
-      topCatsWrap.style.display='block';
-      topCatsList.innerHTML=cats.map(c=>`
+      document.getElementById('top-cats-wrap').style.display='block';
+      document.getElementById('top-cats-lista').innerHTML=cats.map(c=>`
         <div class="cat-line">
           <div class="cat-dot"></div>
-          <div class="cat-name">${escapeHtml(c.nome)}</div>
+          <div class="cat-name">${c.nome}</div>
           <div class="cat-bar-wrap"><div class="cat-bar-fill" style="width:${Math.min(c.pct||0,100)}%;"></div></div>
           <div class="cat-val">${brl(c.valor)}</div>
         </div>`).join('');
-    } else {
-      topCatsWrap.style.display='none';
-      topCatsList.innerHTML='';
     }
     const lm=d.lancamentos_mes||[];
     const wmEl=document.getElementById('ultimos-mes-wrap');
@@ -1284,13 +1322,10 @@ function renderSnapshot(aba) {
         const eh=l.valor>0;
         return `<div class="swipe-item" style="cursor:default;">
           <div class="lanc-ico ${eh?'entrada':'saida'}"><i class="bi bi-${eh?'arrow-up':'arrow-down'}"></i></div>
-          <div class="lanc-info"><div class="lanc-nome">${escapeHtml(l.descricao)}</div><div class="lanc-cat">${escapeHtml(l.cat_nome||'Sem categoria')}</div></div>
+          <div class="lanc-info"><div class="lanc-nome">${l.descricao}</div><div class="lanc-cat">${l.cat_nome||'Sem categoria'}</div></div>
           <div class="lanc-val ${eh?'entrada':'saida'}">${eh?'+':'−'}${brl(Math.abs(l.valor))}</div>
         </div>`;
       }).join('');
-    } else if (wmEl && lmEl) {
-      wmEl.style.display='none';
-      lmEl.innerHTML='';
     }
   }
 }
@@ -1307,10 +1342,10 @@ function renderListaHoje(lancamentos) {
     return `
       <div class="swipe-container" id="sc-${l.id}">
         <div class="swipe-item" id="si-${l.id}" data-id="${l.id}"
-             data-desc="${escapeAttr(l.descricao||'')}" data-valor="${Math.abs(l.valor)}"
+             data-desc="${(l.descricao||'').replace(/"/g,'&quot;')}" data-valor="${Math.abs(l.valor)}"
              ontouchstart="swipeStart(event,${l.id})" ontouchmove="swipeMove(event,${l.id})" ontouchend="swipeEnd(event,${l.id})">
           <div class="lanc-ico ${eh?'entrada':'saida'}"><i class="bi bi-${eh?'arrow-up':'arrow-down'}"></i></div>
-          <div class="lanc-info"><div class="lanc-nome">${escapeHtml(l.descricao)}</div><div class="lanc-cat">${escapeHtml(l.cat_nome||'Sem categoria')}</div></div>
+          <div class="lanc-info"><div class="lanc-nome">${l.descricao}</div><div class="lanc-cat">${l.cat_nome||'Sem categoria'}</div></div>
           <div class="lanc-val ${eh?'entrada':'saida'}">${eh?'+':'−'}${brl(Math.abs(l.valor))}</div>
         </div>
         <div class="swipe-actions">
@@ -1319,7 +1354,7 @@ function renderListaHoje(lancamentos) {
         </div>
         <div class="edit-form" id="ef-${l.id}">
           <input class="edit-input" id="ei-desc-${l.id}" type="text" placeholder="Descrição">
-          <input class="edit-input" id="ei-val-${l.id}"  type="text" inputmode="decimal" placeholder="Valor" style="max-width:88px;">
+          <input class="edit-input" id="ei-val-${l.id}"  type="number" inputmode="decimal" placeholder="Valor" style="max-width:88px;">
           <button class="edit-save" onclick="salvarEdit(${l.id})"><i class="bi bi-check-lg"></i></button>
           <button class="edit-cancel" onclick="cancelarEdit(${l.id})"><i class="bi bi-x"></i></button>
         </div>
@@ -1351,7 +1386,7 @@ function editarLanc(id){
 function cancelarEdit(id){ document.getElementById('ef-'+id).classList.remove('open'); }
 async function salvarEdit(id){
   const desc=document.getElementById('ei-desc-'+id).value.trim();
-  const val=parseMoneyInput(document.getElementById('ei-val-'+id).value);
+  const val=parseFloat(document.getElementById('ei-val-'+id).value||0);
   if(!desc||!val){ showToast('Preencha os campos.','danger'); return; }
   try {
     const r=await fetch(`/api/lancamento/${id}/editar`,{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':CSRF},credentials:'same-origin',body:JSON.stringify({descricao:desc,valor_reais:val})});
@@ -1373,8 +1408,27 @@ async function excluirLanc(id){
 }
 
 // ── Menu / Drawer ─────────────────────────────────────────────────────────────
-function abrirMenu(){ document.getElementById('side-drawer').classList.add('open'); document.getElementById('drawer-overlay').classList.add('open'); }
-function fecharMenu(){ document.getElementById('side-drawer').classList.remove('open'); document.getElementById('drawer-overlay').classList.remove('open'); }
+function abrirMenu(){
+  const drawer = document.getElementById('side-drawer');
+  const overlay = document.getElementById('drawer-overlay');
+  if (!drawer || !overlay) return;
+  drawer.classList.add('open');
+  overlay.classList.add('open');
+  drawer.setAttribute('aria-hidden', 'false');
+  overlay.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('drawer-open');
+  requestAnimationFrame(()=>drawer.querySelector('.drawer-close')?.focus());
+}
+function fecharMenu(){
+  const drawer = document.getElementById('side-drawer');
+  const overlay = document.getElementById('drawer-overlay');
+  if (!drawer || !overlay) return;
+  drawer.classList.remove('open');
+  overlay.classList.remove('open');
+  drawer.setAttribute('aria-hidden', 'true');
+  overlay.setAttribute('aria-hidden', 'true');
+  document.body.classList.remove('drawer-open');
+}
 </script>
 
 <!-- PWA install logic -->

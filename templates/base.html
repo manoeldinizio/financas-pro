@@ -789,25 +789,47 @@ async function carregarNotificacoes(){
         var d = await r.json();
         var list = document.getElementById('notif-list');
         if(!list) return;
-        
+
+        function escHtml(v){
+            return String(v || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+        function safeUrl(v){
+            var s = String(v || '').trim();
+            return s.startsWith('/') ? s : '';
+        }
+
         var nl = (d.notificacoes || []).filter(function(n){ return !n.lida; }).length;
         var badge = document.getElementById('notif-badge');
         if(badge){
-            if(nl > 0){ badge.textContent = nl > 9 ? '9+' : nl; badge.classList.remove('d-none'); } 
+            if(nl > 0){ badge.textContent = nl > 9 ? '9+' : nl; badge.classList.remove('d-none'); }
             else { badge.classList.add('d-none'); }
         }
-        
+
         if(!d.notificacoes || !d.notificacoes.length){
             list.innerHTML = '<div style="text-align:center;color:var(--text-3);padding:24px;font-size:.875rem;">Sem notificações recentes.</div>';
             return;
         }
-        
-        list.innerHTML = d.notificacoes.map(function(n){
-            return '<div style="padding:12px 16px;border-bottom:1px solid var(--border);'+(n.lida?'':'background:var(--brand-lt);')+'cursor:pointer;transition:background .15s;" onclick="marcarLida('+n.id+',\''+(n.url||'')+'\')">' +
-                   '<div style="font-weight:'+(n.lida?'500':'700')+';font-size:.875rem;margin-bottom:2px;">'+n.titulo+'</div>' +
-                   '<div style="font-size:.8rem;color:var(--text-2);line-height:1.4;">'+n.mensagem+'</div>' +
-                   '<div style="font-size:.7rem;color:var(--text-3);margin-top:4px;">'+(n.criado_em||'')+'</div></div>';
-        }).join('');
+
+        list.innerHTML = '';
+        (d.notificacoes || []).forEach(function(n){
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.style.cssText = 'width:100%;text-align:left;padding:12px 16px;border:none;border-bottom:1px solid var(--border);cursor:pointer;transition:background .15s;';
+            if(!n.lida) btn.style.background = 'var(--brand-lt)';
+            btn.innerHTML = ''
+              + '<div style="font-weight:' + (n.lida ? '500' : '700') + ';font-size:.875rem;margin-bottom:2px;">' + escHtml(n.titulo) + '</div>'
+              + '<div style="font-size:.8rem;color:var(--text-2);line-height:1.4;">' + escHtml(n.mensagem) + '</div>'
+              + '<div style="font-size:.7rem;color:var(--text-3);margin-top:4px;">' + escHtml(n.criado_em || '') + '</div>';
+            btn.addEventListener('click', function(){
+                marcarLida(Number(n.id) || 0, safeUrl(n.url));
+            });
+            list.appendChild(btn);
+        });
     } catch(e) {}
 }
 async function marcarLida(id, url){
