@@ -1522,6 +1522,22 @@ def api_quick_snapshot():
         ).fetchone()["total"]
         orc_pct = round(fluxo["saidas_cent"] / orc_total * 100, 1) if orc_total > 0 else 0.0
 
+        # Últimos 7 lançamentos do mês (para aba Mês)
+        rows_mes = conn.execute(
+            f"SELECT l.id, l.descricao, l.valor, c.nome AS cat_nome "
+            f"FROM lancamentos l "
+            f"LEFT JOIN categorias c ON c.id = l.id_categoria "
+            f"WHERE {where_vis_l} AND strftime('%Y-%m', {lanc_expr['date_ref']}) = ? "
+            f"ORDER BY l.id DESC LIMIT 7",
+            (*params_vis_l, mes),
+        ).fetchall()
+        lancamentos_mes = [
+            {"id": r["id"], "descricao": r["descricao"],
+             "valor": _centavos_to_reais(r["valor"], 0.0),
+             "cat_nome": r["cat_nome"] or "Sem categoria"}
+            for r in rows_mes
+        ]
+
     return jsonify({
         "ok": True,
         "saldo_mes": saldo_mes,
@@ -1530,6 +1546,7 @@ def api_quick_snapshot():
         "saldo_dia": saldo_dia,
         "orc_pct": orc_pct,
         "lancamentos_hoje": lancamentos_hoje,
+        "lancamentos_mes": lancamentos_mes,
         "top_cats": [
             {"nome": c.get("categoria") or c.get("nome") or "",
              "valor": _centavos_to_reais(c.get("total_cent", 0), 0.0),
@@ -1631,7 +1648,14 @@ def api_quick_lancar():
             lanc_id = _inserir_lancamento(conn, uid, valor_cents, descricao, None, id_cat, id_sub_int, meio, data_lanc, None, data_lanc if realizado == "SIM" else None, realizado, 0, parcelas_total=1, notas=notas)
             created_ids.append(int(lanc_id))
             try:
-                dia_venc, dia_semana, mes_vencimento = dia_referencia_para_recorrencia(data_lanc, "mensal")
+                # Usa dia_vencimento enviado pelo frontend (campo "Cobrado todo dia X")
+                # Se não informado, deriva da data do lançamento
+                dia_venc_req = data.get("dia_vencimento")
+                if dia_venc_req and isinstance(dia_venc_req, (int, float)) and 1 <= int(dia_venc_req) <= 31:
+                    dia_venc = int(dia_venc_req)
+                    _, dia_semana, mes_vencimento = dia_referencia_para_recorrencia(data_lanc, "mensal")
+                else:
+                    dia_venc, dia_semana, mes_vencimento = dia_referencia_para_recorrencia(data_lanc, "mensal")
                 criar_recorrencia(conn, uid, descricao=descricao, valor_centavos=valor_cents, id_categoria=id_cat, id_subcategoria=id_sub_int, meio_pagamento=meio, dia_vencimento=dia_venc, frequencia="mensal", debito_automatico=0, dia_semana=dia_semana, mes_vencimento=mes_vencimento)
                 conn.execute("UPDATE lancamentos SET recorrente=1, periodicidade=? WHERE id=? AND usuario_id=?", ("mensal", lanc_id, uid))
             except Exception as _e_rec:

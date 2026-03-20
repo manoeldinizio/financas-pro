@@ -537,6 +537,10 @@
         <div class="section-hdr">Top categorias</div>
         <div class="lanc-list" id="top-cats-lista" style="padding:10px 13px;"></div>
       </div>
+      <div id="ultimos-mes-wrap" style="display:none;">
+        <div class="section-hdr" style="margin-top:10px;">Últimos lançamentos</div>
+        <div class="lanc-list" id="ultimos-mes-lista"></div>
+      </div>
     </div>
 
   </div><!-- /scroll-area -->
@@ -637,6 +641,9 @@ function setTipo(tipo) {
   document.getElementById('row-assinatura').style.display   = tipo === 'assinatura'   ? '' : 'none';
 
   if (!ehTransferencia) renderCatChips();
+  // Oculta links externos na transferência (não fazem sentido nesse contexto)
+  const extLinks = document.querySelector('.ext-links');
+  if (extLinks) extLinks.style.display = ehTransferencia ? 'none' : '';
   document.getElementById('scroll-area').scrollTop = 0;
 }
 
@@ -758,7 +765,9 @@ document.addEventListener('DOMContentLoaded', function() {
   setTipo('gasto');
   renderCatChips();
   restaurarMeio();
-  carregarSnapshot();
+  // Só carrega snapshot quando o usuário abre aba Hoje ou Mês
+  // (evita requisição desnecessária na aba Lançar)
+  carregarSnapshot('header'); // só atualiza o saldo do cabeçalho
 
   document.getElementById('quick-desc').addEventListener('input', function() {
     clearTimeout(iaTimer);
@@ -814,8 +823,7 @@ async function salvar() {
       showToast(msg, 'success');
       resetForm();
       snapshotData = null;
-      mudarAba('hoje');        // ← vai para aba Hoje após salvar
-      carregarSnapshot('hoje');
+      mudarAba('hoje');   // muda aba e carrega snapshot internamente
     } else {
       showToast(d.mensagem || 'Erro ao salvar.', 'danger');
     }
@@ -869,8 +877,7 @@ async function salvarTransferencia() {
       document.getElementById('trf-origem').value  = '';
       document.getElementById('trf-destino').value = '';
       snapshotData = null;
-      mudarAba('hoje');
-      carregarSnapshot('hoje');
+      mudarAba('hoje');  // muda aba e carrega snapshot internamente
     } else {
       showToast('Erro ao transferir. Verifique os dados.', 'danger');
     }
@@ -915,7 +922,7 @@ async function carregarSnapshot(aba) {
     const resp = await fetch('/api/quick/snapshot', { credentials: 'same-origin' });
     if (!resp.ok) return;
     const d = await resp.json();
-    if (d.offline) { showToast('Offline — exibindo dados do último acesso.', 'warning'); }
+    if (d && d.offline) { showToast('Offline — exibindo dados do último acesso.', 'warning'); }
     snapshotData = d;
     renderSnapshot(aba || 'all');
   } catch(e) {}
@@ -925,10 +932,12 @@ function renderSnapshot(aba) {
   if (!snapshotData || !snapshotData.ok) return;
   const d = snapshotData;
 
-  // Header saldo
+  // Header saldo — sempre atualiza
   const saldoEl = document.getElementById('hdr-saldo');
   saldoEl.textContent = brl(d.saldo_mes);
   saldoEl.style.color = d.saldo_mes < 0 ? '#fca5a5' : '#fff';
+
+  if (aba === 'header') return; // só queria o saldo do cabeçalho
 
   if (aba === 'hoje' || aba === 'all') {
     let ent = 0, sai = 0;
@@ -964,6 +973,29 @@ function renderSnapshot(aba) {
           <div class="cat-bar-wrap"><div class="cat-bar-fill" style="width:${Math.min(c.pct||0,100)}%;"></div></div>
           <div class="cat-val">${brl(c.valor)}</div>
         </div>`).join('');
+    }
+
+    // Últimos 7 lançamentos do mês
+    const lancMes = d.lancamentos_mes || [];
+    const wrapMes = document.getElementById('ultimos-mes-wrap');
+    const listaMes = document.getElementById('ultimos-mes-lista');
+    if (wrapMes && listaMes) {
+      if (lancMes.length) {
+        wrapMes.style.display = '';
+        listaMes.innerHTML = lancMes.map(l => {
+          const eh = l.valor > 0;
+          return `<div class="swipe-item" style="border-bottom:1px solid var(--border);">
+            <div class="lanc-ico ${eh?'entrada':'saida'}"><i class="bi bi-${eh?'arrow-up':'arrow-down'}"></i></div>
+            <div class="lanc-info">
+              <div class="lanc-nome">${l.descricao}</div>
+              <div class="lanc-cat">${l.cat_nome||'Sem categoria'}</div>
+            </div>
+            <div class="lanc-val ${eh?'entrada':'saida'}">${eh?'+':'−'}${brl(Math.abs(l.valor))}</div>
+          </div>`;
+        }).join('');
+      } else {
+        wrapMes.style.display = 'none';
+      }
     }
   }
 }
