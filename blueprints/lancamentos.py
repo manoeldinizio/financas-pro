@@ -1330,10 +1330,30 @@ def pagar_pendentes_lote():
 def api_ia_categorizar_lote():
     """Sugere categorias para lançamentos sem categoria via IA.
     Body JSON: {"ids": [1,2,3]}  — se omitido, busca os 50 primeiros sem categoria do mês atual.
+    Modo avulso: {"descricao_avulsa": "Mercado", "valor": 50.0} — sugestão para texto livre (Lançar Rápido).
     Retorna sugestões para revisão. Não salva nada.
     """
     uid = int(current_user.id)
     data = request.get_json(silent=True) or {}
+
+    # ── Modo avulso: sugestão para uma descrição sem ID de lançamento ─────────
+    descricao_avulsa = (data.get("descricao_avulsa") or "").strip()
+    if descricao_avulsa:
+        valor_avulso = float(data.get("valor") or 0)
+        valor_cents  = int(round(abs(valor_avulso) * 100))
+        with get_db_connection() as conn:
+            from database import _ensure_user_config
+            cfg = _ensure_user_config(conn, uid)
+            from ai_services import categorizar_lote
+            # Usa id=-1 como placeholder — não será salvo
+            lancamentos_avulso = [{"id": -1, "descricao": descricao_avulsa, "valor": -valor_cents}]
+            resultado = categorizar_lote(conn, uid, lancamentos_avulso, cfg)
+        # Normaliza resposta para o frontend do Lançar Rápido
+        sug = next((s for s in (resultado.get("sugestoes") or []) if s.get("id") == -1), None)
+        if sug and sug.get("id_categoria"):
+            return jsonify({"ok": True, "sugestoes": [sug]})
+        return jsonify({"ok": False, "sugestoes": []})
+
     ids_raw = data.get("ids") or []
 
     with get_db_connection() as conn:

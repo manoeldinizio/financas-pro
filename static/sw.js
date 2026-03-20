@@ -5,7 +5,7 @@
      - Navegação (HTML/APIs): Network-First
    ================================================================ */
 
-const CACHE_NAME = 'financas-pro-v52-stable';
+const CACHE_NAME = 'financas-pro-v53-stable';
 const OFFLINE_URL = '/offline';
 
 const DB_NAME = 'financas-offline-queue';

@@ -222,9 +222,11 @@
 
     /* ── Categoria chips ── */
     .cat-chips {
-      display: flex; flex-wrap: wrap; gap: 6px;
-      padding: 2px 0 8px;
+      display: flex; gap: 6px; overflow-x: auto;
+      padding: 2px 0 8px; scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
     }
+    .cat-chips::-webkit-scrollbar { display: none; }
     .cat-chip {
       flex-shrink: 0; background: var(--sheet-2);
       border-radius: var(--r-2xl); padding: 5px 12px;
@@ -842,15 +844,13 @@ let snapshot  = null;
 let iaTimer   = null;
 
 // ── Utils ─────────────────────────────────────────────────────────────────────
-const brl = v => {
-  const n = Math.abs(parseFloat(v)||0);
-  return 'R\u00a0' + n.toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,'.');
-};
-const brlS = v => {
+const brlFmt = v => {
   const n = Math.abs(parseFloat(v)||0);
   return n.toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,'.');
 };
-const brlR = v => 'R\u00a0' + brlS(v);
+const brl  = v => 'R$ ' + brlFmt(v);
+const brlS = v => brlFmt(v);
+const brlR = v => 'R$ ' + brlFmt(v);
 
 function showToast(msg, tipo='') {
   const t = document.getElementById('quick-toast');
@@ -940,35 +940,65 @@ function toggleMais() {
   document.getElementById('mais-icon').className = maisAberto ? 'bi bi-chevron-up' : 'bi bi-chevron-down';
 }
 
-// ── IA ────────────────────────────────────────────────────────────────────────
-const REGRAS = [
-  [/mercado|supermercado|padaria|açougue|feira/i,'Alimentação'],
-  [/restaurante|lanchonete|pizza|delivery|ifood|rappi/i,'Alimentação'],
-  [/farmácia|remédio|consulta|médico|hospital|plano.?saúde/i,'Saúde'],
-  [/uber|99|taxi|ônibus|metro|gasolina|combustível|estacionamento/i,'Transporte'],
-  [/aluguel|condomínio|água|luz|energia|gás|internet|telefone/i,'Moradia'],
-  [/netflix|spotify|amazon|prime|youtube|disney|hbo|max/i,'Lazer'],
-  [/academia|ginásio|pilates|natação/i,'Saúde'],
-  [/escola|faculdade|curso|livro/i,'Educação'],
-  [/roupa|calçado|vestuário|loja/i,'Vestuário'],
-  [/salário|salario|freelance|dividendo/i,'Receita'],
-];
-function sugerirIA(desc) {
-  const tf = tipoAtual==='receita' ? 'Receita' : 'Despesa';
-  for(const [re,nome] of REGRAS) {
-    if(re.test(desc)) {
-      const f = CATS_RAW.find(c=>c.nome.toLowerCase().includes(nome.toLowerCase())&&c.tipo===tf);
-      if(f) { document.getElementById('ia-nome').textContent=f.nome; document.getElementById('ia-chip').classList.add('show'); return f.id; }
+// ── IA — categorização em cascata: regras → histórico → Gemini ───────────────
+let iaSugCatId = null; // guarda o id sugerido para aceitarIA()
+
+async function sugerirIA(desc) {
+  const chip = document.getElementById('ia-chip');
+  const nomeEl = document.getElementById('ia-nome');
+  if(!desc || desc.length < 3) { chip.classList.remove('show'); return; }
+
+  const valor = parseFloat(document.getElementById('quick-valor').value||0)||0;
+
+  try {
+    // 1ª cascata: regras manuais + histórico (rápido, sem IA)
+    const params = new URLSearchParams({descricao: desc, valor: valor.toFixed(2)});
+    const r1 = await fetch('/api/sugerir_categoria?' + params, {credentials:'same-origin'});
+    if(r1.ok) {
+      const d1 = await r1.json();
+      if(d1.id_categoria && d1.nome_categoria) {
+        iaSugCatId = d1.id_categoria;
+        const src = d1.confianca === 1.0 ? '📋' : '🕐';
+        nomeEl.textContent = src + ' ' + d1.nome_categoria;
+        chip.classList.add('show');
+        return;
+      }
     }
-  }
-  document.getElementById('ia-chip').classList.remove('show');
-  return null;
+  } catch(e) {}
+
+  try {
+    // 2ª cascata: IA Gemini (só se habilitada no servidor)
+    const r2 = await fetch('/api/ia/categorizar-lote', {
+      method:'POST',
+      headers:{'Content-Type':'application/json','X-CSRFToken':CSRF},
+      credentials:'same-origin',
+      body: JSON.stringify({descricao_avulsa: desc, valor: valor})
+    });
+    if(r2.ok) {
+      const d2 = await r2.json();
+      const sug = (d2.sugestoes||[])[0];
+      if(sug && sug.id_categoria && sug.cat_nome) {
+        iaSugCatId = sug.id_categoria;
+        nomeEl.textContent = '✦ ' + sug.cat_nome;
+        chip.classList.add('show');
+        return;
+      }
+    }
+  } catch(e) {}
+
+  chip.classList.remove('show');
 }
+
 function aceitarIA() {
-  const nome = document.getElementById('ia-nome').textContent;
-  const f = CATS_RAW.find(c=>c.nome===nome);
-  if(f) { catSel=f.id; renderCatChips(); carregarSubs(f.id); }
+  if(!iaSugCatId) {
+    document.getElementById('ia-chip').classList.remove('show');
+    return;
+  }
+  catSel = iaSugCatId;
+  renderCatChips();
+  carregarSubs(iaSugCatId);
   document.getElementById('ia-chip').classList.remove('show');
+  iaSugCatId = null;
 }
 
 // ── Init ──────────────────────────────────────────────────────────────────────
@@ -1049,7 +1079,9 @@ async function salvarTransferencia() {
       document.getElementById('trf-desc').value='';
       document.getElementById('trf-origem').value='';
       document.getElementById('trf-destino').value='';
-      snapshot=null; mudarAba('hoje');
+      snapshot=null;
+      setTipo('gasto');
+      mudarAba('hoje');
     } else { showToast('Erro ao transferir.','danger'); }
   } catch(e) { showToast('Erro de conexão.','danger'); }
   finally { btn.disabled=false; btn.innerHTML='<i class="bi bi-arrow-left-right"></i> Transferir'; }
@@ -1061,6 +1093,7 @@ function resetForm() {
   document.getElementById('quick-desc').value='';
   document.getElementById('quick-notas').value='';
   document.getElementById('ia-chip').classList.remove('show');
+  iaSugCatId = null;
   catSel=null;
   document.getElementById('quick-data').value=hj();
   document.getElementById('quick-sub').innerHTML='<option value="">Nenhuma</option>';
@@ -1131,12 +1164,15 @@ function renderSnapshot(aba) {
     const sEl = document.getElementById('mes-saldo');
     sEl.textContent = brl(d.saldo_mes);
     sEl.className = 'kpi-mini-val' + (d.saldo_mes>=0?' pos':' neg');
+    const orcEl = document.getElementById('orc-section');
     if(d.orc_pct>0) {
-      document.getElementById('orc-section').style.display='block';
+      orcEl.style.display='block';
       document.getElementById('orc-pct-lbl').textContent=d.orc_pct.toFixed(1)+'%';
       const fill=document.getElementById('orc-fill');
       fill.style.width=Math.min(d.orc_pct,100)+'%';
       fill.style.background=d.orc_pct>=90?'var(--despesa)':d.orc_pct>=70?'#F59E0B':'var(--brand)';
+    } else {
+      orcEl.style.display='none';
     }
     const cats=d.top_cats||[];
     if(cats.length) {
