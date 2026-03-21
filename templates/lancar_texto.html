@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Lançar por Texto (IA) — FinançasPro {% endblock %}
+{% block title %}Automação por IA — FinançasPro {% endblock %}
 {% block page_key %}lancar_texto{% endblock %}
 
 {% block content %}
@@ -8,7 +8,7 @@
   <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-3">
     <div>
       <h1 class="section-title mb-1">
-        <i class="bi bi-stars me-2" style="color:var(--brand);"></i>Lançar por Texto (IA)
+        <i class="bi bi-stars me-2" style="color:var(--brand);"></i>Processamento Natural (IA)
       </h1>
       <p class="section-subtitle mb-0">Descreva a transação em português fluido. O algoritmo estruturará os dados.</p>
     </div>
@@ -170,18 +170,28 @@
                     </select>
                   </div>
                   <div class="col-12">
-                    <label class="form-label fw-bold small text-muted mb-1">Subcategoria</label>
-                    <select id="confSub" class="form-select fw-semibold">
-                      <option value="">Sem subcategoria</option>
-                    </select>
-                  </div>
-                  <div class="col-12">
-                    <label class="form-label fw-bold small text-muted mb-1">Conta de Compensação</label>
+                    <label class="form-label fw-bold small text-muted mb-1">Origem / recebimento</label>
                     <select id="confMeio" class="form-select fw-bold">
-                      <option value="dinheiro">Dinheiro (Espécie)</option>
-                      <option value="pix">Pix</option>
-                      {% for c in contas %}<option value="conta_{{ c.id }}">🏦 Conta: {{ c.nome }}</option>{% endfor %}
-                      {% for ca in cartoes %}<option value="cartao_{{ ca.id }}">💳 Cartão: {{ ca.nome }}</option>{% endfor %}
+                      <optgroup label="💵 Dinheiro">
+                        <option value="dinheiro">💵 Dinheiro (Espécie)</option>
+                      </optgroup>
+                      {% if contas %}
+                      <optgroup label="🏦 Contas bancárias">
+                        {% for c in contas %}<option value="conta_{{ c.id }}">🏦 Conta: {{ c.nome }}</option>{% endfor %}
+                      </optgroup>
+                      <optgroup label="📲 Pix por conta">
+                        {% for c in contas %}<option value="pix_{{ c.id }}">📲 Pix — {{ c.nome }}</option>{% endfor %}
+                      </optgroup>
+                      {% else %}
+                      <optgroup label="📲 Pix">
+                        <option value="pix">📲 Pix</option>
+                      </optgroup>
+                      {% endif %}
+                      {% if cartoes %}
+                      <optgroup label="💳 Cartões">
+                        {% for ca in cartoes %}<option value="cartao_{{ ca.id }}">💳 Cartão: {{ ca.nome }}</option>{% endfor %}
+                      </optgroup>
+                      {% endif %}
                     </select>
                   </div>
                   <div class="col-6">
@@ -240,32 +250,6 @@ function escHTML(s) {
     return String(s||'').replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 }
 
-function resumoMeta(meta) {
-    return window.fpMetaResumo ? window.fpMetaResumo(meta) : '';
-}
-
-function metaPills(meta, sourceIcon) {
-    return window.fpMetaPills ? window.fpMetaPills(meta, { sourceIcon }) : '';
-}
-
-async function carregarSubcategorias(catId, selectedValue='') {
-    const subSel = document.getElementById('confSub');
-    if (!subSel) return;
-    subSel.innerHTML = '<option value="">Sem subcategoria</option>';
-    if (!catId) return;
-    try {
-        const resp = await fetch('/api/subcategorias/' + catId);
-        const data = await resp.json();
-        for (const sub of (Array.isArray(data) ? data : [])) {
-            const opt = document.createElement('option');
-            opt.value = sub.id;
-            opt.textContent = sub.nome;
-            if (selectedValue && String(sub.id) === String(selectedValue)) opt.selected = true;
-            subSel.appendChild(opt);
-        }
-    } catch (e) {}
-}
-
 function adicionarMensagem(tipo, conteudo, html = false) {
     const area = document.getElementById('chatArea');
     const isUser = tipo === 'usuario';
@@ -317,29 +301,22 @@ async function analisarTexto() {
 
         const isReceita = (data.valor > 0); 
         const cor = isReceita ? 'var(--receita)' : 'var(--despesa)';
-        const metaCategoria = resumoMeta(data.meta_categoria || null);
-        const metaOperacional = resumoMeta(data.meta_operacional || null);
-        const metaCategoriaPills = metaPills(data.meta_categoria || null, 'bi-cpu-fill');
-        const metaOperacionalPills = metaPills(data.meta_operacional || null, 'bi-sliders2');
         
         const html = `
             <div class="mb-3 fw-bold"><i class="bi bi-lightning-charge-fill me-1 text-warning"></i>Extração concluída com sucesso.</div>
-            <div class="fp-ai-card fp-ai-card--soft">
+            <div style="background:var(--surface-2);border-radius:12px;padding:16px;border:1px solid var(--border);">
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <span class="fw-bold fs-6">${escHTML(data.descricao)}</span>
                     <span class="fw-black fs-5" style="color:${cor};">${formatarBRL(data.valor_reais)}</span>
                 </div>
-                <div class="fp-ai-stack mb-3">
-                    ${window.fpInfoPill(escHTML(data.data), { tone:'neutral', icon:'bi-calendar-event' })}
-                    ${data.trilha_categoria ? window.fpInfoPill(data.trilha_categoria, { tone:'brand', icon:'bi-tag-fill' }) : ''}
-                    ${window.fpInfoPill(data.meio_nome, { tone:'neutral', icon:'bi-wallet2' })}
-                    ${data.parcelas > 1 ? window.fpInfoPill(`${data.parcelas}x`, { tone:'neutral', icon:'bi-collection' }) : ''}
-                    ${data.periodicidade_recorrencia ? window.fpInfoPill(data.periodicidade_recorrencia, { tone:'info', icon:'bi-arrow-repeat' }) : ''}
-                    ${data.debito_automatico ? window.fpInfoPill('Débito automático', { tone:'info', icon:'bi-bank' }) : ''}
-                    ${data.possivel_transferencia ? window.fpInfoPill('Possível transferência', { tone:'warning', icon:'bi-arrow-left-right' }) : ''}
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <span class="badge bg-white text-dark border"><i class="bi bi-calendar-event me-1"></i>${escHTML(data.data)}</span>
+                    ${data.cat_nome ? `<span class="badge" style="background:var(--brand-lt);color:var(--brand);"><i class="bi bi-tag-fill me-1"></i>${escHTML(data.cat_nome)}</span>` : ''}
+                    <span class="badge bg-white text-dark border"><i class="bi bi-wallet2 me-1"></i>${escHTML(data.meio_nome)}</span>
+                    ${data.parcelas > 1 ? `<span class="badge bg-white text-dark border"><i class="bi bi-collection me-1"></i>${data.parcelas}x</span>` : ''}
+                    ${data.periodicidade_recorrencia ? `<span class="badge" style="background:var(--info-bg);color:var(--info);"><i class="bi bi-arrow-repeat me-1"></i>${escHTML(data.periodicidade_recorrencia)}</span>` : ''}
+                    ${data.debito_automatico ? `<span class="badge" style="background:#e0f0ff;color:#1a6fc4;"><i class="bi bi-bank me-1"></i>Débito automático</span>` : ''}
                 </div>
-                ${(metaCategoriaPills || metaOperacionalPills) ? `<div class="fp-ai-stack mb-2">${metaCategoriaPills}${metaOperacionalPills}</div>` : ''}
-                ${(metaCategoria || metaOperacional) ? `<div class="fp-ai-copy mb-3">${[metaCategoria, metaOperacional].filter(Boolean).join('<br>')}</div>` : ''}
                 <div class="d-flex align-items-center gap-2">
                     <small class="text-muted fw-bold" style="font-size:0.65rem;letter-spacing:1px;">ÍNDICE DE CONFIANÇA:</small>
                     <div class="progress flex-fill" style="height:6px;border-radius:99px;">
@@ -360,7 +337,6 @@ async function analisarTexto() {
         const valorAbs = Math.abs(data.valor || 0) / 100;
         document.getElementById('confValor').value = valorAbs.toFixed(2).replace('.', ',');
         document.getElementById('confCat').value = data.id_categoria || '';
-        carregarSubcategorias(data.id_categoria || '', data.id_subcategoria || '');
         document.getElementById('confMeio').value = data.meio_pagamento || 'dinheiro';
         document.getElementById('confParcelas').value = data.parcelas || 1;
         document.getElementById('confPeriodicidade').value = data.periodicidade_recorrencia || '';
@@ -386,20 +362,11 @@ function abrirConfirmacao() {
     valorEl.style.color = isReceita ? 'var(--receita)' : 'var(--despesa)';
     
     document.getElementById('previewData').textContent = dadosExtraidos.data || '—';
-    document.getElementById('previewCat').innerHTML = dadosExtraidos.trilha_categoria ? `<i class="bi bi-tag-fill me-1"></i>${escHTML(dadosExtraidos.trilha_categoria)}` : '<i class="bi bi-slash-circle me-1"></i>Livre';
+    document.getElementById('previewCat').innerHTML = dadosExtraidos.cat_nome ? `<i class="bi bi-tag-fill me-1"></i>${escHTML(dadosExtraidos.cat_nome)}` : '<i class="bi bi-slash-circle me-1"></i>Livre';
     document.getElementById('previewMeio').innerHTML = `<i class="bi bi-wallet2 me-1"></i>${escHTML(dadosExtraidos.meio_nome || '—')}`;
-    const resumoCategoria = resumoMeta(dadosExtraidos.meta_categoria || null);
-    const resumoOperacional = resumoMeta(dadosExtraidos.meta_operacional || null);
-    const fonteEl = document.getElementById('previewFonte');
-    const pillsCategoria = metaPills(dadosExtraidos.meta_categoria || null, 'bi-cpu-fill');
-    const pillsOperacional = metaPills(dadosExtraidos.meta_operacional || null, 'bi-sliders2');
-    fonteEl.innerHTML = (pillsCategoria || pillsOperacional)
-        ? `<div class="fp-ai-stack">${pillsCategoria}${pillsOperacional}</div>${(resumoCategoria || resumoOperacional) ? '<div class="fp-ai-copy mt-2">' + [resumoCategoria, resumoOperacional].filter(Boolean).join('<br>') + '</div>' : ''}`
-        : '<span class="text-muted"><i class="bi bi-lightbulb me-1"></i>Sem sugestão</span>';
     document.getElementById('confParcelas').value = dadosExtraidos.parcelas || 1;
     document.getElementById('confPeriodicidade').value = dadosExtraidos.periodicidade_recorrencia || '';
     document.getElementById('confDebitoAutomatico').checked = !!dadosExtraidos.debito_automatico;
-    carregarSubcategorias(dadosExtraidos.id_categoria || '', dadosExtraidos.id_subcategoria || '');
     
     const conf = dadosExtraidos.confianca || 0;
     document.getElementById('previewConfianca').textContent = `${conf}%`;
@@ -415,7 +382,6 @@ document.getElementById('btnSalvar').addEventListener('click', async () => {
     const dataVal = document.getElementById('confData').value;
     const catSel = document.getElementById('confCat');
     const catId = catSel.value || null;
-    const subId = document.getElementById('confSub').value || null;
     const meio = document.getElementById('confMeio').value;
     const parcelas = parseInt(document.getElementById('confParcelas').value || '1', 10) || 1;
     const periodicidade = document.getElementById('confPeriodicidade').value || '';
@@ -450,7 +416,6 @@ document.getElementById('btnSalvar').addEventListener('click', async () => {
                 valor: valorCentavos,
                 data: dataVal,
                 id_categoria: catId,
-                id_subcategoria: subId,
                 meio_pagamento: meio,
                 parcelas: parcelas,
                 periodicidade_recorrencia: periodicidade,
@@ -474,7 +439,6 @@ document.getElementById('btnSalvar').addEventListener('click', async () => {
     }
 });
 
-document.getElementById('confCat').addEventListener('change', (e) => { carregarSubcategorias(e.target.value || '', ''); });
 document.getElementById('inputTexto').addEventListener('keypress', e => { if(e.key === 'Enter') analisarTexto(); });
 if ((document.getElementById('inputTexto')?.value || '').trim()) { setTimeout(() => analisarTexto(), 300); }
 document.getElementById('btnAnalisar').addEventListener('click', analisarTexto);

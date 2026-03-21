@@ -53,46 +53,36 @@
                             {% endfor %}
                         </select>
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label fw-bold small text-muted">Subcategoria</label>
-                        <select id="res-subcategoria" class="form-select fw-semibold">
-                            <option value="">Sem subcategoria</option>
-                        </select>
-                        <div id="ocr-ai-hint" class="small text-muted mt-2">A IA pode preencher categoria e subcategoria automaticamente.</div>
-                    </div>
-                    <div class="mb-3 p-3 rounded-3" id="ocr-operational-hint" style="display:none;background:var(--surface-2);border:1px solid var(--border);">
-                        <div class="small fw-bold text-muted mb-2">Sugestões operacionais</div>
-                        <div class="d-flex flex-wrap gap-2" id="ocr-operational-badges"></div>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label fw-bold small text-muted">Conta de Pagamento</label>
+                    <div class="mb-4">
+                        <label class="form-label fw-bold small text-muted">Origem / recebimento</label>
                         <select id="res-meio" class="form-select fw-bold" required>
-                            {% for c in contas %}
-                                <option value="conta_{{ c.id }}">🏦 {{ c.nome }}</option>
-                            {% endfor %}
-                            {% for c in cartoes %}
-                                <option value="cartao_{{ c.id }}">💳 {{ c.nome }}</option>
-                            {% endfor %}
-                            <option value="pix">⚡ Pix</option>
-                            <option value="dinheiro">💵 Dinheiro Físico</option>
+                            <optgroup label="💵 Dinheiro">
+                                <option value="dinheiro">💵 Dinheiro Físico</option>
+                            </optgroup>
+                            {% if contas %}
+                            <optgroup label="🏦 Contas bancárias">
+                                {% for c in contas %}
+                                    <option value="conta_{{ c.id }}">🏦 {{ c.nome }}</option>
+                                {% endfor %}
+                            </optgroup>
+                            <optgroup label="📲 Pix por conta">
+                                {% for c in contas %}
+                                    <option value="pix_{{ c.id }}">📲 Pix — {{ c.nome }}</option>
+                                {% endfor %}
+                            </optgroup>
+                            {% else %}
+                            <optgroup label="📲 Pix">
+                                <option value="pix">📲 Pix</option>
+                            </optgroup>
+                            {% endif %}
+                            {% if cartoes %}
+                            <optgroup label="💳 Cartões">
+                                {% for ca in cartoes %}
+                                    <option value="cartao_{{ ca.id }}">💳 {{ ca.nome }}</option>
+                                {% endfor %}
+                            </optgroup>
+                            {% endif %}
                         </select>
-                    </div>
-                    <div class="row g-3">
-                        <div class="col-7">
-                            <label class="form-label fw-bold small text-muted">Automação futura</label>
-                            <select id="res-periodicidade" class="form-select fw-bold">
-                                <option value="">Lançamento avulso</option>
-                                <option value="mensal">Mensal</option>
-                                <option value="semanal">Semanal</option>
-                                <option value="anual">Anual</option>
-                            </select>
-                        </div>
-                        <div class="col-5 d-flex align-items-end">
-                            <label class="d-flex align-items-center gap-2 small fw-bold text-muted mb-2">
-                                <input type="checkbox" id="res-debito" class="form-check-input mt-0">
-                                Débito automático
-                            </label>
-                        </div>
                     </div>
                     
                     <button type="submit" class="btn btn-brand w-100 fw-bold rounded-pill shadow-sm" style="background:var(--purple);padding:12px;">
@@ -115,49 +105,6 @@ const fileInput = document.getElementById('file-input');
 const uploadCard = document.getElementById('upload-card');
 const loadingZone = document.getElementById('loading-zone');
 const resultZone = document.getElementById('result-zone');
-
-function resumoMetaOCR(meta) {
-    return window.fpMetaResumo ? window.fpMetaResumo(meta) : '';
-}
-
-async function carregarSubcategoriasOCR(catId, selectedValue='') {
-    const select = document.getElementById('res-subcategoria');
-    if (!select) return;
-    select.innerHTML = '<option value="">Sem subcategoria</option>';
-    if (!catId) return;
-    try {
-        const resp = await fetch('/api/subcategorias/' + catId);
-        const data = await resp.json();
-        for (const sub of (Array.isArray(data) ? data : [])) {
-            const opt = document.createElement('option');
-            opt.value = sub.id;
-            opt.textContent = sub.nome;
-            if (selectedValue && String(sub.id) === String(selectedValue)) opt.selected = true;
-            select.appendChild(opt);
-        }
-    } catch (e) {}
-}
-
-function renderOperationalHintsOCR(data) {
-    const box = document.getElementById('ocr-operational-hint');
-    const badges = document.getElementById('ocr-operational-badges');
-    if (!box || !badges) return;
-    const itens = [];
-    if (data.trilha_categoria) itens.push(window.fpInfoPill(data.trilha_categoria, { tone:'brand', icon:'bi-tag-fill' }));
-    if (data.meio_nome_sugerido) itens.push(window.fpInfoPill(data.meio_nome_sugerido, { tone:'neutral', icon:'bi-wallet2' }));
-    if (data.periodicidade_recorrencia) itens.push(window.fpInfoPill(data.periodicidade_recorrencia, { tone:'info', icon:'bi-arrow-repeat' }));
-    if (data.debito_automatico) itens.push(window.fpInfoPill('Débito automático', { tone:'info', icon:'bi-bank' }));
-    if (data.possivel_transferencia) itens.push(window.fpInfoPill('Possível transferência', { tone:'warning', icon:'bi-arrow-left-right' }));
-    const metaCategoria = resumoMetaOCR(data.meta_categoria || null);
-    const metaOperacional = resumoMetaOCR(data.meta_operacional || null);
-    const metaCategoriaPills = window.fpMetaPills ? window.fpMetaPills(data.meta_categoria || null, { sourceIcon:'bi-cpu-fill' }) : '';
-    const metaOperacionalPills = window.fpMetaPills ? window.fpMetaPills(data.meta_operacional || null, { sourceIcon:'bi-sliders2' }) : '';
-    if (metaCategoriaPills) itens.push(metaCategoriaPills);
-    if (metaOperacionalPills) itens.push(metaOperacionalPills);
-    if (!itens.length) { box.style.display = 'none'; badges.innerHTML = ''; return; }
-    badges.innerHTML = itens.join('') + ((metaCategoria || metaOperacional) ? `<div class="fp-ai-copy w-100">${[metaCategoria, metaOperacional].filter(Boolean).join('<br>')}</div>` : '');
-    box.style.display = 'block';
-}
 
 dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.style.borderColor = 'var(--purple)'; dropZone.style.backgroundColor = 'rgba(124,58,237,.05)'; });
 dropZone.addEventListener('dragleave', () => { dropZone.style.borderColor = 'var(--border)'; dropZone.style.backgroundColor = 'var(--surface-2)'; });
@@ -203,11 +150,6 @@ function processarImagem(file) {
                     document.getElementById('res-valor').value = (reais || '0') + ',' + v.slice(-2);
                 }
                 if (data.id_categoria) document.getElementById('res-categoria').value = data.id_categoria;
-                carregarSubcategoriasOCR(data.id_categoria || '', data.id_subcategoria || '');
-                if (data.meio_pagamento_sugerido) document.getElementById('res-meio').value = data.meio_pagamento_sugerido;
-                document.getElementById('res-periodicidade').value = data.periodicidade_recorrencia || '';
-                document.getElementById('res-debito').checked = !!data.debito_automatico;
-                renderOperationalHintsOCR(data);
                 showToast('Leitura concluída com sucesso! Verifique os dados.', 'success');
             }
         })
@@ -220,7 +162,6 @@ function processarImagem(file) {
     reader.readAsDataURL(file);
 }
 
-document.getElementById('res-categoria').addEventListener('change', (e) => carregarSubcategoriasOCR(e.target.value || '', ''));
 document.getElementById('form-salvar').addEventListener('submit', function(e) {
     e.preventDefault();
     const btn = this.querySelector('button[type="submit"]');
@@ -233,10 +174,7 @@ document.getElementById('form-salvar').addEventListener('submit', function(e) {
         valor: parseInt(rawValor || '0'),
         data: document.getElementById('res-data').value,
         id_categoria: document.getElementById('res-categoria').value,
-        id_subcategoria: document.getElementById('res-subcategoria').value,
-        meio_pagamento: document.getElementById('res-meio').value,
-        periodicidade_recorrencia: document.getElementById('res-periodicidade').value,
-        debito_automatico: document.getElementById('res-debito').checked
+        meio_pagamento: document.getElementById('res-meio').value
     };
 
     fetch('/api/ocr/salvar', {

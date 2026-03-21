@@ -2,8 +2,27 @@
 {% block title %}Editar lançamento — FinançasPro{% endblock %}
 
 {% block head %}
-{{ super() }}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/editar_lancamento.css', v='20260320c') }}">
+<style>
+.form-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r-xl);
+    box-shadow: var(--shadow-sm);
+    padding: 2rem;
+}
+.form-section-header {
+    display:flex; align-items:center; gap:15px;
+    margin-bottom: 2rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--border);
+}
+.icon-box {
+    width: 48px; height: 48px; border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.4rem;
+    background: var(--brand-lt); color: var(--brand);
+}
+</style>
 {% endblock %}
 
 {% block content %}
@@ -68,24 +87,40 @@
             </div>
 
             <div class="col-12 col-md-4">
-                <label class="form-label text-muted fw-bold">Origem / Destino</label>
+                <label class="form-label text-muted fw-bold">Origem / destino financeiro</label>
                 <select class="form-select" name="meio_pagamento" id="meio_pagamento" required onchange="autoConfigurarEstado()">
-                    <option value="dinheiro" {% if lanc['meio_pagamento'] == 'dinheiro' %}selected{% endif %}>💵 Dinheiro em Espécie</option>
-                    <option value="pix" {% if lanc['meio_pagamento'] == 'pix' %}selected{% endif %}>🔑 Pix</option>
-                    <optgroup label="Contas Bancárias Ativas">
+                    <optgroup label="💵 Dinheiro">
+                        <option value="dinheiro" {% if lanc['meio_pagamento'] == 'dinheiro' %}selected{% endif %}>💵 Dinheiro em Espécie</option>
+                    </optgroup>
+                    {% if contas %}
+                    <optgroup label="🏦 Contas bancárias">
                         {% for conta in contas %}
                             <option value="conta_{{ conta['id'] }}" {% if lanc['meio_pagamento'] == 'conta_' ~ conta['id'] %}selected{% endif %}>
                                 🏦 {{ conta['nome'] }}
                             </option>
                         {% endfor %}
                     </optgroup>
-                    <optgroup label="Cartões de Crédito">
+                    <optgroup label="📲 Pix por conta">
+                        {% for conta in contas %}
+                            <option value="pix_{{ conta['id'] }}" {% if lanc['meio_pagamento'] == 'pix_' ~ conta['id'] %}selected{% endif %}>
+                                📲 Pix — {{ conta['nome'] }}
+                            </option>
+                        {% endfor %}
+                    </optgroup>
+                    {% else %}
+                    <optgroup label="📲 Pix">
+                        <option value="pix" {% if lanc['meio_pagamento'] == 'pix' %}selected{% endif %}>📲 Pix</option>
+                    </optgroup>
+                    {% endif %}
+                    {% if cartoes %}
+                    <optgroup label="💳 Cartões">
                         {% for cartao in cartoes %}
                             <option value="cartao_{{ cartao['id'] }}" {% if lanc['meio_pagamento'] == 'cartao_' ~ cartao['id'] %}selected{% endif %}>
                                 💳 {{ cartao['nome'] }}
                             </option>
                         {% endfor %}
                     </optgroup>
+                    {% endif %}
                 </select>
             </div>
 
@@ -165,6 +200,60 @@
 {% endblock %}
 
 {% block scripts %}
-{{ super() }}
-{% include 'includes/scripts/editar_lancamento.html' %}
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+    toggleDataPagamento();
+    await carregarSubcategorias(true);
+});
+
+function sincronizarDatas(force=false) {
+    if (!force) return;
+    const d = document.getElementById('data_principal').value;
+    const v = document.getElementById('inputVencimento');
+    const p = document.getElementById('inputDataPagamento');
+    if (!v.value) v.value = d;
+    if (!p.value) p.value = d;
+}
+
+function autoConfigurarEstado() {
+    const meio = document.getElementById('meio_pagamento').value;
+    const sel  = document.getElementById('selectRealizado');
+    if (meio.startsWith('cartao_')) sel.value = 'NAO';
+    else if (meio.startsWith('conta_')) sel.value = 'SIM';
+    toggleDataPagamento();
+}
+
+function toggleDataPagamento() {
+    const realizado = document.getElementById('selectRealizado').value;
+    const divData   = document.getElementById('divDataPagamento');
+    const inputData = document.getElementById('inputDataPagamento');
+    if (realizado === 'SIM') {
+        divData.classList.remove('opacity-50');
+        if (!inputData.value) inputData.value = document.getElementById('data_principal').value;
+    } else {
+        divData.classList.add('opacity-50');
+    }
+}
+
+async function carregarSubcategorias(isInit=false) {
+    const idCat = document.getElementById('id_categoria').value;
+    const sel   = document.getElementById('id_subcategoria');
+    const saved = "{{ lanc['id_subcategoria'] or '' }}";
+    sel.disabled = true;
+    sel.innerHTML = '<option value="">Consultando base...</option>';
+    
+    if (!idCat) { sel.innerHTML = '<option value="">Nenhuma categoria selecionada</option>'; return; }
+    
+    try {
+        const subs = await (await fetch(`/api/subcategorias/${idCat}`)).json();
+        sel.innerHTML = '<option value="">Padrão (Sem subcategoria)</option>';
+        const _e = s => String(s||'').replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+        (subs||[]).forEach(s => {
+            const isSel = (isInit && String(s.id) === String(saved)) ? 'selected' : '';
+            sel.innerHTML += `<option value="${s.id}" ${isSel}>${_e(s.nome)}</option>`;
+        });
+        sel.disabled = false;
+    } catch(e) { sel.innerHTML = '<option value="">Falha de comunicação.</option>'; }
+}
+</script>
 {% endblock %}

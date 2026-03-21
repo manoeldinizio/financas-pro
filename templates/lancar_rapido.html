@@ -553,7 +553,7 @@
           <!-- Valor -->
           <div class="valor-area">
             <span class="valor-rs">R$</span>
-            <input id="quick-valor" type="text" inputmode="numeric" class="money-input" placeholder="0,00" autocomplete="off">
+            <input id="quick-valor" type="text" inputmode="numeric" placeholder="0,00" autocomplete="off">
           </div>
 
           <!-- Campos de linha -->
@@ -589,19 +589,12 @@
           <div class="fld" style="flex-direction:column;align-items:flex-start;gap:6px;padding-bottom:12px;">
             <div style="display:flex;align-items:center;gap:12px;width:100%;">
               <div class="fld-icon meio"><i class="bi bi-wallet2"></i></div>
-              <div class="fld-body"><div class="fld-lbl">Como pagou</div></div>
+              <div class="fld-body">
+                <div class="fld-lbl" id="quick-meio-lbl">Como pagou</div>
+                <div style="font-size:.72rem;color:var(--text-3);margin-top:2px;" id="quick-meio-hint">Selecione a origem financeira.</div>
+              </div>
             </div>
-            <div class="meio-chips" id="meio-chips" style="padding-left:0;width:100%;">
-              <div class="meio-chip sel" data-val="pix"      onclick="setMeio('pix',this)">Pix</div>
-              <div class="meio-chip"    data-val="dinheiro"  onclick="setMeio('dinheiro',this)">Dinheiro</div>
-              <div class="meio-chip"    data-val="debito"    onclick="setMeio('debito',this)">Débito</div>
-              {% for c in contas %}
-              <div class="meio-chip" data-val="conta_{{ c.id }}" onclick="setMeio('conta_{{ c.id }}',this)">{{ c.nome }}</div>
-              {% endfor %}
-              {% for ca in cartoes %}
-              <div class="meio-chip" data-val="cartao_{{ ca.id }}" onclick="setMeio('cartao_{{ ca.id }}',this)">{{ ca.nome }}</div>
-              {% endfor %}
-            </div>
+            <div class="meio-chips" id="meio-chips" style="padding-left:0;width:100%;"></div>
           </div>
 
           <!-- Parcelas (só Parcelado) -->
@@ -660,7 +653,7 @@
         <div id="form-transferencia">
           <div class="valor-area">
             <span class="valor-rs">R$</span>
-            <input id="trf-valor" type="text" inputmode="numeric" class="money-input" placeholder="0,00" autocomplete="off" style="font-size:2.6rem;font-weight:900;color:var(--text-1);border:none;outline:none;background:transparent;flex:1;min-width:0;font-family:inherit;letter-spacing:-.04em;">
+            <input id="trf-valor" type="text" inputmode="numeric" placeholder="0,00" autocomplete="off" style="font-size:2.6rem;font-weight:900;color:var(--text-1);border:none;outline:none;background:transparent;flex:1;min-width:0;font-family:inherit;letter-spacing:-.04em;">
           </div>
           <div class="fld">
             <div class="fld-icon" style="background:#EDE9FE;color:#7C3AED;"><i class="bi bi-box-arrow-right"></i></div>
@@ -835,11 +828,21 @@ const SUBS_MAP = {
   {{cat_id}}:[{% for s in subs %}{id:{{s.id}},nome:{{s.nome|tojson}}}{% if not loop.last %},{% endif %}{% endfor %}]{% if not loop.last %},{% endif %}
   {% endfor %}
 };
+const CONTAS = [
+  {% for c in contas %}
+  {id:{{c.id}},nome:{{c.nome|tojson}}}{% if not loop.last %},{% endif %}
+  {% endfor %}
+];
+const CARTOES = [
+  {% for ca in cartoes %}
+  {id:{{ca.id}},nome:{{ca.nome|tojson}}}{% if not loop.last %},{% endif %}
+  {% endfor %}
+];
 
 // ── Estado ────────────────────────────────────────────────────────────────────
 let tipoAtual = 'gasto';
 let catSel    = null;
-let meioSel   = localStorage.getItem('fp_quick_meio') || 'pix';
+let meioSel   = 'dinheiro';
 let snapshot  = null;
 let iaTimer   = null;
 
@@ -859,15 +862,36 @@ function showToast(msg, tipo='') {
   clearTimeout(t._t);
   t._t = setTimeout(()=>{ t.className=''; }, 2800);
 }
-const hj = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0,10); };
-
-// ── Tipo ──────────────────────────────────────────────────────────────────────
-function resetCategoriaSelecionada() {
-  catSel = null;
-  document.getElementById('quick-cat-select').value = '';
-  carregarSubs(null);
+const hj = () => new Date().toISOString().slice(0,10);
+const parseMoneyInput = (raw) => {
+  const txt = String(raw || '').trim();
+  if (!txt) return 0;
+  const clean = txt.replace(/[^\d,.-]/g, '');
+  if (clean.includes(',')) return parseFloat(clean.replace(/\./g,'').replace(',', '.')) || 0;
+  return parseFloat(clean) || 0;
+};
+const formatMoneyDigits = (digits) => {
+  const nums = String(digits || '').replace(/\D/g, '');
+  const cents = nums ? parseInt(nums, 10) : 0;
+  return (cents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+};
+function bindMoneyMask(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.addEventListener('input', () => {
+    const start = el.selectionStart;
+    el.value = formatMoneyDigits(el.value);
+    try { el.setSelectionRange(el.value.length, el.value.length); } catch(e) {}
+  });
+  el.addEventListener('focus', () => {
+    if (!el.value.trim()) el.value = '0,00';
+  });
+  el.addEventListener('blur', () => {
+    if (!el.value.trim()) el.value = '';
+  });
 }
 
+// ── Tipo ──────────────────────────────────────────────────────────────────────
 function setTipo(tipo) {
   tipoAtual = tipo;
   const chips = {gasto:'chip-gasto',receita:'chip-receita',parcelado:'chip-parcelado',assinatura:'chip-assinatura',transferencia:'chip-transferencia'};
@@ -876,17 +900,15 @@ function setTipo(tipo) {
     if(el) el.className = 'tipo-chip' + (t===tipo?' active-'+t:'');
   });
   const isTrf = tipo === 'transferencia';
-  document.getElementById('form-padrao').style.display = isTrf ? 'none' : 'block';
+  document.getElementById('form-padrao').style.display      = isTrf ? 'none' : 'block';
   document.getElementById('form-transferencia').style.display = isTrf ? 'block' : 'none';
-  document.getElementById('row-parcelas').style.display = tipo==='parcelado' ? 'block' : 'none';
-  document.getElementById('row-assinatura').style.display = tipo==='assinatura' ? 'block' : 'none';
+  document.getElementById('row-parcelas').style.display     = tipo==='parcelado'    ? 'block' : 'none';
+  document.getElementById('row-assinatura').style.display   = tipo==='assinatura'   ? 'block' : 'none';
   const el = document.getElementById('ext-links-row');
   if(el) el.style.display = isTrf ? 'none' : 'flex';
   if(!isTrf) {
-    const tipoEsperado = tipoAtual==='receita' ? 'Receita' : 'Despesa';
-    const catAtual = CATS_RAW.find(c => c.id === catSel);
-    if(catAtual && catAtual.tipo !== tipoEsperado) resetCategoriaSelecionada();
     renderCatChips();
+    restaurarMeio();
   }
   document.getElementById('sheet-scroll').scrollTop = 0;
 }
@@ -909,50 +931,129 @@ function renderCatChips() {
 function selCat(id, el) {
   catSel = id;
   document.querySelectorAll('#cat-chips .cat-chip').forEach(c=>c.classList.remove('sel'));
-  if (el) el.classList.add('sel');
+  el.classList.add('sel');
   document.getElementById('quick-cat-select').value = id;
   carregarSubs(id);
 }
 function onSelectCat(val) {
   catSel = val ? parseInt(val) : null;
   renderCatChips();
-  carregarSubs(catSel);
+  if(catSel) carregarSubs(catSel);
 }
 function abrirSelectCat() {
   const s = document.getElementById('quick-cat-select');
   s.style.display='block'; s.focus();
   s.addEventListener('change', function h(){ onSelectCat(s.value); s.style.display='none'; s.removeEventListener('change',h); },{once:true});
 }
-function carregarSubs(catId, selectedId=null) {
+function carregarSubs(catId) {
   const sel = document.getElementById('quick-sub');
   sel.innerHTML = '<option value="">Nenhuma</option>';
-  (SUBS_MAP[catId]||[]).forEach(s=>{ const o=document.createElement('option'); o.value=s.id; o.textContent=s.nome; if(selectedId && Number(selectedId)===Number(s.id)) o.selected=true; sel.appendChild(o); });
-  if (!selectedId) sel.value = '';
+  (SUBS_MAP[catId]||[]).forEach(s=>{ const o=document.createElement('option'); o.value=s.id; o.textContent=s.nome; sel.appendChild(o); });
 }
 
 // ── Meio ──────────────────────────────────────────────────────────────────────
-function agendarSugestaoIA(delay=450) {
-  clearTimeout(iaTimer);
-  const desc = document.getElementById('quick-desc').value.trim();
-  if(!desc || desc.length < 3 || tipoAtual === 'transferencia') {
-    esconderSugestaoIA();
+function storageKeyMeio(tipo) {
+  return `fp_quick_meio_${tipo}`;
+}
+
+function normalizarMeioLegado(val, tipo) {
+  const bruto = String(val || '').trim();
+  if (!bruto) return '';
+  if (bruto === 'debito') return CONTAS.length ? `conta_${CONTAS[0].id}` : 'dinheiro';
+  if (bruto === 'pix' && CONTAS.length && tipo !== 'parcelado') return `pix_${CONTAS[0].id}`;
+  return bruto;
+}
+
+function getMeioConfig(tipo) {
+  const contas = CONTAS.map(c => ({ value: `conta_${c.id}`, label: c.nome }));
+  const pixPorConta = CONTAS.map(c => ({ value: `pix_${c.id}`, label: `Pix — ${c.nome}` }));
+  const cartoes = CARTOES.map(c => ({ value: `cartao_${c.id}`, label: c.nome }));
+
+  if (tipo === 'receita') {
+    return {
+      label: 'Como recebeu',
+      hint: 'Escolha onde a receita entrou.',
+      options: [
+        { value: 'dinheiro', label: 'Dinheiro' },
+        ...contas,
+        ...pixPorConta,
+        ...(CONTAS.length ? [] : [{ value: 'pix', label: 'Pix' }]),
+      ],
+      empty: 'Cadastre uma conta para escolher a entrada da receita com mais precisão.'
+    };
+  }
+  if (tipo === 'parcelado') {
+    return {
+      label: 'Cartão da compra',
+      hint: 'Compra parcelada precisa sair de um cartão.',
+      options: cartoes,
+      empty: 'Cadastre um cartão para lançar compras parceladas.'
+    };
+  }
+  if (tipo === 'assinatura') {
+    return {
+      label: 'Cobrado em',
+      hint: 'Selecione a origem da cobrança recorrente.',
+      options: [
+        { value: 'dinheiro', label: 'Dinheiro' },
+        ...contas,
+        ...pixPorConta,
+        ...(CONTAS.length ? [] : [{ value: 'pix', label: 'Pix' }]),
+        ...cartoes,
+      ],
+      empty: 'Cadastre contas ou cartões para definir a cobrança recorrente.'
+    };
+  }
+  return {
+    label: 'Como pagou',
+    hint: 'Selecione a origem financeira da saída.',
+    options: [
+      { value: 'dinheiro', label: 'Dinheiro' },
+      ...contas,
+      ...pixPorConta,
+      ...(CONTAS.length ? [] : [{ value: 'pix', label: 'Pix' }]),
+      ...cartoes,
+    ],
+    empty: 'Cadastre contas ou cartões para liberar mais opções.'
+  };
+}
+
+function renderMeios() {
+  const cfg = getMeioConfig(tipoAtual);
+  const wrap = document.getElementById('meio-chips');
+  const lbl = document.getElementById('quick-meio-lbl');
+  const hint = document.getElementById('quick-meio-hint');
+  if (lbl) lbl.textContent = cfg.label;
+  if (hint) hint.textContent = cfg.hint;
+
+  if (!cfg.options.length) {
+    wrap.innerHTML = `<div class="empty-st" style="margin:0;width:100%;font-size:.8rem;"><i class="bi bi-wallet2"></i><p>${cfg.empty}</p></div>`;
+    meioSel = '';
     return;
   }
-  iaTimer = setTimeout(()=>sugerirIA(desc), delay);
+
+  const salvo = normalizarMeioLegado(localStorage.getItem(storageKeyMeio(tipoAtual)), tipoAtual);
+  if (!cfg.options.some(o => o.value === meioSel)) {
+    meioSel = cfg.options.some(o => o.value === salvo) ? salvo : cfg.options[0].value;
+  }
+
+  wrap.innerHTML = cfg.options.map(opt => `
+    <div class="meio-chip${meioSel===opt.value?' sel':''}" data-val="${opt.value}" onclick="setMeio('${opt.value}',this)">${opt.label}</div>
+  `).join('');
 }
 
 function setMeio(val, el) {
   meioSel = val;
-  localStorage.setItem('fp_quick_meio', val);
+  localStorage.setItem(storageKeyMeio(tipoAtual), val);
   document.querySelectorAll('.meio-chip').forEach(c=>c.classList.remove('sel'));
   if(el) el.classList.add('sel');
-  agendarSugestaoIA(250);
 }
+
 function restaurarMeio() {
-  const s = localStorage.getItem('fp_quick_meio');
-  if(!s) return;
-  const el = document.querySelector(`[data-val="${s}"]`);
-  if(el) setMeio(s, el);
+  const cfg = getMeioConfig(tipoAtual);
+  const salvo = normalizarMeioLegado(localStorage.getItem(storageKeyMeio(tipoAtual)), tipoAtual);
+  meioSel = cfg.options.some(o => o.value === salvo) ? salvo : (cfg.options[0]?.value || '');
+  renderMeios();
 }
 
 // ── Mais opções ───────────────────────────────────────────────────────────────
@@ -963,156 +1064,34 @@ function toggleMais() {
   document.getElementById('mais-icon').className = maisAberto ? 'bi bi-chevron-up' : 'bi bi-chevron-down';
 }
 
-// ── IA — regras → aprendizado/histórico → IA externa ────────────────────────
-let iaSugestao = null;
-let iaAutoAplicada = false;
-
-function normalizarValorMonetario(valor) {
-  const bruto = String(valor || '').trim();
-  if(!bruto) return '';
-  const digitos = bruto.replace(/\D/g, '');
-  if(!digitos) return '';
-  const cents = String(parseInt(digitos, 10));
-  const padded = cents.padStart(3, '0');
-  const reais = padded.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  return `${reais || '0'},${padded.slice(-2)}`;
-}
-function aplicarMascaraMonetaria(input) {
-  if(!input) return;
-  input.value = normalizarValorMonetario(input.value);
-}
-function parseValorMonetario(valor) {
-  const bruto = String(valor || '').trim();
-  if(!bruto) return 0;
-  const normalizado = bruto.replace(/\./g, '').replace(',', '.').replace(/[^\d.-]/g, '');
-  return parseFloat(normalizado) || 0;
-}
-function valorDigitadoAtual() {
-  return parseValorMonetario(document.getElementById('quick-valor').value || '');
-}
-function valorTransferenciaAtual() {
-  return parseValorMonetario(document.getElementById('trf-valor').value || '');
-}
-function nomeCategoriaPorId(id) {
-  const cat = CATS_RAW.find(c => Number(c.id) === Number(id));
-  return cat ? cat.nome : '';
-}
-function nomeSubcategoriaPorId(catId, subId) {
-  const subs = SUBS_MAP[catId] || [];
-  const sub = subs.find(s => Number(s.id) === Number(subId));
-  return sub ? sub.nome : '';
-}
-function categoriaCompativelComTipo(catId) {
-  const cat = CATS_RAW.find(c => Number(c.id) === Number(catId));
-  if(!cat) return false;
-  const tipoEsperado = tipoAtual === 'receita' ? 'Receita' : 'Despesa';
-  return cat.tipo === tipoEsperado;
-}
-function trilhaSugestao(sug) {
-  const catNome = sug.nome_categoria || nomeCategoriaPorId(sug.id_categoria);
-  const subNome = sug.nome_subcategoria || nomeSubcategoriaPorId(sug.id_categoria, sug.id_subcategoria);
-  return [catNome, subNome].filter(Boolean).join(' › ');
-}
-function rotuloFonteSugestao(fonte) {
-  return ({regra:'📋',historico:'🕐',aprendizado:'🧠',ia:'✦'})[fonte] || '✦';
-}
-
-function qEsc(v){ return String(v||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
-function qInfoPill(label, opts={}) {
-  if(!label) return '';
-  const tone = opts.tone || 'neutral';
-  const icon = opts.icon ? `<i class="bi ${qEsc(opts.icon)}"></i>` : '';
-  return `<span class="fp-ai-pill fp-ai-pill--${qEsc(tone)}">${icon}<span>${qEsc(label)}</span></span>`;
-}
-function qMetaPills(meta, sourceIcon='bi-stars') {
-  if(!meta) return '';
-  const tone = meta.tone || (meta.estado === 'autoaprovavel' || meta.estado === 'autoaplicavel' ? 'success' : 'neutral');
-  const pills = [];
-  if(meta.origem_label) pills.push(qInfoPill(meta.origem_label, { tone, icon: meta.icone || sourceIcon }));
-  if(meta.estado_label) pills.push(qInfoPill(meta.estado_label, { tone: (meta.estado === 'autoaprovavel' || meta.estado === 'autoaplicavel') ? 'success' : 'neutral', icon: (meta.estado === 'autoaprovavel' || meta.estado === 'autoaplicavel') ? 'bi-magic' : 'bi-lightbulb' }));
-  if(meta.confianca_pct) pills.push(qInfoPill(`${meta.confianca_pct}%`, { tone:'neutral', icon:'bi-speedometer2' }));
-  if(meta.convergencia_pct) pills.push(qInfoPill(`conv. ${meta.convergencia_pct}%`, { tone:'neutral', icon:'bi-diagram-3' }));
-  if(meta.evidencias) pills.push(qInfoPill(`${meta.evidencias} evid.`, { tone:'neutral', icon:'bi-collection' }));
-  return pills.join('');
-}
-
-function resumoMetaCategoria(meta) {
-  if(!meta) return '';
-  const partes = [];
-  if(meta.origem_label) partes.push(meta.origem_label);
-  if(meta.estado_label) partes.push(meta.estado_label);
-  if(meta.confianca_pct) partes.push(`${meta.confianca_pct}%`);
-  if(meta.convergencia_pct) partes.push(`conv. ${meta.convergencia_pct}%`);
-  if(meta.evidencias) partes.push(`${meta.evidencias} evid.`);
-  return partes.join(' · ');
-}
-function esconderSugestaoIA() {
-  iaSugestao = null;
-  iaAutoAplicada = false;
-  document.getElementById('ia-chip').classList.remove('show');
-}
-function mostrarSugestaoIA(sug, opts={}) {
-  if(!sug || !sug.id_categoria || !categoriaCompativelComTipo(sug.id_categoria)) {
-    esconderSugestaoIA();
-    return;
-  }
-  iaSugestao = {...sug};
-  iaAutoAplicada = !!opts.auto;
-  iaSugestao.auto_aplicada = iaAutoAplicada;
-  const nomeEl = document.getElementById('ia-nome');
-  const chip = document.getElementById('ia-chip');
-  const trilha = trilhaSugestao(iaSugestao);
-  const resumo = resumoMetaCategoria(iaSugestao.meta_categoria || null);
-  const pills = qMetaPills(iaSugestao.meta_categoria || null, 'bi-cpu-fill');
-  const prefixo = iaAutoAplicada ? 'Auto · ' : '';
-  nomeEl.innerHTML = `<div><strong>${qEsc(`${rotuloFonteSugestao(iaSugestao.fonte_categoria)} ${prefixo}${trilha}`)}</strong></div>${pills ? `<div class="fp-ai-stack">${pills}</div>` : ''}${resumo ? `<div class="fp-ai-copy">${qEsc(resumo)}</div>` : ''}`;
-  chip.classList.add('show');
-}
-function aplicarSugestaoIA(sug, opts={}) {
-  if(!sug || !sug.id_categoria || !categoriaCompativelComTipo(sug.id_categoria)) {
-    esconderSugestaoIA();
-    return;
-  }
-  catSel = Number(sug.id_categoria);
-  document.getElementById('quick-cat-select').value = String(sug.id_categoria);
-  renderCatChips();
-  carregarSubs(sug.id_categoria, sug.id_subcategoria || null);
-  mostrarSugestaoIA(sug, opts);
-}
+// ── IA — categorização em cascata: regras → histórico → Gemini ───────────────
+let iaSugCatId = null; // guarda o id sugerido para aceitarIA()
 
 async function sugerirIA(desc) {
   const chip = document.getElementById('ia-chip');
-  if(!desc || desc.length < 3 || tipoAtual === 'transferencia') { chip.classList.remove('show'); return; }
+  const nomeEl = document.getElementById('ia-nome');
+  if(!desc || desc.length < 3) { chip.classList.remove('show'); return; }
 
-  const valor = valorDigitadoAtual();
+  const valor = parseMoneyInput(document.getElementById('quick-valor').value||0)||0;
 
   try {
-    const params = new URLSearchParams({descricao: desc, valor: valor.toFixed(2), meio_pagamento: meioSel || ''});
+    // 1ª cascata: regras manuais + histórico (rápido, sem IA)
+    const params = new URLSearchParams({descricao: desc, valor: valor.toFixed(2)});
     const r1 = await fetch('/api/sugerir_categoria?' + params, {credentials:'same-origin'});
     if(r1.ok) {
       const d1 = await r1.json();
-      if(d1.id_categoria) {
-        const sug1 = {
-          id_categoria: d1.id_categoria,
-          id_subcategoria: d1.id_subcategoria || null,
-          nome_categoria: d1.nome_categoria || nomeCategoriaPorId(d1.id_categoria),
-          nome_subcategoria: d1.nome_subcategoria || nomeSubcategoriaPorId(d1.id_categoria, d1.id_subcategoria),
-          confianca: d1.confianca || null,
-          fonte_categoria: d1.fonte_categoria || (d1.confianca === 1 ? 'regra' : 'historico'),
-          auto_aprovavel: !!d1.auto_aprovavel,
-          meta_categoria: d1.meta_categoria || null,
-        };
-        if(sug1.auto_aprovavel && !catSel) {
-          aplicarSugestaoIA(sug1, {auto:true});
-        } else {
-          mostrarSugestaoIA(sug1);
-        }
+      if(d1.id_categoria && d1.nome_categoria) {
+        iaSugCatId = d1.id_categoria;
+        const src = d1.confianca === 1.0 ? '📋' : '🕐';
+        nomeEl.textContent = src + ' ' + d1.nome_categoria;
+        chip.classList.add('show');
         return;
       }
     }
   } catch(e) {}
 
   try {
+    // 2ª cascata: IA Gemini (só se habilitada no servidor)
     const r2 = await fetch('/api/ia/categorizar-lote', {
       method:'POST',
       headers:{'Content-Type':'application/json','X-CSRFToken':CSRF},
@@ -1122,61 +1101,49 @@ async function sugerirIA(desc) {
     if(r2.ok) {
       const d2 = await r2.json();
       const sug = (d2.sugestoes||[])[0];
-      if(sug && sug.id_categoria) {
-        mostrarSugestaoIA({
-          id_categoria: sug.id_categoria,
-          id_subcategoria: sug.id_subcategoria || null,
-          nome_categoria: sug.cat_nome || nomeCategoriaPorId(sug.id_categoria),
-          nome_subcategoria: sug.sub_nome || nomeSubcategoriaPorId(sug.id_categoria, sug.id_subcategoria),
-          fonte_categoria: 'ia',
-          confianca: null,
-          auto_aprovavel: false,
-          meta_categoria: d2.meta_categoria || null,
-        });
+      if(sug && sug.id_categoria && sug.cat_nome) {
+        iaSugCatId = sug.id_categoria;
+        nomeEl.textContent = '✦ ' + sug.cat_nome;
+        chip.classList.add('show');
         return;
       }
     }
   } catch(e) {}
 
-  esconderSugestaoIA();
+  chip.classList.remove('show');
 }
 
 function aceitarIA() {
-  if(!iaSugestao || !iaSugestao.id_categoria) {
-    esconderSugestaoIA();
+  if(!iaSugCatId) {
+    document.getElementById('ia-chip').classList.remove('show');
     return;
   }
-  aplicarSugestaoIA(iaSugestao, {auto:false});
+  catSel = iaSugCatId;
+  renderCatChips();
+  carregarSubs(iaSugCatId);
+  document.getElementById('ia-chip').classList.remove('show');
+  iaSugCatId = null;
 }
 
 // ── Init ──────────────────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', ()=>{
   document.getElementById('quick-data').value = hj();
   document.getElementById('trf-data').value   = hj();
+  bindMoneyMask('quick-valor');
+  bindMoneyMask('trf-valor');
   setTipo('gasto');
-  renderCatChips();
-  restaurarMeio();
   carregarSnapshot('header');
 
-  const quickValor = document.getElementById('quick-valor');
-  const trfValor = document.getElementById('trf-valor');
-  [quickValor, trfValor].forEach((input)=>{
-    if(!input) return;
-    input.addEventListener('input', function(){
-      aplicarMascaraMonetaria(input);
-      if(input === quickValor) agendarSugestaoIA(450);
-    });
-    input.addEventListener('blur', function(){ aplicarMascaraMonetaria(input); });
-    if(input.value) aplicarMascaraMonetaria(input);
+  document.getElementById('quick-desc').addEventListener('input', function(){
+    clearTimeout(iaTimer);
+    iaTimer = setTimeout(()=>sugerirIA(this.value.trim()), 600);
   });
-
-  document.getElementById('quick-desc').addEventListener('input', function(){ agendarSugestaoIA(450); });
 });
 
 // ── Salvar ────────────────────────────────────────────────────────────────────
 async function salvar() {
   const btn   = document.getElementById('btn-salvar');
-  const valor = valorDigitadoAtual();
+  const valor = parseMoneyInput(document.getElementById('quick-valor').value||0);
   const desc  = document.getElementById('quick-desc').value.trim();
   if(!valor||valor<=0) { showToast('Informe o valor.','danger'); return; }
   if(!desc)             { showToast('Informe a descrição.','danger'); return; }
@@ -1185,16 +1152,12 @@ async function salvar() {
   const parcelas= tipoAtual==='parcelado' ? Math.max(2,Math.min(parseInt(document.getElementById('quick-parcelas').value)||2,360)) : 1;
   const diaVenc = tipoAtual==='assinatura' ? Math.max(1,Math.min(parseInt(document.getElementById('quick-dia-venc').value)||1,31)) : null;
 
+  if (!meioSel) { showToast('Selecione a origem financeira.','danger'); return; }
+  if (tipoAtual === 'receita' && String(meioSel).startsWith('cartao_')) { showToast('Receita deve entrar em dinheiro, conta ou pix.','danger'); return; }
+  if (tipoAtual === 'parcelado' && !String(meioSel).startsWith('cartao_')) { showToast('Compra parcelada precisa de um cartão.','danger'); return; }
+
   btn.disabled=true; btn.innerHTML='<span class="spin"></span>';
   try {
-    const subSelecionada = document.getElementById('quick-sub').value ? parseInt(document.getElementById('quick-sub').value) : null;
-    const aiFeedback = iaSugestao && iaSugestao.id_categoria ? {
-      id_categoria_sugerida: iaSugestao.id_categoria,
-      id_subcategoria_sugerida: iaSugestao.id_subcategoria || null,
-      fonte_sugestao: iaSugestao.fonte_categoria || 'ia',
-      confianca_sugestao: iaSugestao.confianca || null,
-      auto_aplicada: !!iaAutoAplicada,
-    } : null;
     const r = await fetch('/api/quick/lancar',{
       method:'POST',
       headers:{'Content-Type':'application/json','X-CSRFToken':CSRF},
@@ -1202,13 +1165,12 @@ async function salvar() {
       body: JSON.stringify({
         valor: sinal*valor, descricao: desc,
         id_categoria: catSel||null,
-        id_subcategoria: subSelecionada,
+        id_subcategoria: document.getElementById('quick-sub').value ? parseInt(document.getElementById('quick-sub').value) : null,
         meio_pagamento: meioSel,
         data: document.getElementById('quick-data').value||hj(),
         notas: document.getElementById('quick-notas').value.trim()||null,
         tipo: tipoAtual, parcelas, dia_vencimento: diaVenc,
         periodicidade: tipoAtual==='assinatura' ? 'mensal' : '',
-        ai_feedback: aiFeedback,
       }),
     });
     const d = await r.json();
@@ -1226,19 +1188,18 @@ async function salvar() {
 // ── Transferência ─────────────────────────────────────────────────────────────
 async function salvarTransferencia() {
   const btn    = document.getElementById('btn-transferir');
-  const valorInput = document.getElementById('trf-valor').value.trim();
-  const valorNumerico = valorTransferenciaAtual();
+  const valor  = document.getElementById('trf-valor').value.trim();
   const origem = document.getElementById('trf-origem').value;
   const dest   = document.getElementById('trf-destino').value;
   const desc   = document.getElementById('trf-desc').value.trim()||'Transferência';
   const data   = document.getElementById('trf-data').value||hj();
-  if(!valorInput||valorNumerico<=0) { showToast('Informe o valor.','danger'); return; }
+  if(!valor||parseMoneyInput(valor)<=0) { showToast('Informe o valor.','danger'); return; }
   if(!origem)  { showToast('Selecione a conta de origem.','danger'); return; }
   if(!dest)    { showToast('Selecione a conta de destino.','danger'); return; }
   if(origem===dest) { showToast('Origem e destino iguais.','danger'); return; }
   btn.disabled=true; btn.innerHTML='<span class="spin"></span>';
   try {
-    const body = new URLSearchParams({csrf_token:CSRF,conta_origem:origem,conta_destino:dest,valor:valorInput,descricao:desc,data});
+    const body = new URLSearchParams({csrf_token:CSRF,conta_origem:origem,conta_destino:dest,valor: String(parseMoneyInput(valor)).replace('.',','),descricao:desc,data});
     const r = await fetch('/transferencias',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-CSRFToken':CSRF},credentials:'same-origin',redirect:'follow',body:body.toString()});
     if(r.ok||r.redirected) {
       showToast('Transferência realizada ✓','success');
@@ -1259,9 +1220,9 @@ function resetForm() {
   document.getElementById('quick-valor').value='';
   document.getElementById('quick-desc').value='';
   document.getElementById('quick-notas').value='';
-  esconderSugestaoIA();
+  document.getElementById('ia-chip').classList.remove('show');
+  iaSugCatId = null;
   catSel=null;
-  document.getElementById('quick-cat-select').value='';
   document.getElementById('quick-data').value=hj();
   document.getElementById('quick-sub').innerHTML='<option value="">Nenhuma</option>';
   restaurarMeio();
