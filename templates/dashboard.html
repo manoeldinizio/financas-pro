@@ -13,7 +13,7 @@
 <div class="page-header dash-header-mobile">
     <div class="page-header-main">
         <h1 class="section-title mb-1"><i class="bi bi-bar-chart-line-fill me-2" style="color:var(--brand);"></i>{{ ui_text.dashboard }}</h1>
-        <p class="section-subtitle mb-0">Panorama consolidado da competência de <strong style="color:var(--brand);">{{ mes | mesBR }}</strong></p>
+        <p class="section-subtitle mb-0">Visão consolidada do mês de <strong style="color:var(--brand);">{{ mes | mesBR }}</strong></p>
         <div class="context-pills">
           <span class="context-pill context-pill-brand"><i class="bi bi-calendar2-range"></i><strong>{{ mes | mesBR }}</strong></span>
           <span class="context-pill"><i class="bi bi-wallet2"></i><strong>{{ disponivel_total|default(0)|brl }}</strong> em saldo geral</span>
@@ -40,8 +40,8 @@
 <div class="panel-card p-3 p-lg-4 mb-4" style="border:1px solid var(--brand-border);background:linear-gradient(135deg,var(--brand-lt),var(--surface));">
   <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
     <div>
-      <div class="fw-bold"><i class="bi bi-signpost-split-fill me-2" style="color:var(--brand);"></i>Começo guiado</div>
-      <div class="text-muted small">Complete o checklist para ativar projeções, alertas e acompanhamento automático do seu financeiro.</div>
+      <div class="fw-bold"><i class="bi bi-signpost-split-fill me-2" style="color:var(--brand);"></i>Primeiros passos</div>
+      <div class="text-muted small">Conclua a base inicial para liberar projeções, alertas e acompanhamento automático.</div>
     </div>
     <span class="badge rounded-pill" style="background:#fff;color:var(--brand);border:1px solid var(--brand-border);">{{ onboarding.concluido }}/{{ onboarding.total }} concluído</span>
   </div>
@@ -71,10 +71,10 @@
 <div class="panel-card p-3 p-lg-4 mb-4">
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
-      <div class="fw-bold"><i class="bi bi-lightning-charge-fill me-2" style="color:var(--brand);"></i>Ações rápidas do app</div>
-      <div class="text-muted small">Atalhos úteis para registrar, planejar e manter o financeiro em dia.</div>
+      <div class="fw-bold"><i class="bi bi-lightning-charge-fill me-2" style="color:var(--brand);"></i>Atalhos rápidos</div>
+      <div class="text-muted small">Acessos principais para registrar, organizar e revisar seu financeiro.</div>
     </div>
-    <span class="badge rounded-pill text-bg-light border">Uso rápido</span>
+    <span class="badge rounded-pill text-bg-light border">Atalhos</span>
   </div>
 
   <!-- ── Banner PWA — aparece só quando instalável ── -->
@@ -89,12 +89,12 @@
   </div>
 
   <div class="quick-actions-grid dashboard-quick-actions">
-    <a class="quick-action-tile" href="{{ url_for('config.implantacao_inicial') }}"><i class="bi bi-clipboard-data-fill"></i><span class="quick-action-text">Configuração Inicial</span></a>
+    <a class="quick-action-tile" href="{{ url_for('config.implantacao_inicial') }}"><i class="bi bi-clipboard-data-fill"></i><span class="quick-action-text">Implantação inicial</span></a>
     <a class="quick-action-tile" href="/lancar-rapido" style="border-color:var(--brand-border);background:var(--brand-lt);"><i class="bi bi-lightning-charge-fill" style="background:var(--brand);color:#fff;"></i><span class="quick-action-text" style="color:var(--brand);font-weight:800;">⚡ Lançar Agora</span></a>
-    <a class="quick-action-tile" href="{{ url_for('lancamentos.lancar') }}"><i class="bi bi-plus-circle-fill"></i><span class="quick-action-text">Formulário completo</span></a>
+    <a class="quick-action-tile" href="{{ url_for('lancamentos.lancar') }}"><i class="bi bi-plus-circle-fill"></i><span class="quick-action-text">Lançamento completo</span></a>
     <a class="quick-action-tile" href="{{ url_for('lancar_texto.lancar_texto') }}"><i class="bi bi-chat-dots-fill"></i><span class="quick-action-text">{{ ui_text.lancar_texto }}</span></a>
     <a class="quick-action-tile" href="{{ url_for('orcamento.orcamento', mes=mes) }}"><i class="bi bi-bullseye"></i><span class="quick-action-text">{{ ui_text.orcamento }}</span></a>
-    <a class="quick-action-tile" href="{{ url_for('contas.conta_cartao') }}"><i class="bi bi-credit-card-2-front-fill"></i><span class="quick-action-text">Contas e cartões</span></a>
+    <a class="quick-action-tile" href="{{ url_for('contas.conta_cartao') }}"><i class="bi bi-credit-card-2-front-fill"></i><span class="quick-action-text">Contas e Cartões</span></a>
   </div>
 </div>
 
@@ -102,7 +102,7 @@
 
 <div class="helper-banner helper-banner-warn mb-4 shadow-sm">
     <div class="helper-banner-top d-flex justify-content-between align-items-center mb-2">
-        <div><div class="helper-banner-title"><i class="bi bi-bell-fill text-warning"></i>Alertas úteis</div><div class="helper-banner-text">Acompanhe o que merece ação agora para manter caixa, faturas e planejamento sob controle.</div></div>
+        <div><div class="helper-banner-title"><i class="bi bi-bell-fill text-warning"></i>Atenções do mês</div><div class="helper-banner-text">Veja o que precisa de ação agora para manter caixa, faturas e planejamento em ordem.</div></div>
         <div class="helper-banner-actions"><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('config.config') }}">Ajustar notificações</a></div>
     </div>
     {% for a in alertas %}
@@ -528,7 +528,7 @@
     </div>
     <div class="col-12 col-md-7 chart-mobile-hide">
         <div class="card p-4 h-100">
-            <h6 class="fw-bold mb-3" style="color:var(--text-1);"><i class="bi bi-graph-up-arrow me-1" style="color:var(--receita);"></i>Trajetória Financeira (6 Meses)</h6>
+            <h6 class="fw-bold mb-3" style="color:var(--text-1);"><i class="bi bi-graph-up-arrow me-1" style="color:var(--receita);"></i>Evolução de Entradas e Saídas (6 meses)</h6>
             <div class="chart-container" style="height:240px;"><canvas id="chartTendencia"></canvas></div>
         </div>
     </div>

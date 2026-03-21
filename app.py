@@ -271,7 +271,7 @@ def inject_ui_text():
             'lancar_texto': 'Lançar por Texto (IA)',
             'notificacoes': 'Notificações',
             'seguranca': 'Segurança e Senha',
-            'config_contas': 'Gerenciar Contas e Cartões',
+            'config_contas': 'Contas e Cartões',
         }
     }
 
@@ -342,8 +342,8 @@ def inject_ui_navigation():
     groups = [
         {
             "key": "visao_geral",
-            "title": "Visão geral e relatórios",
-            "description": "Seu acompanhamento financeiro diário, alertas e diagnósticos pessoais.",
+            "title": "Visão geral",
+            "description": "",
             "items": [
                 build_item("orcamento", "Orçamento", "orcamento.orcamento", "bi-bullseye", tone="brand", match_prefixes=("orcamento.",)),
                 build_item("notificacoes", "Notificações", "notificacoes.notificacoes", "bi-bell-fill", tone="pendente"),
@@ -354,8 +354,8 @@ def inject_ui_navigation():
         },
         {
             "key": "planejamento",
-            "title": "Planejamento e patrimônio",
-            "description": "Metas, reservas, rateios e evolução patrimonial do usuário.",
+            "title": "Planejamento",
+            "description": "",
             "items": [
                 build_item("metas", "Metas", "metas.metas", "bi-star-fill", tone="pendente"),
                 build_item("envelopes", "Cofrinhos", "envelopes.envelopes", "bi-envelope-fill", tone="brand"),
@@ -365,33 +365,33 @@ def inject_ui_navigation():
         },
         {
             "key": "contas_pagamentos",
-            "title": "Contas e pagamentos",
-            "description": "Organização operacional do seu caixa, cartões, contratos e movimentações entre contas.",
+            "title": "Contas e cartões",
+            "description": "",
             "items": [
                 build_item("contas_cartoes", "Contas e Cartões", "contas.conta_cartao", "bi-bank2", tone="investido"),
-                build_item("qual_cartao", "Qual cartão usar?", "contas.conta_cartao", "bi-calculator-fill", tone="purple", href=url_for("contas.conta_cartao") + "#simDataCompra", badge="Simulador"),
+                build_item("qual_cartao", "Simular cartão", "contas.conta_cartao", "bi-calculator-fill", tone="purple", href=url_for("contas.conta_cartao") + "#simDataCompra", badge="Simulador"),
                 build_item("gerenciar_contas", "Gerenciar Contas e Cartões", "config.index_contas", "bi-pencil-square", tone="investido"),
                 build_item("transferencias", "Transferir entre Contas", "contas.transferencias", "bi-arrow-left-right", tone="receita"),
-                build_item("assinaturas", "Assinaturas Fixas", "patrimonio.recorrentes", "bi-arrow-repeat", tone="neutral"),
+                build_item("assinaturas", "Recorrências", "patrimonio.recorrentes", "bi-arrow-repeat", tone="neutral"),
                 build_item("financiamentos", "Financiamentos", "financiamento.financiamentos", "bi-bank", tone="brand"),
                 build_item("consorcios", "Consórcios", "consorcio.consorcios", "bi-people-fill", tone="investido"),
             ],
         },
         {
             "key": "inteligencia",
-            "title": "Inteligência e automação",
-            "description": "Entradas assistidas por IA, OCR, importação e automações pessoais do usuário.",
+            "title": "Inteligência",
+            "description": "",
             "items": [
                 build_item("assistente_ia", "Assistente IA", "assistente.assistente", "bi-robot", tone="brand"),
                 build_item("lancar_texto", "Lançar por Texto (IA)", "lancar_texto.lancar_texto", "bi-chat-dots-fill", tone="receita"),
-                build_item("ocr", "Registrar por Foto", "ocr_recibo.analisar", "bi-receipt", tone="purple"),
-                build_item("importacao", "Importar Extrato", "importacao.importar", "bi-cloud-download", tone="neutral", match_prefixes=("importacao.",)),
+                build_item("ocr", "Lançar por Foto (OCR)", "ocr_recibo.analisar", "bi-receipt", tone="purple"),
+                build_item("importacao", "Importar arquivo", "importacao.importar", "bi-cloud-download", tone="neutral", match_prefixes=("importacao.",)),
             ],
         },
         {
             "key": "conta_preferencias",
-            "title": "Conta, preferências e automações",
-            "description": "Somente dados, preferências e integrações do próprio usuário. Controles globais ficam ocultos para usuários comuns.",
+            "title": "Conta e preferências",
+            "description": "",
             "items": [
                 build_item("configuracoes", "Conta, Preferências e Automações", "config.config", "bi-gear-fill", tone="neutral"),
                 build_item("seguranca", "Segurança e Senha", "auth.alterar_senha", "bi-key-fill", tone="neutral"),
@@ -406,11 +406,11 @@ def inject_ui_navigation():
 
     admin_group = {
         "key": "administracao_sistema",
-        "title": "Administração do sistema",
-        "description": "Acesso restrito a administradores: usuários, logs, integrações globais e infraestrutura.",
+        "title": "Administração",
+        "description": "",
         "admin_only": True,
         "items": [
-            build_item("admin_painel", "Painel de Administração", "admin.index", "bi-shield-lock-fill", tone="admin", admin_only=True),
+            build_item("admin_painel", "Administração do Sistema", "admin.index", "bi-shield-lock-fill", tone="admin", admin_only=True),
             build_item("admin_logs", "Logs do Sistema", "admin.logs", "bi-terminal-fill", tone="admin", admin_only=True),
         ],
     }

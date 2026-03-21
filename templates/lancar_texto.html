@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Automação por IA — FinançasPro {% endblock %}
+{% block title %}Lançar por Texto (IA) — FinançasPro {% endblock %}
 {% block page_key %}lancar_texto{% endblock %}
 
 {% block content %}
@@ -8,9 +8,9 @@
   <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-3">
     <div>
       <h1 class="section-title mb-1">
-        <i class="bi bi-stars me-2" style="color:var(--brand);"></i>Processamento Natural (IA)
+        <i class="bi bi-stars me-2" style="color:var(--brand);"></i>Lançar por Texto (IA)
       </h1>
-      <p class="section-subtitle mb-0">Descreva a transação em português fluido. O algoritmo estruturará os dados.</p>
+      <p class="section-subtitle mb-0">Descreva a transação em linguagem natural. A IA organiza os dados para você revisar antes de salvar.</p>
     </div>
     <div class="d-flex flex-wrap gap-2">
       <a href="{{ url_for('lancamentos.lancar') }}{% if shared_text %}?texto={{ shared_text|urlencode }}{% endif %}" class="btn btn-outline-secondary fw-bold rounded-pill">
@@ -20,7 +20,7 @@
         <i class="bi bi-stars me-1"></i>Assistente IA
       </a>
       <a href="{{ url_for('lancamentos.lancamentos') }}" class="btn btn-outline-secondary fw-bold rounded-pill">
-        <i class="bi bi-journal-text me-1"></i>Ir para lançamentos
+        <i class="bi bi-journal-text me-1"></i>Ver lançamentos
       </a>
     </div>
   </div>
@@ -35,8 +35,8 @@
             <i class="bi bi-robot"></i>
           </div>
           <div>
-              <div class="fw-bold fs-5 lh-1">Assistente Lógico</div>
-              <div class="text-success small fw-bold" style="font-size:0.75rem;"><i class="bi bi-circle-fill me-1" style="font-size:0.4rem;"></i>Módulo neural ativo e operante</div>
+              <div class="fw-bold fs-5 lh-1">Assistente de lançamento</div>
+              <div class="text-success small fw-bold" style="font-size:0.75rem;"><i class="bi bi-circle-fill me-1" style="font-size:0.4rem;"></i>IA pronta para estruturar a transação</div>
           </div>
         </div>
         
@@ -45,7 +45,7 @@
             <div class="d-flex gap-3 mb-4">
               <div class="rounded-circle shadow-sm flex-shrink-0" style="width:36px;height:36px;background:var(--brand-lt);color:var(--brand);display:flex;align-items:center;justify-content:center;"><i class="bi bi-robot"></i></div>
               <div class="p-3 rounded-4 shadow-sm" style="background:var(--surface);border:1px solid var(--border);border-top-left-radius:4px;max-width:85%;">
-                <p class="mb-2 fw-medium text-dark">Saudações! Sou o motor de automação. Informe os detalhes da operação. Exemplos padrão:</p>
+                <p class="mb-2 fw-medium text-dark">Digite a transação como você falaria no dia a dia. Exemplos:</p>
                 <ul class="mb-0 ps-3 small text-muted lh-lg">
                   <li><em>"Paguei R$ 120 de mercado hoje no cartão de crédito"</em></li>
                   <li><em>"Fiz um Pix de 45 reais para o Uber ontem"</em></li>
