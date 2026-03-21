@@ -71,11 +71,9 @@
         <a class="nav-link dropdown-toggle {% if nav_more_active %}active{% endif %}" href="#" role="button" data-bs-toggle="dropdown"><i class="bi bi-grid-3x3-gap"></i> Mais</a>
         <ul class="dropdown-menu shadow dropdown-menu-scroll nav-more-menu">
           <li id="menu-recentes-desktop-section" class="d-none">
-            <h6 class="dropdown-header d-flex align-items-center justify-content-between">
+            <h6 class="dropdown-header">
               <span>Acessos recentes</span>
-              <span class="dropdown-group-note">Web + mobile</span>
             </h6>
-            <div class="dropdown-group-copy">Atalhos recentes do próprio usuário, sem expor dados administrativos.</div>
             <div id="menu-recentes-desktop-items"></div>
             <hr class="dropdown-divider">
           </li>
@@ -87,7 +85,6 @@
                 {% if group.admin_only %}<span class="dropdown-group-note">Admin</span>{% endif %}
               </h6>
             </li>
-            <li><div class="dropdown-group-copy">{{ group.description }}</div></li>
             {% for item in group['items'] %}
               <li>{{ desktop_dropdown_item(item) }}</li>
             {% endfor %}
@@ -340,14 +337,12 @@
 
     <div id="menu-recentes-section" style="display:none;">
       <div style="font-size:.65rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);padding:12px 16px 4px;">⚡ Acessos recentes</div>
-      <div class="menu-section-copy">Atalhos recentes do próprio usuário. Itens administrativos continuam ocultos para perfis comuns.</div>
       <div id="menu-recentes-items"></div>
       <div style="height:1px;background:var(--border);margin:4px 0;"></div>
     </div>
 
     {% for group in nav_more_groups %}
       <div style="font-size:.65rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);padding:12px 16px 4px;">{{ group.title }}</div>
-      <div class="menu-section-copy">{{ group.description }}</div>
       {% for item in group['items'] %}
         {{ mobile_menu_item(item) }}
       {% endfor %}

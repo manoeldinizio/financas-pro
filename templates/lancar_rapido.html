@@ -553,7 +553,7 @@
           <!-- Valor -->
           <div class="valor-area">
             <span class="valor-rs">R$</span>
-            <input id="quick-valor" type="number" inputmode="decimal" placeholder="0,00" step="0.01" min="0" autocomplete="off">
+            <input id="quick-valor" type="text" inputmode="numeric" class="money-input" placeholder="0,00" autocomplete="off">
           </div>
 
           <!-- Campos de linha -->
@@ -660,7 +660,7 @@
         <div id="form-transferencia">
           <div class="valor-area">
             <span class="valor-rs">R$</span>
-            <input id="trf-valor" type="number" inputmode="decimal" placeholder="0,00" step="0.01" min="0" autocomplete="off" style="font-size:2.6rem;font-weight:900;color:var(--text-1);border:none;outline:none;background:transparent;flex:1;min-width:0;font-family:inherit;letter-spacing:-.04em;">
+            <input id="trf-valor" type="text" inputmode="numeric" class="money-input" placeholder="0,00" autocomplete="off" style="font-size:2.6rem;font-weight:900;color:var(--text-1);border:none;outline:none;background:transparent;flex:1;min-width:0;font-family:inherit;letter-spacing:-.04em;">
           </div>
           <div class="fld">
             <div class="fld-icon" style="background:#EDE9FE;color:#7C3AED;"><i class="bi bi-box-arrow-right"></i></div>
@@ -967,9 +967,31 @@ function toggleMais() {
 let iaSugestao = null;
 let iaAutoAplicada = false;
 
+function normalizarValorMonetario(valor) {
+  const bruto = String(valor || '').trim();
+  if(!bruto) return '';
+  const digitos = bruto.replace(/\D/g, '');
+  if(!digitos) return '';
+  const cents = String(parseInt(digitos, 10));
+  const padded = cents.padStart(3, '0');
+  const reais = padded.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return `${reais || '0'},${padded.slice(-2)}`;
+}
+function aplicarMascaraMonetaria(input) {
+  if(!input) return;
+  input.value = normalizarValorMonetario(input.value);
+}
+function parseValorMonetario(valor) {
+  const bruto = String(valor || '').trim();
+  if(!bruto) return 0;
+  const normalizado = bruto.replace(/\./g, '').replace(',', '.').replace(/[^\d.-]/g, '');
+  return parseFloat(normalizado) || 0;
+}
 function valorDigitadoAtual() {
-  const bruto = String(document.getElementById('quick-valor').value || '0').replace(',', '.');
-  return parseFloat(bruto) || 0;
+  return parseValorMonetario(document.getElementById('quick-valor').value || '');
+}
+function valorTransferenciaAtual() {
+  return parseValorMonetario(document.getElementById('trf-valor').value || '');
 }
 function nomeCategoriaPorId(id) {
   const cat = CATS_RAW.find(c => Number(c.id) === Number(id));
@@ -1136,8 +1158,19 @@ document.addEventListener('DOMContentLoaded', ()=>{
   restaurarMeio();
   carregarSnapshot('header');
 
+  const quickValor = document.getElementById('quick-valor');
+  const trfValor = document.getElementById('trf-valor');
+  [quickValor, trfValor].forEach((input)=>{
+    if(!input) return;
+    input.addEventListener('input', function(){
+      aplicarMascaraMonetaria(input);
+      if(input === quickValor) agendarSugestaoIA(450);
+    });
+    input.addEventListener('blur', function(){ aplicarMascaraMonetaria(input); });
+    if(input.value) aplicarMascaraMonetaria(input);
+  });
+
   document.getElementById('quick-desc').addEventListener('input', function(){ agendarSugestaoIA(450); });
-  document.getElementById('quick-valor').addEventListener('input', function(){ agendarSugestaoIA(450); });
 });
 
 // ── Salvar ────────────────────────────────────────────────────────────────────
@@ -1193,18 +1226,19 @@ async function salvar() {
 // ── Transferência ─────────────────────────────────────────────────────────────
 async function salvarTransferencia() {
   const btn    = document.getElementById('btn-transferir');
-  const valor  = document.getElementById('trf-valor').value.trim();
+  const valorInput = document.getElementById('trf-valor').value.trim();
+  const valorNumerico = valorTransferenciaAtual();
   const origem = document.getElementById('trf-origem').value;
   const dest   = document.getElementById('trf-destino').value;
   const desc   = document.getElementById('trf-desc').value.trim()||'Transferência';
   const data   = document.getElementById('trf-data').value||hj();
-  if(!valor||parseFloat(valor)<=0) { showToast('Informe o valor.','danger'); return; }
+  if(!valorInput||valorNumerico<=0) { showToast('Informe o valor.','danger'); return; }
   if(!origem)  { showToast('Selecione a conta de origem.','danger'); return; }
   if(!dest)    { showToast('Selecione a conta de destino.','danger'); return; }
   if(origem===dest) { showToast('Origem e destino iguais.','danger'); return; }
   btn.disabled=true; btn.innerHTML='<span class="spin"></span>';
   try {
-    const body = new URLSearchParams({csrf_token:CSRF,conta_origem:origem,conta_destino:dest,valor,descricao:desc,data});
+    const body = new URLSearchParams({csrf_token:CSRF,conta_origem:origem,conta_destino:dest,valor:valorInput,descricao:desc,data});
     const r = await fetch('/transferencias',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-CSRFToken':CSRF},credentials:'same-origin',redirect:'follow',body:body.toString()});
     if(r.ok||r.redirected) {
       showToast('Transferência realizada ✓','success');
