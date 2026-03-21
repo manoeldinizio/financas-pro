@@ -1,13 +1,13 @@
 {% extends "base.html" %}
-{% block title %}Terminal Central — FinançasPro{% endblock %}
+{% block title %}Logs do Sistema (Admin) — FinançasPro{% endblock %}
 
 {% block content %}
 <div class="container-lg py-4" style="max-width:1400px;">
 
   <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-3">
     <div>
-      <h1 class="section-title mb-1 text-danger"><i class="bi bi-terminal-fill me-2"></i>Terminal de Logs</h1>
-      <p class="text-muted mb-0 mt-1" style="font-size:.9rem;">Monitoramento em tempo real de eventos, erros e atividade do sistema.</p>
+      <h1 class="section-title mb-1 text-danger"><i class="bi bi-terminal-fill me-2"></i>Logs do Sistema (Admin)</h1>
+      <p class="text-muted mb-0 mt-1" style="font-size:.9rem;">Área restrita para administradores: monitoramento de eventos, erros e atividade técnica do sistema.</p>
     </div>
     <div class="d-flex gap-2 flex-wrap">
       <a href="{{ url_for('admin.logs_download') }}" class="btn btn-outline-secondary fw-bold rounded-pill bg-white shadow-sm">

@@ -37,9 +37,29 @@ from services import (
 )
 from flow_utils import normalizar_meio_pagamento, criar_recorrencia, dia_referencia_para_recorrencia
 from implantacao_snapshots import table_cols
-from services_v21_additions import registrar_feedback_categorizacao
+from services_v21_additions import registrar_feedback_categorizacao, sugerir_contexto_operacional, registrar_feedback_operacional
 
 bp = Blueprint("lancamentos", __name__)
+
+
+def _parse_api_valor_centavos(value) -> int:
+    """Aceita legado em centavos e entradas monetárias em reais/pt-BR."""
+    if value is None or value == "":
+        return 0
+    if isinstance(value, bool):
+        return 0
+    if isinstance(value, int):
+        return int(value)
+    if isinstance(value, float):
+        return _parse_centavos(value)
+    s = str(value).strip()
+    if not s:
+        return 0
+    if any(ch in s for ch in ',.') or 'R$' in s or 'r$' in s or ' ' in s:
+        return _parse_centavos(s)
+    if re.fullmatch(r'-?\d+', s):
+        return int(s)
+    return _parse_centavos(s)
 
 
 
@@ -253,6 +273,11 @@ def _criar_lancamento_from_form(conn, uid: int) -> dict:
             flash("Possível duplicidade detectada. Revise o lançamento já existente antes de criar outro igual.", "warning")
             return {"ok": False, "duplicate_id": int(duplicado["id"])}
 
+    feedback_operacional = None
+    try:
+        feedback_operacional = sugerir_contexto_operacional(conn, uid, ' '.join([p for p in [descricao, forn] if p]).strip(), abs(int(valor_total or 0)), meio_atual=meio_pagamento)
+    except Exception as _e_feedback_oper:
+        _log.debug('[lancamentos] sugestao operacional/form: %s', _e_feedback_oper)
     created_ids = []
     ultimo_lanc_id = None
     if parcelas > 1 and str(meio_pagamento).startswith("cartao_"):
@@ -319,6 +344,19 @@ def _criar_lancamento_from_form(conn, uid: int) -> dict:
                 )
         except Exception as _e:
             _log.warning("[lancamentos] recorrência não criada uid=%s: %s", uid, _e)
+
+    try:
+        registrar_feedback_operacional(
+            conn, uid, ' '.join([p for p in [descricao, forn] if p]).strip(),
+            meio_aplicado=meio_pagamento,
+            periodicidade_aplicada=periodicidade_recorrencia,
+            debito_automatico_aplicado=bool(debito_automatico),
+            transferencia_aplicada=False,
+            sugestao=feedback_operacional,
+            canal='manual',
+        )
+    except Exception as _e_feedback_oper:
+        _log.debug('[lancamentos] feedback operacional/form: %s', _e_feedback_oper)
 
     return {
         "ok": True,
@@ -1340,8 +1378,7 @@ def api_ia_categorizar_lote():
     # ── Modo avulso: sugestão para uma descrição sem ID de lançamento ─────────
     descricao_avulsa = (data.get("descricao_avulsa") or "").strip()
     if descricao_avulsa:
-        valor_avulso = float(data.get("valor") or 0)
-        valor_cents  = int(round(abs(valor_avulso) * 100))
+        valor_cents = abs(_parse_api_valor_centavos(data.get("valor")))
         with get_db_connection() as conn:
             from database import _ensure_user_config
             cfg = _ensure_user_config(conn, uid)
@@ -1582,9 +1619,11 @@ def api_quick_snapshot():
 @bp.route("/api/quick/lancar", methods=["POST"])
 @login_required
 def api_quick_lancar():
-    """Salva um lançamento rápido. Body JSON."""
+    """Salva um lançamento rápido. Aceita JSON e form-data para maior compatibilidade."""
     uid = int(current_user.id)
-    data = request.get_json(silent=True) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        data = request.form.to_dict() if request.form else {}
 
     descricao  = str(data.get("descricao") or "").strip()[:255]
     valor_raw  = data.get("valor")  # float em reais, negativo = despesa
@@ -1602,12 +1641,9 @@ def api_quick_lancar():
 
     if not descricao:
         return jsonify({"ok": False, "mensagem": "Descrição obrigatória."}), 400
-    try:
-        valor_reais = float(valor_raw or 0)
-    except (TypeError, ValueError):
-        return jsonify({"ok": False, "mensagem": "Valor inválido."}), 400
-    if valor_reais == 0:
-        return jsonify({"ok": False, "mensagem": "Valor não pode ser zero."}), 400
+    valor_cents = _parse_api_valor_centavos(valor_raw)
+    if valor_cents == 0:
+        return jsonify({"ok": False, "mensagem": "Valor inválido." if valor_raw not in (0, "0", "0,00", "0.00") else "Valor não pode ser zero."}), 400
 
     # Valida data
     try:
@@ -1615,11 +1651,15 @@ def api_quick_lancar():
     except ValueError:
         data_lanc = date.today().isoformat()
 
-    valor_cents = int(round(valor_reais * 100))
 
     with get_db_connection() as conn:
         _ensure_lancamentos_runtime(conn, "quick:lancar")
         ai_feedback = data.get("ai_feedback") if isinstance(data.get("ai_feedback"), dict) else None
+        feedback_operacional = None
+        try:
+            feedback_operacional = sugerir_contexto_operacional(conn, uid, descricao, abs(valor_cents), meio_atual=meio)
+        except Exception as _e_feedback_oper:
+            _log.debug('[lancamentos] quick:sugestao operacional uid=%s: %s', uid, _e_feedback_oper)
 
         # Valida categoria (se informada)
         if id_cat:
@@ -1692,16 +1732,29 @@ def api_quick_lancar():
                     conn,
                     uid,
                     descricao,
+                    meio,
                     id_cat,
                     id_sub_int,
                     id_categoria_sugerida=ai_feedback.get("id_categoria_sugerida"),
                     id_subcategoria_sugerida=ai_feedback.get("id_subcategoria_sugerida"),
                     fonte_sugestao=str(ai_feedback.get("fonte_sugestao") or "")[:40],
                     confianca_sugestao=ai_feedback.get("confianca_sugestao"),
-                    meio_pagamento=meio,
+                    canal="quick",
                 )
             except Exception as _e_feedback:
                 _log.warning("[lancamentos] quick:feedback uid=%s: %s", uid, _e_feedback)
+        try:
+            registrar_feedback_operacional(
+                conn, uid, descricao,
+                meio_aplicado=meio,
+                periodicidade_aplicada='mensal' if tipo == 'assinatura' else '',
+                debito_automatico_aplicado=False,
+                transferencia_aplicada=False,
+                sugestao=feedback_operacional,
+                canal='quick',
+            )
+        except Exception as _e_feedback_oper:
+            _log.debug('[lancamentos] quick:feedback operacional uid=%s: %s', uid, _e_feedback_oper)
         conn.commit()
 
     return jsonify({"ok": True, "id": lanc_id, "ids": created_ids, "parcelas": len(created_ids), "valor": round(abs(valor_cents) / 100, 2), "descricao": descricao})

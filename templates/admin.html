@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Painel Admin — FinançasPro{% endblock %}
+{% block title %}Administração do Sistema — FinançasPro{% endblock %}
 {% block content %}
 <div class="container-lg py-4" style="max-width:1280px;">
 
@@ -9,12 +9,12 @@
           <i class="bi bi-shield-lock-fill"></i>
       </div>
       <div>
-        <h1 class="section-title mb-0">Painel Admin</h1>
-        <p class="section-subtitle mb-0">Gestão de usuários, servidor e integrações.</p>
+        <h1 class="section-title mb-0">Administração do Sistema</h1>
+        <p class="section-subtitle mb-0">Área restrita para gestão de usuários, infraestrutura e integrações globais.</p>
       </div>
     </div>
     <a href="{{ url_for('admin.logs') }}" class="btn btn-dark fw-bold rounded-pill px-4 shadow-sm">
-        <i class="bi bi-terminal-fill me-2"></i>Ver Terminal (Logs)
+        <i class="bi bi-terminal-fill me-2"></i>Ver Logs do Sistema
     </a>
   </div>
 

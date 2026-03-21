@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Contas e Cartões — FinançasPro {% endblock %}
+{% block title %}{{ ui_text.config_contas }} — FinançasPro {% endblock %}
 {% block page_key %}conta_cartao_config{% endblock %}
 
 {% block content %}
@@ -8,8 +8,8 @@
 
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
   <div>
-    <h1 class="section-title mb-1"><i class="bi bi-gear-fill me-2 text-primary"></i>Contas e Cartões</h1>
-    <p class="section-subtitle mb-0">Cadastre seus bancos e cartões de crédito.</p>
+    <h1 class="section-title mb-1"><i class="bi bi-gear-fill me-2 text-primary"></i>{{ ui_text.config_contas }}</h1>
+    <p class="section-subtitle mb-0">Cadastre e organize suas contas bancárias e cartões de crédito.</p>
   </div>
   <a href="{{ url_for('contas.conta_cartao') }}" class="btn btn-outline-secondary fw-bold rounded-pill shadow-sm bg-white">
       <i class="bi bi-arrow-left me-2"></i>Voltar ao início

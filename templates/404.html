@@ -4,11 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Rota Indisponível — FinançasPro</title>
+  <meta id="metaThemeColor" name="theme-color" content="{{ brand_color|default('#FF385C') }}">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800;900&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20260320c') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/status-pages.css', v='20260320c') }}">
+  {% include 'includes/theme_bootstrap_script.html' %}
+  {% include 'includes/base_theme_vars.html' %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20260320theme1') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/status-pages.css', v='20260320theme1') }}">
 </head>
 <body class="status-page status-tone-muted">
   <div class="status-card">
@@ -17,6 +20,6 @@
     <p class="status-desc">O endereço que você tentou acessar foi movido, excluído ou nunca existiu em nossos servidores.</p>
     <a href="/" class="btn-brand"><i class="bi bi-house-fill me-2"></i>Voltar ao Início</a>
   </div>
-  <script src="{{ url_for('static', filename='js/pages/status-pages.js', v='20260320c') }}"></script>
+  <script src="{{ url_for('static', filename='js/pages/status-pages.js', v='20260320theme1') }}"></script>
 </body>
 </html>

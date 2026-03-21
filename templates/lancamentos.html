@@ -290,6 +290,10 @@
             </label>
         </div>
 
+        <div class="col-12">
+            <div id="operacao-sugestao-badge" class="d-none mt-1 shadow-sm"></div>
+        </div>
+
         <div class="col-12 col-md-6">
             <label class="form-label d-flex justify-content-between">
                 <span>Categoria</span>
@@ -844,46 +848,168 @@ function sincronizarCorForm() {
 const descInput = document.getElementById('inputDescricao');
 const fornecedorInput = document.getElementById('cliente_fornecedor');
 const badge = document.getElementById('cat-sugestao-badge');
+const operBadge = document.getElementById('operacao-sugestao-badge');
 let lastSuggestedId = null;
 let lastSuggestedSubId = null;
+let lastOperationalSignature = '';
+const escHTML = s => String(s||'').replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g, '&quot;');
+
+function badgeMetaCategoria(meta) {
+    return window.fpMetaResumo ? window.fpMetaResumo(meta) : '';
+}
+
+function badgeMetaOperacional(meta) {
+    return window.fpMetaResumo ? window.fpMetaResumo(meta) : '';
+}
 
 async function pedirSugestaoIA() {
     const catSeletor = document.getElementById('id_categoria');
-    if (!catSeletor || catSeletor.value) return;
+    if (!catSeletor) return;
     
     const desc = (descInput?.value || '').trim();
     const forn = (fornecedorInput?.value || '').trim();
     if ((desc.length + forn.length) < 3) return;
     
     try {
-        const req = await fetch(`/api/sugerir_categoria?descricao=${encodeURIComponent(desc)}&fornecedor=${encodeURIComponent(forn)}`);
+        const valorRaw = (document.getElementById('inputValor')?.value || '').trim();
+        const meioAtual = (document.getElementById('meio_pagamento')?.value || '').trim();
+        const req = await fetch(`/api/sugerir_categoria?descricao=${encodeURIComponent(desc)}&fornecedor=${encodeURIComponent(forn)}&valor=${encodeURIComponent(valorRaw)}&meio_pagamento=${encodeURIComponent(meioAtual)}`);
         const res = await req.json();
         
+        atualizarSugestaoOperacional(res);
+
         if (!res?.id_categoria) { 
             if (badge) badge.classList.add('d-none'); 
             return; 
         }
         
-        if (res.auto_aprovavel && !catSeletor.value) {
+        if (res.auto_aprovavel && !catSeletor.value && !res.eh_transferencia) {
             await aceitarSugestaoIA(res.id_categoria, res.id_subcategoria || null, true);
-            return;
         }
 
-        if (badge && (res.id_categoria !== lastSuggestedId || (res.id_subcategoria || null) !== lastSuggestedSubId)) {
-            const conf = Math.round((res.confianca || 0) * 100);
+        if (!catSeletor.value && badge && (res.id_categoria !== lastSuggestedId || (res.id_subcategoria || null) !== lastSuggestedSubId)) {
             const escL = s => String(s||'').replace(/&/g,"&amp;").replace(/</g,"&lt;");
             const trilha = [res.nome_categoria, res.nome_subcategoria].filter(Boolean).map(escL).join(' › ');
-            const origem = ({regra:'Regra',historico:'Histórico',aprendizado:'Aprendizado'})[res.fonte_categoria] || 'Sugestão';
-            const seloConf = conf ? ` · ${conf}%` : '';
+            const metaLinha = badgeMetaCategoria(res.meta_categoria || null);
+            const metaPills = window.fpMetaPills ? window.fpMetaPills(res.meta_categoria || null, { sourceIcon: 'bi-cpu-fill' }) : '';
 
             badge.innerHTML = `
-                <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
-                    <span><i class="bi bi-robot me-1" style="color:var(--brand);"></i> ${origem}: <strong>${trilha}</strong><span class="text-muted">${seloConf}</span></span>
-                    <button type="button" class="btn btn-sm btn-brand fw-bold py-0" onclick="aceitarSugestaoIA(${res.id_categoria}, ${res.id_subcategoria || 'null'})">Confirmar Dica</button>
+                <div class="fp-ai-card fp-ai-card--soft">
+                    <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
+                        <div class="flex-grow-1">
+                            <div class="fp-ai-title"><i class="bi bi-robot"></i><strong>${trilha}</strong></div>
+                            ${metaPills ? `<div class="fp-ai-stack mt-2">${metaPills}</div>` : ''}
+                            ${metaLinha ? `<div class="fp-ai-copy">${metaLinha}</div>` : ''}
+                        </div>
+                        <button type="button" class="btn btn-sm btn-brand fw-bold py-0" onclick="aceitarSugestaoIA(${res.id_categoria}, ${res.id_subcategoria || 'null'})">Aplicar</button>
+                    </div>
                 </div>`;
             badge.classList.remove('d-none');
         }
     } catch (e) {}
+}
+
+function construirLinkTransferencia(res) {
+    const base = {{ url_for('contas.transferencias')|tojson }};
+    const params = new URLSearchParams();
+    const desc = (descInput?.value || '').trim();
+    const data = (document.getElementById('data_principal')?.value || '').trim();
+    const valor = (document.getElementById('inputValor')?.value || '').trim();
+    if (desc) params.set('descricao', desc);
+    if (data) params.set('data', data);
+    if (valor) params.set('valor', valor);
+    if (res?.conta_origem_sugerida) params.set('origem', String(res.conta_origem_sugerida));
+    params.set('sugerido', 'ia');
+    return `${base}?${params.toString()}`;
+}
+
+function aplicarSugestaoOperacional(res, autoAplicada = false) {
+    const meioSel = document.getElementById('meio_pagamento');
+    const recSel = document.getElementById('periodicidade_recorrencia');
+    const debitoAuto = document.getElementById('debito_automatico');
+    if (!meioSel || !recSel || !debitoAuto) return;
+
+    if (res.sugestao_meio_pagamento && !meioSel.value) {
+        meioSel.value = res.sugestao_meio_pagamento;
+        autoConfigurarEstado();
+    }
+    if (res.periodicidade_recorrencia && !recSel.value) {
+        recSel.value = res.periodicidade_recorrencia;
+    }
+    if (res.debito_automatico && !debitoAuto.checked) {
+        debitoAuto.checked = true;
+    }
+
+    if (operBadge) {
+        operBadge.innerHTML = autoAplicada
+            ? '<div class="fp-ai-note fp-ai-note--success"><i class="bi bi-magic me-1"></i><strong>Dicas operacionais aplicadas automaticamente.</strong></div>'
+            : '<div class="fp-ai-note fp-ai-note--success"><i class="bi bi-check-circle-fill me-1"></i><strong>Dicas operacionais aplicadas ao formulário.</strong></div>';
+        operBadge.classList.remove('d-none');
+    }
+}
+
+function atualizarSugestaoOperacional(res) {
+    if (!operBadge) return;
+    const partes = [];
+    if (res?.sugestao_meio_pagamento) {
+        partes.push(window.fpInfoPill(res.rotulo_meio_pagamento || res.sugestao_meio_pagamento, { tone:'neutral', icon:'bi-wallet2' }));
+    }
+    if (res?.periodicidade_recorrencia) {
+        partes.push(window.fpInfoPill(res.periodicidade_recorrencia, { tone:'info', icon:'bi-arrow-repeat' }));
+    }
+    if (res?.debito_automatico) {
+        partes.push(window.fpInfoPill('Débito automático', { tone:'info', icon:'bi-lightning-charge' }));
+    }
+    const assinatura = JSON.stringify({
+        meio: res?.sugestao_meio_pagamento || '',
+        recorrencia: res?.periodicidade_recorrencia || '',
+        debito: !!res?.debito_automatico,
+        transferencia: !!res?.eh_transferencia,
+        motivo: res?.transferencia_motivo || ''
+    });
+    if (!partes.length && !res?.eh_transferencia) {
+        operBadge.classList.add('d-none');
+        lastOperationalSignature = '';
+        return;
+    }
+    if (assinatura === lastOperationalSignature) return;
+    lastOperationalSignature = assinatura;
+
+    const metaOperacional = badgeMetaOperacional(res?.meta_operacional || null);
+    let acao = '';
+    if (res?.eh_transferencia) {
+        const motivo = escHTML(res.transferencia_motivo || 'Parece uma movimentação interna entre contas.');
+        acao = `<div class="alert alert-warning py-2 px-3 mb-0 mt-2"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2"><span><i class="bi bi-arrow-left-right me-1"></i><strong>Possível transferência interna.</strong> ${motivo}</span><a class="btn btn-sm btn-warning fw-bold" href="${construirLinkTransferencia(res)}">Abrir transferência</a></div></div>`;
+    }
+
+    window.__ultimaSugestaoOperacional = {
+        sugestao_meio_pagamento: res?.sugestao_meio_pagamento || '',
+        periodicidade_recorrencia: res?.periodicidade_recorrencia || '',
+        debito_automatico: !!res?.debito_automatico
+    };
+
+    const metaOperPills = window.fpMetaPills ? window.fpMetaPills(res?.meta_operacional || null, { sourceIcon: 'bi-sliders2' }) : '';
+    operBadge.innerHTML = `
+        <div class="fp-ai-card">
+            <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
+                <div class="flex-grow-1">
+                    <div class="fp-ai-title"><i class="bi bi-sliders2"></i><strong>Dicas operacionais</strong></div>
+                    ${partes.length ? `<div class="fp-ai-stack mt-2">${partes.join(' ')}</div>` : ''}
+                    ${metaOperPills ? `<div class="fp-ai-stack mt-2">${metaOperPills}</div>` : ''}
+                    ${metaOperacional ? `<div class="fp-ai-copy">${metaOperacional}</div>` : ''}
+                </div>
+                ${!res?.eh_transferencia && partes.length ? '<button type="button" class="btn btn-sm btn-brand fw-bold py-0" id="btn-aplicar-dicas-operacionais">Aplicar dicas</button>' : ''}
+            </div>
+            ${acao && res?.eh_transferencia ? `<div class="mt-2">${acao}</div>` : ''}
+        </div>`;
+    operBadge.classList.remove('d-none');
+    if (!res?.eh_transferencia && partes.length) {
+        const btn = document.getElementById('btn-aplicar-dicas-operacionais');
+        if (btn) btn.onclick = () => aplicarSugestaoOperacional(window.__ultimaSugestaoOperacional, false);
+        if (res?.auto_aplicar_operacional) {
+            aplicarSugestaoOperacional(window.__ultimaSugestaoOperacional, true);
+        }
+    }
 }
 
 window.aceitarSugestaoIA = async function(idCat, idSub, autoAplicada = false) {
@@ -897,15 +1023,19 @@ window.aceitarSugestaoIA = async function(idCat, idSub, autoAplicada = false) {
         lastSuggestedSubId = idSub || null;
 
         badge.innerHTML = autoAplicada
-            ? '<i class="bi bi-magic me-1 text-success"></i>Sugestão aplicada automaticamente.'
-            : '<i class="bi bi-check-circle-fill me-1 text-success"></i>Automação concluída com sucesso!';
+            ? '<div class="fp-ai-note fp-ai-note--success"><i class="bi bi-magic me-1"></i><strong>Sugestão aplicada automaticamente.</strong></div>'
+            : '<div class="fp-ai-note fp-ai-note--success"><i class="bi bi-check-circle-fill me-1"></i><strong>Automação concluída com sucesso.</strong></div>';
         setTimeout(() => badge.classList.add('d-none'), 2000);
     }
 };
 
 let toIA;
+const valorOperInput = document.getElementById('inputValor');
+const meioOperInput = document.getElementById('meio_pagamento');
 if(descInput) descInput.addEventListener('input', () => { clearTimeout(toIA); toIA = setTimeout(pedirSugestaoIA, 600); });
 if(fornecedorInput) fornecedorInput.addEventListener('input', () => { clearTimeout(toIA); toIA = setTimeout(pedirSugestaoIA, 600); });
+if(valorOperInput) valorOperInput.addEventListener('input', () => { clearTimeout(toIA); toIA = setTimeout(pedirSugestaoIA, 650); });
+if(meioOperInput) meioOperInput.addEventListener('change', () => { clearTimeout(toIA); toIA = setTimeout(pedirSugestaoIA, 250); });
 
 async function verificarCambio() {
     const ms = document.getElementById('moeda_selector');

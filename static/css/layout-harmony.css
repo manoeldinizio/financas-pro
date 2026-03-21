@@ -98,7 +98,7 @@ main.container-app {
 
 .btn-brand,
 .btn-auth {
-    box-shadow: 0 8px 18px rgba(234, 29, 44, .22);
+    box-shadow: var(--brand-shadow-soft);
 }
 
 .btn-outline-secondary,
@@ -279,7 +279,7 @@ small {
     right: 14px !important;
     bottom: calc(var(--botnav-h) + 12px + env(safe-area-inset-bottom, 0px)) !important;
     font-size: 1.2rem !important;
-    box-shadow: 0 10px 24px rgba(234, 29, 44, .28) !important;
+    box-shadow: var(--brand-shadow-md) !important;
 }
 
 body[data-page-key="lancamento-form"] .fab-lancamento,
@@ -484,7 +484,7 @@ body[data-page-key="lancamento-editar"] .fab-lancamento {
 
     .btn-brand,
     .btn-auth {
-        box-shadow: 0 6px 16px rgba(234, 29, 44, .18);
+        box-shadow: var(--brand-shadow-soft);
     }
 
     .mobile-nav {

@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 
-{% block title %}Orçamento — FinançasPro {% endblock %}
+{% block title %}{{ ui_text.orcamento }} — FinançasPro {% endblock %}
 {% block page_key %}orcamento{% endblock %}
 
 {% block content %}
 <div class="py-3 py-lg-4">
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
   <div>
-    <h1 class="section-title mb-1"><i class="bi bi-bullseye me-2" style="color:var(--brand);"></i>Planejamento</h1>
+    <h1 class="section-title mb-1"><i class="bi bi-bullseye me-2" style="color:var(--brand);"></i>{{ ui_text.orcamento }}</h1>
     <p class="section-subtitle mb-0">Comece rápido, ajuste só o essencial e use a projeção inteligente para decidir quanto cabe em cada categoria.</p>
   </div>
 
@@ -26,7 +26,7 @@
       <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
         <div>
           <span class="section-kicker"><i class="bi bi-stars"></i>Comece por aqui</span>
-          <h2 class="h5 fw-black mt-3 mb-1">Planejamento simplificado</h2>
+          <h2 class="h5 fw-black mt-3 mb-1">{{ ui_text.orcamento }} simplificado</h2>
           <p class="text-muted mb-0">Use a renda média recente e seus compromissos fixos para montar um orçamento útil em poucos minutos.</p>
         </div>
         <div class="small text-muted">

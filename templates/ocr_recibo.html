@@ -53,14 +53,46 @@
                             {% endfor %}
                         </select>
                     </div>
-                    <div class="mb-4">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small text-muted">Subcategoria</label>
+                        <select id="res-subcategoria" class="form-select fw-semibold">
+                            <option value="">Sem subcategoria</option>
+                        </select>
+                        <div id="ocr-ai-hint" class="small text-muted mt-2">A IA pode preencher categoria e subcategoria automaticamente.</div>
+                    </div>
+                    <div class="mb-3 p-3 rounded-3" id="ocr-operational-hint" style="display:none;background:var(--surface-2);border:1px solid var(--border);">
+                        <div class="small fw-bold text-muted mb-2">Sugestões operacionais</div>
+                        <div class="d-flex flex-wrap gap-2" id="ocr-operational-badges"></div>
+                    </div>
+                    <div class="mb-3">
                         <label class="form-label fw-bold small text-muted">Conta de Pagamento</label>
                         <select id="res-meio" class="form-select fw-bold" required>
                             {% for c in contas %}
                                 <option value="conta_{{ c.id }}">🏦 {{ c.nome }}</option>
                             {% endfor %}
+                            {% for c in cartoes %}
+                                <option value="cartao_{{ c.id }}">💳 {{ c.nome }}</option>
+                            {% endfor %}
+                            <option value="pix">⚡ Pix</option>
                             <option value="dinheiro">💵 Dinheiro Físico</option>
                         </select>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-7">
+                            <label class="form-label fw-bold small text-muted">Automação futura</label>
+                            <select id="res-periodicidade" class="form-select fw-bold">
+                                <option value="">Lançamento avulso</option>
+                                <option value="mensal">Mensal</option>
+                                <option value="semanal">Semanal</option>
+                                <option value="anual">Anual</option>
+                            </select>
+                        </div>
+                        <div class="col-5 d-flex align-items-end">
+                            <label class="d-flex align-items-center gap-2 small fw-bold text-muted mb-2">
+                                <input type="checkbox" id="res-debito" class="form-check-input mt-0">
+                                Débito automático
+                            </label>
+                        </div>
                     </div>
                     
                     <button type="submit" class="btn btn-brand w-100 fw-bold rounded-pill shadow-sm" style="background:var(--purple);padding:12px;">
@@ -77,6 +109,146 @@
 {% endblock %}
 
 {% block scripts %}
-{{ super() }}
-<script src="{{ url_for('static', filename='js/pages/ocr_recibo.js', v='20260320c') }}"></script>
+<script>
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+const uploadCard = document.getElementById('upload-card');
+const loadingZone = document.getElementById('loading-zone');
+const resultZone = document.getElementById('result-zone');
+
+function resumoMetaOCR(meta) {
+    return window.fpMetaResumo ? window.fpMetaResumo(meta) : '';
+}
+
+async function carregarSubcategoriasOCR(catId, selectedValue='') {
+    const select = document.getElementById('res-subcategoria');
+    if (!select) return;
+    select.innerHTML = '<option value="">Sem subcategoria</option>';
+    if (!catId) return;
+    try {
+        const resp = await fetch('/api/subcategorias/' + catId);
+        const data = await resp.json();
+        for (const sub of (Array.isArray(data) ? data : [])) {
+            const opt = document.createElement('option');
+            opt.value = sub.id;
+            opt.textContent = sub.nome;
+            if (selectedValue && String(sub.id) === String(selectedValue)) opt.selected = true;
+            select.appendChild(opt);
+        }
+    } catch (e) {}
+}
+
+function renderOperationalHintsOCR(data) {
+    const box = document.getElementById('ocr-operational-hint');
+    const badges = document.getElementById('ocr-operational-badges');
+    if (!box || !badges) return;
+    const itens = [];
+    if (data.trilha_categoria) itens.push(window.fpInfoPill(data.trilha_categoria, { tone:'brand', icon:'bi-tag-fill' }));
+    if (data.meio_nome_sugerido) itens.push(window.fpInfoPill(data.meio_nome_sugerido, { tone:'neutral', icon:'bi-wallet2' }));
+    if (data.periodicidade_recorrencia) itens.push(window.fpInfoPill(data.periodicidade_recorrencia, { tone:'info', icon:'bi-arrow-repeat' }));
+    if (data.debito_automatico) itens.push(window.fpInfoPill('Débito automático', { tone:'info', icon:'bi-bank' }));
+    if (data.possivel_transferencia) itens.push(window.fpInfoPill('Possível transferência', { tone:'warning', icon:'bi-arrow-left-right' }));
+    const metaCategoria = resumoMetaOCR(data.meta_categoria || null);
+    const metaOperacional = resumoMetaOCR(data.meta_operacional || null);
+    const metaCategoriaPills = window.fpMetaPills ? window.fpMetaPills(data.meta_categoria || null, { sourceIcon:'bi-cpu-fill' }) : '';
+    const metaOperacionalPills = window.fpMetaPills ? window.fpMetaPills(data.meta_operacional || null, { sourceIcon:'bi-sliders2' }) : '';
+    if (metaCategoriaPills) itens.push(metaCategoriaPills);
+    if (metaOperacionalPills) itens.push(metaOperacionalPills);
+    if (!itens.length) { box.style.display = 'none'; badges.innerHTML = ''; return; }
+    badges.innerHTML = itens.join('') + ((metaCategoria || metaOperacional) ? `<div class="fp-ai-copy w-100">${[metaCategoria, metaOperacional].filter(Boolean).join('<br>')}</div>` : '');
+    box.style.display = 'block';
+}
+
+dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.style.borderColor = 'var(--purple)'; dropZone.style.backgroundColor = 'rgba(124,58,237,.05)'; });
+dropZone.addEventListener('dragleave', () => { dropZone.style.borderColor = 'var(--border)'; dropZone.style.backgroundColor = 'var(--surface-2)'; });
+dropZone.addEventListener('drop', (e) => { e.preventDefault(); if (e.dataTransfer.files.length) processarImagem(e.dataTransfer.files[0]); });
+fileInput.addEventListener('change', (e) => { if (e.target.files.length) processarImagem(e.target.files[0]); });
+
+function resetarOCR() {
+    resultZone.classList.add('d-none');
+    uploadCard.classList.remove('d-none');
+    fileInput.value = '';
+}
+
+function processarImagem(file) {
+    if (!file.type.startsWith('image/')) { showToast('Formato inválido. Por favor, selecione uma imagem.', 'danger'); return; }
+    
+    uploadCard.classList.add('d-none');
+    loadingZone.classList.remove('d-none');
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        const base64Img = e.target.result;
+        
+        fetch('/api/ocr/processar', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
+            body: JSON.stringify({ imagem: base64Img })
+        })
+        .then(res => res.json())
+        .then(data => {
+            loadingZone.classList.add('d-none');
+            if (data.erro) {
+                showToast(data.erro, 'danger');
+                resetarOCR();
+            } else {
+                resultZone.classList.remove('d-none');
+                document.getElementById('res-descricao').value = data.descricao || '';
+                document.getElementById('res-data').value = data.data || localDateStr();
+                
+                if (data.valor) {
+                    let v = String(data.valor);
+                    while(v.length < 3) v = '0' + v;
+                    let reais = v.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+                    document.getElementById('res-valor').value = (reais || '0') + ',' + v.slice(-2);
+                }
+                if (data.id_categoria) document.getElementById('res-categoria').value = data.id_categoria;
+                carregarSubcategoriasOCR(data.id_categoria || '', data.id_subcategoria || '');
+                if (data.meio_pagamento_sugerido) document.getElementById('res-meio').value = data.meio_pagamento_sugerido;
+                document.getElementById('res-periodicidade').value = data.periodicidade_recorrencia || '';
+                document.getElementById('res-debito').checked = !!data.debito_automatico;
+                renderOperationalHintsOCR(data);
+                showToast('Leitura concluída com sucesso! Verifique os dados.', 'success');
+            }
+        })
+        .catch(err => {
+            loadingZone.classList.add('d-none');
+            showToast('Falha na comunicação com o motor OCR.', 'danger');
+            resetarOCR();
+        });
+    };
+    reader.readAsDataURL(file);
+}
+
+document.getElementById('res-categoria').addEventListener('change', (e) => carregarSubcategoriasOCR(e.target.value || '', ''));
+document.getElementById('form-salvar').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const btn = this.querySelector('button[type="submit"]');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Registrando...';
+
+    const rawValor = document.getElementById('res-valor').value.replace(/\D/g, '');
+    const payload = {
+        descricao: document.getElementById('res-descricao').value,
+        valor: parseInt(rawValor || '0'),
+        data: document.getElementById('res-data').value,
+        id_categoria: document.getElementById('res-categoria').value,
+        id_subcategoria: document.getElementById('res-subcategoria').value,
+        meio_pagamento: document.getElementById('res-meio').value,
+        periodicidade_recorrencia: document.getElementById('res-periodicidade').value,
+        debito_automatico: document.getElementById('res-debito').checked
+    };
+
+    fetch('/api/ocr/salvar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
+        body: JSON.stringify(payload)
+    })
+    .then(r => r.json())
+    .then(data => {
+        if(data.erro) { showToast(data.erro, 'danger'); btn.disabled = false; btn.innerHTML = '<i class="bi bi-hdd-fill me-2"></i> Confirmar e Salvar Registro'; }
+        else { showToast(data.mensagem, 'success'); setTimeout(() => window.location.href = '/lancamentos', 1500); }
+    });
+});
+</script>
 {% endblock %}

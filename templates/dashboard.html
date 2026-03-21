@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Início financeiro — FinançasPro {% endblock %}
+{% block title %}{{ ui_text.dashboard }} — FinançasPro {% endblock %}
 {% block page_key %}dashboard{% endblock %}
 
 {% block head %}
@@ -12,7 +12,7 @@
 <div class="page-shell">
 <div class="page-header dash-header-mobile">
     <div class="page-header-main">
-        <h1 class="section-title mb-1"><i class="bi bi-bar-chart-line-fill me-2" style="color:var(--brand);"></i>Início financeiro</h1>
+        <h1 class="section-title mb-1"><i class="bi bi-bar-chart-line-fill me-2" style="color:var(--brand);"></i>{{ ui_text.dashboard }}</h1>
         <p class="section-subtitle mb-0">Panorama consolidado da competência de <strong style="color:var(--brand);">{{ mes | mesBR }}</strong></p>
         <div class="context-pills">
           <span class="context-pill context-pill-brand"><i class="bi bi-calendar2-range"></i><strong>{{ mes | mesBR }}</strong></span>
@@ -92,8 +92,8 @@
     <a class="quick-action-tile" href="{{ url_for('config.implantacao_inicial') }}"><i class="bi bi-clipboard-data-fill"></i><span class="quick-action-text">Configuração Inicial</span></a>
     <a class="quick-action-tile" href="/lancar-rapido" style="border-color:var(--brand-border);background:var(--brand-lt);"><i class="bi bi-lightning-charge-fill" style="background:var(--brand);color:#fff;"></i><span class="quick-action-text" style="color:var(--brand);font-weight:800;">⚡ Lançar Agora</span></a>
     <a class="quick-action-tile" href="{{ url_for('lancamentos.lancar') }}"><i class="bi bi-plus-circle-fill"></i><span class="quick-action-text">Formulário completo</span></a>
-    <a class="quick-action-tile" href="{{ url_for('lancar_texto.lancar_texto') }}"><i class="bi bi-chat-dots-fill"></i><span class="quick-action-text">Registrar por Texto (IA)</span></a>
-    <a class="quick-action-tile" href="{{ url_for('orcamento.orcamento', mes=mes) }}"><i class="bi bi-bullseye"></i><span class="quick-action-text">Planejamento</span></a>
+    <a class="quick-action-tile" href="{{ url_for('lancar_texto.lancar_texto') }}"><i class="bi bi-chat-dots-fill"></i><span class="quick-action-text">{{ ui_text.lancar_texto }}</span></a>
+    <a class="quick-action-tile" href="{{ url_for('orcamento.orcamento', mes=mes) }}"><i class="bi bi-bullseye"></i><span class="quick-action-text">{{ ui_text.orcamento }}</span></a>
     <a class="quick-action-tile" href="{{ url_for('contas.conta_cartao') }}"><i class="bi bi-credit-card-2-front-fill"></i><span class="quick-action-text">Contas e cartões</span></a>
   </div>
 </div>

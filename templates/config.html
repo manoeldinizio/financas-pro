@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 
-{% block title %}Configurações — FinançasPro {% endblock %}
+{% block title %}Conta, Preferências e Automações — FinançasPro {% endblock %}
 {% block page_key %}config{% endblock %}
 {% block content %}
 <div class="py-3 py-lg-4">
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
   <div>
-    <h3 class="fw-bold mb-0" style="color:var(--text-1);"><i class="bi bi-sliders me-2 text-primary"></i>Configurações</h3>
-    <div class="text-muted small">Preferências globais e regras automáticas do sistema.</div>
+    <h3 class="fw-bold mb-0" style="color:var(--text-1);"><i class="bi bi-sliders me-2 text-primary"></i>Conta, Preferências e Automações</h3>
+    <div class="text-muted small">Preferências da sua conta, segurança pessoal e automações disponíveis para o seu perfil.</div>
   </div>
 </div>
 
@@ -41,6 +41,7 @@
 {# ── Segurança e Conta ───────────────────────────────────────────── #}
 <div class="card p-4 shadow-sm mb-4 border-0" style="border-radius:var(--r-xl); background:var(--surface);">
   <h5 class="fw-bold mb-3" style="color:var(--text-1);"><i class="bi bi-shield-lock-fill me-2" style="color:var(--brand);"></i>Segurança da Conta</h5>
+  <div class="text-muted small mb-3">Controles administrativos e integrações globais não aparecem para usuários comuns.</div>
   <div class="d-flex flex-wrap gap-3">
     <a href="{{ url_for('auth.alterar_senha') }}" class="btn btn-outline-secondary fw-bold rounded-pill shadow-sm">
       <i class="bi bi-key-fill me-1"></i>Alterar Senha

@@ -12,7 +12,7 @@ _blueprints_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "blue
 if _blueprints_dir not in sys.path:
     sys.path.insert(0, _blueprints_dir)
 
-from flask import Flask, abort, request, session, send_from_directory, Response
+from flask import Flask, abort, request, session, send_from_directory, Response, url_for
 from flask_login import LoginManager
 
 from database import get_db_connection, iniciar_banco_automatico, _ensure_telegram_schema
@@ -259,6 +259,205 @@ def inject_tema_cor():
         "brand_lt_color": brand_lt,
         "brand_border_color": brand_border,
         "brand_rgb": brand_rgb,
+    }
+
+
+@app.context_processor
+def inject_ui_text():
+    return {
+        'ui_text': {
+            'dashboard': 'Início',
+            'orcamento': 'Orçamento',
+            'lancar_texto': 'Lançar por Texto (IA)',
+            'notificacoes': 'Notificações',
+            'seguranca': 'Segurança e Senha',
+            'config_contas': 'Gerenciar Contas e Cartões',
+        }
+    }
+
+
+def _nav_tone_palette(tone: str) -> tuple[str, str]:
+    tones = {
+        "brand": ("var(--brand-lt)", "var(--brand)"),
+        "receita": ("var(--receita-bg)", "var(--receita)"),
+        "pendente": ("var(--pendente-bg)", "var(--pendente)"),
+        "purple": ("var(--purple-bg)", "var(--purple)"),
+        "investido": ("var(--investido-bg)", "var(--investido)"),
+        "warning": ("var(--warning-bg)", "var(--warning)"),
+        "info": ("rgba(34,158,217,.12)", "#229ED9"),
+        "admin": ("#fef3c7", "#d97706"),
+        "danger": ("var(--despesa-bg)", "var(--despesa)"),
+        "neutral": ("var(--surface-3)", "var(--text-2)"),
+    }
+    return tones.get(tone or "neutral", tones["neutral"])
+
+
+@app.context_processor
+def inject_ui_navigation():
+    from flask_login import current_user
+
+    if not getattr(current_user, "is_authenticated", False):
+        return {}
+
+    endpoint = request.endpoint or ""
+    is_admin = bool(getattr(current_user, "is_admin", False))
+
+    def build_item(key, label, endpoint_name, icon, *, tone="neutral", href=None,
+                   match_endpoints=None, match_prefixes=None, admin_only=False,
+                   badge=None, description=None, track_recent=True):
+        if admin_only and not is_admin:
+            return None
+        match_set = {endpoint_name}
+        if match_endpoints:
+            match_set.update(match_endpoints)
+        prefixes = tuple(match_prefixes or ())
+        icon_bg, icon_color = _nav_tone_palette(tone)
+        target = href or url_for(endpoint_name)
+        active = endpoint in match_set or any(endpoint.startswith(p) for p in prefixes)
+        return {
+            "key": key,
+            "label": label,
+            "href": target,
+            "icon": icon,
+            "tone": tone,
+            "icon_bg": icon_bg,
+            "icon_color": icon_color,
+            "active": active,
+            "badge": badge,
+            "description": description,
+            "track_recent": bool(track_recent),
+        }
+
+    nav_primary_items = [
+        build_item("inicio", "Início", "dashboard.dashboard", "bi-grid-1x2-fill", tone="brand"),
+        build_item("lancamentos", "Lançamentos", "lancamentos.lancamentos", "bi-journal-text", tone="brand", match_prefixes=("lancamentos.",)),
+        build_item("faturas", "Faturas", "contas.faturas", "bi-credit-card", tone="investido"),
+    ]
+
+    nav_mobile_highlights = [
+        build_item("novo_lancamento", "Novo lançamento", "lancamentos.lancar", "bi-plus-lg", tone="brand", badge="Atalho", track_recent=False),
+        build_item("lancar_agora", "Lançar Agora", "lancamentos.lancar_rapido", "bi-lightning-charge-fill", tone="brand", badge="PWA"),
+    ]
+
+    groups = [
+        {
+            "key": "visao_geral",
+            "title": "Visão geral e relatórios",
+            "description": "Seu acompanhamento financeiro diário, alertas e diagnósticos pessoais.",
+            "items": [
+                build_item("orcamento", "Orçamento", "orcamento.orcamento", "bi-bullseye", tone="brand", match_prefixes=("orcamento.",)),
+                build_item("notificacoes", "Notificações", "notificacoes.notificacoes", "bi-bell-fill", tone="pendente"),
+                build_item("relatorio_mes", "Relatório Mensal", "relatorio.relatorio_mes", "bi-file-earmark-bar-graph", tone="neutral"),
+                build_item("relatorio_anual", "Relatório Anual", "relatorio_anual.relatorio_anual", "bi-calendar3", tone="neutral"),
+                build_item("auditoria_financeira", "Auditoria Financeira", "dashboard.auditoria", "bi-clipboard-check", tone="info", description="Revisão das suas inconsistências, duplicidades e saldos."),
+            ],
+        },
+        {
+            "key": "planejamento",
+            "title": "Planejamento e patrimônio",
+            "description": "Metas, reservas, rateios e evolução patrimonial do usuário.",
+            "items": [
+                build_item("metas", "Metas", "metas.metas", "bi-star-fill", tone="pendente"),
+                build_item("envelopes", "Cofrinhos", "envelopes.envelopes", "bi-envelope-fill", tone="brand"),
+                build_item("rateio", "Rateio de Despesas", "split.acertos", "bi-people-fill", tone="purple", match_prefixes=("split.",)),
+                build_item("patrimonio", "Patrimônio", "patrimonio.patrimonio_ultimate", "bi-box-seam-fill", tone="receita", match_endpoints={"patrimonio.patrimonio_ultimate"}),
+            ],
+        },
+        {
+            "key": "contas_pagamentos",
+            "title": "Contas e pagamentos",
+            "description": "Organização operacional do seu caixa, cartões, contratos e movimentações entre contas.",
+            "items": [
+                build_item("contas_cartoes", "Contas e Cartões", "contas.conta_cartao", "bi-bank2", tone="investido"),
+                build_item("qual_cartao", "Qual cartão usar?", "contas.conta_cartao", "bi-calculator-fill", tone="purple", href=url_for("contas.conta_cartao") + "#simDataCompra", badge="Simulador"),
+                build_item("gerenciar_contas", "Gerenciar Contas e Cartões", "config.index_contas", "bi-pencil-square", tone="investido"),
+                build_item("transferencias", "Transferir entre Contas", "contas.transferencias", "bi-arrow-left-right", tone="receita"),
+                build_item("assinaturas", "Assinaturas Fixas", "patrimonio.recorrentes", "bi-arrow-repeat", tone="neutral"),
+                build_item("financiamentos", "Financiamentos", "financiamento.financiamentos", "bi-bank", tone="brand"),
+                build_item("consorcios", "Consórcios", "consorcio.consorcios", "bi-people-fill", tone="investido"),
+            ],
+        },
+        {
+            "key": "inteligencia",
+            "title": "Inteligência e automação",
+            "description": "Entradas assistidas por IA, OCR, importação e automações pessoais do usuário.",
+            "items": [
+                build_item("assistente_ia", "Assistente IA", "assistente.assistente", "bi-robot", tone="brand"),
+                build_item("lancar_texto", "Lançar por Texto (IA)", "lancar_texto.lancar_texto", "bi-chat-dots-fill", tone="receita"),
+                build_item("ocr", "Registrar por Foto", "ocr_recibo.analisar", "bi-receipt", tone="purple"),
+                build_item("importacao", "Importar Extrato", "importacao.importar", "bi-cloud-download", tone="neutral", match_prefixes=("importacao.",)),
+            ],
+        },
+        {
+            "key": "conta_preferencias",
+            "title": "Conta, preferências e automações",
+            "description": "Somente dados, preferências e integrações do próprio usuário. Controles globais ficam ocultos para usuários comuns.",
+            "items": [
+                build_item("configuracoes", "Conta, Preferências e Automações", "config.config", "bi-gear-fill", tone="neutral"),
+                build_item("seguranca", "Segurança e Senha", "auth.alterar_senha", "bi-key-fill", tone="neutral"),
+                build_item("autenticacao_2fa", "Autenticação em 2 Fatores", "auth.configurar_2fa", "bi-phone-fill", tone="danger"),
+                build_item("categorias", "Categorias e Subcategorias", "config.categorias", "bi-tags-fill", tone="neutral"),
+                build_item("regras", "Regras de Automação", "config.regras", "bi-cpu", tone="neutral"),
+                build_item("implantacao", "Implantação e Saldos Iniciais", "config.implantacao_inicial", "bi-clipboard-data-fill", tone="brand", badge="Avançado"),
+                build_item("telegram", "Integração Telegram", "telegram_bot.pagina_configurar", "bi-telegram", tone="info", badge="App"),
+            ],
+        },
+    ]
+
+    admin_group = {
+        "key": "administracao_sistema",
+        "title": "Administração do sistema",
+        "description": "Acesso restrito a administradores: usuários, logs, integrações globais e infraestrutura.",
+        "admin_only": True,
+        "items": [
+            build_item("admin_painel", "Painel de Administração", "admin.index", "bi-shield-lock-fill", tone="admin", admin_only=True),
+            build_item("admin_logs", "Logs do Sistema", "admin.logs", "bi-terminal-fill", tone="admin", admin_only=True),
+        ],
+    }
+    if is_admin:
+        groups.append(admin_group)
+
+    groups = [
+        {
+            **group,
+            "items": [item for item in group["items"] if item],
+        }
+        for group in groups
+        if any(group.get("items") or [])
+    ]
+
+    nav_more_active = any(item["active"] for group in groups for item in group["items"])
+    nav_recent_catalog = {
+        item["key"]: {
+            "label": item["label"],
+            "href": item["href"],
+            "icon": item["icon"],
+            "tone": item["tone"],
+            "icon_bg": item["icon_bg"],
+            "icon_color": item["icon_color"],
+            "track_recent": item["track_recent"],
+        }
+        for group in groups
+        for item in group["items"]
+    }
+    for item in nav_primary_items + nav_mobile_highlights:
+        if item and item["track_recent"]:
+            nav_recent_catalog[item["key"]] = {
+                "label": item["label"],
+                "href": item["href"],
+                "icon": item["icon"],
+                "tone": item["tone"],
+                "icon_bg": item["icon_bg"],
+                "icon_color": item["icon_color"],
+                "track_recent": item["track_recent"],
+            }
+
+    return {
+        "nav_primary_items": nav_primary_items,
+        "nav_mobile_highlights": nav_mobile_highlights,
+        "nav_more_groups": groups,
+        "nav_more_active": nav_more_active,
+        "nav_recent_catalog": nav_recent_catalog,
     }
 
 

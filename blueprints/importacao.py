@@ -253,12 +253,22 @@ def _criar_importacao_e_itens(conn: sqlite3.Connection, uid: int, filename: str,
     fps_lanc = {r["fingerprint"] for r in conn.execute("SELECT fingerprint FROM lancamentos WHERE usuario_id = ? AND fingerprint IS NOT NULL AND fingerprint <> ''", (uid,)).fetchall()}
     fps_ext = {r["fingerprint"] for r in conn.execute("SELECT fingerprint FROM extrato_itens WHERE usuario_id = ?", (uid,)).fetchall()}
 
+    from services_v21_additions import sugerir_categoria_alta_confianca
+
     novos, dups = 0, 0
     for it in itens:
         dt, desc, forn, val = _safe_ymd(it.get("data") or ""), str(it.get("descricao") or "").strip(), str(it.get("cliente_fornecedor") or "").strip() or None, int(it.get("valor") or 0)
         fp = _fingerprint(uid, meio_pagamento, dt, val, desc)
         duplicado = 1 if (fp in fps_lanc or fp in fps_ext) else 0
         rid, cat_id, sub_id = _apply_regras(conn, uid, desc, forn) if aplicar_regras and not duplicado else (None, None, None)
+        if not cat_id and not duplicado:
+            try:
+                sug = sugerir_categoria_alta_confianca(conn, uid, ' '.join([p for p in [desc, forn] if p]), abs(int(val or 0)), limiar=0.92, meio_pagamento=meio_pagamento)
+                if sug and sug.get('id_categoria'):
+                    cat_id = sug.get('id_categoria')
+                    sub_id = sug.get('id_subcategoria')
+            except Exception as _e:
+                _log.warning('[importacao] sugestao inicial por feedback/historico: %s', _e)
         cat_id, sub_id = _validar_categoria_subcategoria(conn, uid, cat_id, sub_id)
         try:
             conn.execute("INSERT INTO extrato_itens (usuario_id, importacao_id, data, descricao, cliente_fornecedor, valor, fingerprint, duplicado, id_categoria, id_subcategoria) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (uid, import_id, dt, desc, forn, int(val), fp, duplicado, cat_id, sub_id))
@@ -272,6 +282,8 @@ def _criar_importacao_e_itens(conn: sqlite3.Connection, uid: int, filename: str,
 
 
 def _confirmar_importacao(conn: sqlite3.Connection, uid: int, import_id: int, cartao_pendente: int):
+    from services_v21_additions import registrar_feedback_categorizacao, sugerir_contexto_operacional, registrar_feedback_operacional
+
     imp = conn.execute("SELECT * FROM importacoes WHERE id = ? AND usuario_id = ?", (import_id, uid)).fetchone()
     if not imp: return redirect(url_for("importacao.importar"))
     meio = str(imp["meio_pagamento"] or "")
@@ -286,11 +298,38 @@ def _confirmar_importacao(conn: sqlite3.Connection, uid: int, import_id: int, ca
         cat_id, sub_id = _validar_categoria_subcategoria(conn, uid, cat_id, sub_id)
         realizado, data_pg = ("NAO", None) if is_card and cartao_pendente else ("SIM", dt)
         if cat_id: val = _normalizar_valor_por_categoria(conn, cat_id, int(val))
+        feedback_operacional = None
+        try:
+            feedback_operacional = sugerir_contexto_operacional(conn, uid, ' '.join([p for p in [desc, forn] if p]).strip(), abs(int(val)), meio_atual=meio)
+        except Exception as _e_feedback_oper:
+            _log.debug('[importacao] sugestao operacional confirmar item=%s: %s', it['id'], _e_feedback_oper)
         
         lanc_id = _inserir_lancamento(conn, uid, int(val), desc, forn, cat_id, sub_id, meio, dt, dt, data_pg, realizado)
         try: conn.execute("UPDATE lancamentos SET fingerprint = ? WHERE id = ?", (_fingerprint(uid, meio, dt, int(val), desc), lanc_id))
         except Exception as _e: _log.warning("[importacao] fingerprint update lanc_id=%s: %s", lanc_id, _e)
         conn.execute("UPDATE extrato_itens SET aplicado = 1, lancamento_id = ? WHERE id = ? AND usuario_id = ?", (lanc_id, int(it["id"]), uid))
+        if cat_id:
+            try:
+                registrar_feedback_categorizacao(
+                    conn, uid, desc, meio, cat_id, sub_id,
+                    fonte_sugestao='importacao_confirmada',
+                    confianca_sugestao=0.93 if it["id_categoria"] is not None else 0.78,
+                    canal='importacao',
+                )
+            except Exception as _e_feedback:
+                _log.warning('[importacao] feedback confirmar item=%s: %s', it['id'], _e_feedback)
+        try:
+            registrar_feedback_operacional(
+                conn, uid, ' '.join([p for p in [desc, forn] if p]).strip(),
+                meio_aplicado=meio,
+                periodicidade_aplicada='',
+                debito_automatico_aplicado=False,
+                transferencia_aplicada=False,
+                sugestao=feedback_operacional,
+                canal='importacao',
+            )
+        except Exception as _e_feedback_oper:
+            _log.debug('[importacao] feedback operacional item=%s: %s', it['id'], _e_feedback_oper)
         importados += 1
 
     conn.execute("UPDATE importacoes SET itens_importados = ?, status = 'done' WHERE id = ? AND usuario_id = ?", (importados, import_id, uid))
@@ -556,24 +595,44 @@ def importar_revisar(importacao_id: int):
         for it in itens:
             it["valor"] = _centavos_to_reais(it.get("valor"), 0.0)
 
-        from services_v21_additions import sugerir_categoria_alta_confianca
+        from services_v21_additions import sugerir_categoria_alta_confianca, sugerir_contexto_operacional, construir_meta_sugestao
         for it in itens:
-            if it.get("id_categoria") is None and not it.get("ignorado") and not it.get("duplicado"):
+            if not it.get("ignorado") and not it.get("duplicado"):
+                if it.get("id_categoria") is None:
+                    try:
+                        sug = sugerir_categoria_alta_confianca(
+                            conn, uid,
+                            it.get("descricao", ""),
+                            int(abs((it.get("valor") or 0) * 100))
+                        )
+                        if sug:
+                            it["_sug_cat_id"] = sug.get("id_categoria")
+                            it["_sug_cat_nome"] = sug.get("nome_categoria")
+                            it["_sug_sub_id"] = sug.get("id_subcategoria")
+                            it["_sug_confianca"] = sug.get("confianca", 0.0)
+                            it["_sug_convergencia"] = sug.get("convergencia_categoria", 0.0)
+                            it["_sug_evidencias"] = sug.get("evidencias_categoria", 0)
+                            it["_auto_aprovavel"] = sug.get("auto_aprovavel", False)
+                            it["_meta_categoria"] = construir_meta_sugestao(sug, {}).get('meta_categoria', {})
+                    except Exception as _e:
+                        _log.warning('[importacao] Erro silenciado (linha ~375): %s', _e)  # auto-logged
+                        pass
                 try:
-                    sug = sugerir_categoria_alta_confianca(
-                        conn, uid,
-                        it.get("descricao", ""),
-                        int(abs((it.get("valor") or 0) * 100))
-                    )
-                    if sug:
-                        it["_sug_cat_id"] = sug.get("id_categoria")
-                        it["_sug_cat_nome"] = sug.get("nome_categoria")
-                        it["_sug_sub_id"] = sug.get("id_subcategoria")
-                        it["_sug_confianca"] = sug.get("confianca", 0.0)
-                        it["_auto_aprovavel"] = sug.get("auto_aprovavel", False)
+                    op = sugerir_contexto_operacional(conn, uid, it.get("descricao", ""), int(abs((it.get("valor") or 0) * 100)), meio_atual=imp_dict.get('meio_pagamento') or '')
+                    if op:
+                        it['_op_meio_sugerido'] = op.get('meio_pagamento_sugerido')
+                        it['_op_meio_nome'] = op.get('meio_nome_sugerido')
+                        it['_op_periodicidade'] = op.get('periodicidade_recorrencia') or ''
+                        it['_op_debito_automatico'] = bool(op.get('debito_automatico'))
+                        it['_op_transferencia'] = bool(op.get('possivel_transferencia'))
+                        it['_op_origem_nome'] = op.get('conta_origem_nome')
+                        it['_op_destino_nome'] = op.get('conta_destino_nome')
+                        it['_op_confianca'] = op.get('confianca_operacional') or 0.0
+                        it['_op_convergencia'] = op.get('convergencia_operacional') or 0.0
+                        it['_op_evidencias'] = op.get('evidencias_operacionais') or 0
+                        it['_meta_operacional'] = construir_meta_sugestao({}, op).get('meta_operacional', {})
                 except Exception as _e:
-                    _log.warning('[importacao] Erro silenciado (linha ~375): %s', _e)  # auto-logged
-                    pass
+                    _log.warning('[importacao] contexto operacional: %s', _e)
 
         categorias = _fetch_categorias_visiveis(conn, uid)
         

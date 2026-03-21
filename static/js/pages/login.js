@@ -12,9 +12,17 @@
             if (!palette || !palette.brand) return null;
             document.documentElement.style.setProperty('--brand', palette.brand);
             document.documentElement.style.setProperty('--brand-dk', palette.brand_dk || palette.brand);
-            document.documentElement.style.setProperty('--brand-lt', palette.brand_lt || 'rgba(255,56,92,.12)');
-            document.documentElement.style.setProperty('--brand-border', palette.brand_border || 'rgba(255,56,92,.25)');
-            document.documentElement.style.setProperty('--brand-rgb', palette.brand_rgb || '255,56,92');
+            var rgb = String(palette.brand_rgb || '255,56,92').replace(/[^0-9,\s]/g, '').trim() || '255,56,92';
+            document.documentElement.style.setProperty('--brand-lt', palette.brand_lt || 'rgba(' + rgb + ', .12)');
+            document.documentElement.style.setProperty('--brand-border', palette.brand_border || 'rgba(' + rgb + ', .25)');
+            document.documentElement.style.setProperty('--brand-rgb', rgb);
+            document.documentElement.style.setProperty('--brand-soft-bg', 'rgba(' + rgb + ', .08)');
+            document.documentElement.style.setProperty('--brand-focus-ring', 'rgba(' + rgb + ', .14)');
+            document.documentElement.style.setProperty('--brand-focus-ring-strong', 'rgba(' + rgb + ', .18)');
+            document.documentElement.style.setProperty('--brand-shadow-soft', '0 8px 18px rgba(' + rgb + ', .20)');
+            document.documentElement.style.setProperty('--brand-shadow-md', '0 10px 24px rgba(' + rgb + ', .28)');
+            document.documentElement.style.setProperty('--brand-shadow-lg', '0 14px 32px rgba(' + rgb + ', .36)');
+            document.documentElement.style.setProperty('--brand-shadow-fab', '0 8px 24px rgba(' + rgb + ', .34)');
             return palette.brand;
         } catch(_) {
             return null;

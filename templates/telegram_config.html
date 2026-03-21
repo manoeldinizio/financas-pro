@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Integração Telegram — FinançasPro {% endblock %}
+{% block title %}Telegram da Sua Conta — FinançasPro {% endblock %}
 {% block page_key %}telegram_config{% endblock %}
 
 {% block content %}
@@ -8,8 +8,8 @@
   <div class="d-flex flex-wrap align-items-center gap-3 mb-4">
     <div style="width:60px;height:60px;border-radius:16px;background:rgba(34,158,217,.12);color:#229ED9;display:flex;align-items:center;justify-content:center;font-size:2rem;"><i class="bi bi-telegram"></i></div>
     <div>
-      <h3 class="fw-bold mb-0 text-dark">Integração Telegram</h3>
-      <p class="text-muted small mb-0">Gerencie a sua vida financeira conversando diretamente com o nosso Bot Oficial.</p>
+      <h3 class="fw-bold mb-0 text-dark">Telegram da Sua Conta</h3>
+      <p class="text-muted small mb-0">Gerencie os dispositivos autorizados da sua conta e acompanhe o bot oficial com segurança.</p>
     </div>
     <span id="bot-status-badge" class="badge bg-secondary ms-auto px-3 py-2 rounded-pill shadow-sm"><span class="spinner-border spinner-border-sm me-2"></span>Sondando Servidor...</span>
   </div>
@@ -82,6 +82,7 @@
       <div class="card shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;">
         <div class="card-header bg-white p-4 border-bottom">
             <h6 class="fw-bold text-dark mb-0"><i class="bi bi-cpu-fill me-2 text-success"></i>Sincronização Cloud (Admin)</h6>
+            <div class="text-muted small mt-2">Os controles abaixo são exibidos apenas para administradores do sistema.</div>
         </div>
         <div class="card-body p-4 bg-light d-flex flex-column justify-content-center">
             

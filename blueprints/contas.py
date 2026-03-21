@@ -399,8 +399,8 @@ def transferencias():
     with get_db_connection() as conn:
         _, lanc_expr = _lancamentos_sql_ctx(conn, "contas:faturas")
         if request.method == "POST":
-            origem = _safe_int(request.form.get("conta_origem"), 0)
-            destino = _safe_int(request.form.get("conta_destino"), 0)
+            origem = _safe_int(request.form.get("conta_origem") or request.form.get("origem"), 0)
+            destino = _safe_int(request.form.get("conta_destino") or request.form.get("destino"), 0)
             if not origem or not destino:
                 flash("Selecione contas válidas para realizar a transferência.", "warning")
                 return redirect(url_for("contas.transferencias"))
@@ -422,8 +422,15 @@ def transferencias():
             if valor <= 0:  # BUG-006 FIX: bloqueia transferência de R$0,00
                 flash("O valor da transferência deve ser maior que zero.", "warning")
                 return redirect(url_for("contas.transferencias"))
+
+            data_operacao = _safe_ymd(request.form.get("data")) or datetime.now().strftime("%Y-%m-%d")
+            descricao = (request.form.get("descricao") or "").strip() or "Transferência entre contas"
+
             _ajustar_saldo_conta(conn, origem, -valor, uid); _ajustar_saldo_conta(conn, destino, +valor, uid)
-            conn.execute("INSERT INTO transferencias (data_competencia, valor, descricao, conta_origem, conta_destino, tag, usuario_id) VALUES (?, ?, ?, ?, ?, ?, ?)", (_safe_ymd(request.form.get("data")), valor, request.form.get("descricao"), origem, destino, f"TRF-{uuid.uuid4().hex[:10]}", uid))
+            conn.execute(
+                "INSERT INTO transferencias (data_competencia, valor, descricao, conta_origem, conta_destino, tag, usuario_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (data_operacao, valor, descricao, origem, destino, f"TRF-{uuid.uuid4().hex[:10]}", uid),
+            )
             conn.commit()
             flash("Transferência realizada com sucesso!", "success")  # BUG-007 FIX
             return redirect(url_for("contas.transferencias"))

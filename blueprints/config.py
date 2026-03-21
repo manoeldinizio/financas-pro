@@ -14,7 +14,7 @@ from database import get_db_connection, _ensure_user_config, ensure_defensive_sc
 from settings import APP_VERSION
 from common import _visao_where, _fetch_categorias_com_subs, _fetch_categorias_visiveis, _fetch_subcategorias_visiveis, _validar_categoria_subcategoria, gerar_recorrentes_do_mes
 from services import _parse_centavos, _centavos_to_reais, _add_months, _apply_regras, _sugerir_categoria_por_historico, _safe_ymd, _normalizar_valor_por_categoria, _conta_id_from_meio, _ajustar_saldo_conta, _calcular_ano_mes_fatura
-from services_v21_additions import sugerir_categoria_alta_confianca
+from services_v21_additions import sugerir_categoria_alta_confianca, sugerir_operacao_financeira, construir_meta_sugestao
 from flow_utils import criar_recorrencia, dia_referencia_para_recorrencia, resumo_meio_pagamento
 from financiamento import _ensure_table as _ensure_financiamentos_table, _upsert_patrimonio_financiamento, _label_status as _label_status_financiamento, _enrich as _enrich_financiamento
 from consorcio import _ensure_table as _ensure_consorcios_table, _upsert_patrimonio_consorcio, _label_status as _label_status_consorcio, _enrich as _enrich_consorcio
@@ -1187,7 +1187,7 @@ def api_fornecedores():
     with get_db_connection() as conn: return jsonify([r["nome"] for r in conn.execute("SELECT DISTINCT COALESCE(cliente_fornecedor,'') AS nome FROM lancamentos WHERE usuario_id = ? AND cliente_fornecedor IS NOT NULL AND cliente_fornecedor LIKE ? ORDER BY nome LIMIT 20", (int(current_user.id), f"%{(request.args.get('q') or '').strip()}%")).fetchall() if r["nome"]])
 
 
-@bp.route("/api/sugerir_categoria")
+@bp.route("/api/sugerir_categoria", methods=["GET", "POST"])
 @login_required
 def api_sugerir_categoria():
     """API unificada de sugestão de categoria/subcategoria.
@@ -1201,15 +1201,19 @@ def api_sugerir_categoria():
                confianca, fonte_categoria, auto_aprovavel}
     """
     uid = int(current_user.id)
-    descricao = (request.args.get("descricao") or "").strip()
-    fornecedor = (request.args.get("fornecedor") or "").strip()
-    valor_str = (request.args.get("valor") or "0").strip()
-    meio = (request.args.get("meio_pagamento") or request.args.get("meio") or "").strip()
+    payload = request.get_json(silent=True) if request.method == "POST" else None
+    if not isinstance(payload, dict):
+        payload = request.form if request.method == "POST" and request.form else request.args
+
+    descricao = str(payload.get("descricao") or "").strip()
+    fornecedor = str(payload.get("fornecedor") or "").strip()
+    valor_str = str(payload.get("valor") or "0").strip()
+    meio = str(payload.get("meio_pagamento") or payload.get("meio") or "").strip()
 
     try:
-        valor_cents = int(float(valor_str.replace(",", ".")) * 100)
+        valor_cents = _parse_centavos(valor_str)
     except Exception:
-        _log.warning('[config] Erro silencioso em: valor_cents = int(float(valor_str.replace(,, .)) *')
+        _log.warning('[config] Falha ao converter valor para sugestão operacional: %r', valor_str)
         valor_cents = 0
 
     with get_db_connection() as conn:
@@ -1243,15 +1247,41 @@ def api_sugerir_categoria():
                 fonte_categoria = sugestao.get("fonte_categoria") or "historico"
                 auto_aprovavel = bool(sugestao.get("auto_aprovavel"))
 
-    return jsonify({
-        "regra_id": regra_id,
+        operacao = sugerir_operacao_financeira(
+            conn, uid, descricao or fornecedor, fornecedor=fornecedor, valor_centavos=valor_cents, limiar=0.9
+        ) or {}
+
+    sugestao_categoria = {
         "id_categoria": cat_id,
         "id_subcategoria": sub_id,
         "nome_categoria": nome_categoria,
         "nome_subcategoria": nome_subcategoria,
+        "trilha_categoria": " › ".join([p for p in [nome_categoria, nome_subcategoria] if p]),
         "confianca": confianca,
         "fonte_categoria": fonte_categoria,
         "auto_aprovavel": auto_aprovavel,
+        "convergencia_categoria": (sugestao.get("convergencia_categoria") if "sugestao" in locals() and sugestao else None),
+        "evidencias_categoria": (sugestao.get("evidencias_categoria") if "sugestao" in locals() and sugestao else None),
+    }
+    meta = construir_meta_sugestao(sugestao_categoria, operacao)
+
+    return jsonify({
+        "regra_id": regra_id,
+        **sugestao_categoria,
+        "sugestao_meio_pagamento": operacao.get("sugestao_meio_pagamento"),
+        "rotulo_meio_pagamento": operacao.get("rotulo_meio_pagamento"),
+        "periodicidade_recorrencia": operacao.get("periodicidade_recorrencia"),
+        "debito_automatico": bool(operacao.get("debito_automatico")),
+        "eh_transferencia": bool(operacao.get("eh_transferencia")),
+        "transferencia_motivo": operacao.get("transferencia_motivo"),
+        "conta_origem_sugerida": operacao.get("conta_origem_sugerida"),
+        "confianca_operacional": operacao.get("confianca_operacional"),
+        "fonte_operacional": operacao.get("fonte_operacional"),
+        "fonte_transferencia": operacao.get("fonte_transferencia"),
+        "convergencia_operacional": operacao.get("convergencia_operacional"),
+        "evidencias_operacionais": operacao.get("evidencias_operacionais"),
+        "auto_aplicar_operacional": bool(operacao.get("auto_aplicar_operacional")),
+        **meta,
     })
 
 

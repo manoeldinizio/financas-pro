@@ -1,0 +1,52 @@
+<script>
+(function() {
+    try {
+        var doc = document.documentElement;
+        var theme = localStorage.getItem('fp-theme')
+            || localStorage.getItem('tema-preferido')
+            || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+
+        doc.setAttribute('data-theme', theme);
+        doc.setAttribute('data-bs-theme', theme);
+        doc.style.colorScheme = theme;
+
+        var fallback = {
+            brand: '{{ brand_color|default("#FF385C") }}',
+            brand_dk: '{{ brand_dk_color|default("#E31C5F") }}',
+            brand_lt: '{{ brand_lt_color|default("rgba(255,56,92,.12)") }}',
+            brand_border: '{{ brand_border_color|default("rgba(255,56,92,.25)") }}',
+            brand_rgb: '{{ brand_rgb|default("255,56,92") }}'
+        };
+
+        var palette = null;
+        try {
+            palette = JSON.parse(localStorage.getItem('fp-brand-palette') || 'null');
+        } catch (_) {
+            palette = null;
+        }
+
+        var source = (palette && palette.brand) ? palette : fallback;
+        var rgb = String(source.brand_rgb || fallback.brand_rgb || '255,56,92')
+            .replace(/[^0-9,\s]/g, '')
+            .trim() || fallback.brand_rgb;
+
+        doc.style.setProperty('--brand', source.brand || fallback.brand);
+        doc.style.setProperty('--brand-dk', source.brand_dk || fallback.brand_dk || source.brand || fallback.brand);
+        doc.style.setProperty('--brand-lt', source.brand_lt || fallback.brand_lt);
+        doc.style.setProperty('--brand-border', source.brand_border || fallback.brand_border);
+        doc.style.setProperty('--brand-rgb', rgb);
+        doc.style.setProperty('--brand-soft-bg', 'rgba(' + rgb + ', .08)');
+        doc.style.setProperty('--brand-focus-ring', 'rgba(' + rgb + ', .14)');
+        doc.style.setProperty('--brand-focus-ring-strong', 'rgba(' + rgb + ', .18)');
+        doc.style.setProperty('--brand-shadow-soft', '0 8px 18px rgba(' + rgb + ', .20)');
+        doc.style.setProperty('--brand-shadow-md', '0 10px 24px rgba(' + rgb + ', .28)');
+        doc.style.setProperty('--brand-shadow-lg', '0 14px 32px rgba(' + rgb + ', .36)');
+        doc.style.setProperty('--brand-shadow-fab', '0 8px 24px rgba(' + rgb + ', .34)');
+
+        var meta = document.getElementById('metaThemeColor');
+        if (meta) {
+            meta.setAttribute('content', theme === 'dark' ? '#1F2937' : (source.brand || fallback.brand));
+        }
+    } catch (e) {}
+})();
+</script>

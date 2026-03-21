@@ -19,12 +19,32 @@ from services import _centavos_to_reais, _safe_ymd, _parse_centavos, _normalizar
 from common import _fetch_categorias_visiveis
 from common import _inserir_lancamento, _validar_categoria_subcategoria, registrar_auditoria
 from flow_utils import normalizar_meio_pagamento, criar_recorrencia, dia_referencia_para_recorrencia
+from services_v21_additions import sugerir_categoria_alta_confianca, sugerir_contexto_operacional, registrar_feedback_categorizacao, registrar_feedback_operacional, construir_meta_sugestao
 from settings import APP_VERSION
 from implantacao_snapshots import table_cols
 
 _log = logging.getLogger(__name__)
 
 bp = Blueprint("lancar_texto", __name__)
+
+
+def _parse_valor_salvar(value) -> int:
+    if value is None or value == "":
+        return 0
+    if isinstance(value, bool):
+        return 0
+    if isinstance(value, int):
+        return int(value)
+    if isinstance(value, float):
+        return _parse_centavos(value)
+    s = str(value).strip()
+    if not s:
+        return 0
+    if any(ch in s for ch in ',.') or 'R$' in s or 'r$' in s or ' ' in s:
+        return _parse_centavos(s)
+    if s.lstrip('-').isdigit():
+        return int(s)
+    return _parse_centavos(s)
 
 
 def _cartoes_ativos_where(conn, *, alias: str = '') -> str:
@@ -291,19 +311,39 @@ def _parse_linguagem_natural(texto: str, conn, uid: int) -> Dict[str, Any]:
         valor = abs(valor)
 
     # 🚀 NOVIDADE: Integração Cross-Module com o motor heurístico de histórico (Jaccard)
+    sub_id = None
+    sub_nome = None
+    trilha_categoria = None
+    fonte_categoria = ''
     if not cat_id and valor:
         try:
-            from services_v21_additions import sugerir_categoria_alta_confianca
-            sug = sugerir_categoria_alta_confianca(conn, uid, descricao, valor)
+            sug = sugerir_categoria_alta_confianca(conn, uid, descricao, abs(valor), meio_pagamento=meio)
             if sug:
                 cat_id = sug.get("id_categoria")
+                sub_id = sug.get("id_subcategoria")
+                fonte_categoria = sug.get('fonte_categoria') or 'historico'
         except Exception as _e:
             _log.debug("[lancar_texto] sugerir_categoria_alta_confianca: %s", _e)
 
-    cat_nome = None
     if cat_id:
-        row = conn.execute("SELECT nome FROM categorias WHERE id=?", (cat_id,)).fetchone()
-        cat_nome = row["nome"] if row else None
+        row = conn.execute("SELECT c.nome AS cat_nome, s.nome AS sub_nome FROM categorias c LEFT JOIN subcategorias s ON s.id = ? WHERE c.id=?", (sub_id, cat_id)).fetchone()
+        if row:
+            cat_nome = row["cat_nome"]
+            sub_nome = row["sub_nome"]
+            trilha_categoria = f"{cat_nome} › {sub_nome}" if sub_nome else cat_nome
+        else:
+            cat_nome = None
+    else:
+        cat_nome = None
+
+    op = sugerir_contexto_operacional(conn, uid, descricao, abs(valor or 0), meio_atual=meio)
+    if op.get('meio_pagamento_sugerido') and (meio == 'dinheiro' or op.get('auto_aprovavel_operacional')):
+        meio = op['meio_pagamento_sugerido']
+
+    if not periodicidade and op.get('periodicidade_recorrencia'):
+        periodicidade = op.get('periodicidade_recorrencia') or ''
+    if not debito_automatico and op.get('debito_automatico'):
+        debito_automatico = True
 
     meio_nome = meio
     if meio.startswith("conta_"):
@@ -327,20 +367,48 @@ def _parse_linguagem_natural(texto: str, conn, uid: int) -> Dict[str, Any]:
     if meio and meio != "dinheiro": score += 15
     if parcelas > 1: score += 15
 
+    score_final = min(100, max(score, int(round(max(float(sug.get('confianca') or 0) if 'sug' in locals() and sug else 0.0, float(op.get('confianca_operacional') or 0)) * 100))))
+    sugestao_categoria = {
+        'id_categoria': cat_id,
+        'id_subcategoria': sub_id,
+        'nome_categoria': cat_nome,
+        'nome_subcategoria': sub_nome,
+        'trilha_categoria': trilha_categoria or cat_nome,
+        'fonte_categoria': fonte_categoria,
+        'confianca': float((sug.get('confianca') if 'sug' in locals() and sug else 0.0) or 0.0),
+        'auto_aprovavel': bool((sug.get('auto_aprovavel') if 'sug' in locals() and sug else False)),
+        'convergencia_categoria': (sug.get('convergencia_categoria') if 'sug' in locals() and sug else 0.0),
+        'evidencias_categoria': (sug.get('evidencias_categoria') if 'sug' in locals() and sug else 0),
+    }
+    meta = construir_meta_sugestao(sugestao_categoria, op)
     return {
         "valor": valor,
         "valor_reais": _centavos_to_reais(valor, 0.0) if valor else None,
         "data": data,
         "id_categoria": cat_id,
+        "id_subcategoria": sub_id,
         "cat_nome": cat_nome,
+        "sub_nome": sub_nome,
+        "trilha_categoria": trilha_categoria or cat_nome,
+        "fonte_categoria": fonte_categoria,
         "meio_pagamento": meio,
-        "meio_nome": meio_nome,
+        "meio_nome": op.get('meio_nome_sugerido') or meio_nome,
         "descricao": descricao or texto[:100],
         "e_receita": e_receita,
         "parcelas": parcelas,
         "periodicidade_recorrencia": periodicidade,
         "debito_automatico": debito_automatico,
-        "confianca": min(100, score),
+        "possivel_transferencia": bool(op.get('possivel_transferencia')),
+        "conta_origem_nome": op.get('conta_origem_nome'),
+        "conta_destino_nome": op.get('conta_destino_nome'),
+        "fonte_operacional": op.get('fonte_operacional'),
+        "confianca_operacional": op.get('confianca_operacional', 0.0),
+        "convergencia_categoria": sugestao_categoria['convergencia_categoria'],
+        "evidencias_categoria": sugestao_categoria['evidencias_categoria'],
+        "convergencia_operacional": op.get('convergencia_operacional', 0.0),
+        "evidencias_operacionais": op.get('evidencias_operacionais', 0),
+        "confianca": score_final,
+        **meta,
     }
 
 
@@ -403,19 +471,26 @@ def api_salvar():
     valor_raw = data.get("valor")
     data_comp = _safe_ymd(data.get("data") or date.today().isoformat())
     id_categoria = data.get("id_categoria")
+    id_subcategoria = data.get("id_subcategoria")
     meio_pagamento = normalizar_meio_pagamento(data.get("meio_pagamento") or "")
     parcelas = max(1, int(data.get("parcelas") or 1))
     periodicidade_recorrencia = (data.get("periodicidade_recorrencia") or "").strip().lower()
     debito_automatico = 1 if data.get("debito_automatico") else 0
+    ai_feedback = data.get("ai_feedback") if isinstance(data.get("ai_feedback"), dict) else None
 
     if not descricao: return jsonify({"erro": "Descrição obrigatória."}), 400
-    try: valor = int(valor_raw) if valor_raw is not None else 0
+    try: valor = _parse_valor_salvar(valor_raw)
     except (ValueError, TypeError): return jsonify({"erro": "Valor inválido."}), 400
     if valor == 0: return jsonify({"erro": "Valor não pode ser zero."}), 400
 
     with get_db_connection() as conn:
         ensure_defensive_schema_compatibility(conn)
-        id_cat, sub_id = _validar_categoria_subcategoria(conn, uid, str(id_categoria) if id_categoria else None, None)
+        feedback_operacional = None
+        try:
+            feedback_operacional = sugerir_contexto_operacional(conn, uid, descricao, abs(int(valor or 0)), meio_atual=meio_pagamento)
+        except Exception as _e_feedback_oper:
+            _log.debug('[lancar_texto] sugestao operacional salvar: %s', _e_feedback_oper)
+        id_cat, sub_id = _validar_categoria_subcategoria(conn, uid, str(id_categoria) if id_categoria else None, str(id_subcategoria) if id_subcategoria else None)
         
         # 🐛 BUGFIX: Garante que o sinal bate com o tipo da categoria no banco, evitando relatórios corrompidos
         valor_norm = _normalizar_valor_por_categoria(conn, id_cat, valor)
@@ -489,6 +564,31 @@ def api_salvar():
                     (ultimo_lanc_id, uid),
                 )
             mensagem += " Automação recorrente ativada."
+
+        if int(id_cat or 0):
+            try:
+                registrar_feedback_categorizacao(
+                    conn, uid, descricao, meio_pagamento, int(id_cat), sub_id,
+                    id_categoria_sugerida=ai_feedback.get("id_categoria_sugerida") if ai_feedback else None,
+                    id_subcategoria_sugerida=ai_feedback.get("id_subcategoria_sugerida") if ai_feedback else None,
+                    fonte_sugestao=str((ai_feedback or {}).get("fonte_sugestao") or "lancar_texto"),
+                    confianca_sugestao=(ai_feedback or {}).get("confianca_sugestao"),
+                    canal="lancar_texto",
+                )
+            except Exception as _e_feedback:
+                _log.warning("[lancar_texto] feedback: %s", _e_feedback)
+        try:
+            registrar_feedback_operacional(
+                conn, uid, descricao,
+                meio_aplicado=meio_pagamento,
+                periodicidade_aplicada=periodicidade_recorrencia,
+                debito_automatico_aplicado=bool(debito_automatico),
+                transferencia_aplicada=False,
+                sugestao=feedback_operacional,
+                canal='lancar_texto',
+            )
+        except Exception as _e_feedback_oper:
+            _log.debug('[lancar_texto] feedback operacional: %s', _e_feedback_oper)
 
         session["undo_last_action"] = {
             "action": "create_lancamentos",

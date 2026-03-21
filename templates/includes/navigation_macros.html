@@ -1,0 +1,33 @@
+{% macro desktop_dropdown_item(item) -%}
+<a class="dropdown-item d-flex align-items-center gap-2{% if item.active %} active{% endif %}"
+   href="{{ item.href }}"
+   onclick="_menuIr(event,this)"
+   data-nav-key="{{ item.key }}"
+   data-nav-label="{{ item.label }}"
+   data-nav-icon="{{ item.icon }}"
+   data-nav-tone="{{ item.tone }}"
+   data-nav-href="{{ item.href }}"
+   data-track-recent="{{ '1' if item.track_recent else '0' }}">
+  <i class="bi {{ item.icon }} nav-item-leading-icon" style="color:{{ item.icon_color }};"></i>
+  <span class="flex-grow-1">{{ item.label }}</span>
+  {% if item.badge %}<span class="menu-item-badge">{{ item.badge }}</span>{% endif %}
+</a>
+{%- endmacro %}
+
+{% macro mobile_menu_item(item) -%}
+<a onclick="_menuIr(event,this)"
+   href="{{ item.href }}"
+   class="menu-item{% if item.active %} active{% endif %}"
+   data-nav-key="{{ item.key }}"
+   data-nav-label="{{ item.label }}"
+   data-nav-icon="{{ item.icon }}"
+   data-nav-tone="{{ item.tone }}"
+   data-nav-href="{{ item.href }}"
+   data-track-recent="{{ '1' if item.track_recent else '0' }}">
+  <span class="menu-icon" style="{% if item.active %}background:var(--brand-lt);color:var(--brand);{% else %}background:{{ item.icon_bg }};color:{{ item.icon_color }};{% endif %}">
+    <i class="bi {{ item.icon }}"></i>
+  </span>
+  <span class="flex-grow-1">{{ item.label }}</span>
+  {% if item.badge %}<span class="menu-item-badge">{{ item.badge }}</span>{% endif %}
+</a>
+{%- endmacro %}

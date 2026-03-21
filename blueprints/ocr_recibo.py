@@ -6,12 +6,33 @@ from flask_login import current_user, login_required
 from database import get_db_connection
 from common import _fetch_categorias_visiveis
 from common import _inserir_lancamento, _validar_categoria_subcategoria
-from services import _centavos_to_reais, _safe_ymd, _normalizar_valor_por_categoria
+from services import _centavos_to_reais, _safe_ymd, _normalizar_valor_por_categoria, _parse_centavos
+from flow_utils import criar_recorrencia, dia_referencia_para_recorrencia, normalizar_meio_pagamento
+from services_v21_additions import sugerir_categoria_alta_confianca, sugerir_contexto_operacional, registrar_feedback_categorizacao, registrar_feedback_operacional, construir_meta_sugestao
 
 import logging
 _log = logging.getLogger(__name__)
 
 bp = Blueprint("ocr_recibo", __name__)
+
+
+def _parse_valor_ocr(value) -> int:
+    if value is None or value == "":
+        return 0
+    if isinstance(value, bool):
+        return 0
+    if isinstance(value, int):
+        return int(value)
+    if isinstance(value, float):
+        return _parse_centavos(value)
+    s = str(value).strip()
+    if not s:
+        return 0
+    if any(ch in s for ch in ',.') or 'R$' in s or 'r$' in s or ' ' in s:
+        return _parse_centavos(s)
+    if s.lstrip('-').isdigit():
+        return int(s)
+    return _parse_centavos(s)
 
 def _ocr_disponivel() -> bool:
     try:
@@ -66,11 +87,42 @@ def _extrair_dados_recibo(img_bytes: bytes, conn=None, uid: int=0) -> dict:
 
         if conn and uid and descricao and valor:
             try:
-                from services_v21_additions import sugerir_categoria_alta_confianca
                 sug = sugerir_categoria_alta_confianca(conn, uid, descricao, valor, limiar=0.8)
                 if sug and sug.get("id_categoria"):
                     resultado["id_categoria"] = sug["id_categoria"]
-                    resultado["nome_categoria"] = sug["nome_categoria"]
+                    resultado["id_subcategoria"] = sug.get("id_subcategoria")
+                    row_cat = conn.execute("SELECT c.nome AS cat_nome, s.nome AS sub_nome FROM categorias c LEFT JOIN subcategorias s ON s.id = ? WHERE c.id = ?", (sug.get("id_subcategoria"), sug["id_categoria"])).fetchone()
+                    if row_cat:
+                        resultado["nome_categoria"] = row_cat["cat_nome"]
+                        resultado["nome_subcategoria"] = row_cat["sub_nome"]
+                        resultado["trilha_categoria"] = f"{row_cat['cat_nome']} › {row_cat['sub_nome']}" if row_cat["sub_nome"] else row_cat["cat_nome"]
+                    resultado["ai_feedback"] = {
+                        "id_categoria_sugerida": sug["id_categoria"],
+                        "id_subcategoria_sugerida": sug.get("id_subcategoria"),
+                        "fonte_sugestao": sug.get("fonte_categoria") or "ocr",
+                        "confianca_sugestao": sug.get("confianca") or 0.0,
+                    }
+                    resultado["fonte_categoria"] = sug.get("fonte_categoria") or "ocr"
+                    resultado["confianca"] = sug.get("confianca") or 0.0
+                    resultado["auto_aprovavel"] = bool(sug.get("auto_aprovavel"))
+                    resultado["convergencia_categoria"] = sug.get("convergencia_categoria") or 0.0
+                    resultado["evidencias_categoria"] = sug.get("evidencias_categoria") or 0
+                op = sugerir_contexto_operacional(conn, uid, descricao, valor)
+                meta = construir_meta_sugestao(resultado, op)
+                resultado.update({
+                    "meio_pagamento_sugerido": op.get("meio_pagamento_sugerido"),
+                    "meio_nome_sugerido": op.get("meio_nome_sugerido"),
+                    "periodicidade_recorrencia": op.get("periodicidade_recorrencia") or "",
+                    "debito_automatico": bool(op.get("debito_automatico")),
+                    "possivel_transferencia": bool(op.get("possivel_transferencia")),
+                    "conta_origem_nome": op.get("conta_origem_nome"),
+                    "conta_destino_nome": op.get("conta_destino_nome"),
+                    "fonte_operacional": op.get("fonte_operacional") or "",
+                    "confianca_operacional": op.get("confianca_operacional") or 0.0,
+                    "convergencia_operacional": op.get("convergencia_operacional") or 0.0,
+                    "evidencias_operacionais": op.get("evidencias_operacionais") or 0,
+                    **meta,
+                })
             except Exception as _e:
                 _log.warning('[ocr_recibo] Erro silenciado (linha ~68): %s', _e)  # auto-logged
                 pass
@@ -82,13 +134,15 @@ def _extrair_dados_recibo(img_bytes: bytes, conn=None, uid: int=0) -> dict:
 
 # ROTA GET: Abre a tela HTML (Resolve o Erro 405)
 @bp.route("/ocr", methods=["GET"])
+@bp.route("/ocr-recibo", methods=["GET"])
 @login_required
 def analisar():
     uid = int(current_user.id)
     with get_db_connection() as conn:
         cats = _fetch_categorias_visiveis(conn, uid)
         contas = conn.execute("SELECT id, nome FROM contas WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall()
-    return render_template("ocr_recibo.html", categorias=[dict(c) for c in cats], contas=[dict(c) for c in contas])
+        cartoes = conn.execute("SELECT id, nome FROM cartoes WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall()
+    return render_template("ocr_recibo.html", categorias=[dict(c) for c in cats], contas=[dict(c) for c in contas], cartoes=[dict(c) for c in cartoes])
 
 # ROTA POST: Processa a imagem via OCR
 @bp.route("/api/ocr/processar", methods=["POST"])
@@ -127,28 +181,68 @@ def salvar():
     data = request.get_json(silent=True) or {}
     
     try:
-        valor = int(data.get("valor") or 0)
+        valor = _parse_valor_ocr(data.get("valor"))
     except (ValueError, TypeError):
-        _log.warning('[ocr_recibo] Erro silencioso em: valor = int(data.get(valor) or 0)')
+        _log.warning('[ocr_recibo] Erro silencioso em: valor = _parse_valor_ocr(data.get(valor))')
         return jsonify({"erro": "Valor inválido."}), 400
         
     descricao = (data.get("descricao") or "Compra via OCR").strip()
     data_comp = _safe_ymd(data.get("data") or date.today().isoformat())
     id_categoria = data.get("id_categoria")
-    meio = data.get("meio_pagamento") or ""
+    id_subcategoria = data.get("id_subcategoria")
+    meio = normalizar_meio_pagamento(data.get("meio_pagamento") or "")
+    periodicidade_recorrencia = (data.get("periodicidade_recorrencia") or "").strip().lower()
+    debito_automatico = 1 if data.get("debito_automatico") else 0
+    ai_feedback = data.get("ai_feedback") if isinstance(data.get("ai_feedback"), dict) else None
     
     if not valor or valor == 0:
         return jsonify({"erro": "Valor obrigatório."}), 400
         
     with get_db_connection() as conn:
-        id_cat, sub_id = _validar_categoria_subcategoria(conn, uid, str(id_categoria) if id_categoria else None, None)
+        feedback_operacional = None
+        try:
+            feedback_operacional = sugerir_contexto_operacional(conn, uid, descricao, abs(int(valor or 0)), meio_atual=meio)
+        except Exception as _e_feedback_oper:
+            _log.debug('[ocr_recibo] sugestao operacional salvar: %s', _e_feedback_oper)
+        id_cat, sub_id = _validar_categoria_subcategoria(conn, uid, str(id_categoria) if id_categoria else None, str(id_subcategoria) if id_subcategoria else None)
         valor_norm = _normalizar_valor_por_categoria(conn, id_cat, valor)
         
-        _inserir_lancamento(
+        lanc_id = _inserir_lancamento(
             conn, uid, valor_norm, descricao, None,
             int(id_cat) if id_cat else None, sub_id,
             meio, data_comp, None, None, "SIM", 0
         )
+        if periodicidade_recorrencia in {"mensal", "semanal", "anual"}:
+            dia_venc, dia_semana, mes_vencimento = dia_referencia_para_recorrencia(data_comp, periodicidade_recorrencia)
+            try:
+                criar_recorrencia(conn, uid, descricao=descricao, valor_centavos=valor_norm, id_categoria=int(id_cat) if id_cat else None, id_subcategoria=sub_id, meio_pagamento=meio, dia_vencimento=dia_venc, frequencia=periodicidade_recorrencia, debito_automatico=debito_automatico, dia_semana=dia_semana, mes_vencimento=mes_vencimento)
+                conn.execute("UPDATE lancamentos SET recorrente=1, periodicidade=? WHERE id=? AND usuario_id=?", (periodicidade_recorrencia, int(lanc_id), uid))
+            except Exception as _e:
+                _log.warning("[ocr_recibo] recorrencia OCR: %s", _e)
+        if int(id_cat or 0):
+            try:
+                registrar_feedback_categorizacao(
+                    conn, uid, descricao, meio, int(id_cat), sub_id,
+                    id_categoria_sugerida=ai_feedback.get("id_categoria_sugerida") if ai_feedback else None,
+                    id_subcategoria_sugerida=ai_feedback.get("id_subcategoria_sugerida") if ai_feedback else None,
+                    fonte_sugestao=str((ai_feedback or {}).get("fonte_sugestao") or "ocr"),
+                    confianca_sugestao=(ai_feedback or {}).get("confianca_sugestao"),
+                    canal="ocr",
+                )
+            except Exception as _e_feedback:
+                _log.warning("[ocr_recibo] feedback OCR: %s", _e_feedback)
+        try:
+            registrar_feedback_operacional(
+                conn, uid, descricao,
+                meio_aplicado=meio,
+                periodicidade_aplicada=periodicidade_recorrencia,
+                debito_automatico_aplicado=bool(debito_automatico),
+                transferencia_aplicada=False,
+                sugestao=feedback_operacional,
+                canal='ocr',
+            )
+        except Exception as _e_feedback_oper:
+            _log.debug('[ocr_recibo] feedback operacional: %s', _e_feedback_oper)
         conn.commit()
         
     return jsonify({"ok": True, "mensagem": f"Lançamento '{descricao}' salvo com sucesso!"})

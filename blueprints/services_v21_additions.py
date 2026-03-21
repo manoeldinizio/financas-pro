@@ -6,13 +6,13 @@ from __future__ import annotations
 
 import statistics
 import re as _re
+import hashlib as _hashlib
 import logging
+from collections import defaultdict
 _log = logging.getLogger(__name__)
 import calendar as _cal
 import urllib.request
 import json as _json
-import hashlib as _hashlib
-import unicodedata as _unicodedata
 from datetime import date as _date
 from typing import Any, Optional
 
@@ -273,58 +273,584 @@ def buscar_cotacao_ativo(ticker: str, token: str = "") -> dict:
 
     return {}
 
-
 # =============================================================================
-# FASE 2 — APRENDIZADO DE CATEGORIZAÇÃO
+# FASE 2B — SUGESTÃO OPERACIONAL MULTICANAL
 # =============================================================================
 
-def _norm_desc_categoria(texto: str) -> str:
-    base = _unicodedata.normalize('NFKD', str(texto or '').strip().lower())
-    base = ''.join(ch for ch in base if not _unicodedata.combining(ch))
-    base = _re.sub(r'[^a-z0-9 ]', ' ', base)
-    return _re.sub(r'\s+', ' ', base).strip()
+import unicodedata as _ud
 
 
-def buscar_feedback_categorizacao(conn, uid: int, descricao: str, meio_pagamento: str = '') -> dict:
-    desc_norm = _norm_desc_categoria(descricao)
-    if not desc_norm:
-        return {}
-    desc_hash = _hashlib.sha256(desc_norm.encode('utf-8', 'ignore')).hexdigest()
+def _normalizar_texto_operacional(texto: str) -> str:
+    base = _ud.normalize('NFKD', str(texto or '').strip().lower())
+    base = ''.join(ch for ch in base if not _ud.combining(ch))
+    base = _re.sub(r'[^a-z0-9 ]+', ' ', base)
+    return ' '.join(base.split())
+
+
+def _tokens_operacionais(texto: str) -> set[str]:
+    return {t for t in _normalizar_texto_operacional(texto).split() if len(t) >= 3}
+
+
+def _nome_conta_por_id(conn, conta_id: Any) -> Optional[str]:
     try:
-        row = conn.execute(
-            """
-            SELECT f.id_categoria_aplicada, f.id_subcategoria_aplicada,
-                   c.nome AS nome_categoria,
-                   s.nome AS nome_subcategoria,
-                   f.fonte_sugestao,
-                   f.confianca_sugestao,
-                   f.aceita
-              FROM ia_categorizacao_feedback f
-              LEFT JOIN categorias c ON c.id = f.id_categoria_aplicada
-              LEFT JOIN subcategorias s ON s.id = f.id_subcategoria_aplicada
-             WHERE f.usuario_id = ?
-               AND f.descricao_hash = ?
-               AND (? = '' OR f.meio_pagamento = ? OR f.meio_pagamento = '')
-             ORDER BY CASE WHEN ? <> '' AND f.meio_pagamento = ? THEN 0 ELSE 1 END, f.updated_at DESC, f.id DESC
-             LIMIT 1
-            """,
-            (uid, desc_hash, str(meio_pagamento or ''), str(meio_pagamento or ''), str(meio_pagamento or ''), str(meio_pagamento or '')),
-        ).fetchone()
-    except Exception as e:
-        _log.debug('[services_v21] buscar_feedback_categorizacao: %s', e)
+        cid = int(conta_id or 0)
+    except Exception:
+        return None
+    if cid <= 0:
+        return None
+    row = conn.execute('SELECT nome FROM contas WHERE id=?', (cid,)).fetchone()
+    return row['nome'] if row else None
+
+
+def _resultado_operacional(conn, *, meio_pagamento: str = '', periodicidade: str = '', debito_automatico: bool = False,
+                           possivel_transferencia: bool = False, conta_origem_id: Any = None, conta_destino_id: Any = None,
+                           confianca: float = 0.0, fonte: str = '', auto_aprovavel: bool = False,
+                           convergencia: float = 0.0, evidencias: int = 0) -> dict:
+    meio_final = str(meio_pagamento or '').strip()
+    origem_id = int(conta_origem_id or 0) if str(conta_origem_id or '').strip() else 0
+    destino_id = int(conta_destino_id or 0) if str(conta_destino_id or '').strip() else 0
+    return {
+        'meio_pagamento_sugerido': meio_final or None,
+        'meio_nome_sugerido': _rotulo_meio_pagamento(conn, meio_final) if meio_final else None,
+        'periodicidade_recorrencia': str(periodicidade or '').strip(),
+        'debito_automatico': bool(debito_automatico),
+        'possivel_transferencia': bool(possivel_transferencia),
+        'conta_origem_id': origem_id or None,
+        'conta_origem_nome': _nome_conta_por_id(conn, origem_id),
+        'conta_destino_id': destino_id or None,
+        'conta_destino_nome': _nome_conta_por_id(conn, destino_id),
+        'fonte_operacional': str(fonte or ''),
+        'confianca_operacional': round(float(confianca or 0.0), 3),
+        'convergencia_operacional': round(float(convergencia or 0.0), 3),
+        'evidencias_operacionais': int(evidencias or 0),
+        'auto_aprovavel_operacional': bool(auto_aprovavel),
+    }
+
+
+def _rotulo_meio_pagamento(conn, meio: str) -> str:
+    meio = str(meio or '').strip()
+    if not meio:
+        return 'Dinheiro'
+    try:
+        if meio.startswith('conta_'):
+            cid = int(meio.split('_', 1)[1])
+            row = conn.execute('SELECT nome FROM contas WHERE id=?', (cid,)).fetchone()
+            return f"Conta: {row['nome']}" if row else 'Conta'
+        if meio.startswith('cartao_'):
+            cid = int(meio.split('_', 1)[1])
+            row = conn.execute('SELECT nome FROM cartoes WHERE id=?', (cid,)).fetchone()
+            return f"Cartão: {row['nome']}" if row else 'Cartão'
+    except Exception:
+        pass
+    mapa = {'pix': 'Pix', 'dinheiro': 'Dinheiro', 'boleto': 'Boleto'}
+    return mapa.get(meio, meio.replace('_', ' ').title())
+
+
+def _detectar_transferencia_contexto(conn, uid: int, descricao: str) -> dict:
+    texto = _normalizar_texto_operacional(descricao)
+    if not texto:
         return {}
 
-    if not row or not row['id_categoria_aplicada']:
+    keywords = [
+        'transferencia interna', 'transferencia entre contas', 'transf entre contas',
+        'resgate poupanca', 'resgate investimento', 'aplicacao cdb', 'aplicacao tesouro'
+    ]
+    encontrou_kw = any(k in texto for k in keywords)
+    contas = [dict(r) for r in conn.execute('SELECT id, nome FROM contas WHERE usuario_id=? ORDER BY nome', (uid,)).fetchall()]
+    hits = []
+    for conta in contas:
+        nome_norm = _normalizar_texto_operacional(conta.get('nome') or '')
+        if not nome_norm:
+            continue
+        partes = [p for p in nome_norm.split() if len(p) >= 3]
+        if nome_norm in texto or (partes and all(p in texto for p in partes[:2])):
+            hits.append(conta)
+    if len(hits) >= 2 or (encontrou_kw and hits):
+        origem = hits[0] if hits else None
+        destino = hits[1] if len(hits) > 1 else None
+        return {
+            'possivel_transferencia': True,
+            'conta_origem_id': origem.get('id') if origem else None,
+            'conta_origem_nome': origem.get('nome') if origem else None,
+            'conta_destino_id': destino.get('id') if destino else None,
+            'conta_destino_nome': destino.get('nome') if destino else None,
+            'confianca_transferencia': 0.96 if len(hits) >= 2 else 0.81,
+        }
+    if any(k in texto for k in ['transferencia', 'transferencia recebida', 'transf']) and 'pix' not in texto:
+        return {'possivel_transferencia': True, 'confianca_transferencia': 0.72}
+    return {}
+
+
+def registrar_feedback_operacional(
+    conn,
+    uid: int,
+    descricao: str,
+    *,
+    meio_aplicado: str = '',
+    periodicidade_aplicada: str = '',
+    debito_automatico_aplicado: bool = False,
+    transferencia_aplicada: bool = False,
+    conta_origem_aplicada: Any = None,
+    conta_destino_aplicada: Any = None,
+    sugestao: Optional[dict] = None,
+    fonte_sugestao: str = '',
+    confianca_sugestao: Any = None,
+    canal: str = '',
+) -> bool:
+    texto_norm = _normalizar_texto_feedback(descricao)
+    if not texto_norm:
+        return False
+
+    sugestao = sugestao or {}
+    meio_aplicado = str(meio_aplicado or '').strip().lower()[:60]
+    periodicidade_aplicada = str(periodicidade_aplicada or '').strip().lower()[:20]
+    debito_aplicado = 1 if debito_automatico_aplicado else 0
+    transferencia_aplicada_int = 1 if transferencia_aplicada else 0
+    origem_aplicada = int(conta_origem_aplicada or 0) if str(conta_origem_aplicada or '').strip() else 0
+    destino_aplicada = int(conta_destino_aplicada or 0) if str(conta_destino_aplicada or '').strip() else 0
+
+    meio_sugerido = str(sugestao.get('meio_pagamento_sugerido') or sugestao.get('sugestao_meio_pagamento') or '').strip().lower()[:60]
+    periodicidade_sugerida = str(sugestao.get('periodicidade_recorrencia') or '').strip().lower()[:20]
+    debito_sugerido = 1 if sugestao.get('debito_automatico') else 0
+    transferencia_sugerida = 1 if (sugestao.get('possivel_transferencia') or sugestao.get('eh_transferencia')) else 0
+    origem_sugerida = int(sugestao.get('conta_origem_id') or 0) if str(sugestao.get('conta_origem_id') or '').strip() else 0
+    destino_sugerida = int(sugestao.get('conta_destino_id') or 0) if str(sugestao.get('conta_destino_id') or '').strip() else 0
+
+    aceita = int(
+        meio_sugerido == meio_aplicado
+        and periodicidade_sugerida == periodicidade_aplicada
+        and debito_sugerido == debito_aplicado
+        and transferencia_sugerida == transferencia_aplicada_int
+        and origem_sugerida == origem_aplicada
+        and destino_sugerida == destino_aplicada
+    )
+    try:
+        confianca = float(confianca_sugestao if confianca_sugestao is not None else (sugestao.get('confianca_operacional') or 0.0))
+    except Exception:
+        confianca = None
+
+    descricao_hash = _hash_texto_feedback(texto_norm)
+    conn.execute(
+        """INSERT INTO ia_operacional_feedback (
+               usuario_id, descricao_norm, descricao_hash,
+               meio_sugerido, periodicidade_sugerida, debito_sugerido, transferencia_sugerida,
+               conta_origem_sugerida, conta_destino_sugerida,
+               meio_aplicado, periodicidade_aplicada, debito_aplicado, transferencia_aplicada,
+               conta_origem_aplicada, conta_destino_aplicada,
+               fonte_sugestao, confianca_sugestao, aceita, canal,
+               total_confirmacoes, total_correcoes, updated_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, datetime('now'))
+           ON CONFLICT(usuario_id, descricao_hash, meio_aplicado, periodicidade_aplicada, debito_aplicado, transferencia_aplicada, conta_origem_aplicada, conta_destino_aplicada) DO UPDATE SET
+               descricao_norm = excluded.descricao_norm,
+               meio_sugerido = excluded.meio_sugerido,
+               periodicidade_sugerida = excluded.periodicidade_sugerida,
+               debito_sugerido = excluded.debito_sugerido,
+               transferencia_sugerida = excluded.transferencia_sugerida,
+               conta_origem_sugerida = excluded.conta_origem_sugerida,
+               conta_destino_sugerida = excluded.conta_destino_sugerida,
+               fonte_sugestao = CASE WHEN excluded.fonte_sugestao <> '' THEN excluded.fonte_sugestao ELSE fonte_sugestao END,
+               confianca_sugestao = COALESCE(excluded.confianca_sugestao, confianca_sugestao),
+               aceita = excluded.aceita,
+               canal = CASE WHEN excluded.canal <> '' THEN excluded.canal ELSE canal END,
+               total_confirmacoes = COALESCE(total_confirmacoes, 0) + 1,
+               total_correcoes = COALESCE(total_correcoes, 0) + CASE WHEN excluded.aceita = 1 THEN 0 ELSE 1 END,
+               updated_at = datetime('now')""",
+        (
+            int(uid), texto_norm, descricao_hash,
+            meio_sugerido, periodicidade_sugerida, debito_sugerido, transferencia_sugerida,
+            origem_sugerida, destino_sugerida,
+            meio_aplicado, periodicidade_aplicada, debito_aplicado, transferencia_aplicada_int,
+            origem_aplicada, destino_aplicada,
+            str(fonte_sugestao or sugestao.get('fonte_operacional') or '')[:40],
+            confianca,
+            aceita,
+            str(canal or '')[:30],
+            0 if aceita else 1,
+        ),
+    )
+    return True
+
+
+def _buscar_feedback_operacional(conn, uid: int, descricao: str, meio_atual: str = '') -> dict:
+    texto_norm = _normalizar_texto_feedback(descricao)
+    if not texto_norm:
         return {}
+
+    descricao_hash = _hash_texto_feedback(texto_norm)
+    meio_atual = str(meio_atual or '').strip().lower()[:60]
+    rows = conn.execute(
+        """SELECT * FROM ia_operacional_feedback
+               WHERE usuario_id=? AND descricao_hash=?
+               ORDER BY COALESCE(total_confirmacoes, 0) DESC, updated_at DESC
+               LIMIT 12""",
+        (uid, descricao_hash),
+    ).fetchall()
+
+    melhor_row = None
+    melhor_score = 0.0
+    for row in rows:
+        confirmacoes, correcoes, total, taxa = _feedback_metricas(row)
+        bonus_meio = 0.02 if meio_atual and str(row['meio_aplicado'] or '') == meio_atual else 0.0
+        score = min(0.995, 0.94 + bonus_meio + min(0.025, confirmacoes * 0.004) - min(0.08, correcoes * 0.025))
+        if taxa >= 0.72 and score > melhor_score:
+            melhor_row = (row, score, total, taxa, correcoes)
+            melhor_score = score
+
+    if melhor_row:
+        row, score, total, taxa, correcoes = melhor_row
+        return _resultado_operacional(
+            conn,
+            meio_pagamento=row['meio_aplicado'],
+            periodicidade=row['periodicidade_aplicada'],
+            debito_automatico=bool(row['debito_aplicado']),
+            possivel_transferencia=bool(row['transferencia_aplicada']),
+            conta_origem_id=row['conta_origem_aplicada'],
+            conta_destino_id=row['conta_destino_aplicada'],
+            confianca=score,
+            fonte='feedback_operacional_exato',
+            auto_aprovavel=bool(total >= 2 and taxa >= 0.84 and correcoes <= 1 and not bool(row['transferencia_aplicada'])),
+            convergencia=taxa,
+            evidencias=total,
+        )
+
+    rows = conn.execute(
+        """SELECT * FROM ia_operacional_feedback
+               WHERE usuario_id=?
+               ORDER BY COALESCE(total_confirmacoes, 0) DESC, updated_at DESC
+               LIMIT 240""",
+        (uid,),
+    ).fetchall()
+    tokens_busca = set(texto_norm.split())
+    grupos: dict[tuple[Any, ...], dict[str, Any]] = {}
+    suporte_total = 0.0
+    for row in rows:
+        hist_norm = str(row['descricao_norm'] or '').strip()
+        if not hist_norm:
+            continue
+        tokens_hist = set(hist_norm.split())
+        inter = tokens_busca & tokens_hist
+        if not inter:
+            continue
+        jacc = len(inter) / max(1, len(tokens_busca | tokens_hist))
+        confirmacoes, correcoes, total, taxa = _feedback_metricas(row)
+        peso = min(1.6, 0.70 + (confirmacoes * 0.08))
+        penalidade = min(0.30, correcoes * 0.05)
+        bonus_meio = 0.05 if meio_atual and str(row['meio_aplicado'] or '') == meio_atual else 0.0
+        suporte = max(0.0, (jacc * peso * max(0.55, taxa)) - penalidade + bonus_meio)
+        if suporte < 0.12:
+            continue
+        chave = (
+            str(row['meio_aplicado'] or ''),
+            str(row['periodicidade_aplicada'] or ''),
+            int(row['debito_aplicado'] or 0),
+            int(row['transferencia_aplicada'] or 0),
+            int(row['conta_origem_aplicada'] or 0),
+            int(row['conta_destino_aplicada'] or 0),
+        )
+        bucket = grupos.setdefault(chave, {'suporte': 0.0, 'evidencias': 0, 'confirmacoes': 0, 'correcoes': 0, 'melhor_suporte': 0.0})
+        bucket['suporte'] += suporte
+        bucket['evidencias'] += total
+        bucket['confirmacoes'] += confirmacoes
+        bucket['correcoes'] += correcoes
+        bucket['melhor_suporte'] = max(bucket['melhor_suporte'], suporte)
+        suporte_total += suporte
+
+    if grupos and suporte_total > 0:
+        chave, melhor = max(grupos.items(), key=lambda kv: kv[1]['suporte'])
+        convergencia = melhor['suporte'] / suporte_total
+        taxa = melhor['confirmacoes'] / max(1, melhor['confirmacoes'] + melhor['correcoes'])
+        confianca = min(0.968, 0.46 + convergencia * 0.24 + min(0.14, melhor['confirmacoes'] * 0.018) + max(0.0, taxa - 0.70) * 0.14)
+        if melhor['melhor_suporte'] >= 0.16 and confianca >= 0.72:
+            meio_aplicado, periodicidade_aplicada, debito_aplicado, transferencia_aplicada, origem_aplicada, destino_aplicada = chave
+            return _resultado_operacional(
+                conn,
+                meio_pagamento=meio_aplicado,
+                periodicidade=periodicidade_aplicada,
+                debito_automatico=bool(debito_aplicado),
+                possivel_transferencia=bool(transferencia_aplicada),
+                conta_origem_id=origem_aplicada,
+                conta_destino_id=destino_aplicada,
+                confianca=confianca,
+                fonte='feedback_operacional_similar',
+                auto_aprovavel=bool(confianca >= 0.93 and convergencia >= 0.74 and melhor['evidencias'] >= 2 and melhor['correcoes'] <= 1 and not bool(transferencia_aplicada)),
+                convergencia=convergencia,
+                evidencias=melhor['evidencias'],
+            )
+
+    return {}
+
+
+def sugerir_contexto_operacional(conn, uid: int, descricao: str, valor_centavos: int = 0, *, meio_atual: str = '', limiar: float = 0.86) -> dict:
+    """Sugere meio de pagamento, recorrência, débito automático e possível transferência.
+
+    Nesta etapa, a autoaprovação só acontece quando existe convergência real
+    entre as evidências operacionais, reduzindo decisões divergentes.
+    """
+    descricao = str(descricao or '').strip()
+    if not descricao:
+        return {}
+
+    texto_norm = _normalizar_texto_operacional(descricao)
+    tokens = _tokens_operacionais(descricao)
+    base_transferencia = _detectar_transferencia_contexto(conn, uid, descricao)
+    if not tokens:
+        sugestao_feedback = _buscar_feedback_operacional(conn, uid, descricao, meio_atual=meio_atual)
+        if sugestao_feedback:
+            return sugestao_feedback
+        return {**base_transferencia, 'convergencia_operacional': 0.0, 'evidencias_operacionais': 0, 'auto_aprovavel_operacional': False}
+
+    try:
+        sugestao_feedback = _buscar_feedback_operacional(conn, uid, descricao, meio_atual=meio_atual)
+        if sugestao_feedback:
+            sugestao_feedback['auto_aprovavel_operacional'] = bool(
+                sugestao_feedback.get('confianca_operacional', 0) >= limiar
+                and sugestao_feedback.get('convergencia_operacional', 0) >= 0.74
+                and sugestao_feedback.get('evidencias_operacionais', 0) >= 2
+                and not sugestao_feedback.get('possivel_transferencia')
+            ) or bool(sugestao_feedback.get('auto_aprovavel_operacional'))
+            return sugestao_feedback
+    except Exception as e:
+        _log.debug('[services_v21_additions] feedback operacional: %s', e)
+
+    candidatos = []
+
+    hist = conn.execute(
+        """SELECT descricao, COALESCE(cliente_fornecedor,'') AS fornecedor, COALESCE(meio_pagamento,'') AS meio_pagamento,
+                      COALESCE(periodicidade,'') AS periodicidade, COALESCE(tags,'') AS tags, COALESCE(recorrente,0) AS recorrente,
+                      COUNT(*) AS freq
+               FROM lancamentos
+               WHERE usuario_id=?
+                 AND date(data_competencia) >= date('now','-365 day')
+                 AND descricao IS NOT NULL
+               GROUP BY lower(descricao), lower(COALESCE(cliente_fornecedor,'')), COALESCE(meio_pagamento,''),
+                        COALESCE(periodicidade,''), COALESCE(tags,''), COALESCE(recorrente,0)
+               ORDER BY freq DESC
+               LIMIT 320""",
+        (uid,),
+    ).fetchall()
+
+    for row in hist:
+        hist_tokens = _tokens_operacionais(f"{row['descricao']} {row['fornecedor']}")
+        if not hist_tokens:
+            continue
+        inter = tokens & hist_tokens
+        if not inter:
+            continue
+        jacc = len(inter) / max(1, len(tokens | hist_tokens))
+        freq = max(1, int(row['freq'] or 0))
+        suporte = jacc * min(1.8, 0.78 + (freq * 0.12))
+        if suporte < 0.14:
+            continue
+        tags_norm = _normalizar_texto_operacional(row['tags'] or '')
+        candidatos.append({
+            'suporte': suporte,
+            'evidencias': freq,
+            'fonte': 'historico',
+            'meio_pagamento_sugerido': str(row['meio_pagamento'] or '') or None,
+            'periodicidade_recorrencia': str(row['periodicidade'] or '') if str(row['periodicidade'] or '') in {'mensal', 'semanal', 'anual'} else '',
+            'debito_automatico': ('debito automatico' in tags_norm) or (int(row['recorrente'] or 0) == 1 and 'debito' in tags_norm),
+            'possivel_transferencia': False,
+            'conta_origem_id': None,
+            'conta_origem_nome': None,
+            'conta_destino_id': None,
+            'conta_destino_nome': None,
+        })
+
+    try:
+        recs = conn.execute(
+            """SELECT descricao, meio_pagamento, frequencia, COALESCE(debito_automatico,0) AS debito_automatico
+                   FROM recorrentes WHERE usuario_id=? AND COALESCE(ativo,1)=1""",
+            (uid,),
+        ).fetchall()
+        for row in recs:
+            hist_tokens = _tokens_operacionais(row['descricao'])
+            if not hist_tokens:
+                continue
+            inter = tokens & hist_tokens
+            if not inter:
+                continue
+            score = len(inter) / max(1, len(tokens | hist_tokens))
+            suporte = score * 1.18
+            if suporte < 0.16:
+                continue
+            candidatos.append({
+                'suporte': suporte,
+                'evidencias': 2,
+                'fonte': 'recorrente',
+                'meio_pagamento_sugerido': str(row['meio_pagamento'] or '') or None,
+                'periodicidade_recorrencia': str(row['frequencia'] or '') if str(row['frequencia'] or '') in {'mensal', 'semanal', 'anual'} else '',
+                'debito_automatico': bool(row['debito_automatico']),
+                'possivel_transferencia': False,
+                'conta_origem_id': None,
+                'conta_origem_nome': None,
+                'conta_destino_id': None,
+                'conta_destino_nome': None,
+            })
+    except Exception as e:
+        _log.debug('[services_v21_additions] recorrentes operacionais: %s', e)
+
+    debito_por_texto = any(expr in texto_norm for expr in ['debito automatico', 'autodebito', 'auto debito', 'conta de luz', 'conta de agua'])
+    recorrencia_texto = ''
+    if any(expr in texto_norm for expr in ['mensalidade', 'assinatura', 'mensal', 'todo mes', 'fatura']):
+        recorrencia_texto = 'mensal'
+    elif any(expr in texto_norm for expr in ['semanal', 'toda semana']):
+        recorrencia_texto = 'semanal'
+    elif any(expr in texto_norm for expr in ['anual', 'todo ano']):
+        recorrencia_texto = 'anual'
+
+    if recorrencia_texto or debito_por_texto:
+        candidatos.append({
+            'suporte': 0.56 if (recorrencia_texto and debito_por_texto) else 0.46,
+            'evidencias': 1,
+            'fonte': 'heuristica',
+            'meio_pagamento_sugerido': meio_atual or None,
+            'periodicidade_recorrencia': recorrencia_texto or '',
+            'debito_automatico': bool(debito_por_texto),
+            'possivel_transferencia': False,
+            'conta_origem_id': None,
+            'conta_origem_nome': None,
+            'conta_destino_id': None,
+            'conta_destino_nome': None,
+        })
+
+    if base_transferencia.get('possivel_transferencia'):
+        candidatos.append({
+            'suporte': float(base_transferencia.get('confianca_transferencia') or 0.72),
+            'evidencias': 2 if base_transferencia.get('conta_destino_id') else 1,
+            'fonte': 'transferencia',
+            'meio_pagamento_sugerido': None,
+            'periodicidade_recorrencia': '',
+            'debito_automatico': False,
+            'possivel_transferencia': True,
+            'conta_origem_id': base_transferencia.get('conta_origem_id'),
+            'conta_origem_nome': base_transferencia.get('conta_origem_nome'),
+            'conta_destino_id': base_transferencia.get('conta_destino_id'),
+            'conta_destino_nome': base_transferencia.get('conta_destino_nome'),
+        })
+
+    if not candidatos:
+        out = {**base_transferencia}
+        if meio_atual:
+            out['meio_pagamento_sugerido'] = meio_atual
+            out['meio_nome_sugerido'] = _rotulo_meio_pagamento(conn, meio_atual)
+        out.update({'periodicidade_recorrencia': '', 'debito_automatico': False, 'fonte_operacional': '', 'confianca_operacional': 0.0, 'convergencia_operacional': 0.0, 'evidencias_operacionais': 0, 'auto_aprovavel_operacional': False})
+        return out
+
+    grupos = {}
+    suporte_total = 0.0
+    for cand in candidatos:
+        chave = (
+            cand.get('meio_pagamento_sugerido') or '',
+            cand.get('periodicidade_recorrencia') or '',
+            1 if cand.get('debito_automatico') else 0,
+            1 if cand.get('possivel_transferencia') else 0,
+            cand.get('conta_origem_id') or 0,
+            cand.get('conta_destino_id') or 0,
+        )
+        bucket = grupos.setdefault(chave, {
+            'suporte': 0.0, 'evidencias': 0, 'fonte': cand.get('fonte') or '', 'sample': cand, 'fontes': defaultdict(float)
+        })
+        bucket['suporte'] += float(cand.get('suporte') or 0.0)
+        bucket['evidencias'] += int(cand.get('evidencias') or 1)
+        bucket['sample'] = cand if float(cand.get('suporte') or 0.0) >= float(bucket['sample'].get('suporte') or 0.0) else bucket['sample']
+        bucket['fontes'][cand.get('fonte') or ''] += float(cand.get('suporte') or 0.0)
+        fonte_vencedora = max(bucket['fontes'].items(), key=lambda kv: kv[1])[0]
+        bucket['fonte'] = fonte_vencedora
+        suporte_total += float(cand.get('suporte') or 0.0)
+
+    _, melhor = max(grupos.items(), key=lambda kv: kv[1]['suporte'])
+    sample = melhor['sample']
+    convergencia = melhor['suporte'] / max(0.001, suporte_total)
+    confianca = min(0.99, 0.46 + min(0.22, melhor['suporte'] * 0.14) + max(0.0, convergencia - 0.42) * 0.42 + min(0.16, max(0, melhor['evidencias'] - 1) * 0.026))
+    if sample.get('possivel_transferencia'):
+        confianca = max(confianca, float(base_transferencia.get('confianca_transferencia') or 0.72))
+
+    meio_sugerido = sample.get('meio_pagamento_sugerido') or (meio_atual if not sample.get('possivel_transferencia') else None)
+    out = {
+        **base_transferencia,
+        'meio_pagamento_sugerido': meio_sugerido,
+        'meio_nome_sugerido': _rotulo_meio_pagamento(conn, meio_sugerido) if meio_sugerido else None,
+        'periodicidade_recorrencia': sample.get('periodicidade_recorrencia') or '',
+        'debito_automatico': bool(sample.get('debito_automatico')),
+        'fonte_operacional': sample.get('fonte') or '',
+        'confianca_operacional': round(confianca, 3),
+        'convergencia_operacional': round(convergencia, 3),
+        'evidencias_operacionais': int(melhor['evidencias'] or 0),
+        'possivel_transferencia': bool(sample.get('possivel_transferencia') or base_transferencia.get('possivel_transferencia')),
+        'conta_origem_id': sample.get('conta_origem_id') or base_transferencia.get('conta_origem_id'),
+        'conta_origem_nome': sample.get('conta_origem_nome') or base_transferencia.get('conta_origem_nome'),
+        'conta_destino_id': sample.get('conta_destino_id') or base_transferencia.get('conta_destino_id'),
+        'conta_destino_nome': sample.get('conta_destino_nome') or base_transferencia.get('conta_destino_nome'),
+    }
+    if out.get('possivel_transferencia') and out.get('periodicidade_recorrencia') == '':
+        out['debito_automatico'] = False
+
+    out['auto_aprovavel_operacional'] = bool(
+        out.get('confianca_operacional', 0) >= limiar
+        and out.get('convergencia_operacional', 0) >= 0.72
+        and out.get('evidencias_operacionais', 0) >= 2
+        and not out.get('possivel_transferencia')
+    )
+    return out
+
+
+# =============================================================================
+# FASE 2 — SUGESTÃO DE CATEGORIA COM ALTA CONFIANÇA
+# =============================================================================
+
+def _normalizar_texto_feedback(texto: str) -> str:
+    base = _normalizar_texto_operacional(texto or '')
+    if not base:
+        return ''
+    tokens = [t for t in base.split() if len(t) >= 2]
+    return ' '.join(tokens[:16]).strip()
+
+
+def _hash_texto_feedback(texto_norm: str) -> str:
+    return _hashlib.sha256((texto_norm or '').encode('utf-8')).hexdigest()[:32]
+
+
+def _montar_trilha_categoria(conn, id_categoria: Any, id_subcategoria: Any) -> dict:
+    if not id_categoria:
+        return {}
+    row = conn.execute(
+        """SELECT c.nome AS nome_categoria, s.nome AS nome_subcategoria
+               FROM categorias c
+               LEFT JOIN subcategorias s ON s.id = ?
+               WHERE c.id = ?""",
+        (id_subcategoria, id_categoria),
+    ).fetchone()
+    if not row:
+        return {}
+    nome_categoria = row['nome_categoria']
+    nome_subcategoria = row['nome_subcategoria']
     return {
-        'id_categoria': int(row['id_categoria_aplicada']),
-        'id_subcategoria': int(row['id_subcategoria_aplicada']) if row['id_subcategoria_aplicada'] is not None else None,
-        'nome_categoria': row['nome_categoria'] or '',
-        'nome_subcategoria': row['nome_subcategoria'] or '',
-        'confianca': float(row['confianca_sugestao'] or 0.99),
-        'fonte_categoria': 'aprendizado',
-        'auto_aprovavel': True,
-        'aceita': bool(int(row['aceita'] or 0)),
+        'nome_categoria': nome_categoria,
+        'nome_subcategoria': nome_subcategoria,
+        'trilha_categoria': f"{nome_categoria} › {nome_subcategoria}" if nome_subcategoria else nome_categoria,
+    }
+
+
+def _feedback_metricas(row: Any) -> tuple[int, int, int, float]:
+    confirmacoes = max(0, int((row['total_confirmacoes'] if row else 0) or 0))
+    correcoes = max(0, int((row['total_correcoes'] if row else 0) or 0))
+    total = max(1, confirmacoes + correcoes)
+    taxa_confirmacao = confirmacoes / total
+    return confirmacoes, correcoes, total, taxa_confirmacao
+
+
+def _resultado_categoria(conn, id_categoria: Any, id_subcategoria: Any, *, confianca: float, fonte: str,
+                         auto_aprovavel: bool = False, convergencia: float = 0.0, evidencias: int = 0) -> dict:
+    detalhes = _montar_trilha_categoria(conn, id_categoria, id_subcategoria)
+    return {
+        'id_categoria': id_categoria,
+        'id_subcategoria': id_subcategoria,
+        'confianca': round(float(confianca or 0.0), 3),
+        'fonte_categoria': fonte,
+        'auto_aprovavel': bool(auto_aprovavel),
+        'convergencia_categoria': round(float(convergencia or 0.0), 3),
+        'evidencias_categoria': int(evidencias or 0),
+        **detalhes,
     }
 
 
@@ -332,164 +858,443 @@ def registrar_feedback_categorizacao(
     conn,
     uid: int,
     descricao: str,
-    id_categoria_aplicada: Optional[int],
-    id_subcategoria_aplicada: Optional[int] = None,
+    meio_pagamento: str,
+    id_categoria_aplicada: Any,
+    id_subcategoria_aplicada: Any = None,
     *,
-    id_categoria_sugerida: Optional[int] = None,
-    id_subcategoria_sugerida: Optional[int] = None,
+    id_categoria_sugerida: Any = None,
+    id_subcategoria_sugerida: Any = None,
     fonte_sugestao: str = '',
-    confianca_sugestao: Optional[float] = None,
-    meio_pagamento: str = '',
+    confianca_sugestao: Any = None,
+    canal: str = '',
 ) -> bool:
-    desc_norm = _norm_desc_categoria(descricao)
-    if not desc_norm or not id_categoria_aplicada:
+    texto_norm = _normalizar_texto_feedback(descricao)
+    if not texto_norm or not id_categoria_aplicada:
         return False
-    desc_hash = _hashlib.sha256(desc_norm.encode('utf-8', 'ignore')).hexdigest()
+
+    meio_pagamento = str(meio_pagamento or '').strip().lower()[:60]
     aceita = int(
-        id_categoria_sugerida is not None
-        and int(id_categoria_sugerida) == int(id_categoria_aplicada)
-        and ((id_subcategoria_sugerida is None and id_subcategoria_aplicada in (None, ''))
-             or (id_subcategoria_sugerida is not None and id_subcategoria_aplicada is not None and int(id_subcategoria_sugerida) == int(id_subcategoria_aplicada)))
+        bool(id_categoria_sugerida)
+        and int(id_categoria_sugerida or 0) == int(id_categoria_aplicada or 0)
+        and int(id_subcategoria_sugerida or 0) == int(id_subcategoria_aplicada or 0)
     )
+    descricao_hash = _hash_texto_feedback(texto_norm)
     try:
-        conn.execute(
-            """
-            INSERT INTO ia_categorizacao_feedback (
-                usuario_id, descricao_norm, descricao_hash, meio_pagamento,
-                id_categoria_sugerida, id_subcategoria_sugerida,
-                id_categoria_aplicada, id_subcategoria_aplicada,
-                fonte_sugestao, confianca_sugestao, aceita, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
-            ON CONFLICT(usuario_id, descricao_hash, meio_pagamento)
-            DO UPDATE SET
-                id_categoria_sugerida = excluded.id_categoria_sugerida,
-                id_subcategoria_sugerida = excluded.id_subcategoria_sugerida,
-                id_categoria_aplicada = excluded.id_categoria_aplicada,
-                id_subcategoria_aplicada = excluded.id_subcategoria_aplicada,
-                fonte_sugestao = excluded.fonte_sugestao,
-                confianca_sugestao = excluded.confianca_sugestao,
-                aceita = excluded.aceita,
-                descricao_norm = excluded.descricao_norm,
-                updated_at = datetime('now')
-            """,
-            (
-                uid,
-                desc_norm,
-                desc_hash,
-                str(meio_pagamento or ''),
-                int(id_categoria_sugerida) if id_categoria_sugerida else None,
-                int(id_subcategoria_sugerida) if id_subcategoria_sugerida else None,
-                int(id_categoria_aplicada),
-                int(id_subcategoria_aplicada) if id_subcategoria_aplicada else None,
-                str(fonte_sugestao or '')[:40],
-                float(confianca_sugestao) if confianca_sugestao is not None else None,
-                aceita,
-            ),
+        confianca = float(confianca_sugestao) if confianca_sugestao is not None else None
+    except Exception:
+        confianca = None
+
+    conn.execute(
+        """INSERT INTO ia_categorizacao_feedback (
+               usuario_id, descricao_norm, descricao_hash, meio_pagamento,
+               id_categoria_sugerida, id_subcategoria_sugerida,
+               id_categoria_aplicada, id_subcategoria_aplicada,
+               fonte_sugestao, confianca_sugestao, aceita, canal,
+               total_confirmacoes, total_correcoes, updated_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, datetime('now'))
+           ON CONFLICT(usuario_id, descricao_hash, meio_pagamento) DO UPDATE SET
+               descricao_norm = excluded.descricao_norm,
+               id_categoria_sugerida = excluded.id_categoria_sugerida,
+               id_subcategoria_sugerida = excluded.id_subcategoria_sugerida,
+               id_categoria_aplicada = excluded.id_categoria_aplicada,
+               id_subcategoria_aplicada = excluded.id_subcategoria_aplicada,
+               fonte_sugestao = CASE WHEN excluded.fonte_sugestao <> '' THEN excluded.fonte_sugestao ELSE fonte_sugestao END,
+               confianca_sugestao = COALESCE(excluded.confianca_sugestao, confianca_sugestao),
+               aceita = excluded.aceita,
+               canal = CASE WHEN excluded.canal <> '' THEN excluded.canal ELSE canal END,
+               total_confirmacoes = COALESCE(total_confirmacoes, 0) + 1,
+               total_correcoes = COALESCE(total_correcoes, 0) + CASE WHEN excluded.aceita = 1 THEN 0 ELSE 1 END,
+               updated_at = datetime('now')""",
+        (
+            int(uid), texto_norm, descricao_hash, meio_pagamento,
+            int(id_categoria_sugerida) if id_categoria_sugerida else None,
+            int(id_subcategoria_sugerida) if id_subcategoria_sugerida else None,
+            int(id_categoria_aplicada),
+            int(id_subcategoria_aplicada) if id_subcategoria_aplicada else None,
+            str(fonte_sugestao or '')[:40],
+            confianca,
+            aceita,
+            str(canal or '')[:30],
+            0 if aceita else 1,
+        ),
+    )
+    return True
+
+
+def _buscar_feedback_categorizacao(conn, uid: int, descricao: str, meio_pagamento: str = '') -> dict:
+    texto_norm = _normalizar_texto_feedback(descricao)
+    if not texto_norm:
+        return {}
+
+    meio_pagamento = str(meio_pagamento or '').strip().lower()[:60]
+    descricao_hash = _hash_texto_feedback(texto_norm)
+
+    exatos = []
+    if meio_pagamento:
+        row = conn.execute(
+            """SELECT * FROM ia_categorizacao_feedback
+                   WHERE usuario_id=? AND descricao_hash=? AND meio_pagamento=?
+                   ORDER BY updated_at DESC LIMIT 1""",
+            (uid, descricao_hash, meio_pagamento),
+        ).fetchone()
+        if row:
+            exatos.append((row, 0.972))
+
+    row = conn.execute(
+        """SELECT * FROM ia_categorizacao_feedback
+               WHERE usuario_id=? AND descricao_hash=? AND (meio_pagamento='' OR meio_pagamento IS NULL)
+               ORDER BY updated_at DESC LIMIT 1""",
+        (uid, descricao_hash),
+    ).fetchone()
+    if row:
+        exatos.append((row, 0.956 if not meio_pagamento else 0.948))
+
+    melhor_exato = None
+    melhor_score = 0.0
+    for row, base in exatos:
+        confirmacoes, correcoes, total, taxa = _feedback_metricas(row)
+        score = min(0.999, base + min(0.02, confirmacoes * 0.004) - min(0.06, correcoes * 0.02))
+        if taxa >= 0.75 and score > melhor_score:
+            melhor_exato = (row, score, total, taxa, correcoes)
+            melhor_score = score
+
+    if melhor_exato:
+        row, score, total, taxa, correcoes = melhor_exato
+        return _resultado_categoria(
+            conn,
+            row['id_categoria_aplicada'],
+            row['id_subcategoria_aplicada'],
+            confianca=score,
+            fonte='feedback_exato',
+            auto_aprovavel=bool(total >= 2 and taxa >= 0.84 and correcoes <= 1),
+            convergencia=taxa,
+            evidencias=total,
         )
-        return True
-    except Exception as e:
-        _log.warning('[services_v21] registrar_feedback_categorizacao: %s', e)
-        return False
 
+    rows = conn.execute(
+        """SELECT * FROM ia_categorizacao_feedback
+               WHERE usuario_id=?
+                 AND (meio_pagamento=? OR meio_pagamento='' OR meio_pagamento IS NULL)
+               ORDER BY COALESCE(total_confirmacoes, 0) DESC, updated_at DESC
+               LIMIT 220""",
+        (uid, meio_pagamento),
+    ).fetchall()
+    tokens_busca = set(texto_norm.split())
+    grupos: dict[tuple[Any, Any], dict[str, Any]] = {}
+    suporte_total = 0.0
 
-# =============================================================================
-# FASE 2 — SUGESTÃO DE CATEGORIA COM ALTA CONFIANÇA
-# =============================================================================
+    for row in rows:
+        hist_norm = str(row['descricao_norm'] or '').strip()
+        if not hist_norm:
+            continue
+        tokens_hist = set(hist_norm.split())
+        inter = tokens_busca & tokens_hist
+        if not inter:
+            continue
+        jacc = len(inter) / max(1, len(tokens_busca | tokens_hist))
+        confirmacoes, correcoes, total, taxa = _feedback_metricas(row)
+        peso = min(1.6, 0.72 + (confirmacoes * 0.08))
+        penalidade = min(0.30, correcoes * 0.05)
+        bonus_meio = 0.05 if meio_pagamento and str(row['meio_pagamento'] or '') == meio_pagamento else 0.0
+        suporte = max(0.0, (jacc * peso * max(0.55, taxa)) - penalidade + bonus_meio)
+        if suporte < 0.12:
+            continue
+        chave = (row['id_categoria_aplicada'], row['id_subcategoria_aplicada'])
+        bucket = grupos.setdefault(chave, {
+            'suporte': 0.0, 'evidencias': 0, 'confirmacoes': 0, 'correcoes': 0, 'melhor_suporte': 0.0
+        })
+        bucket['suporte'] += suporte
+        bucket['evidencias'] += total
+        bucket['confirmacoes'] += confirmacoes
+        bucket['correcoes'] += correcoes
+        bucket['melhor_suporte'] = max(bucket['melhor_suporte'], suporte)
+        suporte_total += suporte
+
+    if grupos and suporte_total > 0:
+        (cat_id, sub_id), melhor = max(grupos.items(), key=lambda kv: kv[1]['suporte'])
+        convergencia = melhor['suporte'] / suporte_total
+        taxa = melhor['confirmacoes'] / max(1, melhor['confirmacoes'] + melhor['correcoes'])
+        confianca = min(0.965, 0.48 + (melhor['suporte'] / max(1.0, suporte_total)) * 0.22 + min(0.14, melhor['confirmacoes'] * 0.018) + max(0.0, convergencia - 0.45) * 0.28 + max(0.0, taxa - 0.70) * 0.12)
+        if melhor['melhor_suporte'] >= 0.16 and confianca >= 0.72:
+            return _resultado_categoria(
+                conn,
+                cat_id,
+                sub_id,
+                confianca=confianca,
+                fonte='feedback_similar',
+                auto_aprovavel=bool(confianca >= 0.93 and convergencia >= 0.74 and melhor['evidencias'] >= 2 and melhor['correcoes'] <= 1),
+                convergencia=convergencia,
+                evidencias=melhor['evidencias'],
+            )
+
+    return {}
+
 
 def sugerir_categoria_alta_confianca(conn, uid: int, descricao: str,
                                       valor_centavos: int,
                                       limiar: float = 0.95,
                                       meio_pagamento: str = '') -> dict:
-    """
-    Versão melhorada de sugestão de categoria.
-    Combina: regras exatas (conf=1.0) + Jaccard ponderado por frequência.
-    Retorna flag 'auto_aprovavel' se confiança >= limiar.
+    """Versão calibrada de sugestão de categoria com convergência e evidências.
+
+    Prioriza consenso real antes de autoaprovar, para reduzir divergência entre
+    canais e evitar autoaplicação em cima de um único match fraco.
     """
     if not descricao:
         return {}
 
-    feedback = buscar_feedback_categorizacao(conn, uid, descricao, meio_pagamento=meio_pagamento)
-    if feedback:
-        return feedback
-
-    # 1. Testa regras exatas (confiança máxima = 1.0)
     try:
         from services import _apply_regras
-        regra_id, cat_id_r, sub_id_r = _apply_regras(conn, uid, descricao, "")
+        regra_id, cat_id_r, sub_id_r = _apply_regras(conn, uid, descricao, '')
         if regra_id and cat_id_r:
-            cat_row = conn.execute(
-                "SELECT c.nome AS cat_nome, s.nome AS sub_nome FROM categorias c LEFT JOIN subcategorias s ON s.id = ? WHERE c.id = ?",
-                (sub_id_r, cat_id_r),
-            ).fetchone()
-            return {
-                "id_categoria": cat_id_r,
-                "id_subcategoria": sub_id_r,
-                "nome_categoria": cat_row["cat_nome"] if cat_row else "",
-                "nome_subcategoria": cat_row["sub_nome"] if cat_row else "",
-                "confianca": 1.0,
-                "fonte_categoria": "regra",
-                "auto_aprovavel": True,
-            }
+            return _resultado_categoria(
+                conn, cat_id_r, sub_id_r, confianca=1.0, fonte='regra',
+                auto_aprovavel=True, convergencia=1.0, evidencias=1
+            )
     except Exception as _e:
-        _log.warning('[services_v21_additions] Erro em }: %s', _e)
-        log.debug('[services_v21] sugerir_categoria_alta_confianca: %s', _e)
+        _log.warning('[services_v21_additions] sugestao por regra: %s', _e)
+        log.debug('[services_v21] sugerir_categoria_alta_confianca/regra: %s', _e)
 
-    # 2. Jaccard ponderado por frequência
+    try:
+        sugestao_feedback = _buscar_feedback_categorizacao(conn, uid, descricao, meio_pagamento=meio_pagamento)
+        if sugestao_feedback:
+            sugestao_feedback['auto_aprovavel'] = bool(
+                sugestao_feedback.get('confianca', 0) >= limiar
+                and sugestao_feedback.get('convergencia_categoria', 0) >= 0.74
+                and sugestao_feedback.get('evidencias_categoria', 0) >= 2
+            ) or bool(sugestao_feedback.get('auto_aprovavel'))
+            return sugestao_feedback
+    except Exception as _e:
+        _log.warning('[services_v21_additions] feedback categorizacao: %s', _e)
+
     desc_norm = _re.sub(r'[^a-z0-9 ]', '', descricao.lower().strip())
-    palavras = [p for p in desc_norm.split() if len(p) >= 3]
-    if not palavras:
+    palavras_busca = set(p for p in desc_norm.split() if len(p) >= 3)
+    if not palavras_busca:
         return {}
 
     try:
         resultados = conn.execute(
-            """SELECT l.id_categoria, l.id_subcategoria,
-                      c.nome AS cat_nome,
-                      s.nome AS sub_nome,
-                      COUNT(*) AS freq,
-                      lower(l.descricao) AS desc_lower
+            """SELECT l.id_categoria, l.id_subcategoria, COUNT(*) AS freq, lower(l.descricao) AS desc_lower
                FROM lancamentos l
-               JOIN categorias c ON c.id = l.id_categoria
-               LEFT JOIN subcategorias s ON s.id = l.id_subcategoria
                WHERE l.usuario_id = ?
                  AND l.id_categoria IS NOT NULL
                  AND date(l.data_competencia) >= date('now','-365 day')
-               GROUP BY l.id_categoria, l.id_subcategoria, lower(l.descricao), c.nome, s.nome
+               GROUP BY l.id_categoria, l.id_subcategoria, lower(l.descricao)
                ORDER BY freq DESC
-               LIMIT 300""",
+               LIMIT 360""",
             (uid,)
         ).fetchall()
 
-        melhor = None
-        melhor_score = 0.0
-
+        grupos: dict[tuple[Any, Any], dict[str, Any]] = {}
+        suporte_total = 0.0
         for row in resultados:
-            desc_hist = _re.sub(r'[^a-z0-9 ]', '',
-                                (row['desc_lower'] or '').lower())
+            desc_hist = _re.sub(r'[^a-z0-9 ]', '', (row['desc_lower'] or '').lower())
             palavras_hist = set(p for p in desc_hist.split() if len(p) >= 3)
-            palavras_busca = set(palavras)
             if not palavras_hist:
                 continue
             intersec = palavras_busca & palavras_hist
             if not intersec:
                 continue
-            jaccard = len(intersec) / len(palavras_busca | palavras_hist)
-            score = jaccard * min(1.0, row['freq'] / 3.0)
-            if score > melhor_score:
-                melhor_score = score
-                melhor = row
+            jaccard = len(intersec) / max(1, len(palavras_busca | palavras_hist))
+            freq = max(1, int(row['freq'] or 0))
+            suporte = jaccard * min(1.7, 0.75 + (freq * 0.14))
+            if suporte < 0.14:
+                continue
+            chave = (row['id_categoria'], row['id_subcategoria'])
+            bucket = grupos.setdefault(chave, {'suporte': 0.0, 'freq_total': 0, 'evidencias': 0, 'melhor_suporte': 0.0})
+            bucket['suporte'] += suporte
+            bucket['freq_total'] += freq
+            bucket['evidencias'] += 1
+            bucket['melhor_suporte'] = max(bucket['melhor_suporte'], suporte)
+            suporte_total += suporte
 
-        if melhor and melhor_score >= 0.15:
-            return {
-                "id_categoria": melhor["id_categoria"],
-                "id_subcategoria": melhor["id_subcategoria"],
-                "nome_categoria": melhor["cat_nome"],
-                "nome_subcategoria": melhor["sub_nome"] or '',
-                "confianca": round(melhor_score, 3),
-                "fonte_categoria": "historico",
-                "auto_aprovavel": melhor_score >= limiar,
-            }
+        if grupos and suporte_total > 0:
+            (cat_id, sub_id), melhor = max(grupos.items(), key=lambda kv: kv[1]['suporte'])
+            convergencia = melhor['suporte'] / suporte_total
+            confianca = min(0.955, 0.42 + min(0.18, melhor['freq_total'] * 0.015) + max(0.0, convergencia - 0.45) * 0.34 + min(0.12, melhor['melhor_suporte'] * 0.12))
+            if melhor['melhor_suporte'] >= 0.16 and confianca >= 0.66:
+                return _resultado_categoria(
+                    conn,
+                    cat_id,
+                    sub_id,
+                    confianca=confianca,
+                    fonte='historico',
+                    auto_aprovavel=bool(confianca >= limiar and convergencia >= 0.72 and melhor['evidencias'] >= 2 and melhor['freq_total'] >= 3),
+                    convergencia=convergencia,
+                    evidencias=melhor['freq_total'],
+                )
     except Exception as e:
-        _log.warning('[services_v21_additions] Erro em }: %s', e)
-        log.warning(f"[v21] sugerir_categoria_alta_confianca: {e}")
+        _log.warning('[services_v21_additions] historico categorizacao: %s', e)
+        log.warning(f'[v21] sugerir_categoria_alta_confianca: {e}')
 
     return {}
+
+
+def sugerir_operacao_financeira(conn, uid: int, descricao: str, *, fornecedor: str = '', valor_centavos: int = 0, limiar: float = 0.9, meio_atual: str = '') -> dict:
+    texto = ' '.join([p for p in [descricao, fornecedor] if p]).strip()
+    base = sugerir_contexto_operacional(conn, uid, texto, valor_centavos, meio_atual=meio_atual, limiar=limiar) or {}
+    return {
+        'sugestao_meio_pagamento': base.get('meio_pagamento_sugerido'),
+        'rotulo_meio_pagamento': base.get('meio_nome_sugerido'),
+        'periodicidade_recorrencia': base.get('periodicidade_recorrencia') or '',
+        'debito_automatico': bool(base.get('debito_automatico')),
+        'eh_transferencia': bool(base.get('possivel_transferencia')),
+        'transferencia_motivo': 'Movimentação interna sugerida pelo histórico' if base.get('possivel_transferencia') else '',
+        'conta_origem_sugerida': base.get('conta_origem_nome'),
+        'confianca_operacional': base.get('confianca_operacional') or 0.0,
+        'fonte_operacional': base.get('fonte_operacional') or '',
+        'fonte_transferencia': 'historico' if base.get('possivel_transferencia') else '',
+        'auto_aplicar_operacional': bool(base.get('auto_aprovavel_operacional')),
+        'convergencia_operacional': base.get('convergencia_operacional') or 0.0,
+        'evidencias_operacionais': int(base.get('evidencias_operacionais') or 0),
+        **base,
+    }
+
+
+def _percentual_explicavel(valor: Any) -> int:
+    try:
+        return max(0, min(100, int(round(float(valor or 0.0) * 100))))
+    except Exception:
+        return 0
+
+
+def _rotulo_fonte_categoria(fonte: str) -> str:
+    mapa = {
+        'regra': 'Regra manual',
+        'feedback_exato': 'Aprendizado confirmado',
+        'feedback_similar': 'Aprendizado similar',
+        'historico': 'Histórico',
+        'aprendizado': 'Aprendizado',
+        'ia': 'IA',
+        'ocr': 'OCR',
+        'telegram': 'Telegram',
+        'lancar_texto': 'Texto',
+        'quick': 'Lançar Rápido',
+    }
+    return mapa.get(str(fonte or '').strip(), 'Sugestão')
+
+
+def _rotulo_fonte_operacional(fonte: str) -> str:
+    mapa = {
+        'feedback_operacional_exato': 'Aprendizado operacional confirmado',
+        'feedback_operacional_similar': 'Aprendizado operacional similar',
+        'historico': 'Histórico operacional',
+        'texto': 'Padrão textual',
+        'telegram': 'Telegram',
+        'ocr': 'OCR',
+        'quick': 'Lançar Rápido',
+    }
+    return mapa.get(str(fonte or '').strip(), 'Sugestão operacional')
+
+
+def construir_meta_categoria(sug: dict | None) -> dict:
+    sug = sug or {}
+    if not sug.get('id_categoria'):
+        return {}
+    confianca_pct = _percentual_explicavel(sug.get('confianca'))
+    convergencia_pct = _percentual_explicavel(sug.get('convergencia_categoria'))
+    evidencias = int(sug.get('evidencias_categoria') or 0)
+    auto = bool(sug.get('auto_aprovavel'))
+    origem = _rotulo_fonte_categoria(sug.get('fonte_categoria'))
+    estado = 'autoaprovavel' if auto else 'sugerida'
+    resumo = origem
+    if confianca_pct:
+        resumo += f' · {confianca_pct}%'
+    if convergencia_pct:
+        resumo += f' · convergência {convergencia_pct}%'
+    if evidencias:
+        resumo += f' · {evidencias} evid.'
+    return {
+        'origem': str(sug.get('fonte_categoria') or ''),
+        'origem_label': origem,
+        'estado': estado,
+        'estado_label': 'Autoaprovável' if auto else 'Sugerida',
+        'estado_curto': 'Auto' if auto else 'Sugestão',
+        'icone': 'bi-magic' if auto else 'bi-cpu-fill',
+        'tone': 'success' if auto else ('brand' if str(sug.get('fonte_categoria') or '') == 'ia' else ('purple' if str(sug.get('fonte_categoria') or '') == 'aprendizado' else ('info' if str(sug.get('fonte_categoria') or '') == 'regra' else 'neutral'))),
+        'confianca_pct': confianca_pct,
+        'convergencia_pct': convergencia_pct,
+        'evidencias': evidencias,
+        'resumo': resumo,
+    }
+
+
+def construir_meta_operacional(op: dict | None) -> dict:
+    op = op or {}
+    if not any([op.get('meio_pagamento_sugerido'), op.get('periodicidade_recorrencia'), op.get('debito_automatico'), op.get('possivel_transferencia')]):
+        return {}
+    confianca_pct = _percentual_explicavel(op.get('confianca_operacional'))
+    convergencia_pct = _percentual_explicavel(op.get('convergencia_operacional'))
+    evidencias = int(op.get('evidencias_operacionais') or 0)
+    auto = bool(op.get('auto_aprovavel_operacional') or op.get('auto_aplicar_operacional'))
+    origem = _rotulo_fonte_operacional(op.get('fonte_operacional'))
+    estado = 'autoaplicavel' if auto else 'sugerida'
+    resumo = origem
+    if confianca_pct:
+        resumo += f' · {confianca_pct}%'
+    if convergencia_pct:
+        resumo += f' · convergência {convergencia_pct}%'
+    if evidencias:
+        resumo += f' · {evidencias} evid.'
+    if op.get('possivel_transferencia'):
+        resumo += ' · possível transferência'
+    return {
+        'origem': str(op.get('fonte_operacional') or ''),
+        'origem_label': origem,
+        'estado': estado,
+        'estado_label': 'Autoaplicável' if auto else 'Sugerida',
+        'estado_curto': 'Auto' if auto else 'Sugestão',
+        'icone': 'bi-arrow-left-right' if op.get('possivel_transferencia') else ('bi-magic' if auto else 'bi-sliders2'),
+        'tone': 'warning' if op.get('possivel_transferencia') else ('success' if auto else ('purple' if str(op.get('fonte_operacional') or '') in {'aprendizado','feedback'} else ('brand' if str(op.get('fonte_operacional') or '') == 'ia' else 'neutral'))),
+        'confianca_pct': confianca_pct,
+        'convergencia_pct': convergencia_pct,
+        'evidencias': evidencias,
+        'resumo': resumo,
+        'transferencia': bool(op.get('possivel_transferencia')),
+    }
+
+
+
+
+def resumir_meta_para_texto(meta: dict | None = None) -> str:
+    meta = meta or {}
+    if not meta:
+        return ''
+    partes = []
+    if meta.get('origem_label'):
+        partes.append(str(meta.get('origem_label')))
+    if meta.get('estado_label'):
+        partes.append(str(meta.get('estado_label')))
+    if meta.get('confianca_pct'):
+        partes.append(f"{meta.get('confianca_pct')}%")
+    if meta.get('convergencia_pct'):
+        partes.append(f"conv. {meta.get('convergencia_pct')}%")
+    if meta.get('evidencias'):
+        partes.append(f"{int(meta.get('evidencias') or 0)} evid.")
+    if meta.get('transferencia'):
+        partes.append('possível transferência')
+    return ' · '.join([p for p in partes if p])
+
+
+def construir_linhas_meta_texto(meta_categoria: dict | None = None, meta_operacional: dict | None = None) -> list[str]:
+    linhas = []
+    resumo_cat = resumir_meta_para_texto(meta_categoria)
+    resumo_op = resumir_meta_para_texto(meta_operacional)
+    if resumo_cat:
+        linhas.append(f"🧠 Categoria: {resumo_cat}")
+    if resumo_op:
+        linhas.append(f"⚙️ Operacional: {resumo_op}")
+    return linhas
+
+def construir_meta_sugestao(cat: dict | None = None, op: dict | None = None) -> dict:
+    meta_categoria = construir_meta_categoria(cat)
+    meta_operacional = construir_meta_operacional(op)
+    status = 'neutra'
+    if meta_categoria.get('estado') == 'autoaprovavel' or meta_operacional.get('estado') == 'autoaplicavel':
+        status = 'autoaplicavel'
+    elif meta_categoria or meta_operacional:
+        status = 'sugerida'
+    return {
+        'meta_categoria': meta_categoria,
+        'meta_operacional': meta_operacional,
+        'status_inteligencia': status,
+    }

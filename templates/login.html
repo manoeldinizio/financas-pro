@@ -19,28 +19,12 @@
     <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='icons/icon-180.png') }}">
     <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='icons/icon-32.png') }}">
     
-    <script>
-        try {
-            var _t = localStorage.getItem('fp-theme') || (window.matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
-            document.documentElement.setAttribute('data-theme', _t);
-            document.documentElement.style.colorScheme = _t;
+    {% include 'includes/theme_bootstrap_script.html' %}
 
-            var _savedPalette = JSON.parse(localStorage.getItem('fp-brand-palette') || 'null');
-            if (_savedPalette && _savedPalette.brand) {
-                document.documentElement.style.setProperty('--brand', _savedPalette.brand);
-                document.documentElement.style.setProperty('--brand-dk', _savedPalette.brand_dk || _savedPalette.brand);
-                document.documentElement.style.setProperty('--brand-lt', _savedPalette.brand_lt || 'rgba(255,56,92,.12)');
-                document.documentElement.style.setProperty('--brand-border', _savedPalette.brand_border || 'rgba(255,56,92,.25)');
-                document.documentElement.style.setProperty('--brand-rgb', _savedPalette.brand_rgb || '255,56,92');
-                var _m = document.getElementById('metaThemeColor');
-                if (_m) _m.setAttribute('content', _t === 'dark' ? '#1F2937' : _savedPalette.brand);
-            }
-        } catch(e) {}
-    </script>
     {% include 'includes/base_theme_vars.html' %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20260320z') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/layout-harmony.css', v='20260318a') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/auth.css', v='20260320z') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20260320theme1') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/layout-harmony.css', v='20260320theme1') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/auth.css', v='20260320theme1') }}">
 </head>
 <body>
 
@@ -160,6 +144,6 @@
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-<script src="{{ url_for('static', filename='js/pages/login.js', v='20260320z') }}"></script>
+<script src="{{ url_for('static', filename='js/pages/login.js', v='20260320theme1') }}"></script>
 </body>
 </html>

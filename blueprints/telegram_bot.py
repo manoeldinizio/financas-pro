@@ -38,9 +38,11 @@ from typing import Optional, List
 import requests as _req
 from flask import Blueprint, jsonify, request, url_for
 from flask_login import current_user, login_required
+from services_v21_additions import construir_linhas_meta_texto
 
 from database import get_db_connection
 from common import _lancamentos_sql_ctx
+from flow_utils import criar_recorrencia, dia_referencia_para_recorrencia
 from financial_queries import resumo_fluxo_mes, top_categorias_despesa, transacoes_recentes, resumo_fluxo_intervalo
 from settings import TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, APP_BASE_URL, APP_VERSION
 
@@ -153,7 +155,8 @@ def _registrar_comandos_bot() -> None:
         _api("setMyCommands", commands=comandos)
     except Exception as e:
         _log.warning('[telegram_bot] Erro em _api(setMyCommands, commands=comandos): %s', e)
-        logging.getLogger(__name__).warning("[Telegram] Falha ao registrar comandos: %s", e)
+        import logging as _log
+        _log.warning("[Telegram] Falha ao registrar comandos: %s", e)
 
 
 # ── Formatação ───────────────────────────────────────────────────────────────
@@ -396,10 +399,10 @@ def cmd_lancar(chat_id: str, uid: int, texto: str) -> None:
             "<code>/lancar 120 energia eletrica vencimento 15</code>"
         ))
         return
-        
+
     try:
         from lancar_texto import _parse_linguagem_natural
-        
+
         with get_db_connection() as conn:
             parsed = _parse_linguagem_natural(texto, conn, uid)
             if not parsed.get("valor"):
@@ -410,21 +413,46 @@ def cmd_lancar(chat_id: str, uid: int, texto: str) -> None:
             descricao = parsed.get("descricao") or texto[:60]
             data_comp = parsed.get("data") or date.today().isoformat()
             cat_id = parsed.get("id_categoria")
+            sub_id = parsed.get("id_subcategoria")
             meio = parsed.get("meio_pagamento") or "dinheiro"
-            cat_nome = parsed.get("cat_nome") or "Sem categoria"
+            cat_nome = parsed.get("trilha_categoria") or parsed.get("cat_nome") or "Sem categoria"
+            periodicidade = (parsed.get("periodicidade_recorrencia") or "").strip().lower()
+            debito_automatico = 1 if parsed.get("debito_automatico") else 0
             tipo = "📥 CRÉDITO" if valor > 0 else "📤 DÉBITO"
 
             import secrets as _sec
             temp_id = _sec.token_hex(6)
+            ai_feedback = None
+            if cat_id:
+                ai_feedback = {
+                    "id_categoria_sugerida": cat_id,
+                    "id_subcategoria_sugerida": sub_id,
+                    "fonte_sugestao": parsed.get("fonte_categoria") or "telegram",
+                    "confianca_sugestao": parsed.get("confianca") or 0.0,
+                }
+            op_feedback = {
+                "meio_pagamento_sugerido": parsed.get("meio_pagamento") or meio,
+                "periodicidade_recorrencia": periodicidade,
+                "debito_automatico": bool(debito_automatico),
+                "possivel_transferencia": bool(parsed.get("possivel_transferencia")),
+                "confianca_operacional": parsed.get("confianca_operacional") or 0.0,
+                "fonte_operacional": parsed.get("fonte_operacional") or 'telegram',
+            }
+
             dados_json = json.dumps({
-                "uid": uid, 
-                "valor": valor, 
+                "uid": uid,
+                "valor": valor,
                 "descricao": descricao,
-                "data": data_comp, 
-                "cat_id": cat_id, 
+                "data": data_comp,
+                "cat_id": cat_id,
+                "sub_id": sub_id,
                 "meio": meio,
+                "periodicidade": periodicidade,
+                "debito_automatico": debito_automatico,
+                "ai_feedback": ai_feedback,
+                "op_feedback": op_feedback,
             })
-            
+
             conn.execute(
                 "CREATE TABLE IF NOT EXISTS telegram_pendentes (id TEXT PRIMARY KEY, dados TEXT, criado_em TEXT DEFAULT CURRENT_TIMESTAMP)"
             )
@@ -437,18 +465,33 @@ def cmd_lancar(chat_id: str, uid: int, texto: str) -> None:
                     {"text": "❌ Abortar",  "callback_data": f"cancel_lancar:{temp_id}"},
                 ]]
             }
-            
-            enviar_mensagem(chat_id, (
+
+            detalhes_operacionais = []
+            meta_categoria = parsed.get("meta_categoria") or {}
+            meta_operacional = parsed.get("meta_operacional") or {}
+            if periodicidade in {"mensal", "semanal", "anual"}:
+                detalhes_operacionais.append(f"🔁 Recorrência: {periodicidade}")
+            if debito_automatico:
+                detalhes_operacionais.append("🏦 Débito automático sugerido")
+            if parsed.get("possivel_transferencia"):
+                rota = " → ".join([x for x in [parsed.get("conta_origem_nome"), parsed.get("conta_destino_nome")] if x]) or "movimentação interna"
+                detalhes_operacionais.append(f"↔️ Possível transferência: {rota}")
+            detalhes_operacionais.extend(construir_linhas_meta_texto(meta_categoria, meta_operacional))
+
+            mensagem = (
                 f"📋 <b>Auditoria de Transação. Confirmar?</b>\n\n"
                 f"{tipo}: <b>{_brl(abs(valor))}</b>\n"
                 f"📝 Especificação: {descricao}\n"
                 f"📁 Centro de Custo: {cat_nome}\n"
                 f"📅 Data Contábil: {data_comp}\n"
                 f"💳 Conta/Origem: {meio.replace('conta_', 'Conta ').replace('cartao_', 'Cartão ')}"
-            ), reply_markup=teclado)
-            
+            )
+            if detalhes_operacionais:
+                mensagem += "\n" + "\n".join(detalhes_operacionais)
+            enviar_mensagem(chat_id, mensagem, reply_markup=teclado)
+
     except Exception as e:
-        _log.warning('[telegram_bot] Erro em ), reply_markup=teclado): %s', e)
+        _log.warning('[telegram_bot] cmd_lancar falhou: %s', e)
         _log.error("[Telegram] cmd_lancar: %s", e)
         enviar_mensagem(chat_id, "❌ Falha ao processar o motor de linguagem natural.")
 
@@ -725,6 +768,7 @@ def _processar_callback(cb: dict) -> None:
         temp_id = data.split(":", 1)[1]
         try:
             from common import _inserir_lancamento
+            from services_v21_additions import registrar_feedback_categorizacao, registrar_feedback_operacional
             with get_db_connection() as conn:
                 row = conn.execute("SELECT dados FROM telegram_pendentes WHERE id=?", (temp_id,)).fetchone()
                 if not row:
@@ -735,11 +779,44 @@ def _processar_callback(cb: dict) -> None:
                 conn.execute("DELETE FROM telegram_pendentes WHERE id=?", (temp_id,))
                 
                 uid = pendente["uid"]
-                _inserir_lancamento(
+                lanc_id = _inserir_lancamento(
                     conn, uid, pendente["valor"], pendente["descricao"], None,
-                    pendente["cat_id"], None, pendente["meio"], pendente["data"],
+                    pendente.get("cat_id"), pendente.get("sub_id"), pendente["meio"], pendente["data"],
                     None, None, "SIM", 0
                 )
+                periodicidade = str(pendente.get("periodicidade") or "").strip().lower()
+                if periodicidade in {"mensal", "semanal", "anual"}:
+                    try:
+                        dia_venc, dia_semana, mes_vencimento = dia_referencia_para_recorrencia(pendente["data"], periodicidade)
+                        criar_recorrencia(conn, uid, descricao=pendente["descricao"], valor_centavos=pendente["valor"], id_categoria=pendente.get("cat_id"), id_subcategoria=pendente.get("sub_id"), meio_pagamento=pendente["meio"], dia_vencimento=dia_venc, frequencia=periodicidade, debito_automatico=1 if pendente.get("debito_automatico") else 0, dia_semana=dia_semana, mes_vencimento=mes_vencimento)
+                        conn.execute("UPDATE lancamentos SET recorrente=1, periodicidade=? WHERE id=? AND usuario_id=?", (periodicidade, int(lanc_id), uid))
+                    except Exception as _e:
+                        _log.warning("[telegram_bot] recorrencia confirmar: %s", _e)
+                if pendente.get("cat_id"):
+                    try:
+                        ai_feedback = pendente.get("ai_feedback") if isinstance(pendente.get("ai_feedback"), dict) else None
+                        registrar_feedback_categorizacao(
+                            conn, uid, pendente["descricao"], pendente.get("meio") or '', pendente.get("cat_id"), pendente.get("sub_id"),
+                            id_categoria_sugerida=ai_feedback.get("id_categoria_sugerida") if ai_feedback else None,
+                            id_subcategoria_sugerida=ai_feedback.get("id_subcategoria_sugerida") if ai_feedback else None,
+                            fonte_sugestao=str((ai_feedback or {}).get("fonte_sugestao") or "telegram"),
+                            confianca_sugestao=(ai_feedback or {}).get("confianca_sugestao"),
+                            canal="telegram",
+                        )
+                    except Exception as _e_feedback:
+                        _log.warning("[telegram_bot] feedback confirmar: %s", _e_feedback)
+                try:
+                    registrar_feedback_operacional(
+                        conn, uid, pendente["descricao"],
+                        meio_aplicado=pendente.get("meio") or '',
+                        periodicidade_aplicada=periodicidade,
+                        debito_automatico_aplicado=bool(pendente.get("debito_automatico")),
+                        transferencia_aplicada=False,
+                        sugestao=pendente.get("op_feedback") if isinstance(pendente.get("op_feedback"), dict) else None,
+                        canal='telegram',
+                    )
+                except Exception as _e_feedback_oper:
+                    _log.debug('[telegram_bot] feedback operacional confirmar: %s', _e_feedback_oper)
                 conn.commit()
                 
             tipo = "📥 CRÉDITO" if pendente["valor"] > 0 else "📤 DÉBITO"
@@ -869,8 +946,12 @@ def _processar_documento(chat_id: str, uid: int, doc: dict) -> None:
                 f"✨ Entradas disponibilizadas: <b>{qtd}</b>\n"
                 f"🛡️ Duplicidades bloqueadas: <b>{resultado.get('duplicadas', 0)}</b>\n\n"
             )
+            if resultado.get("sugestoes_recorrencia"):
+                msg += f"🔁 Recorrências sugeridas: <b>{resultado.get('sugestoes_recorrencia', 0)}</b>\n"
+            if resultado.get("sugestoes_transferencia"):
+                msg += f"↔️ Transferências suspeitas: <b>{resultado.get('sugestoes_transferencia', 0)}</b>\n"
             if qtd > 0:
-                msg += "Para auditar os registros, acesse <b>Painel Principal → Importar → Inspeção Manual</b>."
+                msg += "\nPara auditar os registros, acesse <b>Painel Principal → Importar → Inspeção Manual</b>."
             else:
                 msg += "ℹ️ Base de dados já atualizada. Nenhum gap matemático."
                 
@@ -911,6 +992,7 @@ def _importar_arquivo_via_telegram(tmp_path: str, ext: str, uid: int, nome_origi
         return {"ok": False, "erro": "Documento vazio ou matriz não reconhecida pelas chaves do sistema."}
 
     total, novos, duplicadas, erros_parse = 0, 0, 0, 0
+    sugestoes_recorrencia, sugestoes_transferencia = 0, 0
     import hashlib
 
     with get_db_connection() as conn:
@@ -932,7 +1014,7 @@ def _importar_arquivo_via_telegram(tmp_path: str, ext: str, uid: int, nome_origi
         importacao_id = conn.execute("SELECT last_insert_rowid() AS id").fetchone()["id"]
         
         # Otimização para uso da IA na importação (Jaccard Match)
-        from services_v21_additions import sugerir_categoria_alta_confianca
+        from services_v21_additions import sugerir_categoria_alta_confianca, sugerir_contexto_operacional, construir_linhas_meta_texto
 
         for row in rows_parsed:
             try:
@@ -960,21 +1042,32 @@ def _importar_arquivo_via_telegram(tmp_path: str, ext: str, uid: int, nome_origi
 
                 # Adivinhação de categoria via IA no momento da leitura do arquivo
                 cat_id = None
+                sub_id = None
                 try:
-                    sug = sugerir_categoria_alta_confianca(conn, uid, descricao, valor_cent)
+                    sug = sugerir_categoria_alta_confianca(conn, uid, descricao, abs(valor_cent))
                     if sug and sug.get("id_categoria"):
                         cat_id = sug["id_categoria"]
+                        sub_id = sug.get("id_subcategoria")
                 except Exception as _e:
                     _log.warning('[telegram_bot] Erro em cat_id = sug[id_categoria]: %s', _e)
                     _log.warning('[telegram_bot] Erro silenciado (linha ~928): %s', _e)  # auto-logged
                     pass
 
+                try:
+                    op = sugerir_contexto_operacional(conn, uid, descricao, abs(valor_cent))
+                    if op.get("periodicidade_recorrencia"):
+                        sugestoes_recorrencia += 1
+                    if op.get("possivel_transferencia"):
+                        sugestoes_transferencia += 1
+                except Exception:
+                    pass
+
                 # Se a tabela tiver coluna de categoria, grava
                 try:
                     conn.execute(
-                        "INSERT INTO extrato_itens (usuario_id, importacao_id, data, descricao, valor, fingerprint, id_categoria) "
-                        "VALUES (?,?,?,?,?,?,?)",
-                        (uid, importacao_id, data, descricao[:200], valor_cent, fp, cat_id)
+                        "INSERT INTO extrato_itens (usuario_id, importacao_id, data, descricao, valor, fingerprint, id_categoria, id_subcategoria) "
+                        "VALUES (?,?,?,?,?,?,?,?)",
+                        (uid, importacao_id, data, descricao[:200], valor_cent, fp, cat_id, sub_id)
                     )
                 except Exception:
                     _log.warning('[telegram_bot] Erro silencioso em: )')
@@ -992,7 +1085,7 @@ def _importar_arquivo_via_telegram(tmp_path: str, ext: str, uid: int, nome_origi
 
         conn.commit()
 
-    return {"ok": True, "total": total, "novos": novos, "duplicadas": duplicadas}
+    return {"ok": True, "total": total, "novos": novos, "duplicadas": duplicadas, "sugestoes_recorrencia": sugestoes_recorrencia, "sugestoes_transferencia": sugestoes_transferencia}
 
 
 def _mapear_data(row: dict) -> str:
@@ -1579,6 +1672,7 @@ def notificar_orcamento_telegram(usuario_id: int, categoria: str, pct: float) ->
 
 
 @bp.route("/telegram/configurar")
+@bp.route("/telegram/config")
 @login_required
 def pagina_configurar():
     is_admin = bool(current_user.is_admin)

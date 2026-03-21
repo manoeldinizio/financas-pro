@@ -146,10 +146,29 @@
                 {% endif %}
                 {# Badges de padrão detectado #}
                 {% if it.get('_det_parcelado') %}
-                  <div class="mt-1"><span class="badge" style="background:#6366f1;font-size:.6rem;white-space:nowrap;" title="Parcelamento detectado na descrição"><i class="bi bi-credit-card me-1"></i>{{ it['_det_parcelado'] }}</span></div>
+                  <div class="mt-1"><span class="fp-ai-pill fp-ai-pill--purple" title="Parcelamento detectado na descrição"><i class="bi bi-credit-card"></i><span>{{ it['_det_parcelado'] }}</span></span></div>
                 {% endif %}
                 {% if it.get('_det_recorrente') %}
-                  <div class="mt-1"><span class="badge" style="background:var(--receita);font-size:.6rem;white-space:nowrap;" title="Mesmo valor e descrição encontrados em meses anteriores — pode ser recorrente"><i class="bi bi-arrow-repeat me-1"></i>Recorrente?</span></div>
+                  <div class="mt-1"><span class="fp-ai-pill fp-ai-pill--info" title="Mesmo valor e descrição encontrados em meses anteriores — pode ser recorrente"><i class="bi bi-arrow-repeat"></i><span>Recorrente?</span></span></div>
+                {% endif %}
+                {% if it.get('_op_periodicidade') %}
+                  <div class="mt-1"><span class="fp-ai-pill fp-ai-pill--info" title="Sugestão operacional baseada no histórico"><i class="bi bi-arrow-repeat"></i><span>{{ it.get('_op_periodicidade')|title }}</span></span></div>
+                {% endif %}
+                {% if it.get('_op_debito_automatico') %}
+                  <div class="mt-1"><span class="fp-ai-pill fp-ai-pill--info"><i class="bi bi-bank"></i><span>Débito automático</span></span></div>
+                {% endif %}
+                {% if it.get('_op_transferencia') %}
+                  <div class="mt-1"><span class="fp-ai-pill fp-ai-pill--warning" title="Parece uma movimentação interna entre contas"><i class="bi bi-arrow-left-right"></i><span>Possível transferência</span></span></div>
+                {% endif %}
+                {% if it.get('_op_meio_nome') and it.get('_op_meio_sugerido') and it.get('_op_meio_sugerido') != importacao.get('meio_pagamento') %}
+                  <div class="mt-1"><span class="fp-ai-pill fp-ai-pill--neutral" title="O histórico sugere outro meio de pagamento para este item"><i class="bi bi-wallet2"></i><span>{{ it.get('_op_meio_nome') }}</span></span></div>
+                {% endif %}
+                {% if it.get('_meta_operacional') %}
+                  <div class="fp-ai-stack mt-1" title="{{ it['_meta_operacional'].get('resumo','') }}">
+                    <span class="fp-ai-pill fp-ai-pill--{{ it['_meta_operacional'].get('tone','neutral') }}"><i class="bi {{ it['_meta_operacional'].get('icone','bi-sliders2') }}"></i><span>{{ it['_meta_operacional'].get('origem_label','Sugestão') }}</span></span>
+                    <span class="fp-ai-pill fp-ai-pill--neutral"><i class="bi bi-lightbulb"></i><span>{{ it['_meta_operacional'].get('estado_label','Sugerida') }}</span></span>
+                    {% if it['_meta_operacional'].get('confianca_pct') %}<span class="fp-ai-pill fp-ai-pill--neutral"><i class="bi bi-speedometer2"></i><span>{{ it['_meta_operacional'].get('confianca_pct') }}%</span></span>{% endif %}
+                  </div>
                 {% endif %}
               </td>
 
@@ -176,6 +195,13 @@
                     <option value="{{ c['id'] }}" {% if it['id_categoria']==c['id'] %}selected{% endif %}>{{ c['nome'] }} ({{ c['tipo'][0] }})</option>
                   {% endfor %}
                 </select>
+                {% if it.get('_meta_categoria') and not it['id_categoria'] %}
+                  <div class="fp-ai-stack mt-1" title="{{ it['_meta_categoria'].get('resumo','') }}">
+                    <span class="fp-ai-pill fp-ai-pill--{{ it['_meta_categoria'].get('tone','neutral') }}"><i class="bi {{ it['_meta_categoria'].get('icone','bi-cpu-fill') }}"></i><span>{{ it['_meta_categoria'].get('origem_label','Sugestão') }}</span></span>
+                    <span class="fp-ai-pill fp-ai-pill--neutral"><i class="bi bi-lightbulb"></i><span>{{ it['_meta_categoria'].get('estado_label','Sugerida') }}</span></span>
+                    {% if it['_meta_categoria'].get('confianca_pct') %}<span class="fp-ai-pill fp-ai-pill--neutral"><i class="bi bi-speedometer2"></i><span>{{ it['_meta_categoria'].get('confianca_pct') }}%</span></span>{% endif %}
+                  </div>
+                {% endif %}
               </td>
 
               <td>
@@ -211,6 +237,49 @@
 {% endblock %}
 
 {% block scripts %}
-{{ super() }}
-<script src="{{ url_for('static', filename='js/pages/importar_revisar.js', v='20260320c') }}"></script>
+<script>
+  function prepSave(id){
+    const f = document.getElementById('item_id_field');
+    if(f) f.value = String(id);
+    return true;
+  }
+
+  async function loadSubs(catId, itemId){
+    const subSel = document.getElementById('sub_' + itemId);
+    if(!subSel) return;
+
+    const selected = subSel.getAttribute('data-selected');
+    subSel.innerHTML = '<option value="">Sem subcategoria</option>';
+
+    if(!catId) return;
+
+    try{
+      const res = await fetch('/api/subcategorias/' + catId);
+      const data = await res.json();
+      const escHTML = s => String(s||'').replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+      for(const s of data){
+        const opt = document.createElement('option');
+        opt.value = s.id;
+        opt.textContent = escHTML(s.nome);
+        if(selected && String(s.id) === String(selected)) opt.selected = true;
+        subSel.appendChild(opt);
+      }
+    } catch(e) {}
+  }
+
+  // Injecta Subcategorias instantaneamente
+  document.querySelectorAll('.cat-select').forEach(sel => {
+    const itemId = sel.getAttribute('data-item');
+    loadSubs(sel.value, itemId);
+    
+    sel.addEventListener('change', () => {
+      // Se mudar, a linha de perigo desaparece
+      sel.classList.remove('border-danger');
+      sel.classList.remove('text-danger');
+      const subSel = document.getElementById('sub_' + itemId);
+      if(subSel) subSel.setAttribute('data-selected','');
+      loadSubs(sel.value, itemId);
+    });
+  });
+</script>
 {% endblock %}

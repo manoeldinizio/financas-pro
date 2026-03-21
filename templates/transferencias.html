@@ -30,7 +30,7 @@
 
           <div class="mb-3">
             <label class="form-label">Data da Operação</label>
-            <input type="date" class="form-control fw-bold text-center" name="data" id="data_transf" required>
+            <input type="date" class="form-control fw-bold text-center" name="data" id="data_transf" value="{{ request.args.get('data', today) }}" required>
           </div>
 
           <div class="p-3 mb-3" style="background:var(--surface); border:1px solid var(--border); border-radius:var(--r-md);">
@@ -38,7 +38,7 @@
               <select class="form-select border-0 shadow-none fw-bold" name="origem" id="selOrigem" required style="background:transparent; padding-left:0;">
                 <option value="">Selecione...</option>
                 {% for c in contas %}
-                  <option value="{{ c.id }}">{{ c.nome }} (Saldo Atual: {{ (c.saldo_atual)|brl }})</option>
+                  <option value="{{ c.id }}" {% if request.args.get('origem') == (c.id|string) %}selected{% endif %}>{{ c.nome }} (Saldo Atual: {{ (c.saldo_atual)|brl }})</option>
                 {% endfor %}
               </select>
           </div>
@@ -52,17 +52,25 @@
               <select class="form-select border-0 shadow-none fw-bold" name="destino" id="selDestino" required style="background:transparent; padding-left:0;">
                 <option value="">Selecione...</option>
                 {% for c in contas %}
-                  <option value="{{ c.id }}">{{ c.nome }} (Saldo Atual: {{ (c.saldo_atual)|brl }})</option>
+                  <option value="{{ c.id }}" {% if request.args.get('destino') == (c.id|string) %}selected{% endif %}>{{ c.nome }} (Saldo Atual: {{ (c.saldo_atual)|brl }})</option>
                 {% endfor %}
               </select>
           </div>
 
-          <div class="mb-4">
+          <div class="mb-3">
             <label class="form-label text-center w-100">Valor da Operação</label>
             <div class="input-group input-group-lg shadow-sm">
               <span class="input-group-text bg-white border-end-0 fw-bold text-muted">R$</span>
-              <input type="text" class="form-control border-start-0 fw-black text-dark money-input" name="valor" placeholder="0,00" required style="font-size:1.5rem;">
+              <input type="text" class="form-control border-start-0 fw-black text-dark money-input" name="valor" value="{{ request.args.get('valor', '') }}" placeholder="0,00" required style="font-size:1.5rem;">
             </div>
+          </div>
+
+          <div class="mb-4">
+            <label class="form-label">Descrição da Transferência <span class="text-muted small">(opcional)</span></label>
+            <input type="text" class="form-control" name="descricao" value="{{ request.args.get('descricao', '') }}" placeholder="Ex: Reserva para investimentos, ajuste entre contas...">
+            {% if request.args.get('sugerido') == 'ia' %}
+            <div class="form-text"><i class="bi bi-stars me-1"></i>Chegou aqui por uma sugestão inteligente do lançamento manual.</div>
+            {% endif %}
           </div>
 
           <button type="submit" class="btn btn-info btn-lg w-100 fw-bold text-white shadow-sm rounded-pill"><i class="bi bi-arrow-left-right me-2"></i>Confirmar Transferência</button>

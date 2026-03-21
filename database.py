@@ -986,6 +986,35 @@ def ensure_defensive_schema_compatibility(conn: sqlite3.Connection) -> None:
                 FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
             )
         """,
+        'ia_operacional_feedback': """
+            CREATE TABLE IF NOT EXISTS ia_operacional_feedback (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                usuario_id INTEGER NOT NULL,
+                descricao_norm TEXT NOT NULL,
+                descricao_hash TEXT NOT NULL,
+                meio_sugerido TEXT NOT NULL DEFAULT '',
+                periodicidade_sugerida TEXT NOT NULL DEFAULT '',
+                debito_sugerido INTEGER NOT NULL DEFAULT 0,
+                transferencia_sugerida INTEGER NOT NULL DEFAULT 0,
+                conta_origem_sugerida INTEGER NOT NULL DEFAULT 0,
+                conta_destino_sugerida INTEGER NOT NULL DEFAULT 0,
+                meio_aplicado TEXT NOT NULL DEFAULT '',
+                periodicidade_aplicada TEXT NOT NULL DEFAULT '',
+                debito_aplicado INTEGER NOT NULL DEFAULT 0,
+                transferencia_aplicada INTEGER NOT NULL DEFAULT 0,
+                conta_origem_aplicada INTEGER NOT NULL DEFAULT 0,
+                conta_destino_aplicada INTEGER NOT NULL DEFAULT 0,
+                fonte_sugestao TEXT NOT NULL DEFAULT '',
+                confianca_sugestao REAL,
+                aceita INTEGER NOT NULL DEFAULT 0,
+                canal TEXT NOT NULL DEFAULT '',
+                total_confirmacoes INTEGER NOT NULL DEFAULT 0,
+                total_correcoes INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+                UNIQUE(usuario_id, descricao_hash, meio_aplicado, periodicidade_aplicada, debito_aplicado, transferencia_aplicada, conta_origem_aplicada, conta_destino_aplicada)
+            )
+        """,
         'ia_categorizacao_feedback': """
             CREATE TABLE IF NOT EXISTS ia_categorizacao_feedback (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1000,6 +1029,9 @@ def ensure_defensive_schema_compatibility(conn: sqlite3.Connection) -> None:
                 fonte_sugestao TEXT NOT NULL DEFAULT '',
                 confianca_sugestao REAL,
                 aceita INTEGER NOT NULL DEFAULT 0,
+                canal TEXT NOT NULL DEFAULT '',
+                total_confirmacoes INTEGER NOT NULL DEFAULT 0,
+                total_correcoes INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL DEFAULT (datetime('now')),
                 updated_at TEXT NOT NULL DEFAULT (datetime('now')),
                 UNIQUE(usuario_id, descricao_hash, meio_pagamento)
@@ -1305,6 +1337,7 @@ def iniciar_banco_automatico() -> None:
 
         conn.execute("CREATE INDEX IF NOT EXISTS idx_regras_user ON regras_categorizacao(usuario_id, ativo, prioridade);")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_feedback_desc ON ia_categorizacao_feedback(usuario_id, descricao_hash, meio_pagamento);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_feedback_oper_desc ON ia_operacional_feedback(usuario_id, descricao_hash);")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_imp_user ON importacoes(usuario_id, created_at);")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_extrato_imp ON extrato_itens(importacao_id, duplicado, aplicado);")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_pat_snap_user ON patrimonio_snapshots(usuario_id, ano_mes);")
@@ -1324,6 +1357,16 @@ def iniciar_banco_automatico() -> None:
             "categorias": {"ativo": "INTEGER DEFAULT 1"},
             "subcategorias": {"ativo": "INTEGER DEFAULT 1"},
             "configuracoes": {"ai_habilitada": "INTEGER NOT NULL DEFAULT 0", "ai_provider": "TEXT NOT NULL DEFAULT 'off'", "ai_model": "TEXT NOT NULL DEFAULT ''", "ai_scope": "TEXT NOT NULL DEFAULT 'aggregates'"},
+            "ia_categorizacao_feedback": {
+                "canal": "TEXT NOT NULL DEFAULT ''",
+                "total_confirmacoes": "INTEGER NOT NULL DEFAULT 0",
+                "total_correcoes": "INTEGER NOT NULL DEFAULT 0"
+            },
+            "ia_operacional_feedback": {
+                "canal": "TEXT NOT NULL DEFAULT ''",
+                "total_confirmacoes": "INTEGER NOT NULL DEFAULT 0",
+                "total_correcoes": "INTEGER NOT NULL DEFAULT 0"
+            },
         }
                 
         for tabela, cols in legacy_add.items():
