@@ -61,38 +61,6 @@ def _ensure_lancamentos_runtime(conn, contexto: str) -> set[str]:
     return table_cols(conn, 'lancamentos', contexto=contexto)
 
 
-def _parse_valor_quick_reais(raw) -> float:
-    if raw in (None, ''):
-        return 0.0
-    if isinstance(raw, (int, float)):
-        return float(raw)
-    txt = str(raw).strip()
-    if not txt:
-        return 0.0
-    txt = re.sub(r'[^0-9,.-]', '', txt)
-    if ',' in txt:
-        txt = txt.replace('.', '').replace(',', '.')
-    return float(txt or 0)
-
-
-def _resolver_meio_quick(conn, uid: int, meio: str, tipo: str) -> str:
-    meio_limpo = str(meio or '').strip()
-    tipo_limpo = str(tipo or 'gasto').strip().lower()
-
-    if meio_limpo == 'debito':
-        conta = conn.execute('SELECT id FROM contas WHERE usuario_id=? ORDER BY id LIMIT 1', (uid,)).fetchone()
-        return f"conta_{conta['id']}" if conta else 'dinheiro'
-
-    if tipo_limpo == 'parcelado':
-        return meio_limpo
-
-    if meio_limpo == 'pix':
-        conta = conn.execute('SELECT id FROM contas WHERE usuario_id=? ORDER BY id LIMIT 1', (uid,)).fetchone()
-        return f"pix_{conta['id']}" if conta else 'pix'
-
-    return meio_limpo or 'dinheiro'
-
-
 def _list_redirect_args() -> dict:
     return {
         "mes": request.args.get("mes", ""),
@@ -251,6 +219,10 @@ def _criar_lancamento_from_form(conn, uid: int) -> dict:
         _log.warning('[lancamentos] Erro silencioso em: parcelas = max(1, min(int(request.form.get(parcela')
         parcelas = 1
     meio_pagamento = normalizar_meio_pagamento(request.form.get("meio_pagamento"))
+    natureza_valor = (request.form.get("natureza_valor") or "").strip().lower()
+    cat_tipo_row = conn.execute("SELECT tipo FROM categorias WHERE id = ?", (id_categoria,)).fetchone() if id_categoria else None
+    categoria_tipo = (cat_tipo_row["tipo"] if cat_tipo_row else "") or ""
+    is_receita = categoria_tipo == "Receita" or (not categoria_tipo and natureza_valor == "receita")
     data_comp = _safe_ymd(request.form.get("data_competencia"))
     if not data_comp:
         flash("Data de competência inválida ou ausente. O lançamento não foi salvo.", "warning")
@@ -274,9 +246,17 @@ def _criar_lancamento_from_form(conn, uid: int) -> dict:
             compartilhar = 0
             flash("Para marcar como 'Compartilhada', primeiro crie/entre em uma Casa em Preferências.", "warning")
 
+    if is_receita and str(meio_pagamento).startswith("cartao_"):
+        flash("Receitas devem entrar em dinheiro, conta ou Pix por conta.", "warning")
+        return {"ok": False}
+
+    if is_receita and parcelas > 1:
+        flash("Receitas não podem ser lançadas como parceladas.", "warning")
+        return {"ok": False}
+
     if parcelas > 1 and not str(meio_pagamento).startswith("cartao_"):
-        flash("Parcelamento disponível apenas para cartões de crédito. Lançamento criado como única parcela.", "warning")
-        parcelas = 1
+        flash("Para lançar parcelado, selecione um cartão de crédito.", "warning")
+        return {"ok": False}
 
     if parcelas == 1 and not request.form.get("ignorar_duplicidade"):
         duplicado = _detectar_lancamento_duplicado(conn, uid, int(valor_total or 0), descricao, meio_pagamento, data_comp)
@@ -1634,7 +1614,7 @@ def api_quick_lancar():
     if not descricao:
         return jsonify({"ok": False, "mensagem": "Descrição obrigatória."}), 400
     try:
-        valor_reais = _parse_valor_quick_reais(valor_raw)
+        valor_reais = float(valor_raw or 0)
     except (TypeError, ValueError):
         return jsonify({"ok": False, "mensagem": "Valor inválido."}), 400
     if valor_reais == 0:
@@ -1650,8 +1630,6 @@ def api_quick_lancar():
 
     with get_db_connection() as conn:
         _ensure_lancamentos_runtime(conn, "quick:lancar")
-
-        meio = _resolver_meio_quick(conn, uid, meio, tipo)
 
         # Valida categoria (se informada)
         if id_cat:
@@ -1678,13 +1656,6 @@ def api_quick_lancar():
                     id_sub_int = None
             except (TypeError, ValueError):
                 id_sub_int = None
-
-        if tipo == 'receita' and str(meio).startswith('cartao_'):
-            return jsonify({"ok": False, "mensagem": "Receitas devem entrar em dinheiro, conta ou pix."}), 400
-        if tipo == 'parcelado' and not str(meio).startswith('cartao_'):
-            return jsonify({"ok": False, "mensagem": "Compra parcelada precisa ser lançada em um cartão."}), 400
-        if tipo == 'receita' and parcelas > 1:
-            return jsonify({"ok": False, "mensagem": "Receita não pode ser parcelada."}), 400
 
         # Normaliza sinal pelo tipo de categoria
         valor_cents = _normalizar_valor_por_categoria(conn, id_cat, valor_cents)

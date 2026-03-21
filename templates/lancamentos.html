@@ -231,37 +231,39 @@
         </div>
 
         <div class="col-12 col-md-4">
-            <label class="form-label">Meio de Pagamento</label>
+            <label class="form-label" id="meio_pagamento_label">Como pagou</label>
             <select class="form-select" name="meio_pagamento" id="meio_pagamento" required onchange="autoConfigurarEstado()">
-                <option value="">Selecione o meio de pagamento...</option>
-                <optgroup label="💵 Pagamento em Espécie">
-                    <option value="dinheiro">💵 Dinheiro em Espécie</option>
+                <option value="">Selecione a origem...</option>
+                <optgroup label="💵 Dinheiro" data-kinds="dinheiro">
+                    <option value="dinheiro" data-kind="dinheiro">💵 Dinheiro em Espécie</option>
                 </optgroup>
                 {% if contas %}
-                <optgroup label="🏦 Contas Bancárias (Débito / Pix)">
+                <optgroup label="🏦 Contas Bancárias" data-kinds="conta">
                     {% for conta in contas %}
-                    <option value="conta_{{ conta['id'] }}">🏦 {{ conta['nome'] }}</option>
+                    <option value="conta_{{ conta['id'] }}" data-kind="conta">🏦 {{ conta['nome'] }}</option>
                     {% endfor %}
                 </optgroup>
-                <optgroup label="📲 Pix (por conta)">
+                <optgroup label="📲 Pix (por conta)" data-kinds="pix">
                     {% for conta in contas %}
-                    <option value="pix_{{ conta['id'] }}">📲 Pix — {{ conta['nome'] }}</option>
+                    <option value="pix_{{ conta['id'] }}" data-kind="pix">📲 Pix — {{ conta['nome'] }}</option>
                     {% endfor %}
                 </optgroup>
                 {% endif %}
                 {% if cartoes %}
-                <optgroup label="💳 Cartões de Crédito">
+                <optgroup label="💳 Cartões de Crédito" data-kinds="cartao">
                     {% for cartao in cartoes %}
-                    <option value="cartao_{{ cartao['id'] }}">💳 {{ cartao['nome'] }}</option>
+                    <option value="cartao_{{ cartao['id'] }}" data-kind="cartao">💳 {{ cartao['nome'] }}</option>
                     {% endfor %}
                 </optgroup>
                 {% endif %}
             </select>
+            <div class="form-text small" id="meio_pagamento_hint">Selecione de onde saiu o valor desta despesa.</div>
         </div>
 
         <div class="col-12 col-md-2">
-            <label class="form-label">Nº Parcelas</label>
+            <label class="form-label" id="parcelas_label">Nº Parcelas</label>
             <input type="number" class="form-control text-center fw-bold" name="parcelas" id="inputParcelas" value="1" min="1" style="background:var(--surface-2);">
+            <div class="form-text small" id="parcelas_hint">Use mais de 1 somente para compras no cartão de crédito.</div>
         </div>
         
         <div class="col-12 col-md-2">
@@ -288,10 +290,6 @@
                 <input type="checkbox" class="form-check-input mt-0" name="debito_automatico" id="debito_automatico">
                 Marcar como débito automático / baixa automática
             </label>
-        </div>
-
-        <div class="col-12">
-            <div id="operacao-sugestao-badge" class="d-none mt-1 shadow-sm"></div>
         </div>
 
         <div class="col-12 col-md-6">
@@ -763,17 +761,77 @@ function sincronizarDatas() {
     }
 }
 
+function obterContextoFinanceiro() {
+    const isReceita = document.getElementById('t_receita')?.checked;
+    const parcelas = Math.max(1, parseInt(document.getElementById('inputParcelas')?.value || '1', 10) || 1);
+    if (isReceita) return 'receita';
+    if (parcelas > 1) return 'parcelado';
+    return 'despesa';
+}
+
+function atualizarContextoMeioPagamento() {
+    const meioEl = document.getElementById('meio_pagamento');
+    const parcelasEl = document.getElementById('inputParcelas');
+    const labelEl = document.getElementById('meio_pagamento_label');
+    const hintEl = document.getElementById('meio_pagamento_hint');
+    const parcelasHintEl = document.getElementById('parcelas_hint');
+    if (!meioEl || !parcelasEl) return;
+
+    const contexto = obterContextoFinanceiro();
+    const allowed = contexto === 'receita'
+        ? new Set(['dinheiro', 'conta', 'pix'])
+        : contexto === 'parcelado'
+            ? new Set(['cartao'])
+            : new Set(['dinheiro', 'conta', 'pix', 'cartao']);
+
+    if (contexto === 'receita') {
+        parcelasEl.value = '1';
+        parcelasEl.disabled = true;
+        if (labelEl) labelEl.textContent = 'Como recebeu';
+        if (hintEl) hintEl.textContent = 'Selecione onde a receita entrou: dinheiro, conta ou Pix por conta.';
+        if (parcelasHintEl) parcelasHintEl.textContent = 'Receitas entram como lançamento único.';
+    } else if (contexto === 'parcelado') {
+        parcelasEl.disabled = false;
+        if (labelEl) labelEl.textContent = 'Cartão da compra';
+        if (hintEl) hintEl.textContent = 'Compras parceladas exigem cartão de crédito.';
+        if (parcelasHintEl) parcelasHintEl.textContent = 'Compras parceladas só podem ser lançadas em cartão de crédito.';
+    } else {
+        parcelasEl.disabled = false;
+        if (labelEl) labelEl.textContent = 'Como pagou';
+        if (hintEl) hintEl.textContent = 'Selecione de onde saiu o valor desta despesa.';
+        if (parcelasHintEl) parcelasHintEl.textContent = 'Use mais de 1 somente para compras no cartão de crédito.';
+    }
+
+    const options = Array.from(meioEl.querySelectorAll('option')).filter(opt => opt.value);
+    options.forEach(opt => {
+        const kind = opt.dataset.kind || '';
+        const visible = allowed.has(kind);
+        opt.hidden = !visible;
+        opt.disabled = !visible;
+    });
+
+    meioEl.querySelectorAll('optgroup').forEach(group => {
+        const groupKinds = String(group.dataset.kinds || '').split(',').map(s => s.trim()).filter(Boolean);
+        if (!groupKinds.length) return;
+        group.hidden = !groupKinds.some(kind => allowed.has(kind));
+    });
+
+    const current = meioEl.value;
+    const currentOption = current ? meioEl.querySelector(`option[value="${CSS.escape(current)}"]`) : null;
+    if (current && (!currentOption || currentOption.disabled)) {
+        meioEl.value = '';
+    }
+}
+
 function autoConfigurarEstado() {
+    atualizarContextoMeioPagamento();
     const meio = document.getElementById('meio_pagamento').value;
     const sel  = document.getElementById('selectRealizado');
-    const ip   = document.getElementById('inputParcelas');
-    if (meio.startsWith('cartao_')) {
+    if (!sel) return;
+    if (String(meio).startsWith('cartao_')) {
         sel.value = 'NAO';
-    } else if (meio.startsWith('conta_')) {
+    } else if (String(meio).startsWith('conta_') || String(meio).startsWith('pix_')) {
         sel.value = 'SIM';
-        if (ip) ip.value = '1';
-    } else {
-        if (ip) ip.value = '1';
     }
     toggleDataPagamento();
 }
@@ -843,199 +901,62 @@ function sincronizarCorForm() {
         btnSalvar.style.borderColor = 'var(--brand)';
         if(iconeSinal) iconeSinal.className = 'bi bi-check2-circle me-2';
     }
+    atualizarContextoMeioPagamento();
 }
 
 const descInput = document.getElementById('inputDescricao');
 const fornecedorInput = document.getElementById('cliente_fornecedor');
 const badge = document.getElementById('cat-sugestao-badge');
-const operBadge = document.getElementById('operacao-sugestao-badge');
 let lastSuggestedId = null;
-let lastSuggestedSubId = null;
-let lastOperationalSignature = '';
-const escHTML = s => String(s||'').replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g, '&quot;');
-
-function badgeMetaCategoria(meta) {
-    return window.fpMetaResumo ? window.fpMetaResumo(meta) : '';
-}
-
-function badgeMetaOperacional(meta) {
-    return window.fpMetaResumo ? window.fpMetaResumo(meta) : '';
-}
 
 async function pedirSugestaoIA() {
     const catSeletor = document.getElementById('id_categoria');
-    if (!catSeletor) return;
+    if (!catSeletor || catSeletor.value) return;
     
     const desc = (descInput?.value || '').trim();
     const forn = (fornecedorInput?.value || '').trim();
     if ((desc.length + forn.length) < 3) return;
     
     try {
-        const valorRaw = (document.getElementById('inputValor')?.value || '').trim();
-        const meioAtual = (document.getElementById('meio_pagamento')?.value || '').trim();
-        const req = await fetch(`/api/sugerir_categoria?descricao=${encodeURIComponent(desc)}&fornecedor=${encodeURIComponent(forn)}&valor=${encodeURIComponent(valorRaw)}&meio_pagamento=${encodeURIComponent(meioAtual)}`);
+        const req = await fetch(`/api/sugerir_categoria?descricao=${encodeURIComponent(desc)}&fornecedor=${encodeURIComponent(forn)}`);
         const res = await req.json();
         
-        atualizarSugestaoOperacional(res);
-
         if (!res?.id_categoria) { 
             if (badge) badge.classList.add('d-none'); 
             return; 
         }
         
-        if (res.auto_aprovavel && !catSeletor.value && !res.eh_transferencia) {
-            await aceitarSugestaoIA(res.id_categoria, res.id_subcategoria || null, true);
-        }
-
-        if (!catSeletor.value && badge && (res.id_categoria !== lastSuggestedId || (res.id_subcategoria || null) !== lastSuggestedSubId)) {
+        if (badge && res.id_categoria !== lastSuggestedId) {
+            const conf = Math.round((res.confianca || 0) * 100);
             const escL = s => String(s||'').replace(/&/g,"&amp;").replace(/</g,"&lt;");
-            const trilha = [res.nome_categoria, res.nome_subcategoria].filter(Boolean).map(escL).join(' › ');
-            const metaLinha = badgeMetaCategoria(res.meta_categoria || null);
-            const metaPills = window.fpMetaPills ? window.fpMetaPills(res.meta_categoria || null, { sourceIcon: 'bi-cpu-fill' }) : '';
-
+            
             badge.innerHTML = `
-                <div class="fp-ai-card fp-ai-card--soft">
-                    <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
-                        <div class="flex-grow-1">
-                            <div class="fp-ai-title"><i class="bi bi-robot"></i><strong>${trilha}</strong></div>
-                            ${metaPills ? `<div class="fp-ai-stack mt-2">${metaPills}</div>` : ''}
-                            ${metaLinha ? `<div class="fp-ai-copy">${metaLinha}</div>` : ''}
-                        </div>
-                        <button type="button" class="btn btn-sm btn-brand fw-bold py-0" onclick="aceitarSugestaoIA(${res.id_categoria}, ${res.id_subcategoria || 'null'})">Aplicar</button>
-                    </div>
+                <div class="d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-robot me-1" style="color:var(--brand);"></i> IA Autocompleta: <strong>${escL(res.nome_categoria)}</strong></span>
+                    <button type="button" class="btn btn-sm btn-brand fw-bold py-0" onclick="aceitarSugestaoIA(${res.id_categoria}, ${res.id_subcategoria || 'null'})">Confirmar Dica</button>
                 </div>`;
             badge.classList.remove('d-none');
         }
     } catch (e) {}
 }
 
-function construirLinkTransferencia(res) {
-    const base = {{ url_for('contas.transferencias')|tojson }};
-    const params = new URLSearchParams();
-    const desc = (descInput?.value || '').trim();
-    const data = (document.getElementById('data_principal')?.value || '').trim();
-    const valor = (document.getElementById('inputValor')?.value || '').trim();
-    if (desc) params.set('descricao', desc);
-    if (data) params.set('data', data);
-    if (valor) params.set('valor', valor);
-    if (res?.conta_origem_sugerida) params.set('origem', String(res.conta_origem_sugerida));
-    params.set('sugerido', 'ia');
-    return `${base}?${params.toString()}`;
-}
-
-function aplicarSugestaoOperacional(res, autoAplicada = false) {
-    const meioSel = document.getElementById('meio_pagamento');
-    const recSel = document.getElementById('periodicidade_recorrencia');
-    const debitoAuto = document.getElementById('debito_automatico');
-    if (!meioSel || !recSel || !debitoAuto) return;
-
-    if (res.sugestao_meio_pagamento && !meioSel.value) {
-        meioSel.value = res.sugestao_meio_pagamento;
-        autoConfigurarEstado();
-    }
-    if (res.periodicidade_recorrencia && !recSel.value) {
-        recSel.value = res.periodicidade_recorrencia;
-    }
-    if (res.debito_automatico && !debitoAuto.checked) {
-        debitoAuto.checked = true;
-    }
-
-    if (operBadge) {
-        operBadge.innerHTML = autoAplicada
-            ? '<div class="fp-ai-note fp-ai-note--success"><i class="bi bi-magic me-1"></i><strong>Dicas operacionais aplicadas automaticamente.</strong></div>'
-            : '<div class="fp-ai-note fp-ai-note--success"><i class="bi bi-check-circle-fill me-1"></i><strong>Dicas operacionais aplicadas ao formulário.</strong></div>';
-        operBadge.classList.remove('d-none');
-    }
-}
-
-function atualizarSugestaoOperacional(res) {
-    if (!operBadge) return;
-    const partes = [];
-    if (res?.sugestao_meio_pagamento) {
-        partes.push(window.fpInfoPill(res.rotulo_meio_pagamento || res.sugestao_meio_pagamento, { tone:'neutral', icon:'bi-wallet2' }));
-    }
-    if (res?.periodicidade_recorrencia) {
-        partes.push(window.fpInfoPill(res.periodicidade_recorrencia, { tone:'info', icon:'bi-arrow-repeat' }));
-    }
-    if (res?.debito_automatico) {
-        partes.push(window.fpInfoPill('Débito automático', { tone:'info', icon:'bi-lightning-charge' }));
-    }
-    const assinatura = JSON.stringify({
-        meio: res?.sugestao_meio_pagamento || '',
-        recorrencia: res?.periodicidade_recorrencia || '',
-        debito: !!res?.debito_automatico,
-        transferencia: !!res?.eh_transferencia,
-        motivo: res?.transferencia_motivo || ''
-    });
-    if (!partes.length && !res?.eh_transferencia) {
-        operBadge.classList.add('d-none');
-        lastOperationalSignature = '';
-        return;
-    }
-    if (assinatura === lastOperationalSignature) return;
-    lastOperationalSignature = assinatura;
-
-    const metaOperacional = badgeMetaOperacional(res?.meta_operacional || null);
-    let acao = '';
-    if (res?.eh_transferencia) {
-        const motivo = escHTML(res.transferencia_motivo || 'Parece uma movimentação interna entre contas.');
-        acao = `<div class="alert alert-warning py-2 px-3 mb-0 mt-2"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2"><span><i class="bi bi-arrow-left-right me-1"></i><strong>Possível transferência interna.</strong> ${motivo}</span><a class="btn btn-sm btn-warning fw-bold" href="${construirLinkTransferencia(res)}">Abrir transferência</a></div></div>`;
-    }
-
-    window.__ultimaSugestaoOperacional = {
-        sugestao_meio_pagamento: res?.sugestao_meio_pagamento || '',
-        periodicidade_recorrencia: res?.periodicidade_recorrencia || '',
-        debito_automatico: !!res?.debito_automatico
-    };
-
-    const metaOperPills = window.fpMetaPills ? window.fpMetaPills(res?.meta_operacional || null, { sourceIcon: 'bi-sliders2' }) : '';
-    operBadge.innerHTML = `
-        <div class="fp-ai-card">
-            <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
-                <div class="flex-grow-1">
-                    <div class="fp-ai-title"><i class="bi bi-sliders2"></i><strong>Dicas operacionais</strong></div>
-                    ${partes.length ? `<div class="fp-ai-stack mt-2">${partes.join(' ')}</div>` : ''}
-                    ${metaOperPills ? `<div class="fp-ai-stack mt-2">${metaOperPills}</div>` : ''}
-                    ${metaOperacional ? `<div class="fp-ai-copy">${metaOperacional}</div>` : ''}
-                </div>
-                ${!res?.eh_transferencia && partes.length ? '<button type="button" class="btn btn-sm btn-brand fw-bold py-0" id="btn-aplicar-dicas-operacionais">Aplicar dicas</button>' : ''}
-            </div>
-            ${acao && res?.eh_transferencia ? `<div class="mt-2">${acao}</div>` : ''}
-        </div>`;
-    operBadge.classList.remove('d-none');
-    if (!res?.eh_transferencia && partes.length) {
-        const btn = document.getElementById('btn-aplicar-dicas-operacionais');
-        if (btn) btn.onclick = () => aplicarSugestaoOperacional(window.__ultimaSugestaoOperacional, false);
-        if (res?.auto_aplicar_operacional) {
-            aplicarSugestaoOperacional(window.__ultimaSugestaoOperacional, true);
-        }
-    }
-}
-
-window.aceitarSugestaoIA = async function(idCat, idSub, autoAplicada = false) {
+window.aceitarSugestaoIA = async function(idCat, idSub) {
     const catSel = document.getElementById('id_categoria');
     if(catSel) {
         catSel.value = idCat;
         await carregarSubcategorias(catSel);
         const subSel = document.getElementById('id_subcategoria');
-        if(subSel) subSel.value = idSub ? String(idSub) : '';
+        if(idSub && subSel) subSel.value = String(idSub);
         lastSuggestedId = idCat;
-        lastSuggestedSubId = idSub || null;
-
-        badge.innerHTML = autoAplicada
-            ? '<div class="fp-ai-note fp-ai-note--success"><i class="bi bi-magic me-1"></i><strong>Sugestão aplicada automaticamente.</strong></div>'
-            : '<div class="fp-ai-note fp-ai-note--success"><i class="bi bi-check-circle-fill me-1"></i><strong>Automação concluída com sucesso.</strong></div>';
+        
+        badge.innerHTML = '<i class="bi bi-check-circle-fill me-1 text-success"></i>Automação concluída com sucesso!';
         setTimeout(() => badge.classList.add('d-none'), 2000);
     }
 };
 
 let toIA;
-const valorOperInput = document.getElementById('inputValor');
-const meioOperInput = document.getElementById('meio_pagamento');
 if(descInput) descInput.addEventListener('input', () => { clearTimeout(toIA); toIA = setTimeout(pedirSugestaoIA, 600); });
 if(fornecedorInput) fornecedorInput.addEventListener('input', () => { clearTimeout(toIA); toIA = setTimeout(pedirSugestaoIA, 600); });
-if(valorOperInput) valorOperInput.addEventListener('input', () => { clearTimeout(toIA); toIA = setTimeout(pedirSugestaoIA, 650); });
-if(meioOperInput) meioOperInput.addEventListener('change', () => { clearTimeout(toIA); toIA = setTimeout(pedirSugestaoIA, 250); });
 
 async function verificarCambio() {
     const ms = document.getElementById('moeda_selector');
@@ -1184,6 +1105,22 @@ document.addEventListener('DOMContentLoaded', () => {
       const recEl = document.getElementById('periodicidade_recorrencia');
       if (recEl) recEl.value = recPrefill;
     }
+    document.getElementById('inputParcelas')?.addEventListener('input', autoConfigurarEstado);
+    document.querySelectorAll('input[name="natureza_valor"]').forEach(el => el.addEventListener('change', autoConfigurarEstado));
+    document.getElementById('formNovoLancamento')?.addEventListener('submit', function(e) {
+      const contexto = obterContextoFinanceiro();
+      const meio = document.getElementById('meio_pagamento')?.value || '';
+      const parcelas = Math.max(1, parseInt(document.getElementById('inputParcelas')?.value || '1', 10) || 1);
+      if (contexto === 'receita' && String(meio).startsWith('cartao_')) {
+        e.preventDefault();
+        alert('Receitas devem entrar em dinheiro, conta ou Pix por conta.');
+        return;
+      }
+      if (contexto !== 'receita' && parcelas > 1 && !String(meio).startsWith('cartao_')) {
+        e.preventDefault();
+        alert('Para lançar parcelado, selecione um cartão de crédito.');
+      }
+    });
     autoConfigurarEstado();
 });
 
