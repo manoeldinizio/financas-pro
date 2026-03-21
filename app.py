@@ -369,7 +369,7 @@ def inject_ui_navigation():
             "description": "",
             "items": [
                 build_item("contas_cartoes", "Contas e Cartões", "contas.conta_cartao", "bi-bank2", tone="investido"),
-                build_item("qual_cartao", "Simular cartão", "contas.conta_cartao", "bi-calculator-fill", tone="purple", href=url_for("contas.conta_cartao") + "#simDataCompra", badge="Simulador"),
+                build_item("qual_cartao", "Simular cartão", "contas.simular_cartao", "bi-calculator-fill", tone="purple", badge="Simulador", description="Comparador de prazo entre cartões, separado da visão de saldos."),
                 build_item("gerenciar_contas", "Gerenciar Contas e Cartões", "config.index_contas", "bi-pencil-square", tone="investido"),
                 build_item("transferencias", "Transferir entre Contas", "contas.transferencias", "bi-arrow-left-right", tone="receita"),
                 build_item("assinaturas", "Recorrências", "patrimonio.recorrentes", "bi-arrow-repeat", tone="neutral"),

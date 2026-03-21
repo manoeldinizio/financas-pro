@@ -1,259 +1,190 @@
 /**
  * icones.js — FinançasPro
- * Mapeamento de ícones para bancos, cartões, streamings e serviços.
- * Usado globalmente (carregado em base.html).
+ * Ícones contextuais para categorias e logos originais para bancos/apps.
  */
 
-// ── Mapa: palavra-chave → emoji ────────────────────────────────────────────
-const _ICONE_MAP = {
-  // Bancos brasileiros
-  "nubank":        "🟣", "nu ":          "🟣",
-  "itaú":          "🟠", "itau":         "🟠",
-  "bradesco":      "🔴", "bradesco next": "🔴",
-  "santander":     "🔴",
-  "caixa":         "🔵", "cef":          "🔵",
-  "banco do brasil": "🟡", "bb ":        "🟡",
-  "inter":         "🟠",
-  "c6":            "⚫",
-  "xp":            "⚫",
-  "btg":           "🟡",
-  "safra":         "🔵",
-  "sicoob":        "🟢", "sicredi":      "🟢",
-  "original":      "🟢",
-  "picpay":        "🟢",
-  "mercado pago":  "🔵",
-  "pagbank":       "🔵", "pagseguro":    "🔵",
-  "ame digital":   "🔴",
-  "will bank":     "🟡",
-  "next":          "🟢",
-  "neon":          "🔵",
-  "banese":        "🔵",
-  "banrisul":      "🔵",
-  "daycoval":      "🔵",
-  "bmg":           "🟣",
-  "sofisa":        "🔵",
-  "modal":         "🔵",
-  "avenue":        "🔵",
-  "wise":          "🟢",
-  "revolut":       "⚫",
-  "paypal":        "🔵",
-  // Serviços de delivery e alimentação
-  "ifood":          "🛵", "rappi":         "🛵", "uber eats":     "🛵",
-  "james delivery": "🛵", "loggi":         "📦",
-
-  // Transporte / mobilidade
-  "uber":           "🚗", "99":            "🚕", "cabify":        "🚗",
-  "bla bla car":    "🚌", "latam":         "✈️", "gol":           "✈️",
-  "azul":           "✈️", "tam":           "✈️",
-
-  // Telecom e internet
-  "claro":          "📱", "vivo":          "📱", "tim":           "📱",
-  "oi ":            "📱", "nextel":        "📱", "net ":          "📡",
-  "sky":            "📡", "algar":         "📡", "brisanet":      "📡",
-  "desktop":        "📡", "vivo fibra":    "📡",
-
-  // Saúde
-  "amil":           "🏥", "bradesco saúde":"🏥", "unimed":        "🏥",
-  "sulamerica":     "🏥", "notredame":     "🏥", "hapvida":       "🏥",
-  "drogasil":       "💊", "raia":          "💊", "ultrafarma":    "💊",
-  "farmácia":       "💊", "farmacia":      "💊",
-
-  // Educação
-  "coursera":       "📚", "udemy":         "📚", "duolingo":      "🦜",
-  "alura":          "📚", "rocketseat":    "🚀", "dio":           "📚",
-  "escola":         "🎓", "faculdade":     "🎓", "universidade":  "🎓",
-
-  // Casa e serviços
-  "mercado livre":  "🛒", "americanas":    "🛒", "shopee":        "🛒",
-  "magalu":         "🛒", "amazon":        "📦", "magazine luiza":"🛒",
-  "casas bahia":    "🛒", "leroy merlin":  "🏠", "telhanorte":    "🏠",
-  
-  // Financeiras e crédito
-  "cred":           "💳", "creditas":      "💳",
-  "portocred":      "💳", "omni":          "💳",
-  "empréstimo":     "🏦", "emprestimo":    "🏦",
-  "financiamento":  "🏡", "consórcio":     "🤝", "consorcio":     "🤝",
-  
-  // Categorias especiais
-  "salário":        "💰", "salario":       "💰",
-  "freelance":      "💻", "freela":        "💻",
-  "aluguel":        "🏠", "condomínio":    "🏢", "condominio":    "🏢",
-  "energia":        "⚡", "luz ":          "⚡", "cemig":         "⚡",
-  "copel":          "⚡", "coelba":        "⚡", "enel":          "⚡",
-  "água":           "💧", "agua ":         "💧", "sabesp":        "💧",
-  "gás":            "🔥", "gas ":          "🔥", "comgas":        "🔥",
-  "iptu":           "🏛️", "ipva":          "🚗", "dpvat":         "🚗",
-  "seguro":         "🛡️",
-  "academia":       "💪", "smartfit":      "💪", "bluefit":       "💪",
-  "supermercado":   "🛒", "carrefour":     "🛒", "extra ":        "🛒",
-  "pão de açúcar":  "🛒", "hortifruti":    "🥦",
-  "padaria":        "🥖", "açougue":       "🥩",
-  "pet shop":       "🐾", "petlove":       "🐾", "cobasi":        "🐾",
-  "livelo":         "🎁", "esfera":        "🎁", "smiles":        "🎁",
-  "investimento":   "📈", "ações":         "📈", "acoes":         "📈",
-  "tesouro":        "📊", "fundo":         "📊", "renda fixa":    "💰",
-  "cdb":            "💰", "lci":           "💰", "lca":           "💰",
-
-
-  // Cartões de crédito / bandeiras
-  "visa":          "💳",
-  "mastercard":    "💳", "master":       "💳",
-  "elo":           "💳",
-  "amex":          "💳", "american express": "💳",
-  "hipercard":     "💳",
-  "diners":        "💳",
-  "discover":      "💳",
-  "cabal":         "💳",
-  "hiper":         "💳",
-  "cartão":        "💳", "cartao":       "💳",
-  "crédito":       "💳", "credito":      "💳",
-
-  // Streamings e assinaturas digitais
-  "netflix":       "🎬",
-  "amazon prime":  "🎬", "prime video":  "🎬",
-  "disney":        "🎬", "disney+":      "🎬",
-  "hbo":           "🎬", "max":          "🎬",
-  "paramount":     "🎬",
-  "apple tv":      "🎬",
-  "globoplay":     "🎬",
-  "mubi":          "🎬",
-  "crunchyroll":   "🎬",
-  "youtube premium":"📺", "youtube":     "📺",
-  "spotify":       "🎵",
-  "deezer":        "🎵",
-  "apple music":   "🎵",
-  "tidal":         "🎵",
-  "amazon music":  "🎵",
-  "xbox game pass":"🎮", "game pass":    "🎮",
-  "playstation":   "🎮", "ps plus":      "🎮",
-  "ea play":       "🎮",
-  "nintendo":      "🎮",
-  "steam":         "🎮",
-  "twitch":        "🎮",
-  "adobe":         "🖥️",
-  "microsoft 365": "🖥️", "office 365":  "🖥️",
-  "google one":    "🖥️", "google workspace":"🖥️",
-  "icloud":        "🖥️", "apple one":   "🖥️",
-  "dropbox":       "🖥️",
-  "notion":        "🖥️",
-  "canva":         "🖥️",
-  "figma":         "🖥️",
-  "chatgpt":       "🤖", "openai":       "🤖",
-  "gemini":        "🤖",
-  "claude":        "🤖", "anthropic":    "🤖",
-  "github copilot":"🤖",
-
-  // Utilidades / contas
-  "energia":       "⚡", "luz":          "⚡", "enel":        "⚡",
-  "cpfl":          "⚡", "cemig":        "⚡", "coelba":      "⚡",
-  "água":          "💧", "agua":         "💧", "saneamento":  "💧",
-  "sabesp":        "💧", "embasa":       "💧",
-  "gás":           "🔥", "gas":          "🔥", "comgás":      "🔥",
-  "internet":      "🌐", "fibra":        "🌐",
-  "claro":         "📡", "vivo":         "📡", "tim":         "📡",
-  "oi":            "📡", "nextel":       "📡",
-  "net":           "📡",
-  "sky":           "📡", "directv":      "📡",
-  "aluguel":       "🏠", "renda":        "🏠", "condomínio":  "🏠",
-  "condominio":    "🏠",
-  "iptu":          "🏛️", "ipva":        "🏛️",
-  "seguro":        "🛡️",
-  "plano de saúde":"🏥", "plano saude":  "🏥", "unimed":      "🏥",
-  "amil":          "🏥", "hapvida":      "🏥", "bradesco saude":"🏥",
-  "academia":      "💪", "gym":          "💪", "crossfit":    "💪",
-  "mensalidade":   "📚", "escola":       "📚", "faculdade":   "📚",
-  "salário":       "💼", "salario":      "💼",
-  "pix":           "🔑",
-  "ted":           "🏦", "doc":          "🏦",
-  "transferência": "🔁", "transferencia":"🔁",
-
-  // Transporte
-  "uber":          "🚗", "99":           "🚗",
-  "combustível":   "⛽", "combustivel":  "⛽", "gasolina":    "⛽", "posto":       "⛽",
-  "estacionamento":"🅿️",
-  "ônibus":        "🚌", "onibus":       "🚌", "metrô":       "🚇", "metro":       "🚇",
-  "trem":          "🚆",
-
-  // Alimentação
-  "ifood":         "🛵", "rappi":        "🛵",
-  "mercado":       "🛒", "supermercado": "🛒", "atacadão":    "🛒",
-  "restaurante":   "🍽️", "lanchonete":  "🍽️",
-  "padaria":       "🥖",
-  "farmácia":      "💊", "farmacia":     "💊", "drogaria":    "💊",
+const FP_EMOJI_ICON_MAP = {
+  "alimentação": "🍽️",
+  "assinaturas": "📺",
+  "beleza": "💄",
+  "casa": "🏠",
+  "comunicação": "📡",
+  "doações": "🎁",
+  "educação": "🎓",
+  "eletrônicos": "💻",
+  "impostos": "📋",
+  "investimento": "📈",
+  "lazer": "🎉",
+  "moradia": "🏠",
+  "pet": "🐾",
+  "saúde": "🏥",
+  "seguro": "🛡️",
+  "supermercado": "🛒",
+  "transporte": "🚗",
+  "uber": "🚗",
+  "99": "🚕",
+  "ifood": "🛵",
+  "rappi": "🛵",
+  "pix": "🔑",
+  "cartão": "💳",
+  "cartao": "💳",
+  "conta": "🏦",
+  "banco": "🏦",
+  "salário": "💰",
+  "salario": "💰",
+  "aluguel": "🏠",
+  "internet": "🌐",
+  "luz": "⚡",
+  "energia": "⚡",
+  "água": "💧",
+  "agua": "💧",
+  "gás": "🔥",
+  "gas": "🔥",
+  "farmácia": "💊",
+  "farmacia": "💊",
+  "netflix": "🎬",
+  "spotify": "🎵",
+  "youtube": "📺",
+  "chatgpt": "🤖",
+  "openai": "🤖"
 };
 
-/**
- * Retorna o emoji correspondente ao nome de uma conta, cartão ou serviço.
- * @param {string} nome
- * @param {string} fallback - emoji padrão se não encontrar
- * @returns {string}
- */
+const FP_BRAND_ICON_MAP = [
+  { keys: ["nubank", "nu ultravioleta"], slug: "nubank", color: "820ad1", fallback: "🟣" },
+  { keys: ["itaú", "itau"], slug: "itau", color: "ec7000", fallback: "🟠" },
+  { keys: ["bradesco"], slug: "bradesco", color: "cc092f", fallback: "🔴" },
+  { keys: ["santander"], slug: "santander", color: "ec0000", fallback: "🔴" },
+  { keys: ["caixa"], slug: "caixa", color: "0066b3", fallback: "🔵" },
+  { keys: ["banco do brasil"], slug: "bancodobrasil", color: "ffdf00", fallback: "🟡" },
+  { keys: ["inter", "banco inter"], slug: "bancointer", color: "ff7a00", fallback: "🟠" },
+  { keys: ["c6"], slug: "c6bank", color: "000000", fallback: "⚫" },
+  { keys: ["picpay"], slug: "picpay", color: "21c25e", fallback: "🟢" },
+  { keys: ["mercado pago"], slug: "mercadopago", color: "00b1ea", fallback: "🔵" },
+  { keys: ["pagbank", "pagseguro"], slug: "pagseguro", color: "ffc400", fallback: "🟡" },
+  { keys: ["paypal"], slug: "paypal", color: "003087", fallback: "🔵" },
+  { keys: ["wise"], slug: "wise", color: "9fe870", fallback: "🟢" },
+  { keys: ["revolut"], slug: "revolut", color: "191c1f", fallback: "⚫" },
+  { keys: ["ifood"], slug: "ifood", color: "ea1d2c", fallback: "🛵" },
+  { keys: ["uber"], slug: "uber", color: "000000", fallback: "🚗" },
+  { keys: ["telegram"], slug: "telegram", color: "26a5e4", fallback: "✈️" },
+  { keys: ["whatsapp"], slug: "whatsapp", color: "25d366", fallback: "💬" },
+  { keys: ["spotify"], slug: "spotify", color: "1db954", fallback: "🎵" },
+  { keys: ["netflix"], slug: "netflix", color: "e50914", fallback: "🎬" },
+  { keys: ["youtube"], slug: "youtube", color: "ff0000", fallback: "📺" },
+  { keys: ["amazon prime", "prime video", "amazon"], slug: "amazon", color: "ff9900", fallback: "📦" },
+  { keys: ["google drive", "google one", "google workspace", "google"], slug: "google", color: "4285f4", fallback: "🟦" },
+  { keys: ["apple", "icloud"], slug: "apple", color: "000000", fallback: "🍎" },
+  { keys: ["notion"], slug: "notion", color: "000000", fallback: "⬛" },
+  { keys: ["canva"], slug: "canva", color: "00c4cc", fallback: "🔷" },
+  { keys: ["figma"], slug: "figma", color: "f24e1e", fallback: "🎨" },
+  { keys: ["chatgpt", "openai"], slug: "openai", color: "10a37f", fallback: "🤖" },
+  { keys: ["claude", "anthropic"], slug: "anthropic", color: "d97757", fallback: "🤖" },
+  { keys: ["github"], slug: "github", color: "181717", fallback: "🐙" },
+  { keys: ["adobe"], slug: "adobe", color: "ff0000", fallback: "🟥" },
+  { keys: ["dropbox"], slug: "dropbox", color: "0061ff", fallback: "📦" }
+];
+
+function fpNormalizeLabel(value) {
+  return String(value || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim();
+}
+
 function fpGetIcone(nome, fallback) {
-  if (!nome) return fallback || "💰";
-  var n = nome.toLowerCase();
-  for (var key in _ICONE_MAP) {
-    if (n.includes(key)) return _ICONE_MAP[key];
+  const normalized = fpNormalizeLabel(nome);
+  if (!normalized) return fallback || "💰";
+
+  for (const key in FP_EMOJI_ICON_MAP) {
+    if (normalized.includes(fpNormalizeLabel(key))) return FP_EMOJI_ICON_MAP[key];
   }
-  // Heurísticas genéricas
-  if (n.includes("conta") || n.includes("bank") || n.includes("banco")) return "🏦";
-  if (n.includes("cartão") || n.includes("cartao") || n.includes("card")) return "💳";
-  if (n.includes("invest")) return "📈";
-  if (n.includes("poupan")) return "🐷";
+
+  if (normalized.includes("invest")) return "📈";
+  if (normalized.includes("poupan")) return "🐷";
+  if (normalized.includes("card")) return "💳";
+  if (normalized.includes("bank")) return "🏦";
   return fallback || "💰";
 }
 
-/**
- * Aplica ícones automaticamente a todos os elementos com data-fp-icone.
- * Uso no HTML: <span data-fp-icone="Nubank"></span>
- */
+function fpResolveBrandMeta(nome) {
+  const normalized = fpNormalizeLabel(nome);
+  if (!normalized) return null;
+  return FP_BRAND_ICON_MAP.find((entry) => entry.keys.some((key) => normalized.includes(fpNormalizeLabel(key)))) || null;
+}
+
+function fpRenderBrandIcon(el, nome) {
+  if (!el) return;
+  const meta = fpResolveBrandMeta(nome);
+  const fallback = fpGetIcone(nome, "💠");
+  el.classList.add("fp-brand-icon");
+
+  if (!meta) {
+    el.textContent = fallback;
+    return;
+  }
+
+  const img = document.createElement("img");
+  img.src = `https://cdn.simpleicons.org/${meta.slug}/${meta.color}`;
+  img.alt = nome || meta.slug;
+  img.loading = "lazy";
+  img.referrerPolicy = "no-referrer";
+  img.onerror = function () {
+    el.textContent = meta.fallback || fallback;
+  };
+
+  el.innerHTML = "";
+  el.appendChild(img);
+}
+
 function fpAplicarIcones() {
-  document.querySelectorAll("[data-fp-icone]").forEach(function(el) {
+  document.querySelectorAll("[data-fp-icone]").forEach(function (el) {
     el.textContent = fpGetIcone(el.getAttribute("data-fp-icone"), el.textContent || "💰");
+  });
+
+  document.querySelectorAll("[data-fp-brand], [data-fp-app]").forEach(function (el) {
+    const label = el.getAttribute("data-fp-brand") || el.getAttribute("data-fp-app") || "";
+    fpRenderBrandIcon(el, label);
   });
 }
 
-// ── Enriquece selects de contas/cartões com ícones ─────────────────────────
 function fpEnriquecerSelects() {
-  document.querySelectorAll("select").forEach(function(sel) {
-    Array.from(sel.options).forEach(function(opt) {
-      var v = opt.value || "";
-      var t = opt.text || "";
-      // Já tem emoji no início? Pula.
-      if (/^\p{Emoji}/u.test(t.trim())) return;
-      // Tenta pelo value (conta_N, cartao_N)
-      var icone = "";
-      if (v.startsWith("conta_") || v.startsWith("cartao_") || t) {
-        icone = fpGetIcone(t, "");
-      }
-      if (icone && !t.startsWith(icone)) {
-        opt.text = icone + " " + t;
+  document.querySelectorAll("select").forEach(function (sel) {
+    Array.from(sel.options).forEach(function (opt) {
+      const text = opt.text || "";
+      if (!text.trim()) return;
+      if (/^[^\w\s]/u.test(text.trim())) return;
+      const icon = fpGetIcone(text, "");
+      if (icon && !text.trim().startsWith(icon)) {
+        opt.text = `${icon} ${text}`;
       }
     });
   });
 }
 
-// ── Tooltip para "Burn rate" ───────────────────────────────────────────────
-function fpExplicarBurnRate(el) {
-  // Versão atualizada usa modal
-    + "• < 70% do mês = no ritmo certo ✅\n"
-    + "• 70-90% = atenção ⚠️\n"
-    + "• > 90% = risco de estouro 🚨\n\n"
-    + "Ex.: se o mês tem 30 dias e você já usou 80% do orçamento no dia 15, "
-    + "o burn rate está 2× mais rápido que o ideal.";
+function fpExplicarBurnRate() {
+  const msg = [
+    "Burn Rate compara quanto do orçamento já foi usado com o quanto do mês já passou.",
+    "",
+    "• Abaixo de 70% = ritmo saudável ✅",
+    "• Entre 70% e 90% = atenção ⚠️",
+    "• Acima de 90% = risco de estouro 🚨",
+    "",
+    "Exemplo: se metade do mês passou e 80% do orçamento já foi consumido, o gasto está acelerado."
+  ].join("\n");
   alert(msg);
 }
 
-// ── Inicialização automática ───────────────────────────────────────────────
-document.addEventListener("DOMContentLoaded", function() {
+document.addEventListener("DOMContentLoaded", function () {
   fpAplicarIcones();
 
-  // Adiciona tooltip de ajuda nos badges de burn-rate
-  document.querySelectorAll(".burn-rate-badge, [data-burn-rate]").forEach(function(el) {
+  document.querySelectorAll(".burn-rate-badge, [data-burn-rate]").forEach(function (el) {
     el.style.cursor = "help";
-    el.title = "Clique para saber o que é Burn Rate";
-    el.addEventListener("click", function() { fpExplicarBurnRate(el); });
+    el.title = "Clique para entender o burn rate";
+    el.addEventListener("click", function () {
+      fpExplicarBurnRate();
+    });
   });
 
-  // Adiciona ícones nos selects de meio de pagamento após breve delay
   setTimeout(fpEnriquecerSelects, 200);
 });

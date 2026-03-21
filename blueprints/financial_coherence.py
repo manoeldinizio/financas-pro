@@ -437,6 +437,7 @@ def avaliar_coerencia_implantacao(
                 'reflexo': 'Orçamento do mês-base existe e cobre o piso financeiro recorrente.' if (ok_orc and ok_piso) else ('Orçamento existe, mas ficou abaixo do piso financeiro esperado.' if ok_orc else 'Mês-base com compromissos recorrentes, mas sem orçamento útil cadastrado.'),
                 'detalhe': f"{mes_ref} · peças={qtd_orc} · orçado={_centavos_to_reais(total_orc, 0.0):.2f} · piso={_centavos_to_reais(piso['total_cent'], 0.0):.2f} (rec={_centavos_to_reais(piso['recorrentes_cent'], 0.0):.2f}, contratos={_centavos_to_reais(piso['contratos_cent'], 0.0):.2f}, faturas={_centavos_to_reais(piso['faturas_impl_cent'], 0.0):.2f})",
                 'ok': bool(ok_orc and ok_piso),
+                'status': 'OK' if (ok_orc and ok_piso) else 'REVISAR',
                 'impacto': 'Orçamento desalinhado com a realidade' if not (ok_orc and ok_piso) else '—',
                 'acao_label': 'Ver planejamento' if not (ok_orc and ok_piso) else '—',
                 'acao_url': '/orcamento',
@@ -452,6 +453,7 @@ def avaliar_coerencia_implantacao(
             'reflexo': 'Relatório mensal e anual enxergam o mesmo fluxo no mês-base.' if ok_rel else 'Relatório mensal e anual divergiram no fechamento do mês-base.',
             'detalhe': f"{mes_ref} · mensal=({_centavos_to_reais(fluxo_mes['entradas_cent'], 0.0):.2f}/{_centavos_to_reais(fluxo_mes['saidas_cent'], 0.0):.2f}) · anual=({_centavos_to_reais(fluxo_anual_mes['entradas_cent'], 0.0):.2f}/{_centavos_to_reais(fluxo_anual_mes['saidas_cent'], 0.0):.2f}) · lançamentos={fluxo_mes['qtd']}",
             'ok': ok_rel,
+            'status': 'OK' if ok_rel else 'REVISAR',
             'impacto': 'Pode distorcer gráficos anuais' if not ok_rel else '—',
             'acao_label': 'Ver relatório' if not ok_rel else '—',
             'acao_url': '/relatorio',
@@ -469,6 +471,11 @@ def avaliar_coerencia_implantacao(
                 'reflexo': 'Todas as faturas implantadas do mês-base seguem coerentes no operacional.' if ok_fat else 'Há cartão implantado cujo saldo/fatura do mês-base perdeu coerência no operacional.',
                 'detalhe': f'{mes_ref} · cartões={len(cartoes_mes_base)} · implantado={total_impl:.2f} · aberto_agora={total_aberto:.2f}',
                 'ok': ok_fat,
+                'status': 'OK' if ok_fat else 'REVISAR',
+                'impacto': 'Pendências do mês-base podem não bater com o operacional atual.' if not ok_fat else '—',
+                'acao_label': 'Ver faturas' if not ok_fat else '—',
+                'acao_url': '/faturas',
+                'acao_tipo': 'link',
             })
             resumo['faturas_alertas'] = 0 if ok_fat else 1
 
@@ -487,6 +494,11 @@ def avaliar_coerencia_implantacao(
                 'reflexo': 'Snapshot patrimonial do mês-base confere com os saldos/ativos/dívidas implantados.' if ok_patr else ('Snapshot patrimonial do mês-base existe, mas diverge da implantação.' if patr_row is not None else 'Implantação patrimonial existe, mas não há snapshot consolidado do mês-base.'),
                 'detalhe': (f"{mes_ref} · esperado={_centavos_to_reais(esperado['liquido_cent'], 0.0):.2f} · snapshot={_centavos_to_reais(valor_patr_cent, 0.0):.2f} · delta={_centavos_to_reais(delta_patr_cent, 0.0):.2f}" if patr_row is not None else f"{mes_ref} · esperado={_centavos_to_reais(esperado['liquido_cent'], 0.0):.2f} · sem snapshot"),
                 'ok': ok_patr,
+                'status': 'OK' if ok_patr else 'REVISAR',
+                'impacto': 'Patrimônio líquido pode estar sub ou superavaliado.' if not ok_patr else '—',
+                'acao_label': 'Ver patrimônio' if not ok_patr else '—',
+                'acao_url': '/patrimonio',
+                'acao_tipo': 'link',
             })
             resumo['patrimonio_alertas'] = 0 if ok_patr else 1
 
@@ -504,6 +516,11 @@ def avaliar_coerencia_implantacao(
                 'reflexo': 'Conta principal da implantação permanece válida no operacional.' if conta_principal_ok else 'Conta principal da implantação não foi encontrada no operacional atual.',
                 'detalhe': f"id={conta_principal_id or '—'}",
                 'ok': conta_principal_ok,
+                'status': 'OK' if conta_principal_ok else 'REVISAR',
+                'impacto': 'Pagamentos automáticos e saldos podem apontar para a conta errada.' if not conta_principal_ok else '—',
+                'acao_label': 'Ver contas' if not conta_principal_ok else '—',
+                'acao_url': '/conta-cartao',
+                'acao_tipo': 'link',
             })
 
         for item in itens:

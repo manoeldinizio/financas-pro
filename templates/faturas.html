@@ -9,17 +9,17 @@
 
 {% block content %}
 <div class="page-shell">
-  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+  <div class="fp-page-toolbar mb-4">
     <div>
       <h1 class="section-title mb-1"><i class="bi bi-credit-card-2-front-fill me-2" style="color:var(--brand);"></i>Faturas</h1>
       <p class="section-subtitle mb-0">Pague as faturas do mês e acompanhe o impacto no saldo das suas contas.</p>
     </div>
-    <div class="d-flex flex-wrap gap-2 align-items-center">
-      <form method="GET" action="{{ url_for('contas.faturas') }}" class="d-flex align-items-center gap-2 form-loading">
-        <div class="input-group shadow-sm" style="border-radius:var(--r-md);overflow:hidden;">
-          <span class="input-group-text bg-white border-end-0 fw-bold text-muted small"><i class="bi bi-calendar-event me-2"></i>Competência</span>
-          <input type="month" name="mes" class="form-control border-start-0 fw-bold" value="{{ mes }}" onchange="this.form.submit()" style="max-width:160px;cursor:pointer;">
-        </div>
+    <div class="fp-toolbar-actions">
+      <form method="GET" action="{{ url_for('contas.faturas') }}" class="fp-period-form form-loading">
+        <label class="fp-period-picker" aria-label="Selecionar competência das faturas">
+          <span class="fp-period-picker__label"><i class="bi bi-calendar3"></i>Competência</span>
+          <input type="month" name="mes" class="form-control fp-period-picker__input" value="{{ mes }}" onchange="this.form.submit()">
+        </label>
       </form>
       <a href="{{ url_for('contas.conta_cartao', mes=mes) }}" class="btn btn-outline-secondary fw-bold"><i class="bi bi-wallet2 me-1"></i>Contas e cartões</a>
     </div>
@@ -62,7 +62,7 @@
       <div class="fatura-card">
         <div class="d-flex justify-content-between gap-3 align-items-start">
           <div>
-            <div class="fw-black text-dark" style="font-size:1.1rem;">{{ fatura['nome'] }}</div>
+            <div class="fw-black text-dark fp-brand-inline" style="font-size:1.1rem;"><span class="fp-brand-icon" data-fp-brand="{{ fatura['nome'] }}"></span><span class="fp-brand-inline__text">{{ fatura['nome'] }}</span></div>
             <div class="d-flex flex-wrap gap-2 mt-2">
               <span class="badge text-dark bg-light border"><i class="bi bi-calendar2-range me-1"></i>{{ fatura['mes_fatura'] | mesBR }}</span>
               <span class="badge" style="background:var(--purple-bg);color:var(--purple);border:1px solid rgba(124,58,237,.15);">Fecha dia {{ fatura['dia_fechamento'] }}</span>
@@ -76,7 +76,7 @@
 
         <div class="small text-muted d-flex flex-column gap-1">
           <div><i class="bi bi-arrow-left-right me-2 text-primary"></i>Período do ciclo: <strong class="text-dark">{{ fatura['periodo_inicio'] }}</strong> a <strong class="text-dark">{{ fatura['periodo_fim'] }}</strong></div>
-          <div><i class="bi bi-bank me-2 text-brand"></i>Conta padrão: <strong class="text-dark">{{ fatura['conta_nome'] }}</strong> <span class="text-muted">({{ fatura['saldo_conta_pagamento']|brl }})</span></div>
+          <div><i class="bi bi-bank me-2 text-brand"></i>Conta padrão: <strong class="text-dark fp-brand-inline"><span class="fp-brand-icon" data-fp-brand="{{ fatura['conta_nome'] }}"></span><span class="fp-brand-inline__text">{{ fatura['conta_nome'] }}</span></strong> <span class="text-muted">({{ fatura['saldo_conta_pagamento']|brl }})</span></div>
           <div><i class="bi bi-receipt me-2 text-muted"></i>{{ fatura['qtd_pendentes'] }} item(ns) em aberto neste ciclo</div>
           {% if fatura.get('usa_snapshot_implantacao') %}<div><i class="bi bi-clipboard-data me-2 text-info"></i>Inclui saldo implantado de {{ fatura['implantada_fatura_aberta']|brl }}</div>{% endif %}
           <div><i class="bi bi-calendar-x me-2 text-danger"></i>Data sugerida de pagamento: <strong class="text-dark">{{ fatura['data_vencimento'] | dataBR }}</strong></div>

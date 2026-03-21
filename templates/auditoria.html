@@ -3,27 +3,50 @@
 {% block title %}Auditoria Financeira — FinançasPro {% endblock %}
 {% block page_key %}auditoria{% endblock %}
 
+{% block head %}
+{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/auditoria.css', v='20260321a') }}">
+{% endblock %}
+
 {% block content %}
 {% set matriz_coerencia = matriz_coerencia|default(implantacao_coerencia_extra|default([]), true) %}
 <div class="py-3 py-lg-4">
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+<div class="fp-page-toolbar mb-4">
   <div>
     <h1 class="section-title mb-1"><i class="bi bi-clipboard-check-fill me-2 text-primary"></i>Auditoria Financeira</h1>
-    <p class="section-subtitle mb-0">Revise inconsistências, duplicidades e ajustes do seu ambiente financeiro pessoal.</p>
+    <p class="section-subtitle mb-0">Painel de saúde da base financeira. Use esta tela para entender o que está coerente, o que precisa de revisão e qual ação resolve cada ponto.</p>
   </div>
 
-  <div class="d-flex gap-2 flex-wrap align-items-center">
-      <form method="GET" class="d-flex gap-2 align-items-center form-loading m-0">
-        <div class="input-group shadow-sm" style="border-radius:var(--r-md);overflow:hidden;">
-            <span class="input-group-text bg-white border-end-0 fw-bold text-muted small">Faturas de</span>
-            <input type="month" class="form-control border-start-0 fw-bold" name="mes" value="{{ mes if mes|length==7 else '' }}" onchange="this.form.submit()">
-        </div>
+  <div class="fp-toolbar-actions">
+      <form method="GET" class="fp-period-form form-loading">
+        <label class="fp-period-picker" aria-label="Selecionar mês da auditoria">
+            <span class="fp-period-picker__label"><i class="bi bi-calendar3"></i>Mês analisado</span>
+            <input type="month" class="form-control fp-period-picker__input" name="mes" value="{{ mes if mes|length==7 else '' }}" onchange="this.form.submit()">
+        </label>
       </form>
     
-      <form method="POST" action="{{ url_for('dashboard.auditoria_recalcular_saldos') }}" class="m-0 form-loading" onsubmit="return confirm('Forçar o motor a ler todos os registros do passado e recalcular os saldos matemáticos atuais de todas as contas?');">
+      <form method="POST" action="{{ url_for('dashboard.auditoria_recalcular_saldos') }}" class="m-0 form-loading" onsubmit="return confirm('Forçar o motor a reler todo o histórico e recalcular os saldos matemáticos atuais de todas as contas?');">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button class="btn btn-dark fw-bold shadow-sm rounded-pill px-4"><i class="bi bi-calculator-fill me-2"></i>Calcular Saldos (Hard Reset)</button>
+        <button class="btn btn-dark fw-bold shadow-sm px-4"><i class="bi bi-calculator-fill me-2"></i>Recalcular saldos</button>
       </form>
+  </div>
+</div>
+
+<div class="audit-guide-grid mb-4">
+  <div class="audit-guide-card">
+    <div class="audit-guide-card__eyebrow">Como ler</div>
+    <div class="audit-guide-card__title">OK</div>
+    <div class="audit-guide-card__text">O reflexo operacional bate com a configuração-base. Não há ação imediata.</div>
+  </div>
+  <div class="audit-guide-card">
+    <div class="audit-guide-card__eyebrow">Como ler</div>
+    <div class="audit-guide-card__title">Revisar</div>
+    <div class="audit-guide-card__text">Existe divergência, lacuna de cadastro ou conta vinculada incorretamente. O botão da linha leva direto ao ajuste.</div>
+  </div>
+  <div class="audit-guide-card">
+    <div class="audit-guide-card__eyebrow">Diagnóstico</div>
+    <div class="audit-guide-card__title">O que mudou</div>
+    <div class="audit-guide-card__text">A coluna central mostra a leitura em linguagem natural; os números ficam separados só para conferência.</div>
   </div>
 </div>
 
@@ -35,11 +58,11 @@
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
           <div>
             <h5 class="fw-bold text-dark mb-0"><i class="bi bi-diagram-2-fill me-2 text-primary"></i>Matriz de coerência financeira</h5>
-            <div class="text-muted small mt-1">Cruza saldos, cartões, implantação, contratos e planejamento para mostrar onde a verdade financeira pode ter se desalinado.</div>
+            <div class="text-muted small mt-1">Resumo executivo do que foi checado. Leia a frase principal, valide os números e use a ação sugerida quando houver revisão.</div>
           </div>
           <div class="d-flex gap-2 flex-wrap">
             {% set itens_revisar = matriz_coerencia|selectattr('status', 'equalto', 'REVISAR')|list|length %}
-            <span class="badge rounded-pill" style="background:var(--surface-2);color:var(--text);border:1px solid var(--border);">Itens analisados: {{ matriz_coerencia|length }}</span>
+            <span class="badge rounded-pill" style="background:var(--surface-2);color:var(--text-1);border:1px solid var(--border);">Itens analisados: {{ matriz_coerencia|length }}</span>
             <span class="badge rounded-pill" style="background:{% if itens_revisar %}var(--warning-bg){% else %}var(--receita-bg){% endif %};color:{% if itens_revisar %}var(--warning){% else %}var(--receita){% endif %};border:1px solid {% if itens_revisar %}rgba(202,138,4,.18){% else %}rgba(22,163,74,.18){% endif %};">A revisar: {{ itens_revisar }}</span>
           </div>
         </div>
@@ -48,10 +71,10 @@
         <table class="table table-hover align-middle mb-0" style="min-width: 960px;">
           <thead style="background:var(--surface-2);">
             <tr>
-              <th class="ps-4 text-muted small fw-bold py-3">CRUZAMENTO</th>
+              <th class="ps-4 text-muted small fw-bold py-3">ÁREA CHECADA</th>
               <th class="text-muted small fw-bold py-3">STATUS</th>
-              <th class="text-muted small fw-bold py-3">DIAGNÓSTICO</th>
-              <th class="text-muted small fw-bold py-3">IMPACTO</th>
+              <th class="text-muted small fw-bold py-3">LEITURA RÁPIDA</th>
+              <th class="text-muted small fw-bold py-3">NÚMEROS DE APOIO</th>
               <th class="pe-4 text-end text-muted small fw-bold py-3">AÇÃO</th>
             </tr>
           </thead>
@@ -68,8 +91,15 @@
                     <span class="badge" style="background:var(--warning-bg);color:var(--warning);border:1px solid rgba(202,138,4,.18);">REVISAR</span>
                   {% endif %}
                 </td>
-                <td class="text-muted small">{{ item.detalhe }}</td>
-                <td class="text-muted small">{{ item.impacto or '—' }}</td>
+                <td>
+                  <div class="audit-matrix-copy">
+                    <div class="audit-matrix-copy__primary">{{ item.reflexo or item.detalhe }}</div>
+                    <div class="audit-matrix-copy__secondary">{{ item.impacto or 'Sem impacto relevante identificado.' }}</div>
+                  </div>
+                </td>
+                <td>
+                  <div class="audit-matrix-copy__meta">{{ item.detalhe }}</div>
+                </td>
                 <td class="pe-4 text-end">
                   {% if item.acao_label and item.acao_label != '—' %}
                     {% if item.acao_tipo == 'post' %}
@@ -182,7 +212,7 @@
   <div class="col-12">
     <div class="card p-0 shadow-sm border-0" style="border-radius:var(--r-xl);overflow:hidden;border-top:5px solid var(--brand)!important;">
       <div class="card-header bg-white p-4 border-bottom">
-        <h5 class="fw-bold text-dark mb-0"><i class="bi bi-clipboard-data-fill me-2" style="color:var(--brand);"></i>Auditoria da implantação inicial</h5>
+        <h5 class="fw-bold text-dark mb-0"><i class="bi bi-clipboard-data-fill me-2" style="color:var(--brand);"></i>Conferência da implantação inicial</h5>
         <div class="text-muted small mt-1">Confere o que foi fotografado na implantação contra a posição operacional atual.</div>
       </div>
       <div class="row g-0">
@@ -261,11 +291,11 @@
       <div class="card-header bg-white p-4 border-bottom">
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
           <div>
-            <h5 class="fw-bold text-dark mb-0"><i class="bi bi-diagram-3-fill me-2 text-info"></i>Auditoria de coerência da implantação</h5>
+            <h5 class="fw-bold text-dark mb-0"><i class="bi bi-diagram-3-fill me-2 text-info"></i>Resumo cruzado da implantação</h5>
             <div class="text-muted small mt-1">Compara o snapshot da implantação com o reflexo real no operacional do mês-base.</div>
           </div>
           <div class="d-flex gap-2 flex-wrap">
-            <span class="badge rounded-pill" style="background:var(--surface-2);color:var(--text);border:1px solid var(--border);">Mês-base: {{ implantacao_resumo.mes_base | mesBR if implantacao_resumo.mes_base else '—' }}</span>
+            <span class="badge rounded-pill" style="background:var(--surface-2);color:var(--text-1);border:1px solid var(--border);">Mês-base: {{ implantacao_resumo.mes_base | mesBR if implantacao_resumo.mes_base else '—' }}</span>
             <span class="badge rounded-pill" style="background:var(--warning-bg);color:var(--warning);border:1px solid rgba(202,138,4,.18);">Alertas recorrências: {{ implantacao_resumo.recorrencias_alertas or 0 }}</span>
             <span class="badge rounded-pill" style="background:var(--warning-bg);color:var(--warning);border:1px solid rgba(202,138,4,.18);">Alertas contratos: {{ implantacao_resumo.contratos_alertas or 0 }}</span>
             <span class="badge rounded-pill" style="background:var(--warning-bg);color:var(--warning);border:1px solid rgba(202,138,4,.18);">Alertas orçamento: {{ implantacao_resumo.orcamento_alertas or 0 }}</span>
@@ -323,7 +353,7 @@
                       <div class="fw-bold text-dark">{{ r.descricao }}</div>
                       <div class="small text-muted">{{ r.meio_label }} · {{ r.valor|brl }} · {{ r.mes_base|mesBR }}</div>
                     </td>
-                    <td><span class="badge rounded-pill" style="background:var(--surface-2);color:var(--text);border:1px solid var(--border);">{{ r.esperado }}</span></td>
+                    <td><span class="badge rounded-pill" style="background:var(--surface-2);color:var(--text-1);border:1px solid var(--border);">{{ r.esperado }}</span></td>
                     <td class="text-muted small">{{ r.reflexo }}</td>
                     <td class="pe-4 text-center">{% if r.ok %}<span class="badge" style="background:var(--receita-bg);color:var(--receita);">OK</span>{% else %}<span class="badge" style="background:var(--warning-bg);color:var(--warning);border:1px solid rgba(202,138,4,.18);">REVISAR</span>{% endif %}</td>
                     <td class="pe-4 text-end">{% if not r.ok %}<form method="POST" action="{{ url_for('dashboard.auditoria_implantacao_reaplicar_recorrencia') }}" class="d-inline form-loading"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="recorrente_id" value="{{ r.recorrente_id or '' }}"><input type="hidden" name="mes" value="{{ r.mes_base }}"><button class="btn btn-sm btn-outline-primary rounded-pill fw-bold">Gerar agora</button></form>{% else %}<span class="text-muted small">—</span>{% endif %}</td>
@@ -354,7 +384,7 @@
                       <div class="fw-bold text-dark">{{ c.nome }}</div>
                       <div class="small text-muted">{{ c.tipo }} · {{ c.mes_base|mesBR }}</div>
                     </td>
-                    <td><span class="badge rounded-pill" style="background:var(--surface-2);color:var(--text);border:1px solid var(--border);">{{ c.status.replace('_',' ') }}</span></td>
+                    <td><span class="badge rounded-pill" style="background:var(--surface-2);color:var(--text-1);border:1px solid var(--border);">{{ c.status.replace('_',' ') }}</span></td>
                     <td class="text-muted small">{{ c.reflexo }}</td>
                     <td class="pe-4 text-center">{% if c.ok %}<span class="badge" style="background:var(--receita-bg);color:var(--receita);">OK</span>{% else %}<span class="badge" style="background:var(--warning-bg);color:var(--warning);border:1px solid rgba(202,138,4,.18);">REVISAR</span>{% endif %}</td>
                     <td class="pe-4 text-end">{% if not c.ok %}<form method="POST" action="{{ url_for('dashboard.auditoria_implantacao_ajustar_contrato') }}" class="d-inline form-loading"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="tipo" value="{{ 'financiamento' if c.tipo == 'Financiamento' else 'consorcio' }}"><input type="hidden" name="contrato_id" value="{{ c.contrato_id or '' }}"><input type="hidden" name="mes" value="{{ c.mes_base }}"><button class="btn btn-sm btn-outline-primary rounded-pill fw-bold">Corrigir</button></form>{% else %}<span class="text-muted small">—</span>{% endif %}</td>
@@ -374,7 +404,7 @@
   <div class="col-12 col-xl-7">
     <div class="card p-0 shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;border-top:5px solid var(--purple)!important;">
       <div class="card-header bg-white p-4 border-bottom">
-        <h5 class="fw-bold text-dark mb-0"><i class="bi bi-credit-card-2-front-fill me-2 text-purple"></i>Auditoria de Cartões ({{ mes if mes|length==7 else 'Mês Atual' }})</h5>
+        <h5 class="fw-bold text-dark mb-0"><i class="bi bi-credit-card-2-front-fill me-2 text-purple"></i>Conferência matemática dos cartões ({{ mes if mes|length==7 else 'Mês Atual' }})</h5>
         <div class="text-muted small mt-1">Confronto matemático entre os gastos totais e as faturas marcadas como pagas.</div>
       </div>
 
@@ -416,8 +446,8 @@
   <div class="col-12 col-xl-5">
     <div class="card p-0 shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;border-top:5px solid var(--info)!important;">
       <div class="card-header bg-white p-4 border-bottom">
-        <h5 class="fw-bold text-dark mb-0"><i class="bi bi-files me-2 text-info"></i>Caça Duplicados</h5>
-        <div class="text-muted small mt-1">Algoritmo de varredura que identifica registros duplicados baseados em Hash (Data + Valor + Nome).</div>
+        <h5 class="fw-bold text-dark mb-0"><i class="bi bi-files me-2 text-info"></i>Possíveis duplicidades</h5>
+        <div class="text-muted small mt-1">Agrupa lançamentos potencialmente repetidos com base em data, valor e descrição.</div>
       </div>
 
       <div class="table-responsive bg-light h-100" style="max-height:400px;overflow-y:auto;">

@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Simular cartão — FinançasPro{% endblock %}
+{% block page_key %}simular_cartao{% endblock %}
+
+{% block head %}
+{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/conta_cartao.css', v='20260321a') }}">
+{% endblock %}
+
+{% block content %}
+<div class="page-shell">
+  <div class="fp-page-toolbar mb-4">
+    <div>
+      <h1 class="section-title mb-1"><i class="bi bi-calculator-fill me-2" style="color:var(--purple);"></i>Simular melhor cartão</h1>
+      <p class="section-subtitle mb-0">Compare prazo até o vencimento, limite disponível e encaixe da compra antes de decidir.</p>
+    </div>
+    <div class="fp-toolbar-actions">
+      <form method="GET" action="{{ url_for('contas.simular_cartao') }}" class="fp-period-form form-loading">
+        <label class="fp-period-picker" aria-label="Selecionar competência do simulador de cartão">
+          <span class="fp-period-picker__label"><i class="bi bi-calendar3"></i>Competência</span>
+          <input type="month" name="mes" value="{{ mes }}" class="form-control fp-period-picker__input" onchange="this.form.submit()">
+        </label>
+      </form>
+      <a class="btn btn-outline-secondary fw-bold" href="{{ url_for('contas.conta_cartao', mes=mes) }}"><i class="bi bi-wallet2 me-1"></i>Voltar para contas e cartões</a>
+    </div>
+  </div>
+
+  <div class="fp-surface-note mb-4">
+    <div class="fp-surface-note__title"><i class="bi bi-info-circle"></i><span>Como o simulador escolhe</span></div>
+    <div class="text-muted small">A ordem prioriza: <strong>1)</strong> cartões em que a compra cabe no limite, <strong>2)</strong> maior prazo até o vencimento e <strong>3)</strong> maior limite livre.</div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-12 col-md-4">
+      <div class="metric-soft h-100">
+        <div class="label">Cartões comparados</div>
+        <div class="value">{{ cartoes|length }}</div>
+        <div class="sub">Baseado na competência {{ mes | mesBR }}</div>
+      </div>
+    </div>
+    <div class="col-12 col-md-4">
+      <div class="metric-soft h-100">
+        <div class="label">Limite livre total</div>
+        <div class="value" style="color:var(--purple);">{{ resumo.disponivel_cartoes|brl }}</div>
+        <div class="sub">Soma do limite disponível entre os cartões</div>
+      </div>
+    </div>
+    <div class="col-12 col-md-4">
+      <div class="metric-soft h-100">
+        <div class="label">Pendência do ciclo</div>
+        <div class="value" style="color:var(--warning);">{{ resumo.pendente_cartoes|brl }}</div>
+        <div class="sub">Ajuda a contextualizar o espaço real para novas compras</div>
+      </div>
+    </div>
+  </div>
+
+  {% if cartoes %}
+  <div class="card p-4 shadow-sm border-0" style="border-top:4px solid var(--purple)!important;">
+    <div class="row g-3 align-items-end">
+      <div class="col-12 col-md-4">
+        <label class="form-label text-muted small fw-bold">Data da compra</label>
+        <input type="date" id="simDataCompra" class="form-control form-control-lg" oninput="calcularMelhorCartao()">
+      </div>
+      <div class="col-12 col-md-4">
+        <label class="form-label text-muted small fw-bold">Valor da compra (opcional)</label>
+        <input type="text" id="simValor" class="form-control form-control-lg" placeholder="R$ 0,00" oninput="calcularMelhorCartao()">
+      </div>
+      <div class="col-12 col-md-4">
+        <button type="button" class="btn btn-lg w-100 fw-bold" style="background:var(--purple);color:#fff;" onclick="calcularMelhorCartao()">
+          <i class="bi bi-search me-2"></i>Calcular melhor opção
+        </button>
+      </div>
+    </div>
+    <div id="simResultado" class="mt-4" style="display:none;"></div>
+  </div>
+
+  <div class="table-section-card bg-white mt-4">
+    <div class="card-header p-4 bg-white border-bottom">
+      <div>
+        <h5 class="mb-1 fw-bold text-dark"><i class="bi bi-credit-card-2-front-fill me-2" style="color:var(--purple);"></i>Base atual dos cartões</h5>
+        <div class="small text-muted">Use esta tabela como referência rápida antes de simular.</div>
+      </div>
+    </div>
+    <div class="table-responsive bg-white">
+      <table class="table table-hover align-middle mb-0" style="min-width:960px;">
+        <thead style="background:var(--surface-2);">
+          <tr>
+            <th class="ps-4 py-3 text-muted small fw-bold">Cartão</th>
+            <th class="text-end py-3 text-muted small fw-bold">Limite</th>
+            <th class="text-end py-3 text-muted small fw-bold">Disponível</th>
+            <th class="text-end py-3 text-muted small fw-bold">Uso atual</th>
+            <th class="pe-4 py-3 text-muted small fw-bold">Conta de pagamento</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in cartoes %}
+          <tr>
+            <td class="ps-4 py-3">
+              <div class="fw-bold text-dark fp-brand-inline"><span class="fp-brand-icon" data-fp-brand="{{ c.nome }}"></span><span class="fp-brand-inline__text">{{ c.nome }}</span></div>
+              <div class="small text-muted mt-1">Fecha dia {{ c.fechamento }} · Vence dia {{ c.vencimento }}</div>
+            </td>
+            <td class="text-end fw-bold text-dark">{{ c.limite|brl }}</td>
+            <td class="text-end fw-bold text-success">{{ c.disponivel|brl }}</td>
+            <td class="text-end text-muted">{{ '%.0f'|format(c.pct_uso) }}%</td>
+            <td class="pe-4 py-3"><span class="fp-brand-inline"><span class="fp-brand-icon" data-fp-brand="{{ c.conta_nome }}"></span><span class="fp-brand-inline__text">{{ c.conta_nome }}</span></span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% else %}
+  <div class="card p-5 text-center shadow-sm border-0">
+    <i class="bi bi-credit-card-2-front fs-1 d-block mb-3 opacity-25"></i>
+    <h3 class="fw-black text-dark mb-2">Nenhum cartão disponível para simular</h3>
+    <p class="text-muted mb-4">Cadastre ao menos um cartão para comparar prazo, limite e vencimento.</p>
+    <a class="btn btn-brand fw-bold" href="{{ url_for('config.index_contas') }}"><i class="bi bi-plus-circle"></i>Cadastrar cartão</a>
+  </div>
+  {% endif %}
+
+  {% include 'includes/scripts/conta_cartao.html' %}
+</div>
+{% endblock %}

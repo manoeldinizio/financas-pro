@@ -33,7 +33,7 @@
     {% include 'includes/base_theme_vars.html' %}
     
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20260320z') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/layout-harmony.css', v='20260318a') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/layout-harmony.css', v='20260321a') }}">
     {% block head %}{% endblock %}
 </head>
 <body data-user-id="{% if current_user.is_authenticated %}{{ current_user.id }}{% else %}0{% endif %}" data-page-key="{% block page_key %}{% endblock %}" data-endpoint="{{ request.endpoint or '' }}">
@@ -99,7 +99,7 @@
         <input type="hidden" name="mes" value="ANO"><input type="hidden" name="scope" value="ALL">
         <div class="header-search-shell">
           <span class="header-search-icon" aria-hidden="true"><i class="bi bi-search"></i></span>
-          <input class="header-search-input" type="search" name="busca" placeholder="Buscar lançamentos" aria-label="Buscar lançamentos" value="{{ request.args.get('busca','') if request.path == '/lancamentos' else '' }}">
+          <input class="header-search-input" type="search" name="busca" placeholder="Buscar nos lançamentos" aria-label="Buscar nos lançamentos" value="{{ request.args.get('busca','') if request.path == '/lancamentos' else '' }}">
         </div>
       </form>
       <div class="dropdown">
@@ -175,14 +175,14 @@
       <div style="width:32px;height:32px;background:var(--brand);color:white;border-radius:8px;display:flex;align-items:center;justify-content:center;"><i class="bi bi-wallet2"></i></div>
       <span class="d-none d-sm-inline fw-bold">FinançasPro</span>
     </a>
-    <button class="btn p-0 ms-auto" id="btnSearchMobile" style="color:var(--text-2);width:36px;height:36px;border:none;border-radius:50%;display:flex;align-items:center;justify-content:center;background:transparent;">
+    <button class="header-icon-btn ms-auto" id="btnSearchMobile" type="button" style="background:transparent;box-shadow:none;border-color:transparent;color:var(--text-2);width:40px;height:40px;">
       <i class="bi bi-search" style="font-size:1.1rem;"></i>
     </button>
-    <div id="searchBarMobile" style="display:none;position:absolute;top:100%;left:0;right:0;background:var(--surface);border-bottom:1px solid var(--border);padding:10px 16px;z-index:1040;box-shadow:0 4px 16px rgba(0,0,0,.1);">
+    <div id="searchBarMobile" class="mobile-header-search" style="display:none;position:absolute;top:100%;left:0;right:0;z-index:1040;">
       <form method="GET" action="{{ url_for('lancamentos.lancamentos') }}" class="d-flex gap-2">
         <input type="hidden" name="mes" value="ANO">
         <input type="hidden" name="scope" value="ALL">
-        <input class="form-control form-control-sm flex-fill" type="search" name="busca" placeholder="Buscar lançamentos" id="inputSearchMobile" autocomplete="off" value="{{ request.args.get('busca','') if request.path == '/lancamentos' else '' }}">
+        <input class="form-control form-control-sm flex-fill" type="search" name="busca" placeholder="Buscar nos lançamentos" id="inputSearchMobile" autocomplete="off" value="{{ request.args.get('busca','') if request.path == '/lancamentos' else '' }}">
         <button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-search"></i></button>
       </form>
     </div>
@@ -403,7 +403,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-<script src="{{ url_for('static', filename='layout_harmony.js', v='20260318a') }}" defer></script>
+<script src="{{ url_for('static', filename='layout_harmony.js', v='20260321a') }}" defer></script>
 <script src="{{ url_for('static', filename='dicas.js') }}" defer></script>
 <script src="{{ url_for('static', filename='icones.js') }}" defer></script>
 {% include 'includes/scripts/base.html' %}

@@ -9,17 +9,17 @@
 
 {% block content %}
 <div class="page-shell">
-  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+  <div class="fp-page-toolbar mb-4">
     <div>
       <h1 class="section-title mb-1"><i class="bi bi-wallet2 me-2" style="color:var(--brand);"></i>Contas e Cartões</h1>
       <p class="section-subtitle mb-0">Veja saldos, cartões e faturas em um só lugar, com foco no caixa do mês.</p>
     </div>
-    <div class="d-flex flex-wrap gap-2 align-items-center">
-      <form method="GET" action="{{ url_for('contas.conta_cartao') }}" class="d-flex gap-2 align-items-center form-loading">
-        <div class="input-group shadow-sm" style="border-radius:var(--r-md);overflow:hidden;">
-          <span class="input-group-text bg-white border-end-0 fw-bold text-muted small"><i class="bi bi-calendar-event me-2"></i>Competência</span>
-          <input type="month" name="mes" value="{{ mes }}" class="form-control border-start-0 fw-bold" onchange="this.form.submit()" style="max-width:160px;cursor:pointer;">
-        </div>
+    <div class="fp-toolbar-actions">
+      <form method="GET" action="{{ url_for('contas.conta_cartao') }}" class="fp-period-form form-loading">
+        <label class="fp-period-picker" aria-label="Selecionar competência da visão de contas e cartões">
+          <span class="fp-period-picker__label"><i class="bi bi-calendar3"></i>Competência</span>
+          <input type="month" name="mes" value="{{ mes }}" class="form-control fp-period-picker__input" onchange="this.form.submit()">
+        </label>
       </form>
       <a class="btn btn-outline-secondary fw-bold" href="{{ url_for('contas.faturas', mes=mes) }}"><i class="bi bi-receipt me-1"></i>Faturas</a>
       <a class="btn btn-outline-secondary fw-bold" href="{{ url_for('config.index_contas') }}"><i class="bi bi-gear-fill me-1"></i>Gerenciar</a>
@@ -81,7 +81,7 @@
           {% for c in contas %}
           <tr id="conta_{{ c.id }}" class="{% if request.args.get('highlight') == ('conta_' ~ c.id) %}table-warning{% endif %}" style="border-left:4px solid var(--receita);">
             <td class="ps-4 py-3">
-              <div class="fw-bold text-dark">{{ c.nome }}</div>
+              <div class="fw-bold text-dark fp-brand-inline"><span class="fp-brand-icon" data-fp-brand="{{ c.nome }}"></span><span class="fp-brand-inline__text">{{ c.nome }}</span></div>
               {% if c.compartilhada %}
               <span class="badge mt-1" style="background:var(--purple-bg);color:var(--purple);border:1px solid rgba(124,58,237,.2);font-size:0.72rem;"><i class="bi bi-house-door-fill me-1"></i>Compartilhada</span>
               {% else %}
@@ -110,7 +110,7 @@
       </div>
       <div class="d-flex gap-2 flex-wrap">
         <a class="btn btn-sm btn-outline-secondary fw-bold rounded-pill px-3 shadow-sm" href="{{ url_for('contas.faturas', mes=mes) }}"><i class="bi bi-receipt me-1"></i>Ver faturas</a>
-        <a class="btn btn-sm btn-outline-secondary fw-bold rounded-pill px-3 shadow-sm" href="{{ url_for('assistente.assistente', mes=mes) }}#simDataCompra"><i class="bi bi-stars me-1"></i>Simular com IA</a>
+        <a class="btn btn-sm btn-outline-secondary fw-bold px-3 shadow-sm" href="{{ url_for('contas.simular_cartao', mes=mes) }}"><i class="bi bi-calculator me-1"></i>Abrir simulador</a>
       </div>
     </div>
     <div class="table-responsive bg-white">
@@ -129,9 +129,9 @@
           {% for c in cartoes %}
           <tr id="cartao_{{ c.id }}" class="{% if request.args.get('highlight') == ('cartao_' ~ c.id) %}table-warning{% endif %}" style="border-left:4px solid {% if c.pct_uso >= 85 %}var(--despesa){% else %}var(--purple){% endif %};">
             <td class="ps-4 py-3">
-              <div class="fw-bold text-dark">{{ c.nome }}</div>
+              <div class="fw-bold text-dark fp-brand-inline"><span class="fp-brand-icon" data-fp-brand="{{ c.nome }}"></span><span class="fp-brand-inline__text">{{ c.nome }}</span></div>
               <div class="small text-muted mt-1">
-                <i class="bi bi-arrow-return-right me-1"></i>Conta de pagamento: <span class="fw-bold text-dark">{{ c.conta_nome }}</span>
+                <i class="bi bi-arrow-return-right me-1"></i>Conta de pagamento: <span class="fw-bold text-dark fp-brand-inline"><span class="fp-brand-icon" data-fp-brand="{{ c.conta_nome }}"></span><span class="fp-brand-inline__text">{{ c.conta_nome }}</span></span>
               </div>
               <div class="d-flex flex-wrap gap-2 mt-2">
                 <span class="badge bg-light border text-dark">Fecha dia {{ c.fechamento }}</span>
@@ -174,35 +174,15 @@
   </div>
 
   {% if cartoes %}
-  <div class="card p-4 mt-4 shadow-sm border-0" style="border-radius:var(--r-xl);border-top:4px solid var(--purple)!important;">
-    <div class="d-flex align-items-center gap-3 mb-4">
-      <div style="width:44px;height:44px;border-radius:12px;background:var(--purple-bg);color:var(--purple);display:flex;align-items:center;justify-content:center;font-size:1.3rem;flex-shrink:0;">
-        <i class="bi bi-calculator-fill"></i>
-      </div>
+  <div class="fp-surface-note mt-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
       <div>
-        <h5 class="fw-bold mb-0 text-dark">Qual cartão usar?</h5>
-        <p class="text-muted small mb-0">Considere data da compra, valor e limite disponível para escolher o melhor prazo.</p>
+        <div class="fp-surface-note__title"><i class="bi bi-calculator-fill"></i><span>Simulador de melhor cartão</span></div>
+        <div class="text-muted small">O comparador agora fica em uma tela própria, com foco em prazo, limite disponível e decisão rápida de compra.</div>
       </div>
+      <a class="btn btn-brand fw-bold" href="{{ url_for('contas.simular_cartao', mes=mes) }}"><i class="bi bi-arrow-right-circle"></i>Abrir simulador</a>
     </div>
-    <div class="row g-3 align-items-end">
-      <div class="col-12 col-md-4">
-        <label class="form-label text-muted small fw-bold">Data da compra</label>
-        <input type="date" id="simDataCompra" class="form-control form-control-lg" oninput="calcularMelhorCartao()">
-      </div>
-      <div class="col-12 col-md-4">
-        <label class="form-label text-muted small fw-bold">Valor da compra (opcional)</label>
-        <input type="text" id="simValor" class="form-control form-control-lg" placeholder="R$ 0,00" oninput="calcularMelhorCartao()">
-      </div>
-      <div class="col-12 col-md-4">
-        <button type="button" class="btn btn-lg w-100 fw-bold" style="background:var(--purple);color:#fff;" onclick="calcularMelhorCartao()">
-          <i class="bi bi-search me-2"></i>Calcular melhor opção
-        </button>
-      </div>
-    </div>
-    <div id="simResultado" class="mt-4" style="display:none;"></div>
   </div>
   {% endif %}
-
-  {% include 'includes/scripts/conta_cartao.html' %}
 </div>
 {% endblock %}

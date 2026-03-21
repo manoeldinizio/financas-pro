@@ -11,8 +11,8 @@
     <h1 class="section-title mb-1"><i class="bi bi-gear-fill me-2 text-primary"></i>{{ ui_text.config_contas }}</h1>
     <p class="section-subtitle mb-0">Cadastre e organize suas contas bancárias e cartões de crédito.</p>
   </div>
-  <a href="{{ url_for('contas.conta_cartao') }}" class="btn btn-outline-secondary fw-bold rounded-pill shadow-sm bg-white">
-      <i class="bi bi-arrow-left me-2"></i>Voltar ao início
+  <a href="{{ url_for('contas.conta_cartao') }}" class="btn btn-outline-secondary fw-bold shadow-sm bg-white">
+      <i class="bi bi-arrow-left me-2"></i>Voltar para contas e cartões
   </a>
 </div>
 
@@ -62,7 +62,7 @@
                     <tbody>
                         {% for conta in contas %}
                         <tr>
-                            <td class="ps-4 py-3 fw-bold text-dark"><i class="bi bi-bank me-2 text-muted"></i>{{ conta['nome'] }}</td>
+                            <td class="ps-4 py-3 fw-bold text-dark"><span class="fp-brand-inline"><span class="fp-brand-icon" data-fp-brand="{{ conta['nome'] }}"></span><span class="fp-brand-inline__text">{{ conta['nome'] }}</span></span></td>
                             <td class="fw-black text-success text-end fs-6">{{ conta['saldo_atual']|brl }}</td>
                             <td class="pe-4 text-end">
                                 <button class="btn btn-sm btn-outline-secondary rounded-pill me-1" type="button" data-bs-toggle="collapse" data-bs-target="#editConta{{ conta['id'] }}" title="Editar Conta">
@@ -144,7 +144,7 @@
                         <label class="form-label text-muted small fw-bold">Conta de Débito Automático</label>
                         <select class="form-select fw-bold text-dark" name="id_conta" required>
                             <option value="">Selecione a origem...</option>
-                            {% for conta in contas %}<option value="{{ conta['id'] }}">{{ conta['nome'] }}</option>{% endfor %}
+                            {% for conta in contas %}<option value="{{ conta['id'] }}">🏦 {{ conta['nome'] }}</option>{% endfor %}
                         </select>
                     </div>
                     
@@ -173,7 +173,7 @@
                         {% for cartao in cartoes %}
                         <tr>
                             <td class="ps-4 py-3">
-                                <div class="fw-bold text-dark fs-6"><i class="bi bi-credit-card-2-front-fill me-2 text-muted"></i>{{ cartao['nome'] }}</div>
+                                <div class="fw-bold text-dark fs-6"><span class="fp-brand-inline"><span class="fp-brand-icon" data-fp-brand="{{ cartao['nome'] }}"></span><span class="fp-brand-inline__text">{{ cartao['nome'] }}</span></span></div>
                                 <div class="mt-1 d-flex gap-2">
                                     <span class="badge bg-light text-muted border">Fechamento: {{ cartao['dia_fechamento'] }}</span>
                                     <span class="badge bg-light border text-danger">Vencimento: {{ cartao['dia_vencimento'] }}</span>

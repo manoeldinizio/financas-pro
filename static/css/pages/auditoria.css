@@ -1,0 +1,44 @@
+.audit-hero-card {
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+
+.audit-guide-card {
+  min-height: 100%;
+}
+
+.audit-guide-card__title {
+  font-size: 1rem;
+}
+
+.audit-matrix-copy {
+  min-width: 260px;
+}
+
+.audit-matrix-copy__primary {
+  font-size: .88rem;
+}
+
+.audit-matrix-copy__secondary {
+  margin-top: .18rem;
+}
+
+.audit-matrix-copy__meta {
+  max-width: 280px;
+}
+
+.table-responsive .audit-matrix-copy__meta {
+  white-space: normal;
+}
+
+@media (max-width: 991.98px) {
+  .audit-matrix-copy {
+    min-width: 220px;
+  }
+
+  .audit-matrix-copy__meta {
+    max-width: none;
+  }
+}
