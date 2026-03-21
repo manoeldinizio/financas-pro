@@ -281,6 +281,51 @@ def _criar_importacao_e_itens(conn: sqlite3.Connection, uid: int, filename: str,
     return import_id
 
 
+def _aplicar_categorizacao_ia_pendentes(conn: sqlite3.Connection, uid: int, importacao_id: int, meio_pagamento: str = "") -> tuple[int, int]:
+    from services_v21_additions import sugerir_categoria_alta_confianca
+
+    rows = conn.execute(
+        "SELECT id, descricao, cliente_fornecedor, valor FROM extrato_itens WHERE importacao_id = ? AND usuario_id = ? AND duplicado = 0 AND ignorado = 0 AND aplicado = 0 AND id_categoria IS NULL",
+        (importacao_id, uid),
+    ).fetchall()
+
+    total_pendentes = len(rows)
+    atualizados = 0
+    for row in rows:
+        desc = str(row["descricao"] or "").strip()
+        forn = str(row["cliente_fornecedor"] or "").strip()
+        texto_busca = " ".join([p for p in [desc, forn] if p]).strip()
+        valor_abs = abs(int(row["valor"] or 0))
+        if not texto_busca:
+            continue
+        try:
+            sug = sugerir_categoria_alta_confianca(
+                conn, uid, texto_busca, valor_abs, limiar=0.92, meio_pagamento=meio_pagamento
+            )
+        except Exception as _e:
+            _log.warning('[importacao] categorizacao IA em lote item=%s: %s', row['id'], _e)
+            continue
+
+        if not sug or not sug.get('id_categoria'):
+            continue
+
+        cat_id, sub_id = _validar_categoria_subcategoria(
+            conn, uid, sug.get('id_categoria'), sug.get('id_subcategoria')
+        )
+        if not cat_id:
+            continue
+
+        conn.execute(
+            "UPDATE extrato_itens SET id_categoria = ?, id_subcategoria = ? WHERE id = ? AND usuario_id = ? AND id_categoria IS NULL",
+            (cat_id, sub_id, int(row['id']), uid),
+        )
+        atualizados += 1
+
+    if atualizados:
+        conn.commit()
+    return atualizados, total_pendentes
+
+
 def _confirmar_importacao(conn: sqlite3.Connection, uid: int, import_id: int, cartao_pendente: int):
     from services_v21_additions import registrar_feedback_categorizacao, sugerir_contexto_operacional, registrar_feedback_operacional
 
@@ -572,6 +617,14 @@ def importar_revisar(importacao_id: int):
                     (dt, desc, val, cat_id, sub_id, 1 if request.form.get(f"ignorado_{item_id}") else 0, item_id, uid),
                 )
                 conn.commit()
+            elif acao == "apply_rules_missing":
+                atualizados, total_pendentes = _aplicar_categorizacao_ia_pendentes(
+                    conn, uid, importacao_id, imp_dict.get('meio_pagamento') or ''
+                )
+                if atualizados:
+                    flash(f"IA aplicou {atualizados} categorização(ões) entre {total_pendentes} item(ns) pendente(s).", "success")
+                else:
+                    flash("A IA não encontrou novas categorizações seguras para aplicar neste lote.", "info")
             
             # Repassa o parâmetro da página de volta
             return redirect(url_for("importacao.importar_revisar", importacao_id=importacao_id, page=page_str, per_page=per_page_str))

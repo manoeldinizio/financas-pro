@@ -1066,6 +1066,7 @@ function toggleMais() {
 
 // ── IA — categorização em cascata: regras → histórico → Gemini ───────────────
 let iaSugCatId = null; // guarda o id sugerido para aceitarIA()
+let iaSugSubId = null; // guarda a subcategoria sugerida para aceitarIA()
 
 async function sugerirIA(desc) {
   const chip = document.getElementById('ia-chip');
@@ -1082,8 +1083,9 @@ async function sugerirIA(desc) {
       const d1 = await r1.json();
       if(d1.id_categoria && d1.nome_categoria) {
         iaSugCatId = d1.id_categoria;
+        iaSugSubId = d1.id_subcategoria || null;
         const src = d1.confianca === 1.0 ? '📋' : '🕐';
-        nomeEl.textContent = src + ' ' + d1.nome_categoria;
+        nomeEl.textContent = src + ' ' + (d1.trilha_categoria || d1.nome_categoria);
         chip.classList.add('show');
         return;
       }
@@ -1103,7 +1105,8 @@ async function sugerirIA(desc) {
       const sug = (d2.sugestoes||[])[0];
       if(sug && sug.id_categoria && sug.cat_nome) {
         iaSugCatId = sug.id_categoria;
-        nomeEl.textContent = '✦ ' + sug.cat_nome;
+        iaSugSubId = sug.id_subcategoria || null;
+        nomeEl.textContent = '✦ ' + [sug.cat_nome, sug.sub_nome].filter(Boolean).join(' › ');
         chip.classList.add('show');
         return;
       }
@@ -1120,9 +1123,13 @@ function aceitarIA() {
   }
   catSel = iaSugCatId;
   renderCatChips();
+  document.getElementById('quick-cat-select').value = String(iaSugCatId);
   carregarSubs(iaSugCatId);
+  const subSelEl = document.getElementById('quick-sub');
+  if(subSelEl) subSelEl.value = iaSugSubId ? String(iaSugSubId) : '';
   document.getElementById('ia-chip').classList.remove('show');
   iaSugCatId = null;
+  iaSugSubId = null;
 }
 
 // ── Init ──────────────────────────────────────────────────────────────────────
@@ -1222,6 +1229,7 @@ function resetForm() {
   document.getElementById('quick-notas').value='';
   document.getElementById('ia-chip').classList.remove('show');
   iaSugCatId = null;
+  iaSugSubId = null;
   catSel=null;
   document.getElementById('quick-data').value=hj();
   document.getElementById('quick-sub').innerHTML='<option value="">Nenhuma</option>';
