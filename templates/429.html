@@ -11,14 +11,17 @@
   {% include 'includes/theme_bootstrap_script.html' %}
   {% include 'includes/base_theme_vars.html' %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20260320theme1') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/layout-harmony.css', v='20260320theme1') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/status-pages.css', v='20260320theme1') }}">
 </head>
 <body class="status-page status-tone-warning">
-  <div class="status-card">
+  <div class="status-card fp-status-card">
     <div class="status-code">429</div>
     <h3 class="status-title">Limite de Requisições</h3>
     <p class="status-desc">Nossos algoritmos de segurança detectaram um volume incomum de acessos. Por favor, aguarde alguns instantes.</p>
-    <button type="button" class="btn-brand" data-status-action="reload"><i class="bi bi-arrow-clockwise me-2"></i>Tentar Novamente</button>
+    <div class="fp-status-actions">
+    <button type="button" class="btn-brand fp-auth-submit" data-status-action="reload"><i class="bi bi-arrow-clockwise me-2"></i>Tentar Novamente</button>
+    </div>
   </div>
   <script src="{{ url_for('static', filename='js/pages/status-pages.js', v='20260320theme1') }}"></script>
 </body>

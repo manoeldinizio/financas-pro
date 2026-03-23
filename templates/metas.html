@@ -5,12 +5,12 @@
 {% block content %}
 <div class="py-3 py-lg-4">
 
-  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4 fp-page-actions">
     <div>
       <h1 class="section-title mb-1"><i class="bi bi-star-fill me-2" style="color:var(--pendente);"></i>Metas</h1>
       <p class="section-subtitle mb-0">Defina objetivos financeiros e acompanhe seu progresso.</p>
     </div>
-    <button class="btn btn-brand btn-sm fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#modalNovaMeta">
+    <button class="btn btn-brand btn-sm fw-bold shadow-sm fp-btn-compact" data-bs-toggle="modal" data-bs-target="#modalNovaMeta">
       <i class="bi bi-plus-lg me-1"></i>Novo Objetivo
     </button>
   </div>
@@ -142,7 +142,7 @@
           {% endif %}
 
           {% if m.ativa and m.pct < 100 %}
-          <button class="btn btn-outline-success btn-sm w-100 fw-bold rounded-pill" data-bs-toggle="collapse" data-bs-target="#aporte{{ m.id }}">
+          <button class="btn btn-outline-success btn-sm fw-bold fp-btn-compact w-100" data-bs-toggle="collapse" data-bs-target="#aporte{{ m.id }}">
             <i class="bi bi-piggy-bank-fill me-1"></i>Realizar Aporte
           </button>
           <div class="collapse mt-3" id="aporte{{ m.id }}">
@@ -157,7 +157,7 @@
                   <input type="date" name="data" class="form-control form-control-sm text-muted">
                   <input type="text" name="nota" class="form-control form-control-sm" placeholder="Detalhes (Opcional)">
               </div>
-              <button type="submit" class="btn btn-success btn-sm w-100 fw-bold"><i class="bi bi-check-lg me-1"></i> Confirmar Aporte</button>
+              <button type="submit" class="btn btn-success btn-sm fw-bold fp-btn-compact w-100"><i class="bi bi-check-lg me-1"></i> Confirmar Aporte</button>
             </form>
           </div>
           {% endif %}
@@ -189,7 +189,7 @@
     </div>
     <h5 class="fw-bold text-dark">Nenhum objetivo definido</h5>
     <p class="text-muted small mb-4">Transforme os seus planos em marcos financeiros tangíveis.</p>
-    <button class="btn btn-brand fw-bold px-4 rounded-pill shadow-sm" data-bs-toggle="modal" data-bs-target="#modalNovaMeta"><i class="bi bi-plus-lg me-2"></i>Criar primeira meta</button>
+    <button class="btn btn-brand fw-bold shadow-sm fp-btn-compact" data-bs-toggle="modal" data-bs-target="#modalNovaMeta"><i class="bi bi-plus-lg me-2"></i>Criar primeira meta</button>
   </div>
   {% endif %}
 
@@ -259,8 +259,8 @@
           
         </div>
         <div class="modal-footer border-top bg-light" style="border-radius:0 0 var(--r-xl) var(--r-xl);">
-          <button type="button" class="btn btn-outline-secondary fw-bold rounded-pill px-4" data-bs-dismiss="modal">Cancelar</button>
-          <button type="submit" class="btn btn-brand fw-bold rounded-pill px-4 shadow-sm"><i class="bi bi-check2-circle me-2"></i>Criar Objetivo</button>
+          <button type="button" class="btn btn-outline-secondary fw-bold fp-btn-compact" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-brand fw-bold shadow-sm fp-btn-compact"><i class="bi bi-check2-circle me-2"></i>Criar Objetivo</button>
         </div>
       </form>
     </div>
@@ -300,8 +300,8 @@
           </div>
         </div>
         <div class="modal-footer border-top">
-          <button type="button" class="btn btn-outline-secondary fw-bold rounded-pill" data-bs-dismiss="modal">Cancelar</button>
-          <button type="submit" class="btn btn-brand fw-bold rounded-pill shadow-sm"><i class="bi bi-cpu-fill me-2"></i>Ativar Automação</button>
+          <button type="button" class="btn btn-outline-secondary fw-bold fp-btn-compact" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-brand fw-bold shadow-sm fp-btn-compact"><i class="bi bi-cpu-fill me-2"></i>Ativar Automação</button>
         </div>
       </form>
     </div>

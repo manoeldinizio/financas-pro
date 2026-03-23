@@ -21,7 +21,7 @@
           <input type="month" name="mes" class="form-control fp-period-picker__input" value="{{ mes }}" onchange="this.form.submit()">
         </label>
       </form>
-      <a href="{{ url_for('contas.conta_cartao', mes=mes) }}" class="btn btn-outline-secondary fw-bold"><i class="bi bi-wallet2 me-1"></i>Contas e cartões</a>
+      <a href="{{ url_for('contas.conta_cartao', mes=mes) }}" class="btn fp-btn-compact fp-btn-soft-dark"><i class="bi bi-wallet2 me-1"></i>Contas e cartões</a>
     </div>
   </div>
 
@@ -109,7 +109,7 @@
             <input type="date" class="form-control fw-bold" name="data_pagamento" id="pg_{{ fatura['id'] }}" value="{{ fatura['data_vencimento'] }}" required>
           </div>
 
-          <button type="submit" class="btn btn-brand w-100 fw-bold shadow-sm"
+          <button type="submit" class="btn btn-brand w-100 fw-bold"
             onclick="return confirm('Confirmar o pagamento da fatura de {{ fatura.nome }} ({{ fatura.mes_fatura | mesBR }})?\nO valor será debitado da conta selecionada.');">
             <i class="bi bi-check2-circle me-2"></i>Pagar fatura
           </button>
@@ -123,8 +123,8 @@
         <h3 class="fw-black text-dark mb-2">Nenhuma fatura pendente</h3>
         <p class="text-muted mb-4 fs-6">Não há faturas em aberto para <strong>{{ mes | mesBR }}</strong>.</p>
         <div class="d-flex flex-wrap justify-content-center gap-2">
-          <a href="{{ url_for('contas.conta_cartao', mes=mes) }}" class="btn btn-outline-secondary fw-bold"><i class="bi bi-wallet2 me-1"></i>Ver contas e cartões</a>
-          <a href="{{ url_for('lancamentos.lancamentos', mes=mes) }}" class="btn btn-brand fw-bold"><i class="bi bi-list-check me-1"></i>Ver lançamentos</a>
+          <a href="{{ url_for('contas.conta_cartao', mes=mes) }}" class="btn fp-btn-compact fp-btn-soft-dark"><i class="bi bi-wallet2 me-1"></i>Ver contas e cartões</a>
+          <a href="{{ url_for('lancamentos.lancamentos', mes=mes) }}" class="btn fp-btn-compact btn-brand"><i class="bi bi-list-check me-1"></i>Ver lançamentos</a>
         </div>
       </div>
     </div>

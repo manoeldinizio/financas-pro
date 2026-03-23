@@ -15,8 +15,8 @@
 <div class="row g-4">
   <!-- Formulário -->
   <div class="col-12 col-xl-4">
-    <div class="card p-4 shadow-sm border-0" style="border-radius:var(--r-xl);border-top:5px solid var(--brand)!important;">
-      {% set editing_fin = editar_financiamento %}<h5 class="fw-bold mb-4"><i class="bi {% if editing_fin %}bi-pencil-square{% else %}bi-plus-circle-fill{% endif %} text-brand me-2"></i>{% if editing_fin %}Editar Financiamento{% else %}Novo Financiamento{% endif %}</h5>
+    <div class="card p-4 shadow-sm border-0 fp-form-panel" style="border-top-color:var(--brand)!important;">
+      {% set editing_fin = editar_financiamento %}<h5 class="fp-form-title"><i class="bi {% if editing_fin %}bi-pencil-square{% else %}bi-plus-circle-fill{% endif %} text-brand"></i><span>{% if editing_fin %}Editar Financiamento{% else %}Novo Financiamento{% endif %}</span></h5>
       <form method="POST" class="form-loading row g-3">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="acao" value="{{ "edit" if editing_fin else "add" }}">
@@ -102,7 +102,7 @@
           </select>
         </div>
         <div class="col-12 mt-2">
-          <div class="d-flex gap-2">{% if editing_fin %}<a href="{{ url_for('financiamento.financiamentos') }}" class="btn btn-outline-secondary flex-fill fw-bold btn-lg"><i class="bi bi-x-circle me-2"></i>Cancelar</a>{% endif %}<button type="submit" class="btn btn-brand w-100 fw-bold btn-lg"><i class="bi bi-save2-fill me-2"></i>{% if editing_fin %}Salvar alterações{% else %}Cadastrar Financiamento{% endif %}</button></div>
+          <div class="fp-form-actions">{% if editing_fin %}<a href="{{ url_for('financiamento.financiamentos') }}" class="btn btn-outline-secondary fw-bold"><i class="bi bi-x-circle me-1"></i>Cancelar</a>{% endif %}<button type="submit" class="btn btn-brand fw-bold"><i class="bi bi-save2-fill me-1"></i>{% if editing_fin %}Salvar alterações{% else %}Cadastrar financiamento{% endif %}</button></div>
         </div>
       </form>
     </div>
@@ -128,22 +128,22 @@
           </div>
           {% if f.integrado_patrimonio %}<div class="small mt-1"><span class="badge rounded-pill" style="background:var(--receita-bg);color:var(--receita);"><i class="bi bi-box-seam me-1"></i>Integrado ao patrimônio</span></div>{% endif %}
         </div>
-        <div class="d-flex gap-2 flex-wrap">
+        <div class="fp-inline-actions">
           <form method="POST" class="form-loading">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <input type="hidden" name="acao" value="pagar">
             <input type="hidden" name="id" value="{{ f.id }}">
-            <button class="btn btn-sm btn-success rounded-pill fw-bold" {% if f.parcela_atual >= f.parcelas_total %}disabled{% endif %}>
+            <button class="btn btn-sm fp-btn-compact fp-btn-soft-success fw-bold" {% if f.parcela_atual >= f.parcelas_total %}disabled{% endif %}>
               <i class="bi bi-cash-coin me-1"></i>Pagar Prestação
             </button>
           </form>
-          <a href="{{ url_for('financiamento.financiamentos', editar=f.id) }}" class="btn btn-sm btn-outline-primary rounded-pill"><i class="bi bi-pencil-square me-1"></i>Editar</a>
-          {% if f.parcela_atual|int == 0 %}<form method="POST" class="form-loading" onsubmit="return confirm('Excluir este financiamento? Esta ação só é permitida sem histórico.');"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="acao" value="delete_safe"><input type="hidden" name="id" value="{{ f.id }}"><button class="btn btn-sm btn-outline-danger rounded-pill"><i class="bi bi-trash me-1"></i>Excluir</button></form>{% endif %}
+          <a href="{{ url_for('financiamento.financiamentos', editar=f.id) }}" class="btn btn-sm btn-outline-primary fp-btn-compact"><i class="bi bi-pencil-square"></i>Editar</a>
+          {% if f.parcela_atual|int == 0 %}<form method="POST" class="form-loading" onsubmit="return confirm('Excluir este financiamento? Esta ação só é permitida sem histórico.');"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="acao" value="delete_safe"><input type="hidden" name="id" value="{{ f.id }}"><button class="btn btn-sm btn-outline-danger fp-btn-compact"><i class="bi bi-trash"></i>Excluir</button></form>{% endif %}
           <form method="POST" class="form-loading" onsubmit="return confirm('Arquivar este financiamento?');">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <input type="hidden" name="acao" value="del">
             <input type="hidden" name="id" value="{{ f.id }}">
-            <button class="btn btn-sm btn-outline-danger rounded-pill"><i class="bi bi-archive-fill me-1"></i>Arquivar</button>
+            <button class="btn btn-sm fp-btn-compact fp-btn-soft-danger"><i class="bi bi-archive-fill"></i>Arquivar</button>
           </form>
         </div>
       </div>

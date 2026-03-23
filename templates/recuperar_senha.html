@@ -4,7 +4,7 @@
 {% block subheading %}Informe seu e-mail cadastrado para receber as instruções de recuperação.{% endblock %}
 
 {% block auth_content %}
-<form method="POST" id="recuperarForm">
+<form method="POST" id="recuperarForm" class="fp-auth-form fp-auth-stack">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     
     <div class="mb-4">
@@ -13,7 +13,7 @@
                placeholder="seu@email.com" required autofocus autocomplete="email">
     </div>
     
-    <button type="submit" class="btn-auth" id="btnRecuperar">
+    <button type="submit" class="btn-auth fp-auth-submit" id="btnRecuperar">
         <i class="bi bi-envelope-paper-fill"></i>
         Enviar link de segurança
     </button>

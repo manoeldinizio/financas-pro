@@ -55,14 +55,14 @@
                  maxlength="6" placeholder="000 000" inputmode="numeric" autocomplete="one-time-code" autofocus
                  style="font-size:2rem; letter-spacing:0.5em; height:70px; border-color:var(--brand); background:var(--surface-2); box-shadow:0 0 0 3px var(--brand-lt);">
           
-          <button type="submit" id="btn-submit-2fa" class="btn btn-brand btn-lg w-100 fw-bold rounded-pill shadow-sm"><i class="bi bi-shield-check me-2"></i>Confirmar Sincronização</button>
+          <button type="submit" id="btn-submit-2fa" class="btn btn-brand btn-lg w-100 fw-bold rounded-pill shadow-sm fp-auth-submit"><i class="bi bi-shield-check me-2"></i>Confirmar Sincronização</button>
         </form>
     </div>
   </div>
   {% endif %}
   
   <div class="mt-4 text-center">
-      <a href="{{ url_for('config.config') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-4 fw-bold"><i class="bi bi-arrow-left me-2"></i>Voltar para Configurações</a>
+      <a href="{{ url_for('config.config') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-4 fw-bold fp-btn-compact"><i class="bi bi-arrow-left me-2"></i>Voltar para Configurações</a>
   </div>
 </div>
 

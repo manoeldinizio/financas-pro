@@ -64,7 +64,7 @@
             <p class="auth-subtitle">{% block subheading %}Acesse sua plataforma para gerenciar seu patrimônio.{% endblock %}</p>
 
             {% block auth_content %}
-            <form method="POST" id="loginForm">
+            <form method="POST" id="loginForm" class="fp-auth-form fp-auth-stack">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
                 <div class="mb-3">
@@ -90,7 +90,7 @@
                     </div>
                 </div>
 
-                <button type="submit" class="btn-auth" id="btnLogin">
+                <button type="submit" class="btn-auth fp-auth-submit" id="btnLogin">
                     <i class="bi bi-shield-lock-fill"></i>
                     Acessar Plataforma
                 </button>

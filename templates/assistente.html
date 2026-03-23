@@ -17,20 +17,20 @@
     <p class="section-subtitle mb-0">Converse com a IA para analisar o mês, registrar itens e tomar decisões com mais clareza.</p>
   </div>
   <div class="d-flex gap-2 align-items-center flex-wrap">
-    <form method="GET" action="{{ url_for('assistente.assistente') }}" class="d-flex gap-2 form-loading">
+    <form method="GET" action="{{ url_for('assistente.assistente') }}" class="fp-period-form form-loading">
       <input type="month" name="mes" value="{{ mes }}" class="form-control form-control-sm fw-bold shadow-sm" onchange="this.form.submit()" style="width:160px;cursor:pointer;">
     </form>
-    <a class="btn btn-sm btn-outline-secondary fw-bold rounded-pill bg-white shadow-sm" href="{{ url_for('config.config') }}">
+    <a class="btn fp-btn-compact fp-btn-soft-dark" href="{{ url_for('config.config') }}">
       <i class="bi bi-sliders me-1"></i>Configurar IA
     </a>
   </div>
 </div>
 
 <div class="d-flex flex-wrap gap-2 mb-4">
-  <a class="btn btn-sm btn-brand fw-bold" href="{{ url_for('lancamentos.lancar') }}"><i class="bi bi-plus-circle me-1"></i>Novo lançamento</a>
-  <a class="btn btn-sm btn-outline-secondary fw-bold" href="{{ url_for('lancar_texto.lancar_texto') }}"><i class="bi bi-stars me-1"></i>Lançamento por texto</a>
-  <a class="btn btn-sm btn-outline-secondary fw-bold" href="{{ url_for('patrimonio.recorrentes') }}"><i class="bi bi-arrow-repeat me-1"></i>Assinaturas e recorrências</a>
-  <a class="btn btn-sm btn-outline-secondary fw-bold" href="{{ url_for('contas.conta_cartao') }}"><i class="bi bi-credit-card-2-front me-1"></i>Contas e cartões</a>
+  <a class="btn fp-btn-compact btn-brand" href="{{ url_for('lancamentos.lancar') }}"><i class="bi bi-plus-circle me-1"></i>Novo lançamento</a>
+  <a class="btn fp-btn-compact fp-btn-soft-dark" href="{{ url_for('lancar_texto.lancar_texto') }}"><i class="bi bi-stars me-1"></i>Lançamento por texto</a>
+  <a class="btn fp-btn-compact fp-btn-soft-dark" href="{{ url_for('patrimonio.recorrentes') }}"><i class="bi bi-arrow-repeat me-1"></i>Assinaturas e recorrências</a>
+  <a class="btn fp-btn-compact fp-btn-soft-dark" href="{{ url_for('contas.conta_cartao') }}"><i class="bi bi-credit-card-2-front me-1"></i>Contas e cartões</a>
 </div>
 
 <div class="row g-4">
@@ -69,7 +69,7 @@
 
         <form id="chatForm" class="d-flex gap-2 bg-light p-2 rounded-pill border">
           <input type="text" class="form-control border-0 bg-transparent fw-medium" id="chatInput" placeholder="Ex.: cadastrar cartão Nubank com limite 3.000 ou resumir meus gastos do mês" value="{{ q }}" autocomplete="off" style="box-shadow:none;">
-          <button class="btn btn-brand fw-bold rounded-pill px-4 shadow-sm" type="submit" id="btnSend">
+          <button class="btn btn-brand fw-bold" type="submit" id="btnSend">
             <i class="bi bi-send-fill fs-6"></i>
           </button>
         </form>
@@ -157,7 +157,7 @@
           </div>
 
           <div class="col-12 mt-1">
-            <button class="btn btn-brand btn-lg w-100 fw-bold shadow-sm rounded-pill" type="submit">
+            <button class="btn btn-brand w-100 fw-bold" type="submit">
               <i class="bi bi-magic me-2"></i>Simular Agora
             </button>
           </div>
@@ -196,7 +196,7 @@
             <input type="text" id="qcValor" class="form-control form-control-lg money-input" placeholder="0,00">
           </div>
           <div class="col-12 col-md-4">
-            <button class="btn btn-lg w-100 fw-bold" style="background:var(--investido);color:#fff;" onclick="calcQualCartao()">
+            <button class="btn w-100 fw-bold" style="background:var(--investido);color:#fff;" onclick="calcQualCartao()">
               <i class="bi bi-lightning-fill me-2"></i>Calcular Melhor Cartão
             </button>
           </div>

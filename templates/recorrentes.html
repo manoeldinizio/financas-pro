@@ -25,9 +25,9 @@
       <h1 class="section-title mb-1"><i class="bi bi-arrow-repeat me-2" style="color:var(--brand);"></i>Assinaturas Fixas</h1>
       <p class="section-subtitle mb-0">Gerencie assinaturas e cobranças que se repetem todo mês.</p>
     </div>
-    <div class="d-flex flex-wrap gap-2">
-      <a href="{{ url_for('lancamentos.lancar') }}" class="btn btn-outline-secondary fw-bold"><i class="bi bi-plus-circle me-1"></i>Novo lançamento</a>
-      <a href="{{ url_for('assistente.assistente') }}" class="btn btn-outline-secondary fw-bold"><i class="bi bi-stars me-1"></i>Assistente IA</a>
+    <div class="fp-page-actions">
+      <a href="{{ url_for('lancamentos.lancar') }}" class="btn btn-outline-secondary fp-btn-compact"><i class="bi bi-plus-circle me-1"></i>Novo lançamento</a>
+      <a href="{{ url_for('assistente.assistente') }}" class="btn btn-outline-secondary fp-btn-compact"><i class="bi bi-stars me-1"></i>Assistente IA</a>
     </div>
   </div>
 
@@ -64,12 +64,16 @@
 
   <div class="row g-4">
     <div class="col-12 col-xl-4">
-      <div class="card shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;">
+      <div class="card shadow-sm border-0 h-100 fp-form-panel">
         <div class="card-header bg-white p-4 border-bottom">
-          <h5 class="fw-bold text-dark mb-1"><i class="bi bi-plus-circle-fill me-2 text-brand"></i>Nova recorrência</h5>
-          <div class="small text-muted">Crie uma assinatura, cobrança fixa ou recebimento periódico.</div>
+          <div class="fp-form-title">
+            <div>
+              <h5 class="fw-bold text-dark mb-1"><i class="bi bi-plus-circle-fill me-2 text-brand"></i>Nova recorrência</h5>
+              <div class="small text-muted">Crie uma assinatura, cobrança fixa ou recebimento periódico.</div>
+            </div>
+          </div>
         </div>
-        <div class="card-body p-4 bg-light">
+        <div class="card-body bg-light">
           <form method="POST" class="row g-3 form-loading">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <input type="hidden" name="acao" value="add">
@@ -169,7 +173,9 @@
               </div>
             </div>
             <div class="col-12">
-              <button type="submit" class="btn btn-brand w-100 fw-bold"><i class="bi bi-save2-fill me-2"></i>Salvar recorrência</button>
+              <div class="fp-form-actions">
+                <button type="submit" class="btn btn-brand"><i class="bi bi-save2-fill me-2"></i>Salvar recorrência</button>
+              </div>
             </div>
           </form>
         </div>
@@ -177,7 +183,7 @@
     </div>
 
     <div class="col-12 col-xl-8">
-      <div class="card shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;">
+      <div class="card shadow-sm border-0 h-100 fp-form-panel">
         <div class="card-header bg-white p-4 border-bottom d-flex justify-content-between align-items-center">
           <div>
             <h5 class="fw-bold text-dark mb-1"><i class="bi bi-list-columns-reverse me-2 text-muted"></i>Itens ativos</h5>
@@ -229,7 +235,7 @@
                 <td class="text-end pe-4">
                   <form action="{{ url_for('patrimonio.deletar_recorrente', id=rec['id']) }}" method="POST" class="d-inline form-loading" onsubmit="return confirm('Cancelar esta recorrência interrompe novas gerações automáticas, mas mantém o histórico passado. Deseja continuar?');">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                    <button type="submit" class="btn btn-sm btn-outline-danger shadow-sm rounded-pill px-3 fw-bold"><i class="bi bi-x-circle-fill me-1"></i>Cancelar</button>
+                    <button type="submit" class="btn fp-btn-compact fp-btn-soft-danger"><i class="bi bi-x-circle-fill me-1"></i>Cancelar</button>
                   </form>
                 </td>
               </tr>

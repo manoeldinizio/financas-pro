@@ -11,7 +11,7 @@
     <h1 class="section-title mb-1"><i class="bi bi-gear-fill me-2 text-primary"></i>{{ ui_text.config_contas }}</h1>
     <p class="section-subtitle mb-0">Cadastre e organize suas contas bancárias e cartões de crédito.</p>
   </div>
-  <a href="{{ url_for('contas.conta_cartao') }}" class="btn btn-outline-secondary fw-bold shadow-sm bg-white">
+  <a href="{{ url_for('contas.conta_cartao') }}" class="btn fp-btn-compact fp-btn-soft-dark">
       <i class="bi bi-arrow-left me-2"></i>Voltar para contas e cartões
   </a>
 </div>
@@ -39,7 +39,7 @@
                     </div>
                     
                     <div class="col-12 mt-4 text-end border-top pt-3">
-                        <button type="submit" class="btn btn-success btn-lg fw-bold rounded-pill shadow-sm px-4"><i class="bi bi-plus-circle-fill me-2"></i>Cadastrar Instituição</button>
+                        <button type="submit" class="btn btn-success fw-bold"><i class="bi bi-plus-circle-fill me-2"></i>Cadastrar Instituição</button>
                     </div>
                 </form>
             </div>
@@ -65,12 +65,12 @@
                             <td class="ps-4 py-3 fw-bold text-dark"><span class="fp-brand-inline"><span class="fp-brand-icon" data-fp-brand="{{ conta['nome'] }}"></span><span class="fp-brand-inline__text">{{ conta['nome'] }}</span></span></td>
                             <td class="fw-black text-success text-end fs-6">{{ conta['saldo_atual']|brl }}</td>
                             <td class="pe-4 text-end">
-                                <button class="btn btn-sm btn-outline-secondary rounded-pill me-1" type="button" data-bs-toggle="collapse" data-bs-target="#editConta{{ conta['id'] }}" title="Editar Conta">
+                                <button class="btn fp-btn-compact fp-btn-soft-dark me-1" type="button" data-bs-toggle="collapse" data-bs-target="#editConta{{ conta['id'] }}" title="Editar Conta">
                                     <i class="bi bi-pencil-fill"></i>
                                 </button>
                                 <form action="{{ url_for('contas.deletar_conta', id=conta['id']) }}" method="POST" class="d-inline form-loading">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill" onclick="return confirm('ATENÇÃO: A exclusão desta conta apagará permanentemente todos os cartões e transações vinculadas a ela. Deseja realmente prosseguir?');" title="Excluir Conta">
+                                    <button type="submit" class="btn fp-btn-compact fp-btn-soft-danger" onclick="return confirm('ATENÇÃO: A exclusão desta conta apagará permanentemente todos os cartões e transações vinculadas a ela. Deseja realmente prosseguir?');" title="Excluir Conta">
                                         <i class="bi bi-trash3-fill"></i>
                                     </button>
                                 </form>
@@ -94,7 +94,7 @@
                                             <input type="text" inputmode="numeric" class="form-control money-input fw-bold text-success text-end" name="saldo_inicial" value="{{ '%.2f'|format(conta['saldo_inicial']) }}" required>
                                         </div>
                                         <div class="col-12 col-md-3">
-                                            <button type="submit" class="btn btn-primary w-100 fw-bold shadow-sm rounded-pill"><i class="bi bi-save2-fill me-1"></i>Salvar</button>
+                                            <button type="submit" class="btn btn-primary w-100 fw-bold"><i class="bi bi-save2-fill me-1"></i>Salvar</button>
                                         </div>
                                     </form>
                                 </div>
@@ -149,7 +149,7 @@
                     </div>
                     
                     <div class="col-12 mt-4 text-end border-top pt-3">
-                        <button type="submit" class="btn btn-brand btn-lg fw-bold rounded-pill shadow-sm px-4" style="background:var(--purple);border-color:var(--purple);"><i class="bi bi-credit-card me-2"></i>Registrar Cartão</button>
+                        <button type="submit" class="btn btn-brand fw-bold" style="background:var(--purple);border-color:var(--purple);"><i class="bi bi-credit-card me-2"></i>Registrar Cartão</button>
                     </div>
                 </form>
             </div>
@@ -181,12 +181,12 @@
                             </td>
                             <td class="fw-black text-purple text-end fs-6">{{ cartao['limite']|brl }}</td>
                             <td class="pe-4 text-end">
-                                <button class="btn btn-sm btn-outline-secondary rounded-pill me-1" type="button" data-bs-toggle="collapse" data-bs-target="#editCartao{{ cartao['id'] }}" title="Editar Cartão">
+                                <button class="btn fp-btn-compact fp-btn-soft-dark me-1" type="button" data-bs-toggle="collapse" data-bs-target="#editCartao{{ cartao['id'] }}" title="Editar Cartão">
                                     <i class="bi bi-pencil-fill"></i>
                                 </button>
                                 <form action="{{ url_for('contas.deletar_cartao', id=cartao['id']) }}" method="POST" class="d-inline form-loading">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill" onclick="return confirm('Atenção: A exclusão deste cartão removerá todas as faturas e transações pendentes vinculadas a ele. Confirmar exclusão?');" title="Excluir Cartão">
+                                    <button type="submit" class="btn fp-btn-compact fp-btn-soft-danger" onclick="return confirm('Atenção: A exclusão deste cartão removerá todas as faturas e transações pendentes vinculadas a ele. Confirmar exclusão?');" title="Excluir Cartão">
                                         <i class="bi bi-trash3-fill"></i>
                                     </button>
                                 </form>
@@ -226,7 +226,7 @@
                                             </select>
                                         </div>
                                         <div class="col-12 col-md-4 mt-3">
-                                            <button type="submit" class="btn w-100 fw-bold shadow-sm rounded-pill" style="background:var(--purple);color:#fff;"><i class="bi bi-save2-fill me-1"></i>Atualizar Dados</button>
+                                            <button type="submit" class="btn w-100 fw-bold" style="background:var(--purple);color:#fff;"><i class="bi bi-save2-fill me-1"></i>Atualizar Dados</button>
                                         </div>
                                     </form>
                                 </div>

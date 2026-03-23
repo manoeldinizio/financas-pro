@@ -15,7 +15,7 @@
 <div class="row g-4">
   <!-- Formulário -->
   <div class="col-12 col-xl-4">
-    <div class="card p-4 shadow-sm border-0" style="border-radius:var(--r-xl);border-top:5px solid var(--info,#0dcaf0)!important;">
+    <div class="card p-4 shadow-sm border-0 fp-form-panel" style="border-top-color:var(--info,#0dcaf0)!important;">
       {% set editing_cons = editar_consorcio %}<h5 class="fw-bold mb-4"><i class="bi {% if editing_cons %}bi-pencil-square{% else %}bi-plus-circle-fill{% endif %} me-2" style="color:var(--info,#0dcaf0);"></i>{% if editing_cons %}Editar Consórcio{% else %}Novo Consórcio{% endif %}</h5>
       <form method="POST" class="form-loading row g-3">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -81,7 +81,7 @@
           <div class="text-muted" style="font-size:.72rem;">Lança a parcela automaticamente todo mês nas suas transações</div>
         </div>
         <div class="col-12 mt-2">
-          <div class="d-flex gap-2">{% if editing_cons %}<a href="{{ url_for('consorcio.consorcios') }}" class="btn btn-outline-secondary flex-fill fw-bold btn-lg"><i class="bi bi-x-circle me-2"></i>Cancelar</a>{% endif %}<button type="submit" class="btn w-100 fw-bold btn-lg text-white" style="background:var(--info,#0dcaf0);color:#000!important;"><i class="bi bi-save2-fill me-2"></i>{% if editing_cons %}Salvar alterações{% else %}Cadastrar Consórcio{% endif %}</button></div>
+          <div class="fp-form-actions">{% if editing_cons %}<a href="{{ url_for('consorcio.consorcios') }}" class="btn btn-outline-secondary fw-bold"><i class="bi bi-x-circle me-1"></i>Cancelar</a>{% endif %}<button type="submit" class="btn fw-bold text-white" style="background:var(--info,#0dcaf0);color:#000!important;"><i class="bi bi-save2-fill me-1"></i>{% if editing_cons %}Salvar alterações{% else %}Cadastrar consórcio{% endif %}</button></div>
         </div>
       </form>
     </div>
@@ -115,11 +115,11 @@
           </div>
           {% if c.integrado_patrimonio %}<div class="small mt-1"><span class="badge rounded-pill" style="background:var(--investido-bg);color:var(--investido);"><i class="bi bi-diagram-3-fill me-1"></i>Patrimônio vinculado</span></div>{% endif %}
         </div>
-        <div class="d-flex gap-2 flex-wrap"><a href="{{ url_for('consorcio.consorcios', editar=c.id) }}" class="btn btn-sm btn-outline-primary rounded-pill"><i class="bi bi-pencil-square me-1"></i>Editar</a>{% if c.parcela_atual|int == 0 and not c.contemplado and (c.lance_valor or 0) == 0 %}<form method="POST" class="form-loading" onsubmit="return confirm('Excluir este consórcio? Esta ação só é permitida sem histórico.');"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="acao" value="delete_safe"><input type="hidden" name="id" value="{{ c.id }}"><button class="btn btn-sm btn-outline-danger rounded-pill"><i class="bi bi-trash me-1"></i>Excluir</button></form>{% endif %}<form method="POST" class="form-loading" onsubmit="return confirm('Arquivar este consórcio?');">
+        <div class="fp-inline-actions"><a href="{{ url_for('consorcio.consorcios', editar=c.id) }}" class="btn btn-sm btn-outline-primary fp-btn-compact"><i class="bi bi-pencil-square"></i>Editar</a>{% if c.parcela_atual|int == 0 and not c.contemplado and (c.lance_valor or 0) == 0 %}<form method="POST" class="form-loading" onsubmit="return confirm('Excluir este consórcio? Esta ação só é permitida sem histórico.');"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="acao" value="delete_safe"><input type="hidden" name="id" value="{{ c.id }}"><button class="btn btn-sm btn-outline-danger fp-btn-compact"><i class="bi bi-trash"></i>Excluir</button></form>{% endif %}<form method="POST" class="form-loading" onsubmit="return confirm('Arquivar este consórcio?');">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="acao" value="del">
           <input type="hidden" name="id" value="{{ c.id }}">
-          <button class="btn btn-sm btn-outline-danger rounded-pill"><i class="bi bi-archive-fill me-1"></i>Arquivar</button>
+          <button class="btn btn-sm fp-btn-compact fp-btn-soft-danger"><i class="bi bi-archive-fill"></i>Arquivar</button>
         </form></div>
       </div>
 
@@ -158,7 +158,7 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="acao" value="parcela">
           <input type="hidden" name="id" value="{{ c.id }}">
-          <button class="btn btn-sm btn-outline-secondary fw-bold rounded-pill">
+          <button class="btn btn-sm btn-outline-secondary fp-btn-compact fw-bold">
             <i class="bi bi-check-circle me-1"></i>Registrar Parcela
           </button>
         </form>
@@ -166,7 +166,7 @@
 
         <!-- Registrar contemplação -->
         {% if not c.contemplado %}
-        <button class="btn btn-sm fw-bold rounded-pill text-white" style="background:var(--receita);"
+        <button class="btn btn-sm fp-btn-compact fp-btn-soft-success fw-bold"
                 data-bs-toggle="collapse" data-bs-target="#formContempl{{ c.id }}">
           <i class="bi bi-trophy-fill me-1"></i>Registrar Contemplação
         </button>
@@ -185,7 +185,7 @@
                 <input type="text" inputmode="numeric" class="form-control money-input" name="lance_valor" placeholder="0,00">
               </div>
               <div class="col-12 col-md-2 d-flex align-items-end">
-                <button type="submit" class="btn btn-success w-100 fw-bold"><i class="bi bi-check2-all me-1"></i>Salvar</button>
+                <button type="submit" class="btn btn-success fw-bold"><i class="bi bi-check2-all me-1"></i>Salvar</button>
               </div>
             </div>
           </form>

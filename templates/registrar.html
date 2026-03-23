@@ -4,7 +4,7 @@
 {% block subheading %}Gestão patrimonial avançada, direto no seu celular.{% endblock %}
 
 {% block auth_content %}
-<form method="POST" action="{{ url_for('auth.registrar') }}" id="registerForm">
+<form method="POST" action="{{ url_for('auth.registrar') }}" id="registerForm" class="fp-auth-form fp-auth-stack">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
     <div class="mb-3">
@@ -29,7 +29,7 @@
             </button>
         </div>
         
-        <div style="font-size:.75rem;color:var(--text-3);margin-top:8px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;">
+        <div class="fp-auth-note">
             <div style="font-weight:700;color:var(--text-2);margin-bottom:6px;"><i class="bi bi-shield-check me-1" style="color:#00A699;"></i>Requisitos de segurança:</div>
             <div id="req-len" style="margin:2px 0;transition: color 0.3s;"><i class="bi bi-circle me-1"></i>Mínimo de 8 caracteres</div>
             <div id="req-mai" style="margin:2px 0;transition: color 0.3s;"><i class="bi bi-circle me-1"></i>Ao menos 1 letra maiúscula (A-Z)</div>
@@ -51,7 +51,7 @@
     </div>
     {% endif %}
 
-    <button type="submit" class="btn-auth" id="btnRegister">
+    <button type="submit" class="btn-auth fp-auth-submit" id="btnRegister">
         <i class="bi bi-person-plus-fill"></i>
         Abrir minha conta
     </button>

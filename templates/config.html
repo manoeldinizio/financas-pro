@@ -21,12 +21,12 @@
       <form method="POST" class="m-0 form-loading">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="acao" value="otimizar_banco">
-        <button class="btn btn-sm btn-outline-secondary fw-bold rounded-pill"><i class="bi bi-lightning-charge me-1"></i>Otimização rápida</button>
+        <button class="btn btn-sm btn-outline-secondary fw-bold fp-btn-compact"><i class="bi bi-lightning-charge me-1"></i>Otimização rápida</button>
       </form>
       <form method="POST" class="m-0 form-loading" onsubmit="return confirm('A otimização profunda pode levar mais tempo. Deseja continuar?');">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="acao" value="otimizar_banco_profundo">
-        <button class="btn btn-sm btn-outline-primary fw-bold rounded-pill"><i class="bi bi-database-gear me-1"></i>Otimização profunda</button>
+        <button class="btn btn-sm btn-outline-primary fw-bold fp-btn-compact"><i class="bi bi-database-gear me-1"></i>Otimização profunda</button>
       </form>
     </div>
   </div>
@@ -43,10 +43,10 @@
   <h5 class="fw-bold mb-3" style="color:var(--text-1);"><i class="bi bi-shield-lock-fill me-2" style="color:var(--brand);"></i>Segurança da Conta</h5>
   <div class="text-muted small mb-3">Controles administrativos e integrações globais não aparecem para usuários comuns.</div>
   <div class="d-flex flex-wrap gap-3">
-    <a href="{{ url_for('auth.alterar_senha') }}" class="btn btn-outline-secondary fw-bold rounded-pill shadow-sm">
+    <a href="{{ url_for('auth.alterar_senha') }}" class="btn btn-outline-secondary fw-bold shadow-sm fp-btn-compact">
       <i class="bi bi-key-fill me-1"></i>Alterar Senha
     </a>
-    <a href="{{ url_for('auth.configurar_2fa') }}" class="btn btn-outline-danger fw-bold rounded-pill shadow-sm">
+    <a href="{{ url_for('auth.configurar_2fa') }}" class="btn btn-outline-danger fw-bold shadow-sm fp-btn-compact">
       <i class="bi bi-phone-fill me-1"></i>Autenticação 2FA
     </a>
   </div>
@@ -96,7 +96,7 @@
       <form method="POST" class="p-4" style="background:var(--surface-2);">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
-        <div class="row g-3">
+        <div class="row g-3 fp-settings-grid">
             <div class="col-md-6">
               <label class="form-label text-muted small fw-bold">Meses de Reserva Ideal</label>
               <input type="number" class="form-control fw-bold" name="reserva_meses" value="{{ cfg.reserva_meses }}" min="1" max="36" style="border-color:var(--border);">
@@ -224,7 +224,7 @@
         </div>
 
         <div class="col-12 mt-5 text-end border-top border-theme pt-4">
-          <button class="btn btn-success btn-lg fw-bold rounded-pill px-5 shadow-sm" type="submit"><i class="bi bi-hdd-fill me-2"></i>Salvar Configurações</button>
+          <button class="btn btn-success fw-bold shadow-sm fp-btn-compact" type="submit"><i class="bi bi-hdd-fill me-2"></i>Salvar Configurações</button>
         </div>
       </form>
     </div>
@@ -270,7 +270,7 @@
 
         <form method="POST" action="{{ url_for('casa.casa_sair') }}" class="text-center form-loading" onsubmit="return confirm('Tem certeza de que deseja sair do grupo familiar?');">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <button class="btn btn-outline-danger fw-bold rounded-pill px-5" type="submit"><i class="bi bi-box-arrow-right me-2"></i>Sair da Família</button>
+          <button class="btn btn-outline-danger fw-bold fp-btn-compact" type="submit"><i class="bi bi-box-arrow-right me-2"></i>Sair da Família</button>
         </form>
         
       {% else %}
@@ -286,7 +286,7 @@
                   <label class="form-label fw-bold" style="color:var(--text-1);"><i class="bi bi-plus-circle-fill text-success me-2"></i>Começar uma Nova Casa</label>
                   <div class="input-group">
                     <input type="text" class="form-control" name="nome" placeholder="Ex: Casal Silva" required>
-                    <button class="btn btn-success fw-bold px-4" type="submit">Criar</button>
+                    <button class="btn btn-success fw-bold fp-btn-compact" type="submit">Criar</button>
                   </div>
                 </form>
             </div>
@@ -297,7 +297,7 @@
                   <label class="form-label fw-bold" style="color:var(--text-1);"><i class="bi bi-door-open-fill text-primary me-2"></i>Já possui um código?</label>
                   <div class="input-group">
                     <input type="text" class="form-control" name="codigo" placeholder="Cole o código aqui..." style="text-transform:uppercase;font-family:monospace;" required>
-                    <button class="btn btn-primary fw-bold px-4" type="submit">Entrar</button>
+                    <button class="btn btn-primary fw-bold fp-btn-compact" type="submit">Entrar</button>
                   </div>
                 </form>
             </div>

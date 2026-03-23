@@ -5,8 +5,8 @@
 {% block content %}
 <div class="py-3 py-lg-4" style="max-width:520px;margin:0 auto;">
   
-  <div class="d-flex align-items-center gap-3 mb-4">
-    <a href="{{ url_for('config.config') }}" class="btn btn-outline-secondary fw-bold rounded-circle d-flex align-items-center justify-content-center shadow-sm" style="width:40px;height:40px;">
+  <div class="d-flex align-items-center gap-3 mb-4 fp-page-actions">
+    <a href="{{ url_for('config.config') }}" class="btn btn-outline-secondary fw-bold rounded-circle d-flex align-items-center justify-content-center shadow-sm fp-btn-compact" style="width:40px;height:40px;">
         <i class="bi bi-arrow-left"></i>
     </a>
     <div>
@@ -15,7 +15,7 @@
     </div>
   </div>
 
-  <div class="card shadow-sm border-0 p-4 p-md-5" style="border-radius:var(--r-xl);border-top:5px solid var(--text-1)!important;">
+  <div class="card shadow-sm border-0 p-4 p-md-5 fp-form-panel" style="border-radius:var(--r-xl);border-top:5px solid var(--text-1)!important;">
     <form method="POST" id="formAlterarSenha" class="form-loading">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
@@ -59,7 +59,7 @@
         <div id="match-hint" class="mt-2 fw-bold small" style="display:none;"></div>
       </div>
 
-      <button type="submit" class="btn btn-dark btn-lg w-100 fw-bold rounded-pill shadow-sm" id="btnSalvarSenha">
+      <button type="submit" class="btn btn-dark btn-lg w-100 fw-bold rounded-pill shadow-sm fp-auth-submit" id="btnSalvarSenha">
         <i class="bi bi-check2-circle me-2"></i>Confirmar Alteração
       </button>
     </form>

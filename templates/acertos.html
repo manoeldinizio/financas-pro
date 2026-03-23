@@ -5,19 +5,19 @@
 {% block content %}
 <div class="py-3 py-lg-4">
 
-  <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-3">
+  <div class="fp-page-actions mb-4">
     <div>
       <h1 class="section-title mb-1"><i class="bi bi-people-fill me-2" style="color:var(--purple);"></i>Rateio de Despesas</h1>
       <p class="section-subtitle mb-0">Gerencie custos compartilhados e liquide saldos pendentes com facilidade.</p>
     </div>
-    <div class="d-flex gap-2 align-items-center flex-wrap">
-      <form method="GET" action="{{ url_for('split.acertos') }}" class="d-flex gap-2 form-loading">
+    <div class="fp-page-actions__tools">
+      <form method="GET" action="{{ url_for('split.acertos') }}" class="d-flex gap-2 form-loading fp-inline-actions">
         <input type="month" name="mes" value="{{ mes }}" class="form-control form-control-sm fw-bold" style="width:160px;" onchange="this.form.submit()">
       </form>
-      <button class="btn btn-outline-secondary btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#modalNovaMembro">
+      <button class="btn btn-outline-secondary btn-sm fw-bold fp-btn-compact" data-bs-toggle="modal" data-bs-target="#modalNovaMembro">
         <i class="bi bi-person-plus-fill me-1"></i>Participante
       </button>
-      <button class="btn btn-brand btn-sm fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#modalNovaDespesa">
+      <button class="btn btn-brand btn-sm fw-bold shadow-sm fp-btn-compact" data-bs-toggle="modal" data-bs-target="#modalNovaDespesa">
         <i class="bi bi-plus-lg me-1"></i>Novo Rateio
       </button>
     </div>
@@ -55,7 +55,7 @@
     <div class="col-12 col-lg-4">
 
       <div class="card mb-4 shadow-sm border-0" style="border-radius:var(--r-xl);overflow:hidden;">
-        <div class="card-header bg-white p-3 border-bottom d-flex justify-content-between align-items-center">
+        <div class="card-header bg-white p-3 border-bottom fp-card-header">
           <span class="fw-bold text-dark"><i class="bi bi-arrow-left-right me-2" style="color:var(--brand);"></i>Quem paga quem</span>
         </div>
         {% if acertos_list %}
@@ -80,9 +80,9 @@
       </div>
       
       <div class="card shadow-sm border-0" style="border-radius:var(--r-xl);overflow:hidden;">
-        <div class="card-header bg-white p-3 border-bottom d-flex justify-content-between align-items-center">
+        <div class="card-header bg-white p-3 border-bottom fp-card-header">
           <span class="fw-bold text-dark"><i class="bi bi-people-fill me-2 text-muted"></i>Participantes do Grupo</span>
-          <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalNovaMembro" style="border-radius:99px;padding:2px 8px;">
+          <button class="btn btn-sm btn-outline-secondary fp-btn-compact" data-bs-toggle="modal" data-bs-target="#modalNovaMembro">
             <i class="bi bi-plus-lg"></i>
           </button>
         </div>
@@ -104,7 +104,7 @@
             </div>
             <form method="POST" action="{{ url_for('split.remover_membro', mid=m.id) }}" class="m-0 form-loading" onsubmit="return confirm('Remover {{ m.nome }} do grupo de rateio?');">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-              <button type="submit" class="btn btn-sm btn-outline-danger border-0"><i class="bi bi-trash3-fill"></i></button>
+              <button type="submit" class="btn btn-sm btn-outline-danger border-0 fp-btn-compact"><i class="bi bi-trash3-fill"></i></button>
             </form>
           </li>
           {% endfor %}
@@ -113,7 +113,7 @@
         <div class="card-body text-muted text-center py-5 bg-light">
           <i class="bi bi-person-bounding-box fs-1 d-block mb-3 opacity-25"></i>
           <span class="fw-bold text-dark">Nenhum participante</span><br>
-          <button class="btn btn-sm btn-outline-secondary mt-3 fw-bold rounded-pill" data-bs-toggle="modal" data-bs-target="#modalNovaMembro">Adicionar Participante</button>
+          <button class="btn btn-sm btn-outline-secondary mt-3 fw-bold rounded-pill fp-btn-compact" data-bs-toggle="modal" data-bs-target="#modalNovaMembro">Adicionar Participante</button>
         </div>
         {% endif %}
       </div>
@@ -122,9 +122,9 @@
 
     <div class="col-12 col-lg-8">
       <div class="card shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;">
-        <div class="card-header bg-white p-3 border-bottom d-flex justify-content-between align-items-center">
+        <div class="card-header bg-white p-3 border-bottom fp-card-header">
           <span class="fw-bold text-dark"><i class="bi bi-receipt-cutoff me-2 text-muted"></i>Histórico de Transações</span>
-          <button class="btn btn-sm btn-brand fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#modalNovaDespesa">
+          <button class="btn btn-sm btn-brand fw-bold shadow-sm fp-btn-compact" data-bs-toggle="modal" data-bs-target="#modalNovaDespesa">
             <i class="bi bi-plus-lg me-1"></i>Registrar Nova
           </button>
         </div>
@@ -146,7 +146,7 @@
                 <form method="POST" action="{{ url_for('split.remover_despesa', did=d.id) }}" class="mt-2 form-loading" onsubmit="return confirm('Confirma a exclusão definitiva deste rateio?');">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                   <input type="hidden" name="mes" value="{{ mes }}">
-                  <button type="submit" class="btn btn-sm btn-outline-danger" style="padding:2px 8px;font-size:0.75rem;"><i class="bi bi-trash3-fill me-1"></i>Excluir</button>
+                  <button type="submit" class="btn btn-sm btn-outline-danger fp-btn-compact"><i class="bi bi-trash3-fill me-1"></i>Excluir</button>
                 </form>
               </div>
             </div>
@@ -187,7 +187,7 @@
           <i class="bi bi-receipt fs-1 d-block mb-3 opacity-25"></i>
           <span class="fw-bold text-dark fs-5 mb-2">Nenhuma Pendência</span>
           <p class="small mb-4">Nenhuma despesa compartilhada foi registrada na competência de {{ mes | mesBR }}.</p>
-          <button class="btn btn-brand fw-bold rounded-pill shadow-sm px-4" data-bs-toggle="modal" data-bs-target="#modalNovaDespesa"><i class="bi bi-plus-lg me-2"></i>Ratear Nova Despesa</button>
+          <button class="btn btn-brand fw-bold rounded-pill shadow-sm px-4 fp-btn-compact" data-bs-toggle="modal" data-bs-target="#modalNovaDespesa"><i class="bi bi-plus-lg me-2"></i>Ratear Nova Despesa</button>
         </div>
         {% endif %}
       </div>
@@ -224,8 +224,8 @@
           </div>
           
         </div>
-        <div class="modal-footer border-0 pb-4 px-4">
-          <button type="button" class="btn btn-outline-secondary fw-bold flex-fill rounded-pill" data-bs-dismiss="modal">Cancelar</button>
+        <div class="modal-footer border-0 pb-4 px-4 fp-modal-footer">
+          <button type="button" class="btn btn-outline-secondary fw-bold flex-fill rounded-pill fp-btn-compact" data-bs-dismiss="modal">Cancelar</button>
           <button type="submit" class="btn btn-brand fw-bold flex-fill rounded-pill shadow-sm">Confirmar Inclusão</button>
         </div>
       </form>
@@ -342,8 +342,8 @@
           </div>
           {% endif %}
         </div>
-        <div class="modal-footer border-top bg-light" style="border-radius:0 0 var(--r-xl) var(--r-xl);">
-          <button type="button" class="btn btn-outline-secondary fw-bold rounded-pill px-4" data-bs-dismiss="modal">Cancelar</button>
+        <div class="modal-footer border-top bg-light fp-modal-footer" style="border-radius:0 0 var(--r-xl) var(--r-xl);">
+          <button type="button" class="btn btn-outline-secondary fw-bold rounded-pill px-4 fp-btn-compact" data-bs-dismiss="modal">Cancelar</button>
           {% if membros %}
           <button type="submit" class="btn btn-brand fw-bold rounded-pill px-4 shadow-sm"><i class="bi bi-check2-circle me-2"></i>Processar Rateio</button>
           {% endif %}

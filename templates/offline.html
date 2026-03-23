@@ -10,16 +10,19 @@
   {% include 'includes/theme_bootstrap_script.html' %}
   {% include 'includes/base_theme_vars.html' %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20260320theme1') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/layout-harmony.css', v='20260320theme1') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/offline.css', v='20260320theme1') }}">
 </head>
 <body>
-  <div class="offline-card">
+  <div class="offline-card fp-status-card">
     <span class="offline-icon">📡</span>
     <h1 class="offline-title">Sem conexão</h1>
     <p class="offline-copy">Você está offline no momento.<br>Verifique sua rede e tente novamente.</p>
-    <button id="offlineRetry" class="btn" type="button">
+    <div class="offline-actions">
+    <button id="offlineRetry" class="btn fp-auth-submit" type="button">
       🔄 Tentar novamente
     </button>
+    </div>
     <p class="offline-hint">Lançamentos feitos offline serão sincronizados automaticamente quando a conexão voltar.</p>
     <div class="offline-logo">FinançasPro</div>
   </div>

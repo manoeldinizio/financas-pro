@@ -11,19 +11,19 @@
 {% block content %}
 <div class="page-shell">
 
-  <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+  <div class="fp-page-actions mb-4">
     <div>
       <h1 class="section-title mb-1"><i class="bi bi-file-earmark-text-fill text-brand me-2"></i>Relatório mensal — {{ mes | mesBR }}</h1>
       <p class="section-subtitle mb-0">Livro razão analítico do período, com plano de contas, origem financeira e status de cada lançamento.</p>
     </div>
-    <div class="d-flex flex-wrap gap-2 align-items-center">
-      <form method="GET" class="d-flex align-items-center gap-2 form-loading m-0">
+    <div class="fp-page-actions__tools">
+      <form method="GET" class="fp-period-form form-loading m-0">
         <input type="month" name="mes" value="{{ mes }}" class="form-control form-control-sm fw-bold shadow-sm" style="width:160px;" onchange="this.form.submit()">
       </form>
-      <a class="btn btn-sm btn-outline-danger fw-bold rounded-pill px-3 shadow-sm bg-white" href="{{ url_for('relatorio.relatorio_mes', mes=mes, export='pdf') }}">
+      <a class="btn fp-btn-compact fp-btn-soft-danger" href="{{ url_for('relatorio.relatorio_mes', mes=mes, export='pdf') }}">
           <i class="bi bi-filetype-pdf me-1"></i>Exportar PDF
       </a>
-      <a class="btn btn-sm btn-outline-success fw-bold rounded-pill px-3 shadow-sm bg-white" href="{{ url_for('relatorio.relatorio_mes', mes=mes, export='xlsx') }}">
+      <a class="btn fp-btn-compact fp-btn-soft-success" href="{{ url_for('relatorio.relatorio_mes', mes=mes, export='xlsx') }}">
           <i class="bi bi-file-earmark-excel-fill me-1"></i>Exportar Excel
       </a>
     </div>

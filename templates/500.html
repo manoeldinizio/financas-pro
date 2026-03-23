@@ -11,14 +11,17 @@
   {% include 'includes/theme_bootstrap_script.html' %}
   {% include 'includes/base_theme_vars.html' %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20260320theme1') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/layout-harmony.css', v='20260320theme1') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/status-pages.css', v='20260320theme1') }}">
 </head>
 <body class="status-page status-tone-danger">
-  <div class="status-card">
+  <div class="status-card fp-status-card">
     <div class="status-code">500</div>
     <h3 class="status-title">Instabilidade no Sistema</h3>
     <p class="status-desc">Ocorreu uma falha interna ao processar a sua solicitação. Nossa equipe de engenharia já foi notificada do evento.</p>
-    <a href="/" class="btn-brand"><i class="bi bi-arrow-left-circle-fill me-2"></i>Retornar em Segurança</a>
+    <div class="fp-status-actions">
+    <a href="/" class="btn-brand fp-auth-submit"><i class="bi bi-arrow-left-circle-fill me-2"></i>Retornar em Segurança</a>
+    </div>
   </div>
   <script src="{{ url_for('static', filename='js/pages/status-pages.js', v='20260320theme1') }}"></script>
 </body>

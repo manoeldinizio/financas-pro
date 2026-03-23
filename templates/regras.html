@@ -10,7 +10,7 @@
     <h1 class="section-title mb-1"><i class="bi bi-cpu-fill me-2 text-info"></i>Regras de Automação</h1>
     <p class="section-subtitle mb-0">Configure regras para categorizar automaticamente seus lançamentos importados.</p>
   </div>
-  <a class="btn btn-brand fw-bold rounded-pill shadow-sm" href="{{ url_for('importacao.importar') }}">
+  <a class="btn btn-brand fw-bold shadow-sm fp-btn-compact" href="{{ url_for('importacao.importar') }}">
       <i class="bi bi-cloud-arrow-up-fill me-2"></i>Ir para Importador
   </a>
 </div>
@@ -72,7 +72,7 @@
                 <input class="form-check-input m-0" type="checkbox" name="ativo" id="reg_ativo" checked style="width:36px;height:18px;">
                 <label class="form-check-label fw-bold text-muted small mt-1" for="reg_ativo">Ativa</label>
               </div>
-              <button class="btn btn-info fw-bold text-white shadow-sm flex-fill rounded-pill"><i class="bi bi-hdd-fill me-1"></i>Salvar Regra</button>
+              <button class="btn btn-info fw-bold text-white shadow-sm flex-fill fp-btn-compact"><i class="bi bi-hdd-fill me-1"></i>Salvar Regra</button>
             </div>
         </div>
     </div>
@@ -132,7 +132,7 @@
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
               <input type="hidden" name="acao" value="delete">
               <input type="hidden" name="id" value="{{ r['id'] }}">
-              <button type="submit" class="btn btn-sm btn-outline-danger shadow-sm rounded-circle p-0 d-flex align-items-center justify-content-center" style="width:32px;height:32px;" title="Excluir Regra"><i class="bi bi-trash3-fill"></i></button>
+              <button type="submit" class="btn btn-sm btn-outline-danger shadow-sm p-0 d-flex align-items-center justify-content-center fp-btn-soft-danger" style="width:32px;height:32px;" title="Excluir Regra"><i class="bi bi-trash3-fill"></i></button>
             </form>
           </td>
         </tr>

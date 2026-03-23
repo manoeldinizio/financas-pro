@@ -10,11 +10,11 @@
     <h1 class="section-title mb-1"><i class="bi bi-eye-fill me-2" style="color:var(--brand);"></i>Revisar importação</h1>
     <p class="section-subtitle mb-0">Revise os lançamentos detectados antes de confirmar a importação.</p>
   </div>
-  <div class="d-flex flex-wrap gap-2">
-    <a class="btn btn-outline-secondary fw-bold rounded-pill bg-white shadow-sm" href="{{ url_for('importacao.importar', importacao_id=importacao['id']) }}">
+  <div class="fp-page-actions">
+    <a class="btn btn-outline-secondary fp-btn-compact fw-bold bg-white" href="{{ url_for('importacao.importar', importacao_id=importacao['id']) }}">
         <i class="bi bi-arrow-left me-2"></i>Voltar ao Resumo
     </a>
-    <a class="btn btn-outline-info fw-bold rounded-pill bg-white shadow-sm" href="{{ url_for('config.regras') }}">
+    <a class="btn btn-outline-info fp-btn-compact fw-bold bg-white" href="{{ url_for('config.regras') }}">
         <i class="bi bi-cpu-fill me-1"></i>Regras
     </a>
   </div>
@@ -74,7 +74,7 @@
         <form method="POST" class="m-0 form-loading">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="acao" value="apply_rules_missing">
-          <button class="btn btn-outline-brand fw-bold rounded-pill" style="border-color:var(--brand);color:var(--brand);">
+          <button class="btn btn-outline-brand fp-btn-compact fw-bold" style="border-color:var(--brand);color:var(--brand);">
               <i class="bi bi-stars me-1 text-warning"></i>Processar Categorização por IA
           </button>
         </form>
@@ -86,7 +86,7 @@
             <input class="form-check-input mt-1 ms-1" type="checkbox" name="importar_cartao_pendente" id="importar_cartao_pendente2" {% if cfg.importar_cartao_pendente %}checked{% endif %}>
             <label class="form-check-label text-dark fw-bold small ms-2" for="importar_cartao_pendente2">Marcar como a pagar</label>
           </div>
-          <button class="btn btn-success fw-bold rounded-pill px-4 shadow-sm btn-lg"><i class="bi bi-check2-circle me-2"></i>Consolidar Lote</button>
+          <button class="btn btn-success fw-bold px-4 shadow-sm"><i class="bi bi-check2-circle me-2"></i>Consolidar Lote</button>
         </form>
       </div>
       {% endif %}
@@ -104,10 +104,10 @@
         </select>
       </form>
       {% if page > 1 %}
-        <a class="btn btn-sm btn-outline-secondary fw-bold rounded-pill px-3" href="{{ url_for('importacao.importar_revisar', importacao_id=importacao['id']) }}?{{ pagination_base_qs }}&page={{ page-1 }}"><i class="bi bi-chevron-left me-1"></i>Ant</a>
+        <a class="btn btn-sm btn-outline-secondary fp-btn-compact fw-bold" href="{{ url_for('importacao.importar_revisar', importacao_id=importacao['id']) }}?{{ pagination_base_qs }}&page={{ page-1 }}"><i class="bi bi-chevron-left me-1"></i>Ant</a>
       {% endif %}
       {% if page < total_pages %}
-        <a class="btn btn-sm btn-outline-secondary fw-bold rounded-pill px-3" href="{{ url_for('importacao.importar_revisar', importacao_id=importacao['id']) }}?{{ pagination_base_qs }}&page={{ page+1 }}">Seg<i class="bi bi-chevron-right ms-1"></i></a>
+        <a class="btn btn-sm btn-outline-secondary fp-btn-compact fw-bold" href="{{ url_for('importacao.importar_revisar', importacao_id=importacao['id']) }}?{{ pagination_base_qs }}&page={{ page+1 }}">Seg<i class="bi bi-chevron-right ms-1"></i></a>
       {% endif %}
     </div>
   </div>
@@ -218,7 +218,7 @@
 
               <td class="text-end pe-3">
                 {% if importacao['status'] != 'done' %}
-                  <button class="btn btn-sm btn-brand fw-bold shadow-sm" type="submit" onclick="return prepSave({{ it['id'] }});" style="font-size:0.7rem;padding:4px 10px;"><i class="bi bi-save2 me-1"></i>Salvar</button>
+                  <button class="btn btn-sm btn-brand fp-btn-compact fw-bold shadow-sm" type="submit" onclick="return prepSave({{ it['id'] }});"><i class="bi bi-save2 me-1"></i>Salvar</button>
                 {% else %}
                   <i class="bi bi-lock-fill text-muted"></i>
                 {% endif %}

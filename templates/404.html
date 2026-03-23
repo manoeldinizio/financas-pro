@@ -11,14 +11,17 @@
   {% include 'includes/theme_bootstrap_script.html' %}
   {% include 'includes/base_theme_vars.html' %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20260320theme1') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/layout-harmony.css', v='20260320theme1') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/status-pages.css', v='20260320theme1') }}">
 </head>
 <body class="status-page status-tone-muted">
-  <div class="status-card">
+  <div class="status-card fp-status-card">
     <div class="status-code">404</div>
     <h3 class="status-title">Rota Indisponível</h3>
     <p class="status-desc">O endereço que você tentou acessar foi movido, excluído ou nunca existiu em nossos servidores.</p>
-    <a href="/" class="btn-brand"><i class="bi bi-house-fill me-2"></i>Voltar ao Início</a>
+    <div class="fp-status-actions">
+    <a href="/" class="btn-brand fp-auth-submit"><i class="bi bi-house-fill me-2"></i>Voltar ao Início</a>
+    </div>
   </div>
   <script src="{{ url_for('static', filename='js/pages/status-pages.js', v='20260320theme1') }}"></script>
 </body>

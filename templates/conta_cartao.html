@@ -21,8 +21,8 @@
           <input type="month" name="mes" value="{{ mes }}" class="form-control fp-period-picker__input" onchange="this.form.submit()">
         </label>
       </form>
-      <a class="btn btn-outline-secondary fw-bold" href="{{ url_for('contas.faturas', mes=mes) }}"><i class="bi bi-receipt me-1"></i>Faturas</a>
-      <a class="btn btn-outline-secondary fw-bold" href="{{ url_for('config.index_contas') }}"><i class="bi bi-gear-fill me-1"></i>Gerenciar</a>
+      <a class="btn btn-outline-secondary fw-bold fp-btn-compact" href="{{ url_for('contas.faturas', mes=mes) }}"><i class="bi bi-receipt me-1"></i>Faturas</a>
+      <a class="btn btn-outline-secondary fw-bold fp-btn-compact" href="{{ url_for('config.index_contas') }}"><i class="bi bi-gear-fill me-1"></i>Gerenciar</a>
     </div>
   </div>
 
@@ -63,7 +63,7 @@
         <h5 class="mb-1 fw-bold text-dark"><i class="bi bi-bank me-2" style="color:var(--receita);"></i>Contas</h5>
         <div class="small text-muted">Saldo anterior, entradas, saídas e saldo consolidado do período.</div>
       </div>
-      <a class="btn btn-sm btn-outline-secondary fw-bold rounded-pill px-3 shadow-sm" href="{{ url_for('config.index_contas') }}"><i class="bi bi-gear-fill me-1"></i>Gerenciar</a>
+      <a class="btn btn-sm btn-outline-secondary fw-bold fp-btn-compact" href="{{ url_for('config.index_contas') }}"><i class="bi bi-gear-fill me-1"></i>Gerenciar</a>
     </div>
     <div class="table-responsive bg-white">
       <table class="table table-hover align-middle mb-0" style="min-width:860px;">
@@ -109,7 +109,7 @@
         <div class="small text-muted">Uso do limite, valor do ciclo, pendências e vínculo com a conta de pagamento.</div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
-        <a class="btn btn-sm btn-outline-secondary fw-bold rounded-pill px-3 shadow-sm" href="{{ url_for('contas.faturas', mes=mes) }}"><i class="bi bi-receipt me-1"></i>Ver faturas</a>
+        <a class="btn btn-sm btn-outline-secondary fw-bold fp-btn-compact" href="{{ url_for('contas.faturas', mes=mes) }}"><i class="bi bi-receipt me-1"></i>Ver faturas</a>
         <a class="btn btn-sm btn-outline-secondary fw-bold px-3 shadow-sm" href="{{ url_for('contas.simular_cartao', mes=mes) }}"><i class="bi bi-calculator me-1"></i>Abrir simulador</a>
       </div>
     </div>

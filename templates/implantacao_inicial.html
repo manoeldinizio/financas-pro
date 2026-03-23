@@ -24,8 +24,8 @@
         <span class="context-pill {% if resumo.patrimonio_liquido_inicial >= 0 %}context-pill-success{% else %}context-pill-warn{% endif %}"><i class="bi bi-wallet2"></i><strong>{{ resumo.patrimonio_liquido_inicial | brl }}</strong> de patrimônio líquido</span>
       </div>
     </div>
-    <div class="page-actions">
-      <a href="{{ url_for('dashboard.dashboard') }}" class="btn btn-outline-secondary fw-bold rounded-pill"><i class="bi bi-arrow-left me-1"></i>Voltar ao início</a>
+    <div class="page-actions fp-page-actions">
+      <a href="{{ url_for('dashboard.dashboard') }}" class="btn btn-outline-secondary fw-bold rounded-pill fp-btn-compact"><i class="bi bi-arrow-left me-1"></i>Voltar ao início</a>
     </div>
   </div>
 
@@ -57,7 +57,7 @@
     </div>
   </div>
 
-  <div class="step-progress-shell mb-4">
+  <div class="step-progress-shell mb-4 fp-section-card">
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
       <div>
         <div class="fw-bold text-dark"><i class="bi bi-signpost-split me-2" style="color:var(--brand);"></i>Mapa da implantação</div>
@@ -134,7 +134,7 @@
           <input type="hidden" name="data_base" value="{{ resumo.data_base }}">
           <div class="col-12 col-lg-5">
             <label class="form-label fw-bold">Conta existente</label>
-            <select name="conta_id" id="implant-conta-id" class="form-select">
+            <select name="conta_id" class="form-select">
               <option value="">Criar uma nova conta nesta implantação</option>
               {% for conta in contas %}
               <option value="{{ conta.id }}" {% if resumo.conta_principal_id == conta.id %}selected{% endif %}>{{ conta.nome }} — saldo atual {{ conta.saldo_atual | brl }}</option>
@@ -143,18 +143,18 @@
           </div>
           <div class="col-12 col-lg-4">
             <label class="form-label fw-bold">Ou nome da nova conta</label>
-            <input type="text" name="nome_nova_conta" id="implant-conta-nome" class="form-control" placeholder="Ex.: Conta principal, Nubank, Inter...">
+            <input type="text" name="nome_nova_conta" class="form-control" placeholder="Ex.: Conta principal, Nubank, Inter...">
           </div>
           <div class="col-12 col-lg-3">
             <label class="form-label fw-bold">Saldo atual real</label>
-            <input type="text" inputmode="numeric" name="saldo_atual" id="implant-conta-saldo" class="form-control money-input" placeholder="0,00" required>
+            <input type="text" inputmode="numeric" name="saldo_atual" class="form-control money-input" placeholder="0,00" required>
           </div>
           <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-3">
             <div class="form-check m-0">
-              <input class="form-check-input" type="checkbox" value="1" id="implant-conta-principal" name="conta_principal">
-              <label class="form-check-label fw-semibold" for="implant-conta-principal">Definir como conta principal desta implantação</label>
+              <input class="form-check-input" type="checkbox" value="1" id="conta_principal" name="conta_principal">
+              <label class="form-check-label fw-semibold" for="conta_principal">Definir como conta principal desta implantação</label>
             </div>
-            <div class="d-flex gap-2 justify-content-end"><button type="button" id="implant-conta-cancelar" class="btn btn-outline-secondary rounded-pill fw-bold d-none">Cancelar edição</button><button type="submit" id="implant-conta-submit" class="btn btn-brand fw-bold rounded-pill px-4"><i class="bi bi-plus-circle me-2"></i>Sincronizar conta</button></div>
+            <button type="submit" class="btn btn-brand fw-bold rounded-pill px-4"><i class="bi bi-plus-circle me-2"></i>Sincronizar conta</button>
           </div>
         </form>
       </div>
@@ -177,7 +177,6 @@
             <th>Data-base</th>
             <th class="text-end">Saldo sincronizado</th>
             <th class="text-end">Saldo disponível</th>
-            <th class="text-end">Ações</th>
           </tr>
         </thead>
         <tbody>
@@ -192,23 +191,10 @@
             <td>{{ item.data_base | dataBR }}</td>
             <td class="text-end">{{ item.saldo_inicial | brl }}</td>
             <td class="text-end">{{ item.saldo_disponivel | brl }}</td>
-            <td class="text-end">
-              <div class="d-inline-flex gap-2">
-                <button type="button" class="btn btn-sm btn-outline-secondary js-editar-implant" data-kind="conta" data-id="{{ item.conta_id }}">Editar</button>
-                <form method="POST" class="d-inline form-loading">
-                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                  <input type="hidden" name="acao" value="remover_implantacao_item">
-                  <input type="hidden" name="tipo" value="conta">
-                  <input type="hidden" name="item_id" value="{{ item.conta_id }}">
-                  <input type="hidden" name="data_base" value="{{ resumo.data_base }}">
-                  <button type="submit" class="btn btn-sm btn-outline-danger">Remover</button>
-                </form>
-              </div>
-            </td>
           </tr>
           {% else %}
           <tr>
-            <td colspan="5" class="text-center text-muted py-5">Nenhuma conta sincronizada ainda. Comece pela data-base e pelo saldo real da sua conta principal.</td>
+            <td colspan="4" class="text-center text-muted py-5">Nenhuma conta sincronizada ainda. Comece pela data-base e pelo saldo real da sua conta principal.</td>
           </tr>
           {% endfor %}
         </tbody>
@@ -228,7 +214,7 @@
 
           <div class="col-12 col-lg-6">
             <label class="form-label fw-bold">Cartão existente</label>
-            <select name="cartao_id" id="implant-cartao-id" class="form-select">
+            <select name="cartao_id" class="form-select">
               <option value="">Criar um novo cartão nesta implantação</option>
               {% for cartao in cartoes %}
               <option value="{{ cartao.id }}">{{ cartao.nome }}{% if cartao.conta_nome %} — paga em {{ cartao.conta_nome }}{% endif %}</option>
@@ -237,11 +223,11 @@
           </div>
           <div class="col-12 col-lg-6">
             <label class="form-label fw-bold">Ou nome do novo cartão</label>
-            <input type="text" name="nome_novo_cartao" id="implant-cartao-nome" class="form-control" placeholder="Ex.: Nubank Ultravioleta, PicPay, Inter...">
+            <input type="text" name="nome_novo_cartao" class="form-control" placeholder="Ex.: Nubank Ultravioleta, PicPay, Inter...">
           </div>
           <div class="col-12 col-lg-5">
             <label class="form-label fw-bold">Conta de pagamento da fatura</label>
-            <select name="id_conta_pagamento" id="implant-cartao-conta" class="form-select" required>
+            <select name="id_conta_pagamento" class="form-select" required>
               <option value="">Selecione a conta</option>
               {% for conta in contas %}
               <option value="{{ conta.id }}">{{ conta.nome }}</option>
@@ -250,30 +236,30 @@
           </div>
           <div class="col-6 col-lg-2">
             <label class="form-label fw-bold">Fechamento</label>
-            <input type="number" min="1" max="28" name="dia_fechamento" id="implant-cartao-fechamento" class="form-control" value="1">
+            <input type="number" min="1" max="28" name="dia_fechamento" class="form-control" value="1">
           </div>
           <div class="col-6 col-lg-2">
             <label class="form-label fw-bold">Vencimento</label>
-            <input type="number" min="1" max="28" name="dia_vencimento" id="implant-cartao-vencimento" class="form-control" value="10">
+            <input type="number" min="1" max="28" name="dia_vencimento" class="form-control" value="10">
           </div>
           <div class="col-12 col-lg-3">
             <label class="form-label fw-bold">Mês da fatura aberta</label>
-            <input type="month" name="mes_fatura_aberta" id="implant-cartao-mes" class="form-control" value="{{ competencia_implantacao }}">
+            <input type="month" name="mes_fatura_aberta" class="form-control" value="{{ competencia_implantacao }}">
           </div>
           <div class="col-12 col-md-4">
             <label class="form-label fw-bold">Limite total</label>
-            <input type="text" inputmode="numeric" name="limite_total" id="implant-cartao-limite-total" class="form-control money-input" placeholder="0,00">
+            <input type="text" inputmode="numeric" name="limite_total" class="form-control money-input" placeholder="0,00">
           </div>
           <div class="col-12 col-md-4">
             <label class="form-label fw-bold">Limite já utilizado</label>
-            <input type="text" inputmode="numeric" name="limite_utilizado" id="implant-cartao-limite-utilizado" class="form-control money-input" placeholder="0,00">
+            <input type="text" inputmode="numeric" name="limite_utilizado" class="form-control money-input" placeholder="0,00">
           </div>
           <div class="col-12 col-md-4">
             <label class="form-label fw-bold">Fatura aberta atual</label>
-            <input type="text" inputmode="numeric" name="fatura_aberta" id="implant-cartao-fatura" class="form-control money-input" placeholder="0,00">
+            <input type="text" inputmode="numeric" name="fatura_aberta" class="form-control money-input" placeholder="0,00">
           </div>
           <div class="col-12 d-flex justify-content-end">
-            <div class="d-flex gap-2 justify-content-end"><button type="button" id="implant-cartao-cancelar" class="btn btn-outline-secondary rounded-pill fw-bold d-none">Cancelar edição</button><button type="submit" id="implant-cartao-submit" class="btn btn-brand fw-bold rounded-pill px-4"><i class="bi bi-credit-card me-2"></i>Sincronizar cartão</button></div>
+            <button type="submit" class="btn btn-brand fw-bold rounded-pill px-4"><i class="bi bi-credit-card me-2"></i>Sincronizar cartão</button>
           </div>
         </form>
       </div>
@@ -302,7 +288,6 @@
                 <th class="text-end">Uso</th>
                 <th class="text-end">Disponível</th>
                 <th class="text-end">Fatura</th>
-                <th class="text-end">Ações</th>
               </tr>
             </thead>
             <tbody>
@@ -319,22 +304,9 @@
                 </td>
                 <td class="text-end">{{ item.limite_disponivel | brl }}</td>
                 <td class="text-end">{{ item.fatura_aberta | brl }}</td>
-                <td class="text-end">
-                  <div class="d-inline-flex gap-2">
-                    <button type="button" class="btn btn-sm btn-outline-secondary js-editar-implant" data-kind="cartao" data-id="{{ item.cartao_id }}">Editar</button>
-                    <form method="POST" class="d-inline form-loading">
-                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                      <input type="hidden" name="acao" value="remover_implantacao_item">
-                      <input type="hidden" name="tipo" value="cartao">
-                      <input type="hidden" name="item_id" value="{{ item.cartao_id }}">
-                      <input type="hidden" name="data_base" value="{{ resumo.data_base }}">
-                      <button type="submit" class="btn btn-sm btn-outline-danger">Remover</button>
-                    </form>
-                  </div>
-                </td>
               </tr>
               {% else %}
-              <tr><td colspan="6" class="text-center text-muted py-5">Nenhum cartão sincronizado ainda. Traga seus cartões como estão hoje para que prazo, limite e faturas façam sentido desde o primeiro dia.</td></tr>
+              <tr><td colspan="5" class="text-center text-muted py-5">Nenhum cartão sincronizado ainda. Traga seus cartões como estão hoje para que prazo, limite e faturas façam sentido desde o primeiro dia.</td></tr>
               {% endfor %}
             </tbody>
           </table>
@@ -355,7 +327,7 @@
 
           <div class="col-12 col-lg-6">
             <label class="form-label fw-bold">Recorrência existente</label>
-            <select name="recorrente_id" id="implant-recorrente-id" class="form-select">
+            <select name="recorrente_id" class="form-select">
               <option value="">Criar uma nova recorrência nesta implantação</option>
               {% for item in recorrentes_existentes %}
               <option value="{{ item.id }}">{{ item.descricao }} — {{ item.valor | brl }}</option>
@@ -364,15 +336,15 @@
           </div>
           <div class="col-12 col-lg-6">
             <label class="form-label fw-bold">Descrição</label>
-            <input type="text" name="descricao_recorrente" id="implant-recorrente-descricao" class="form-control" placeholder="Ex.: Aluguel, Netflix, Plano de saúde, Salário...">
+            <input type="text" name="descricao_recorrente" class="form-control" placeholder="Ex.: Aluguel, Netflix, Plano de saúde, Salário...">
           </div>
           <div class="col-12 col-md-4">
             <label class="form-label fw-bold">Valor</label>
-            <input type="text" inputmode="numeric" name="valor_recorrente" id="implant-recorrente-valor" class="form-control money-input" placeholder="0,00">
+            <input type="text" inputmode="numeric" name="valor_recorrente" class="form-control money-input" placeholder="0,00">
           </div>
           <div class="col-6 col-md-2">
             <label class="form-label fw-bold">Dia</label>
-            <input type="number" min="1" max="31" name="dia_vencimento_recorrente" id="implant-recorrente-dia" class="form-control" placeholder="1">
+            <input type="number" min="1" max="31" name="dia_vencimento_recorrente" class="form-control" placeholder="1">
           </div>
           <div class="col-6 col-md-3">
             <label class="form-label fw-bold">Frequência</label>
@@ -385,11 +357,11 @@
           </div>
           <div class="col-12 col-md-3">
             <label class="form-label fw-bold">Competência atual</label>
-            <input type="month" name="competencia_ym" id="implant-recorrente-competencia" class="form-control" value="{{ competencia_implantacao }}">
+            <input type="month" name="competencia_ym" class="form-control" value="{{ competencia_implantacao }}">
           </div>
           <div class="col-12 col-md-3 d-none" id="wrap-dia-semana">
             <label class="form-label fw-bold">Dia da semana</label>
-            <select name="dia_semana" id="implant-recorrente-dia-semana" class="form-select">
+            <select name="dia_semana" class="form-select">
               <option value="0">Segunda</option>
               <option value="1">Terça</option>
               <option value="2">Quarta</option>
@@ -401,7 +373,7 @@
           </div>
           <div class="col-12 col-md-3 d-none" id="wrap-mes-vencimento">
             <label class="form-label fw-bold">Mês</label>
-            <select name="mes_vencimento" id="implant-recorrente-mes" class="form-select">
+            <select name="mes_vencimento" class="form-select">
               {% for m in range(1,13) %}
               <option value="{{ m }}">{{ '%02d'|format(m) }}</option>
               {% endfor %}
@@ -409,7 +381,7 @@
           </div>
           <div class="col-12 col-md-6">
             <label class="form-label fw-bold">Origem financeira</label>
-            <select name="meio_pagamento_recorrente" id="implant-recorrente-meio" class="form-select" required>
+            <select name="meio_pagamento_recorrente" class="form-select" required>
               <option value="">Selecione</option>
               {% for conta in contas %}
               <option value="conta_{{ conta.id }}">Conta — {{ conta.nome }}</option>
@@ -439,7 +411,7 @@
           </div>
           <div class="col-12 col-md-6">
             <label class="form-label fw-bold">Situação deste mês</label>
-            <select name="status_mes" id="implant-recorrente-status" class="form-select">
+            <select name="status_mes" class="form-select">
               <option value="pendente">Ainda pendente neste mês</option>
               <option value="pago">Já pago neste mês</option>
               <option value="pausado">Pausado neste mês</option>
@@ -447,12 +419,12 @@
           </div>
           <div class="col-12 col-md-6 d-flex align-items-end">
             <div class="form-check form-switch mt-2">
-              <input class="form-check-input" type="checkbox" value="1" id="implant-recorrente-debito" name="debito_automatico">
-              <label class="form-check-label fw-semibold" for="implant-recorrente-debito">Marcar como débito automático</label>
+              <input class="form-check-input" type="checkbox" value="1" id="debito_automatico" name="debito_automatico">
+              <label class="form-check-label fw-semibold" for="debito_automatico">Marcar como débito automático</label>
             </div>
           </div>
           <div class="col-12 d-flex justify-content-end">
-            <div class="d-flex gap-2 justify-content-end"><button type="button" id="implant-recorrente-cancelar" class="btn btn-outline-secondary rounded-pill fw-bold d-none">Cancelar edição</button><button type="submit" id="implant-recorrente-submit" class="btn btn-brand fw-bold rounded-pill px-4"><i class="bi bi-arrow-repeat me-2"></i>Sincronizar recorrência</button></div>
+            <button type="submit" class="btn btn-brand fw-bold rounded-pill px-4"><i class="bi bi-arrow-repeat me-2"></i>Sincronizar recorrência</button>
           </div>
         </form>
       </div>
@@ -481,7 +453,6 @@
                 <th>Origem</th>
                 <th>Situação</th>
                 <th class="text-end">Valor</th>
-                <th class="text-end">Ações</th>
               </tr>
             </thead>
             <tbody>
@@ -503,22 +474,9 @@
                   <div class="small mt-1 {% if item.reflexo_key in ['pago','pendente'] %}text-success{% elif item.reflexo_key == 'nao_gerado' %}text-warning{% else %}text-muted{% endif %}">{{ item.reflexo_label }}</div>
                 </td>
                 <td class="text-end {% if item.natureza == 'Entrada' %}valor-positivo{% else %}valor-negativo{% endif %}">{{ item.valor | brl }}</td>
-                <td class="text-end">
-                  <div class="d-inline-flex gap-2">
-                    <button type="button" class="btn btn-sm btn-outline-secondary js-editar-implant" data-kind="recorrente" data-id="{{ item.recorrente_id }}">Editar</button>
-                    <form method="POST" class="d-inline form-loading">
-                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                      <input type="hidden" name="acao" value="remover_implantacao_item">
-                      <input type="hidden" name="tipo" value="recorrente">
-                      <input type="hidden" name="item_id" value="{{ item.recorrente_id }}">
-                      <input type="hidden" name="data_base" value="{{ resumo.data_base }}">
-                      <button type="submit" class="btn btn-sm btn-outline-danger">Remover</button>
-                    </form>
-                  </div>
-                </td>
               </tr>
               {% else %}
-              <tr><td colspan="5" class="text-center text-muted py-5">Nenhuma recorrência em andamento sincronizada ainda. Traga o que já existia para o planejamento, os alertas e a projeção começarem certos.</td></tr>
+              <tr><td colspan="4" class="text-center text-muted py-5">Nenhuma recorrência em andamento sincronizada ainda. Traga o que já existia para o planejamento, os alertas e a projeção começarem certos.</td></tr>
               {% endfor %}
             </tbody>
           </table>
@@ -552,7 +510,7 @@
               <input type="hidden" name="data_base" value="{{ resumo.data_base }}">
               <div class="col-12 col-md-6">
                 <label class="form-label fw-bold">Financiamento existente</label>
-                <select name="financiamento_id" id="implant-financiamento-id" class="form-select">
+                <select name="financiamento_id" class="form-select">
                   <option value="">Criar um financiamento nesta implantação</option>
                   {% for item in financiamentos_existentes %}
                   <option value="{{ item.id }}">{{ item.nome }} — {{ item.valor_total | brl }}</option>
@@ -561,42 +519,42 @@
               </div>
               <div class="col-12 col-md-6">
                 <label class="form-label fw-bold">Descrição</label>
-                <input type="text" name="nome_financiamento" id="implant-financiamento-nome" class="form-control" placeholder="Ex.: Financiamento do carro, imóvel, moto...">
+                <input type="text" name="nome_financiamento" class="form-control" placeholder="Ex.: Financiamento do carro, imóvel, moto...">
               </div>
               <div class="col-6 col-md-3">
                 <label class="form-label fw-bold">Valor do bem</label>
-                <input type="text" name="valor_total_financiamento" id="implant-financiamento-valor-total" class="form-control money-input" placeholder="0,00">
+                <input type="text" name="valor_total_financiamento" class="form-control money-input" placeholder="0,00">
               </div>
               <div class="col-6 col-md-3">
                 <label class="form-label fw-bold">Entrada já paga</label>
-                <input type="text" name="valor_entrada_financiamento" id="implant-financiamento-entrada" class="form-control money-input" placeholder="0,00">
+                <input type="text" name="valor_entrada_financiamento" class="form-control money-input" placeholder="0,00">
               </div>
               <div class="col-6 col-md-3">
                 <label class="form-label fw-bold">Saldo devedor atual</label>
-                <input type="text" name="saldo_devedor_financiamento" id="implant-financiamento-saldo" class="form-control money-input" placeholder="0,00">
+                <input type="text" name="saldo_devedor_financiamento" class="form-control money-input" placeholder="0,00">
               </div>
               <div class="col-6 col-md-3">
                 <label class="form-label fw-bold">Taxa ao mês (%)</label>
-                <input type="text" inputmode="decimal" name="taxa_juros_mes" id="implant-financiamento-taxa" class="form-control" placeholder="0,00">
+                <input type="number" step="0.01" min="0" name="taxa_juros_mes" class="form-control" placeholder="0,00">
               </div>
               <div class="col-6 col-md-3">
                 <label class="form-label fw-bold">Prazo total</label>
-                <input type="number" min="1" name="prazo_meses_financiamento" id="implant-financiamento-prazo" class="form-control" placeholder="360">
+                <input type="number" min="1" name="prazo_meses_financiamento" class="form-control" placeholder="360">
               </div>
               <div class="col-6 col-md-3">
                 <label class="form-label fw-bold">Parcelas pagas</label>
-                <input type="number" min="0" name="parcelas_pagas_financiamento" id="implant-financiamento-pagas" class="form-control" placeholder="0">
+                <input type="number" min="0" name="parcelas_pagas_financiamento" class="form-control" placeholder="0">
               </div>
               <div class="col-6 col-md-3">
                 <label class="form-label fw-bold">Sistema</label>
-                <select name="sistema_financiamento" id="implant-financiamento-sistema" class="form-select">
+                <select name="sistema_financiamento" class="form-select">
                   <option value="PRICE">Price</option>
                   <option value="SAC">SAC</option>
                 </select>
               </div>
               <div class="col-6 col-md-3">
                 <label class="form-label fw-bold">Status</label>
-                <select name="status_financiamento" id="implant-financiamento-status" class="form-select">
+                <select name="status_financiamento" class="form-select">
                   <option value="EM_ANDAMENTO">Em andamento</option>
                   <option value="PAUSADO">Pausado</option>
                   <option value="QUITADO">Quitado</option>
@@ -604,11 +562,11 @@
               </div>
               <div class="col-12 col-md-4">
                 <label class="form-label fw-bold">Data de início</label>
-                <input type="date" name="data_inicio_financiamento" id="implant-financiamento-data-inicio" class="form-control">
+                <input type="date" name="data_inicio_financiamento" class="form-control">
               </div>
               <div class="col-12 col-md-4">
                 <label class="form-label fw-bold">Conta de pagamento</label>
-                <select name="id_conta_financiamento" id="implant-financiamento-conta" class="form-select">
+                <select name="id_conta_financiamento" class="form-select">
                   <option value="">Opcional</option>
                   {% for conta in contas %}
                   <option value="{{ conta.id }}">{{ conta.nome }}</option>
@@ -617,7 +575,7 @@
               </div>
               <div class="col-12 col-md-4">
                 <label class="form-label fw-bold">Categoria</label>
-                <select name="id_categoria_financiamento" id="implant-financiamento-categoria" class="form-select">
+                <select name="id_categoria_financiamento" class="form-select">
                   <option value="">Opcional</option>
                   {% for cat in categorias %}
                   <option value="{{ cat.id }}">{{ cat.nome }}</option>
@@ -625,7 +583,7 @@
                 </select>
               </div>
               <div class="col-12 d-flex justify-content-end">
-                <div class="d-flex gap-2 justify-content-end"><button type="button" id="implant-financiamento-cancelar" class="btn btn-outline-secondary rounded-pill fw-bold d-none">Cancelar edição</button><button type="submit" id="implant-financiamento-submit" class="btn btn-brand fw-bold rounded-pill px-4"><i class="bi bi-save2 me-2"></i>Sincronizar financiamento</button></div>
+                <button type="submit" class="btn btn-brand fw-bold rounded-pill px-4"><i class="bi bi-save2 me-2"></i>Sincronizar financiamento</button>
               </div>
             </form>
           </div>
@@ -637,7 +595,7 @@
               <input type="hidden" name="data_base" value="{{ resumo.data_base }}">
               <div class="col-12 col-md-6">
                 <label class="form-label fw-bold">Consórcio existente</label>
-                <select name="consorcio_id" id="implant-consorcio-id" class="form-select">
+                <select name="consorcio_id" class="form-select">
                   <option value="">Criar um consórcio nesta implantação</option>
                   {% for item in consorcios_existentes %}
                   <option value="{{ item.id }}">{{ item.nome }} — {{ item.valor_credito | brl }}</option>
@@ -646,31 +604,31 @@
               </div>
               <div class="col-12 col-md-6">
                 <label class="form-label fw-bold">Descrição</label>
-                <input type="text" name="nome_consorcio" id="implant-consorcio-nome" class="form-control" placeholder="Ex.: Consórcio do carro, imóvel, reforma...">
+                <input type="text" name="nome_consorcio" class="form-control" placeholder="Ex.: Consórcio do carro, imóvel, reforma...">
               </div>
               <div class="col-6 col-md-3">
                 <label class="form-label fw-bold">Valor de crédito</label>
-                <input type="text" name="valor_credito_consorcio" id="implant-consorcio-credito" class="form-control money-input" placeholder="0,00">
+                <input type="text" name="valor_credito_consorcio" class="form-control money-input" placeholder="0,00">
               </div>
               <div class="col-6 col-md-3">
                 <label class="form-label fw-bold">Parcela atual</label>
-                <input type="number" min="0" name="parcela_atual_consorcio" id="implant-consorcio-parcela-atual" class="form-control" placeholder="0">
+                <input type="number" min="0" name="parcela_atual_consorcio" class="form-control" placeholder="0">
               </div>
               <div class="col-6 col-md-3">
                 <label class="form-label fw-bold">Total de parcelas</label>
-                <input type="number" min="1" name="total_parcelas_consorcio" id="implant-consorcio-total-parcelas" class="form-control" placeholder="72">
+                <input type="number" min="1" name="total_parcelas_consorcio" class="form-control" placeholder="72">
               </div>
               <div class="col-6 col-md-3">
                 <label class="form-label fw-bold">Valor da parcela</label>
-                <input type="text" name="parcela_valor_consorcio" id="implant-consorcio-parcela-valor" class="form-control money-input" placeholder="0,00">
+                <input type="text" name="parcela_valor_consorcio" class="form-control money-input" placeholder="0,00">
               </div>
               <div class="col-6 col-md-3">
                 <label class="form-label fw-bold">Taxa adm. (%)</label>
-                <input type="text" inputmode="decimal" name="taxa_adm_pct_consorcio" class="form-control" placeholder="0,00">
+                <input type="number" step="0.01" min="0" name="taxa_adm_pct_consorcio" class="form-control" placeholder="0,00">
               </div>
               <div class="col-6 col-md-3">
                 <label class="form-label fw-bold">Status</label>
-                <select name="status_consorcio" id="implant-consorcio-status" class="form-select">
+                <select name="status_consorcio" class="form-select">
                   <option value="EM_ANDAMENTO">Em andamento</option>
                   <option value="PAUSADO">Pausado</option>
                   <option value="QUITADO">Quitado</option>
@@ -678,17 +636,17 @@
               </div>
               <div class="col-12 col-md-3 d-flex align-items-end">
                 <div class="form-check form-switch mt-2">
-                  <input class="form-check-input" type="checkbox" value="1" id="implant-consorcio-contemplado" name="contemplado_consorcio">
-                  <label class="form-check-label fw-semibold" for="implant-consorcio-contemplado">Já contemplado</label>
+                  <input class="form-check-input" type="checkbox" value="1" id="contemplado_consorcio" name="contemplado_consorcio">
+                  <label class="form-check-label fw-semibold" for="contemplado_consorcio">Já contemplado</label>
                 </div>
               </div>
               <div class="col-12 col-md-3">
                 <label class="form-label fw-bold">Data de início</label>
-                <input type="date" name="data_inicio_consorcio" id="implant-consorcio-data-inicio" class="form-control">
+                <input type="date" name="data_inicio_consorcio" class="form-control">
               </div>
               <div class="col-12 col-md-4">
                 <label class="form-label fw-bold">Conta de pagamento</label>
-                <select name="id_conta_consorcio" id="implant-consorcio-conta" class="form-select">
+                <select name="id_conta_consorcio" class="form-select">
                   <option value="">Opcional</option>
                   {% for conta in contas %}
                   <option value="{{ conta.id }}">{{ conta.nome }}</option>
@@ -697,7 +655,7 @@
               </div>
               <div class="col-12 col-md-5">
                 <label class="form-label fw-bold">Categoria</label>
-                <select name="id_categoria_consorcio" id="implant-consorcio-categoria" class="form-select">
+                <select name="id_categoria_consorcio" class="form-select">
                   <option value="">Opcional</option>
                   {% for cat in categorias %}
                   <option value="{{ cat.id }}">{{ cat.nome }}</option>
@@ -705,7 +663,7 @@
                 </select>
               </div>
               <div class="col-12 d-flex justify-content-end">
-                <div class="d-flex gap-2 justify-content-end"><button type="button" id="implant-consorcio-cancelar" class="btn btn-outline-secondary rounded-pill fw-bold d-none">Cancelar edição</button><button type="submit" id="implant-consorcio-submit" class="btn btn-brand fw-bold rounded-pill px-4"><i class="bi bi-save2 me-2"></i>Sincronizar consórcio</button></div>
+                <button type="submit" class="btn btn-brand fw-bold rounded-pill px-4"><i class="bi bi-save2 me-2"></i>Sincronizar consórcio</button>
               </div>
             </form>
           </div>
@@ -844,7 +802,7 @@
           <input type="hidden" name="data_base" value="{{ resumo.data_base }}">
           <div class="col-12 col-md-6">
             <label class="form-label fw-bold">Item patrimonial existente</label>
-            <select name="patrimonio_item_id" id="implant-patrimonio-id" class="form-select">
+            <select name="patrimonio_item_id" class="form-select">
               <option value="">Criar um novo item nesta implantação</option>
               {% for item in patrimonio_ativos_existentes %}
               <option value="{{ item.id }}">{{ item.descricao }} — {{ item.valor | brl }}</option>
@@ -853,7 +811,7 @@
           </div>
           <div class="col-12 col-md-3">
             <label class="form-label fw-bold">Tipo</label>
-            <select name="tipo_patrimonio" id="implant-patrimonio-tipo" class="form-select">
+            <select name="tipo_patrimonio" class="form-select">
               <option value="bem">Bem</option>
               <option value="investimento">Investimento</option>
               <option value="reserva">Reserva</option>
@@ -862,7 +820,7 @@
           </div>
           <div class="col-12 col-md-3">
             <label class="form-label fw-bold">Classe</label>
-            <select name="classe_investimento" id="implant-patrimonio-classe" class="form-select">
+            <select name="classe_investimento" class="form-select">
               <option value="">Opcional</option>
               <option value="Fixa">Fixa</option>
               <option value="Variável">Variável</option>
@@ -870,31 +828,31 @@
           </div>
           <div class="col-12 col-md-6">
             <label class="form-label fw-bold">Descrição</label>
-            <input type="text" name="descricao_patrimonio" id="implant-patrimonio-descricao" class="form-control" placeholder="Ex.: Carro quitado, reserva de emergência, Tesouro Selic...">
+            <input type="text" name="descricao_patrimonio" class="form-control" placeholder="Ex.: Carro quitado, reserva de emergência, Tesouro Selic...">
           </div>
           <div class="col-12 col-md-6">
             <label class="form-label fw-bold">Instituição / custódia</label>
-            <input type="text" name="instituicao_patrimonio" id="implant-patrimonio-instituicao" class="form-control" placeholder="Ex.: Banco, corretora, seguradora, custódia...">
+            <input type="text" name="instituicao_patrimonio" class="form-control" placeholder="Ex.: Banco, corretora, seguradora, custódia...">
           </div>
           <div class="col-6 col-md-4">
             <label class="form-label fw-bold">Valor de referência</label>
-            <input type="text" name="valor_patrimonio" id="implant-patrimonio-valor" class="form-control money-input" placeholder="0,00">
+            <input type="text" name="valor_patrimonio" class="form-control money-input" placeholder="0,00">
           </div>
           <div class="col-6 col-md-4">
             <label class="form-label fw-bold">Acumulado</label>
-            <input type="text" name="acumulado_patrimonio" id="implant-patrimonio-acumulado" class="form-control money-input" placeholder="0,00">
+            <input type="text" name="acumulado_patrimonio" class="form-control money-input" placeholder="0,00">
           </div>
           <div class="col-6 col-md-2">
             <label class="form-label fw-bold">Prazo</label>
-            <input type="text" name="prazo_projeto" id="implant-patrimonio-prazo" class="form-control" placeholder="Curto, médio...">
+            <input type="text" name="prazo_projeto" class="form-control" placeholder="Curto, médio...">
           </div>
           <div class="col-6 col-md-2">
             <label class="form-label fw-bold">Ano alvo</label>
-            <input type="number" min="1900" max="2100" name="ano_alvo" id="implant-patrimonio-ano-alvo" class="form-control" placeholder="2030">
+            <input type="number" min="1900" max="2100" name="ano_alvo" class="form-control" placeholder="2030">
           </div>
           <div class="col-12 d-flex justify-content-between align-items-center gap-3">
             <form method="POST" class="d-none"></form>
-            <div class="d-flex gap-2 justify-content-end"><button type="button" id="implant-patrimonio-cancelar" class="btn btn-outline-secondary rounded-pill fw-bold d-none">Cancelar edição</button><button type="submit" id="implant-patrimonio-submit" class="btn btn-brand fw-bold rounded-pill px-4"><i class="bi bi-save2 me-2"></i>Sincronizar patrimônio</button></div>
+            <button type="submit" class="btn btn-brand fw-bold rounded-pill px-4"><i class="bi bi-save2 me-2"></i>Sincronizar patrimônio</button>
           </div>
         </form>
         <div class="d-flex justify-content-end mt-3">
@@ -924,7 +882,6 @@
                 <th>Descrição</th>
                 <th>Tipo</th>
                 <th class="text-end">Valor</th>
-                <th class="text-end">Ações</th>
               </tr>
             </thead>
             <tbody>
@@ -939,22 +896,9 @@
                   <div class="fw-semibold">{{ item.valor_referencia | brl }}</div>
                   {% if item.acumulado and item.acumulado > 0 %}<div class="small text-muted">Acumulado {{ item.acumulado | brl }}</div>{% endif %}
                 </td>
-                <td class="text-end">
-                  <div class="d-inline-flex gap-2">
-                    <button type="button" class="btn btn-sm btn-outline-secondary js-editar-implant" data-kind="patrimonio" data-id="{{ item.patrimonio_id }}">Editar</button>
-                    <form method="POST" class="d-inline form-loading">
-                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                      <input type="hidden" name="acao" value="remover_implantacao_item">
-                      <input type="hidden" name="tipo" value="patrimonio">
-                      <input type="hidden" name="item_id" value="{{ item.patrimonio_id }}">
-                      <input type="hidden" name="data_base" value="{{ resumo.data_base }}">
-                      <button type="submit" class="btn btn-sm btn-outline-danger">Remover</button>
-                    </form>
-                  </div>
-                </td>
               </tr>
               {% else %}
-              <tr><td colspan="4" class="text-center text-muted py-5">Nenhum item patrimonial sincronizado ainda. Traga o que já existe hoje para o patrimônio líquido inicial nascer certo.</td></tr>
+              <tr><td colspan="3" class="text-center text-muted py-5">Nenhum item patrimonial sincronizado ainda. Traga o que já existe hoje para o patrimônio líquido inicial nascer certo.</td></tr>
               {% endfor %}
             </tbody>
           </table>
@@ -1012,7 +956,6 @@
     </div>
   </div>
 </div>
-<script id="implantacao-existing-data" type="application/json">{{ existing_data | tojson }}</script>
 {% endblock %}
 
 {% block scripts %}

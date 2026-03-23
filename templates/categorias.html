@@ -16,14 +16,14 @@
     <h1 class="section-title mb-1"><i class="bi bi-tags-fill me-2 text-primary"></i>Categorias</h1>
     <p class="section-subtitle mb-0">Crie e organize suas categorias de entradas e saídas.</p>
   </div>
-  <a href="{{ url_for('config.config') }}" class="btn btn-outline-secondary fw-bold rounded-pill shadow-sm bg-white">
+  <a href="{{ url_for('config.config') }}" class="btn btn-outline-secondary fw-bold shadow-sm bg-white fp-btn-compact">
       <i class="bi bi-arrow-left me-2"></i>Voltar para Configurações
   </a>
 </div>
 
 <div class="row g-4">
     <div class="col-12 col-xl-4">
-        <div class="card shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);overflow:hidden;border-top:5px solid var(--warning)!important;">
+        <div class="card shadow-sm border-0 mb-4 fp-form-panel" style="border-top:5px solid var(--warning)!important;">
             <div class="card-header bg-white p-4 border-bottom">
                 <h5 class="fw-bold text-dark mb-0"><i class="bi bi-diagram-3-fill me-2 text-warning"></i>Categoria principal</h5>
             </div>
@@ -43,14 +43,14 @@
                             <option value="Receita">📈 Entrada</option>
                         </select>
                     </div>
-                    <div class="col-12 mt-4 text-end border-top pt-3">
-                        <button type="submit" class="btn btn-warning w-100 fw-bold rounded-pill shadow-sm text-dark"><i class="bi bi-plus-circle-fill me-2"></i>Salvar categoria</button>
+                    <div class="col-12 mt-4 border-top pt-3 fp-form-actions">
+                        <button type="submit" class="btn btn-warning fw-bold shadow-sm text-dark fp-btn-compact"><i class="bi bi-plus-circle-fill me-2"></i>Salvar categoria</button>
                     </div>
                 </form>
             </div>
         </div>
 
-        <div class="card shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);overflow:hidden;border-top:5px solid var(--info)!important;">
+        <div class="card shadow-sm border-0 mb-4 fp-form-panel" style="border-top:5px solid var(--info)!important;">
             <div class="card-header bg-white p-4 border-bottom">
                 <h5 class="fw-bold text-dark mb-0"><i class="bi bi-node-plus-fill me-2 text-info"></i>Subcategoria</h5>
             </div>
@@ -81,8 +81,8 @@
                         <label class="form-label text-muted small fw-bold">Nomenclatura da Subcategoria</label>
                         <input type="text" class="form-control form-control-lg fw-bold" name="nome_sub" placeholder="Ex: Aluguel, Combustível..." required>
                     </div>
-                    <div class="col-12 mt-4 text-end border-top pt-3">
-                        <button type="submit" class="btn btn-info text-white w-100 fw-bold rounded-pill shadow-sm"><i class="bi bi-plus-circle-fill me-2"></i>Salvar subcategoria</button>
+                    <div class="col-12 mt-4 border-top pt-3 fp-form-actions">
+                        <button type="submit" class="btn btn-info text-white fw-bold shadow-sm fp-btn-compact"><i class="bi bi-plus-circle-fill me-2"></i>Salvar subcategoria</button>
                     </div>
                 </form>
             </div>
@@ -125,7 +125,7 @@
                                 {% if cat.get('usuario_id') %}
                                 <form action="{{ url_for('config.deletar_categoria', id=cat['id']) }}" method="POST" class="d-inline form-loading" onsubmit="return confirm('Atenção: Ao arquivar esta categoria, os subníveis atrelados também serão ocultados. O histórico financeiro antigo permanecerá intacto. Deseja prosseguir?');">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3" title="Arquivar Categoria"><i class="bi bi-archive-fill me-1"></i>Arquivar</button>
+                                    <button type="submit" class="btn btn-sm btn-outline-danger fp-btn-compact fp-btn-soft-danger" title="Arquivar Categoria"><i class="bi bi-archive-fill me-1"></i>Arquivar</button>
                                 </form>
                                 {% else %}
                                 <span class="badge bg-light text-muted border px-3 py-2 rounded-pill"><i class="bi bi-lock-fill me-1"></i>Padrão do Sistema</span>
@@ -170,7 +170,7 @@
                             <td class="pe-4 text-end">
                                 <form action="{{ url_for('config.deletar_subcategoria', id=sub['id']) }}" method="POST" class="d-inline form-loading" onsubmit="return confirm('Deseja remover este nível analítico? Os lançamentos associados a ele serão realocados automaticamente para a categoria superior.');">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3" title="Excluir"><i class="bi bi-trash3-fill me-1"></i>Remover</button>
+                                    <button type="submit" class="btn btn-sm btn-outline-danger fp-btn-compact fp-btn-soft-danger" title="Excluir"><i class="bi bi-trash3-fill me-1"></i>Remover</button>
                                 </form>
                             </td>
                         </tr>

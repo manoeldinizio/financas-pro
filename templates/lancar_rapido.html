@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/layout-harmony.css', v='20260323z') }}">
   <style>
     :root {
       --brand:        {{ brand_color|default('#C13515') }};
@@ -53,7 +54,7 @@
     }
 
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { min-height: 100%; overflow: hidden; }
+    html, body { height: 100%; overflow: hidden; }
     body {
       font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
       background: var(--bg-dark);
@@ -63,7 +64,7 @@
     }
 
     /* ── App shell ── */
-    #app { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; height: 100%; overflow: hidden; }
+    #app { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
 
     /* ══════════════════════════════════════════
        FUNDO ESCURO — contexto + dados do mês
@@ -484,6 +485,24 @@
     .drawer-link:hover { background: var(--sheet-2); }
     .drawer-link i { font-size: 1rem; flex-shrink: 0; }
     .drawer-divider { height: 1px; background: var(--border); margin: 6px 0; }
+
+    .fp-pwa-primary, .fp-pwa-secondary {
+      width: 100%; min-height: 50px; border: none; border-radius: 18px;
+      display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+      font-weight: 800; font-family: inherit; cursor: pointer;
+      transition: transform .12s ease, filter .12s ease;
+    }
+    .fp-pwa-primary:active, .fp-pwa-secondary:active { transform: scale(.98); }
+    .fp-pwa-primary { background: var(--brand); color: #fff; box-shadow: 0 14px 26px rgba(var(--brand-rgb), .18); }
+    .fp-pwa-secondary { background: var(--sheet-2); color: var(--text-1); border: 1px solid var(--border); }
+    .fp-pwa-action-row {
+      display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; margin-top: 14px;
+    }
+    .fp-pwa-bottom-nav { box-shadow: 0 -8px 28px rgba(15,23,42,.12); }
+    @media (max-width: 360px) {
+      .fp-pwa-action-row { grid-template-columns: 1fr; }
+    }
+
   </style>
 </head>
 <body>
@@ -644,7 +663,7 @@
             </div>
           </div>
 
-          <button id="btn-salvar" onclick="salvar()">
+          <button id="btn-salvar" class="fp-pwa-primary" onclick="salvar()">
             <i class="bi bi-check-lg"></i> Salvar
           </button>
         </div><!-- /form-padrao -->
@@ -698,17 +717,17 @@
           {% if not contas %}
           <div class="empty-st"><i class="bi bi-bank"></i><p>Cadastre pelo menos 2 contas para fazer transferências.</p><a href="/contas" style="color:var(--brand);font-weight:700;font-size:.82rem;">Cadastrar conta →</a></div>
           {% endif %}
-          <button id="btn-transferir" onclick="salvarTransferencia()">
+          <button id="btn-transferir" class="fp-pwa-primary" onclick="salvarTransferencia()">
             <i class="bi bi-arrow-left-right"></i> Transferir
           </button>
         </div><!-- /form-transferencia -->
 
         <!-- Links externos -->
-        <div class="ext-links" id="ext-links-row">
-          <div class="ext-link" onclick="location.href='/lancar-texto'">
+        <div class="ext-links fp-pwa-action-row" id="ext-links-row">
+          <div class="ext-link fp-pwa-secondary" onclick="location.href='/lancar-texto'">
             <i class="bi bi-chat-dots-fill" style="color:var(--brand);"></i>Texto (IA)
           </div>
-          <div class="ext-link" onclick="location.href='/ocr'">
+          <div class="ext-link fp-pwa-secondary" onclick="location.href='/ocr'">
             <i class="bi bi-camera-fill" style="color:#8B5CF6;"></i>Foto do recibo
           </div>
         </div>
@@ -759,7 +778,7 @@
   </div><!-- /sheet -->
 
   <!-- Bottom nav -->
-  <div id="bottom-nav">
+  <div id="bottom-nav" class="fp-pwa-bottom-nav">
     <button class="nav-tab-lr active" id="tab-lancar" onclick="mudarAba('lancar')">
       <i class="bi bi-lightning-charge-fill"></i>Lançar
     </button>
@@ -897,14 +916,7 @@ function setTipo(tipo) {
   const chips = {gasto:'chip-gasto',receita:'chip-receita',parcelado:'chip-parcelado',assinatura:'chip-assinatura',transferencia:'chip-transferencia'};
   Object.entries(chips).forEach(([t,id])=>{
     const el = document.getElementById(id);
-    if(el) {
-      el.className = 'tipo-chip' + (t===tipo?' active-'+t:'');
-      if (t === tipo && typeof el.scrollIntoView === 'function') {
-        requestAnimationFrame(()=>{
-          try { el.scrollIntoView({ behavior:'smooth', block:'nearest', inline:'center' }); } catch(_) {}
-        });
-      }
-    }
+    if(el) el.className = 'tipo-chip' + (t===tipo?' active-'+t:'');
   });
   const isTrf = tipo === 'transferencia';
   document.getElementById('form-padrao').style.display      = isTrf ? 'none' : 'block';
@@ -914,16 +926,6 @@ function setTipo(tipo) {
   const el = document.getElementById('ext-links-row');
   if(el) el.style.display = isTrf ? 'none' : 'flex';
   if(!isTrf) {
-    const tf = tipoAtual==='receita' ? 'Receita' : 'Despesa';
-    const cats = CATS_RAW.filter(c=>c.tipo===tf);
-    const validCatIds = new Set(cats.map(c=>Number(c.id)));
-    if (!validCatIds.has(Number(catSel))) {
-      catSel = null;
-      const selCat = document.getElementById('quick-cat-select');
-      if (selCat) selCat.value = '';
-      const selSub = document.getElementById('quick-sub');
-      if (selSub) selSub.innerHTML = '<option value="">Nenhuma</option>';
-    }
     renderCatChips();
     restaurarMeio();
   }
@@ -942,7 +944,6 @@ function renderCatChips() {
   if(cats.length>12) html += `<div class="cat-chip ver-todas" onclick="abrirSelectCat()"><i class="bi bi-grid"></i> Ver todas</div>`;
   wrap.innerHTML = html;
   const sel = document.getElementById('quick-cat-select');
-  sel.style.display = 'none';
   Array.from(sel.options).forEach(o=>{ if(!o.value) return; o.style.display=(o.dataset.tipo===tf||!o.dataset.tipo)?'':'none'; });
 }
 
@@ -1199,8 +1200,8 @@ async function salvar() {
       }),
     });
     const d = await r.json();
-    if(d.ok || d.queued) {
-      const msg = d.queued ? (d.message || 'Salvo offline. Sincronizando quando a conexão voltar.') : (d.parcelas>1 ? `${d.parcelas}x de ${brl(d.valor/d.parcelas)} ✓` : `Salvo: ${brl(d.valor)} ✓`);
+    if(d.ok) {
+      const msg = d.parcelas>1 ? `${d.parcelas}x de ${brl(d.valor/d.parcelas)} ✓` : `Salvo: ${brl(d.valor)} ✓`;
       showToast(msg,'success');
       resetForm();
       snapshot = null;
@@ -1226,10 +1227,8 @@ async function salvarTransferencia() {
   try {
     const body = new URLSearchParams({csrf_token:CSRF,conta_origem:origem,conta_destino:dest,valor: String(parseMoneyInput(valor)).replace('.',','),descricao:desc,data});
     const r = await fetch('/transferencias',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-CSRFToken':CSRF},credentials:'same-origin',redirect:'follow',body:body.toString()});
-    let d = null;
-    try { d = await r.clone().json(); } catch(_) {}
-    if((d && d.queued) || r.ok || r.redirected) {
-      showToast((d && d.queued ? (d.message || 'Transferência salva offline. Sincronizando quando a conexão voltar.') : 'Transferência realizada ✓'),'success');
+    if(r.ok||r.redirected) {
+      showToast('Transferência realizada ✓','success');
       document.getElementById('trf-valor').value='';
       document.getElementById('trf-desc').value='';
       document.getElementById('trf-origem').value='';
@@ -1331,20 +1330,15 @@ function renderSnapshot(aba) {
       orcEl.style.display='none';
     }
     const cats=d.top_cats||[];
-    const topCatsWrap=document.getElementById('top-cats-wrap');
-    const topCatsLista=document.getElementById('top-cats-lista');
     if(cats.length) {
-      topCatsWrap.style.display='block';
-      topCatsLista.innerHTML=cats.map(c=>`
+      document.getElementById('top-cats-wrap').style.display='block';
+      document.getElementById('top-cats-lista').innerHTML=cats.map(c=>`
         <div class="cat-line">
           <div class="cat-dot"></div>
           <div class="cat-name">${c.nome}</div>
           <div class="cat-bar-wrap"><div class="cat-bar-fill" style="width:${Math.min(c.pct||0,100)}%;"></div></div>
           <div class="cat-val">${brl(c.valor)}</div>
         </div>`).join('');
-    } else {
-      topCatsWrap.style.display='none';
-      topCatsLista.innerHTML='';
     }
     const lm=d.lancamentos_mes||[];
     const wmEl=document.getElementById('ultimos-mes-wrap');
@@ -1359,9 +1353,6 @@ function renderSnapshot(aba) {
           <div class="lanc-val ${eh?'entrada':'saida'}">${eh?'+':'−'}${brl(Math.abs(l.valor))}</div>
         </div>`;
       }).join('');
-    } else if (wmEl && lmEl) {
-      wmEl.style.display='none';
-      lmEl.innerHTML='';
     }
   }
 }
@@ -1427,7 +1418,7 @@ async function salvarEdit(id){
   try {
     const r=await fetch(`/api/lancamento/${id}/editar`,{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':CSRF},credentials:'same-origin',body:JSON.stringify({descricao:desc,valor_reais:val})});
     const d=await r.json();
-    if(d.ok || d.queued){ showToast(d.queued ? (d.message || 'Atualização salva offline. Sincronizando quando a conexão voltar.') : 'Atualizado ✓','success'); snapshot=null; carregarSnapshot('hoje'); }
+    if(d.ok){ showToast('Atualizado ✓','success'); snapshot=null; carregarSnapshot('hoje'); }
     else showToast(d.erro||'Erro.','danger');
   } catch(e){ showToast('Erro de conexão.','danger'); }
 }
@@ -1438,9 +1429,7 @@ async function excluirLanc(id){
   if(!confirm('Excluir este lançamento?')) return;
   try {
     const r=await fetch(`/deletar_lancamento/${id}`,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-CSRFToken':CSRF},credentials:'same-origin',redirect:'follow',body:`csrf_token=${encodeURIComponent(CSRF)}`});
-    let d = null;
-    try { d = await r.clone().json(); } catch(_) {}
-    if((d && d.queued) || r.ok || r.redirected){ showToast((d && d.queued ? (d.message || 'Exclusão salva offline. Sincronizando quando a conexão voltar.') : 'Excluído ✓'),'success'); snapshot=null; carregarSnapshot('hoje'); }
+    if(r.ok||r.redirected){ showToast('Excluído ✓','success'); snapshot=null; carregarSnapshot('hoje'); }
     else showToast('Erro ao excluir.','danger');
   } catch(e){ showToast('Erro de conexão.','danger'); }
 }

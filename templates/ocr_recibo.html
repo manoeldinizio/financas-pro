@@ -3,9 +3,9 @@
 {% block content %}
 <div class="row justify-content-center mt-4">
     <div class="col-12 col-md-8 col-lg-6">
-        <div class="d-flex justify-content-between align-items-center mb-4">
+        <div class="fp-page-actions mb-4">
             <h4 class="fw-bold mb-0" style="letter-spacing:-.5px;"><i class="bi bi-receipt me-2" style="color:var(--purple);"></i>Lançar por Foto (OCR)</h4>
-            <a href="{{ url_for('dashboard.dashboard') }}" class="btn btn-sm btn-outline-secondary rounded-pill">Voltar</a>
+            <a href="{{ url_for('dashboard.dashboard') }}" class="btn fp-btn-compact fp-btn-soft-dark">Voltar</a>
         </div>
 
         <div class="card shadow-sm mb-4 border-0" id="upload-card" style="border-radius:var(--r-xl);">
@@ -14,7 +14,7 @@
                 <h5 class="fw-bold mt-3 text-dark">Envie o comprovante ou a nota fiscal</h5>
                 <p class="text-muted small">Envie JPG ou PNG, ou capture uma foto na hora.</p>
                 <input type="file" id="file-input" accept="image/*" capture="environment" class="d-none">
-                <button class="btn btn-brand mt-3 fw-bold rounded-pill px-4" onclick="document.getElementById('file-input').click()" style="background:var(--purple);box-shadow: 0 4px 12px rgba(124,58,237,.35);">
+                <button class="btn btn-brand mt-3 fw-bold" onclick="document.getElementById('file-input').click()" style="background:var(--purple);box-shadow: 0 4px 12px rgba(124,58,237,.35);">
                     <i class="bi bi-camera-fill me-2"></i>Abrir câmera ou galeria
                 </button>
             </div>
@@ -85,10 +85,10 @@
                         </select>
                     </div>
                     
-                    <button type="submit" class="btn btn-brand w-100 fw-bold rounded-pill shadow-sm" style="background:var(--purple);padding:12px;">
+                    <button type="submit" class="btn btn-brand w-100 fw-bold" style="background:var(--purple);padding:12px;">
                         <i class="bi bi-hdd-fill me-2"></i> Confirmar e Salvar Registro
                     </button>
-                    <button type="button" class="btn btn-outline-secondary fw-bold rounded-pill w-100 mt-3" onclick="resetarOCR()">
+                    <button type="button" class="btn fp-btn-compact fp-btn-soft-dark w-100 mt-3" onclick="resetarOCR()">
                         <i class="bi bi-arrow-counterclockwise me-1"></i> Escanear novo documento
                     </button>
                 </form>

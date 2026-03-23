@@ -3,7 +3,7 @@
 {% block content %}
 <div class="container-lg py-4" style="max-width:1280px;">
 
-  <div class="d-flex flex-wrap align-items-center justify-content-between mb-4 gap-3">
+  <div class="d-flex flex-wrap align-items-center justify-content-between mb-4 gap-3 fp-page-actions">
     <div class="d-flex align-items-center gap-3">
       <div style="width:56px;height:56px;border-radius:16px;background:linear-gradient(135deg, #F5A623, #D97706);color:white;display:flex;align-items:center;justify-content:center;font-size:1.8rem;box-shadow:var(--shadow-sm);">
           <i class="bi bi-shield-lock-fill"></i>
@@ -13,7 +13,7 @@
         <p class="section-subtitle mb-0">Área restrita para gestão de usuários, infraestrutura e integrações globais.</p>
       </div>
     </div>
-    <a href="{{ url_for('admin.logs') }}" class="btn btn-dark fw-bold rounded-pill px-4 shadow-sm">
+    <a href="{{ url_for('admin.logs') }}" class="btn btn-dark fw-bold rounded-pill px-4 shadow-sm fp-btn-compact fp-btn-soft-dark">
         <i class="bi bi-terminal-fill me-2"></i>Ver Logs do Sistema
     </a>
   </div>
@@ -71,24 +71,24 @@
                 <td class="text-muted small"><i class="bi bi-clock-history me-1"></i>{{ u.ultimo_acesso[:16] if u.ultimo_acesso else 'Nunca acessou' }}</td>
                 
                 <td class="text-end pe-4">
-                  <div class="d-flex gap-2 justify-content-end">
+                  <div class="d-flex gap-2 justify-content-end fp-admin-actions">
                     {% if u.id != current_user.id %}
                     <form method="post" action="{{ url_for('admin.toggle_ativo', uid=u.id) }}" class="m-0 form-loading">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                      <button class="btn btn-sm {% if u.ativo %}btn-outline-danger{% else %}btn-outline-success{% endif %} fw-bold" title="{{ 'Cortar Acesso' if u.ativo else 'Restaurar Acesso' }}">
+                      <button class="btn btn-sm {% if u.ativo %}btn-outline-danger{% else %}btn-outline-success{% endif %} fw-bold fp-btn-compact" title="{{ 'Cortar Acesso' if u.ativo else 'Restaurar Acesso' }}">
                         <i class="bi {% if u.ativo %}bi-person-x-fill{% else %}bi-person-check-fill{% endif %}"></i>
                       </button>
                     </form>
                     <form method="post" action="{{ url_for('admin.toggle_admin', uid=u.id) }}" class="m-0 form-loading">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                      <button class="btn btn-sm {% if u.is_admin %}btn-outline-warning{% else %}btn-outline-secondary{% endif %} fw-bold" title="Promover/Despromover">
+                      <button class="btn btn-sm {% if u.is_admin %}btn-outline-warning{% else %}btn-outline-secondary{% endif %} fw-bold fp-btn-compact" title="Promover/Despromover">
                         <i class="bi bi-star-fill"></i>
                       </button>
                     </form>
                     {% endif %}
                     <form method="post" action="{{ url_for('admin.revogar_sessao', uid=u.id) }}" class="m-0 form-loading" onsubmit="return confirm('Este aviso ficará registrado. Prosseguir?');">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                      <button class="btn btn-sm btn-outline-dark fw-bold" title="Gerar Alerta Disciplinar">
+                      <button class="btn btn-sm btn-outline-dark fw-bold fp-btn-compact" title="Gerar Alerta Disciplinar">
                         <i class="bi bi-exclamation-triangle-fill"></i>
                       </button>
                     </form>

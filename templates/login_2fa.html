@@ -5,7 +5,7 @@
 {% block subheading %}Sua conta possui uma camada extra de proteção ativa.{% endblock %}
 
 {% block auth_content %}
-<form method="POST" id="form2FA">
+<form method="POST" id="form2FA" class="fp-auth-form fp-auth-stack">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     
     <div class="mb-4 text-center">
@@ -15,7 +15,7 @@
                style="font-size: 2rem; letter-spacing: 0.5em; height: 70px;">
     </div>
     
-    <button type="submit" class="btn-auth" id="btnVerificar">
+    <button type="submit" class="btn-auth fp-auth-submit" id="btnVerificar">
         <i class="bi bi-shield-check"></i>
         Validar e Acessar
     </button>

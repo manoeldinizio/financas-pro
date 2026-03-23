@@ -10,7 +10,7 @@
     <h1 class="section-title mb-1"><i class="bi bi-cloud-arrow-up-fill me-2" style="color:var(--brand);"></i>Importar extrato</h1>
     <p class="section-subtitle mb-0">Importe seu extrato bancário em CSV, OFX ou QFX. Duplicatas são detectadas automaticamente.</p>
   </div>
-  <a class="btn btn-outline-secondary fw-bold rounded-pill bg-white shadow-sm" href="{{ url_for('config.regras') }}">
+  <a class="btn btn-outline-secondary fp-btn-compact fw-bold bg-white" href="{{ url_for('config.regras') }}">
       <i class="bi bi-cpu-fill me-2 text-primary"></i>Regras Automáticas
   </a>
 </div>
@@ -18,9 +18,9 @@
 <div class="row g-4">
   <div class="col-lg-7">
     
-    <div class="card shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);overflow:hidden;">
+    <div class="card shadow-sm border-0 mb-4 fp-form-panel" style="border-radius:var(--r-xl);overflow:hidden;">
       <div class="card-header bg-white p-4 border-bottom">
-          <h5 class="fw-bold text-dark mb-0"><span class="badge bg-dark rounded-circle me-2">1</span> Upload de Extrato</h5>
+          <h5 class="fw-bold text-dark mb-0 fp-form-title"><span class="badge bg-dark rounded-circle me-2">1</span> Upload de Extrato</h5>
       </div>
       <div class="card-body p-4 bg-light">
           <form method="POST" enctype="multipart/form-data" class="row g-3 form-loading">
@@ -71,8 +71,8 @@
               </div>
             </div>
 
-            <div class="col-12 mt-4 text-end">
-              <button class="btn btn-brand btn-lg fw-bold rounded-pill px-5 shadow-sm" type="submit"><i class="bi bi-gear-fill me-2"></i>Analisar Documento</button>
+            <div class="col-12 mt-4 fp-form-actions">
+              <button class="btn btn-brand fw-bold px-4 shadow-sm" type="submit"><i class="bi bi-gear-fill me-2"></i>Analisar Documento</button>
             </div>
           </form>
       </div>
@@ -122,7 +122,7 @@
 
           {% if importacao['status'] != 'done' %}
           <div class="d-flex flex-wrap gap-3 align-items-center bg-white p-3 rounded-4 border shadow-sm mb-4">
-            <a class="btn btn-outline-dark fw-bold rounded-pill" href="{{ url_for('importacao.importar_revisar', importacao_id=importacao['id']) }}">
+            <a class="btn btn-outline-dark fp-btn-compact fw-bold" href="{{ url_for('importacao.importar_revisar', importacao_id=importacao['id']) }}">
                 <i class="bi bi-eye-fill me-2"></i>Auditoria Manual
             </a>
             
@@ -137,7 +137,7 @@
                 <input class="form-check-input" type="checkbox" name="importar_cartao_pendente" id="importar_cartao_pendente2" {% if cfg.importar_cartao_pendente %}checked{% endif %}>
                 <label class="form-check-label text-muted small fw-bold mt-1" for="importar_cartao_pendente2">Marcar como a pagar</label>
               </div>
-              <button class="btn btn-success fw-bold rounded-pill px-4 shadow-sm"><i class="bi bi-check2-all me-2"></i>Aprovar Lote Completo</button>
+              <button class="btn btn-success fw-bold px-4 shadow-sm"><i class="bi bi-check2-all me-2"></i>Aprovar Lote Completo</button>
             </form>
           </div>
 
@@ -145,7 +145,7 @@
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <input type="hidden" name="acao" value="delete">
             <input type="hidden" name="importacao_id" value="{{ importacao['id'] }}">
-            <button class="btn btn-sm btn-link text-danger text-decoration-none fw-bold"><i class="bi bi-trash3-fill me-1"></i> Descartar Lote de Análise</button>
+            <button class="btn btn-sm fp-btn-compact btn-link text-danger text-decoration-none fw-bold"><i class="bi bi-trash3-fill me-1"></i> Descartar Lote de Análise</button>
           </form>
           {% endif %}
       </div>

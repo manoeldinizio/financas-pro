@@ -4,7 +4,7 @@
 {% block subheading %}Crie uma credencial de alto nível de segurança para proteger seu portfólio.{% endblock %}
 
 {% block auth_content %}
-<form method="POST" id="redefinirForm">
+<form method="POST" id="redefinirForm" class="fp-auth-form fp-auth-stack">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     
     <div class="mb-4">
@@ -17,7 +17,7 @@
             </button>
         </div>
         
-        <div style="font-size:.75rem;color:var(--text-3);margin-top:8px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;">
+        <div class="fp-auth-note">
             <div style="font-weight:700;color:var(--text-2);margin-bottom:6px;"><i class="bi bi-shield-check me-1" style="color:#00A699;"></i>Protocolos exigidos:</div>
             <div id="req-len" style="margin:2px 0;transition: color 0.3s;"><i class="bi bi-circle me-1"></i>Conter no mínimo 8 caracteres</div>
             <div id="req-mai" style="margin:2px 0;transition: color 0.3s;"><i class="bi bi-circle me-1"></i>Conter ao menos 1 letra maiúscula (A-Z)</div>
@@ -25,7 +25,7 @@
         </div>
     </div>
     
-    <button type="submit" class="btn-auth" id="btnRedefinir">
+    <button type="submit" class="btn-auth fp-auth-submit" id="btnRedefinir">
         <i class="bi bi-key-fill"></i>
         Gravar senha e Acessar
     </button>

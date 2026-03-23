@@ -1385,7 +1385,9 @@ def implantacao_inicial():
                     'data_inicio': r.get('data_inicio'),
                     'id_conta': r.get('id_conta'),
                     'id_categoria': r.get('id_categoria'),
-                } for r in financiamentos_existing_full
+                }
+                for raw in financiamentos_existing_full
+                for r in [raw if isinstance(raw, dict) else dict(raw)]
             ],
             'consorcios': [
                 {
@@ -1401,7 +1403,9 @@ def implantacao_inicial():
                     'data_inicio': r.get('data_inicio'),
                     'id_conta': r.get('id_conta'),
                     'id_categoria': r.get('id_categoria'),
-                } for r in consorcios_existing_full
+                }
+                for raw in consorcios_existing_full
+                for r in [raw if isinstance(raw, dict) else dict(raw)]
             ],
             'patrimonios': [
                 {

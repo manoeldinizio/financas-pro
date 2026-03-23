@@ -14,7 +14,7 @@
 
   <div class="row g-4">
     <div class="col-12 col-lg-5">
-      <div class="card p-4 shadow-lg border-0 h-100" style="border-radius:var(--r-xl); background:linear-gradient(180deg, var(--surface) 0%, var(--surface-2) 100%);">
+      <div class="card p-4 shadow-lg border-0 h-100 fp-form-panel" style="border-radius:var(--r-xl); background:linear-gradient(180deg, var(--surface) 0%, var(--surface-2) 100%);">
         
         <div class="text-center mb-4">
             <div style="width:64px;height:64px;border-radius:50%;background:rgba(13,202,240,0.15);color:var(--info);display:flex;align-items:center;justify-content:center;font-size:2rem;margin:0 auto 15px;">
@@ -73,7 +73,7 @@
             {% endif %}
           </div>
 
-          <button type="submit" class="btn btn-info btn-lg w-100 fw-bold text-white shadow-sm rounded-pill"><i class="bi bi-arrow-left-right me-2"></i>Confirmar Transferência</button>
+          <button type="submit" class="btn btn-info w-100 fw-bold text-white shadow-sm"><i class="bi bi-arrow-left-right me-2"></i>Confirmar Transferência</button>
         </form>
       </div>
     </div>
@@ -110,7 +110,7 @@
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <input type="hidden" name="acao" value="estornar">
                     <input type="hidden" name="transferencia_id" value="{{ h.id }}">
-                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill shadow-sm" title="Desfazer operação"><i class="bi bi-arrow-counterclockwise me-1"></i>Estornar</button>
+                    <button type="submit" class="btn btn-sm btn-outline-danger fp-btn-compact shadow-sm" title="Desfazer operação"><i class="bi bi-arrow-counterclockwise me-1"></i>Estornar</button>
                   </form>
                 </td>
               </tr>
