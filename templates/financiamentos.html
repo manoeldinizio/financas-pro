@@ -16,30 +16,31 @@
   <!-- Formulário -->
   <div class="col-12 col-xl-4">
     <div class="card p-4 shadow-sm border-0" style="border-radius:var(--r-xl);border-top:5px solid var(--brand)!important;">
-      <h5 class="fw-bold mb-4"><i class="bi bi-plus-circle-fill text-brand me-2"></i>Novo Financiamento</h5>
+      {% set editing_fin = editar_financiamento %}<h5 class="fw-bold mb-4"><i class="bi {% if editing_fin %}bi-pencil-square{% else %}bi-plus-circle-fill{% endif %} text-brand me-2"></i>{% if editing_fin %}Editar Financiamento{% else %}Novo Financiamento{% endif %}</h5>
       <form method="POST" class="form-loading row g-3">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input type="hidden" name="acao" value="add">
+        <input type="hidden" name="acao" value="{{ "edit" if editing_fin else "add" }}">
+        <input type="hidden" name="id" value="{{ editing_fin.id if editing_fin else "" }}">
 
         <div class="col-12">
           <label class="form-label text-muted small fw-bold">Descrição</label>
-          <input type="text" class="form-control form-control-lg fw-bold" name="nome" placeholder="Ex: Financiamento do Apartamento" required>
+          <input type="text" class="form-control form-control-lg fw-bold" name="nome" placeholder="Ex: Financiamento do Apartamento" value="{{ editing_fin.nome if editing_fin else "" }}" required>
         </div>
         <div class="col-12 col-md-6">
           <label class="form-label text-muted small fw-bold">Valor Total do Bem (R$)</label>
-          <input type="text" inputmode="numeric" class="form-control fw-bold money-input" name="valor_total" placeholder="0,00" required>
+          <input type="text" inputmode="numeric" class="form-control fw-bold money-input" name="valor_total" placeholder="0,00" value="{{ (('%.2f' % ((editing_fin.valor_total or 0)/100)).replace('.',',')) if editing_fin else "" }}" required>
         </div>
         <div class="col-12 col-md-6">
           <label class="form-label text-muted small fw-bold">Entrada (R$)</label>
-          <input type="text" inputmode="numeric" class="form-control fw-bold money-input" name="valor_entrada" placeholder="0,00">
+          <input type="text" inputmode="numeric" class="form-control fw-bold money-input" name="valor_entrada" placeholder="0,00" value="{{ (('%.2f' % ((editing_fin.valor_entrada or 0)/100)).replace('.',',')) if editing_fin else "" }}">
         </div>
         <div class="col-12 col-md-6">
           <label class="form-label text-muted small fw-bold">Taxa de Juros ao Mês (%)</label>
-          <input type="text" inputmode="decimal" class="form-control fw-bold" name="taxa_juros_mes" placeholder="Ex: 0,80">
+          <input type="text" inputmode="decimal" class="form-control fw-bold" name="taxa_juros_mes" placeholder="Ex: 0,80" value="{{ ((('%.6f' % (editing_fin.taxa_mes or 0)).rstrip('0').rstrip('.')).replace('.',',')) if editing_fin else "" }}">
         </div>
         <div class="col-12 col-md-6">
           <label class="form-label text-muted small fw-bold">Prazo (meses)</label>
-          <input type="number" class="form-control fw-bold" name="prazo_meses" placeholder="Ex: 360" min="1" max="480" required>
+          <input type="number" class="form-control fw-bold" name="prazo_meses" placeholder="Ex: 360" min="1" max="480" value="{{ editing_fin.prazo if editing_fin else "" }}" required>
         </div>
         <div class="col-12">
           <label class="form-label text-muted small fw-bold">Sistema de Amortização</label>
@@ -57,20 +58,20 @@
         <div class="col-12 col-md-6">
           <label class="form-label text-muted small fw-bold">Status inicial</label>
           <select class="form-select" name="status">
-            <option value="EM_ANDAMENTO" selected>Em andamento</option>
-            <option value="PAUSADO">Pausado</option>
+            <option value="EM_ANDAMENTO" {% if not editing_fin or editing_fin.status == "EM_ANDAMENTO" %}selected{% endif %}>Em andamento</option>
+            <option value="PAUSADO" {% if editing_fin and editing_fin.status == "PAUSADO" %}selected{% endif %}>Pausado</option>
           </select>
         </div>
         <div class="col-12">
           <label class="form-label text-muted small fw-bold">Data de Início</label>
-          <input type="date" class="form-control fw-bold" name="data_inicio" value="{{ hoje }}" required>
+          <input type="date" class="form-control fw-bold" name="data_inicio" value="{{ editing_fin.data_inicio if editing_fin else hoje }}" required>
         </div>
         <div class="col-12">
           <label class="form-label text-muted small fw-bold">Categoria (opcional)</label>
           <select class="form-select" name="id_categoria">
             <option value="">Sem categoria</option>
             {% for cat in categorias %}
-            <option value="{{ cat['id'] }}">{{ cat['nome'] | icone }} {{ cat['nome'] }}</option>
+            <option value="{{ cat['id'] }}" {% if editing_fin and editing_fin.id_categoria == cat['id'] %}selected{% endif %}>{{ cat['nome'] | icone }} {{ cat['nome'] }}</option>
             {% endfor %}
           </select>
         </div>
@@ -96,14 +97,12 @@
           <select class="form-select" name="id_conta">
             <option value="">Selecionar conta (opcional)</option>
             {% for conta in contas %}
-            <option value="{{ conta['id'] }}">{{ conta['nome'] }}</option>
+            <option value="{{ conta['id'] }}" {% if editing_fin and editing_fin.id_conta == conta['id'] %}selected{% endif %}>{{ conta['nome'] }}</option>
             {% endfor %}
           </select>
         </div>
         <div class="col-12 mt-2">
-          <button type="submit" class="btn btn-brand w-100 fw-bold btn-lg">
-            <i class="bi bi-save2-fill me-2"></i>Cadastrar Financiamento
-          </button>
+          <div class="d-flex gap-2">{% if editing_fin %}<a href="{{ url_for('financiamento.financiamentos') }}" class="btn btn-outline-secondary flex-fill fw-bold btn-lg"><i class="bi bi-x-circle me-2"></i>Cancelar</a>{% endif %}<button type="submit" class="btn btn-brand w-100 fw-bold btn-lg"><i class="bi bi-save2-fill me-2"></i>{% if editing_fin %}Salvar alterações{% else %}Cadastrar Financiamento{% endif %}</button></div>
         </div>
       </form>
     </div>
@@ -138,6 +137,8 @@
               <i class="bi bi-cash-coin me-1"></i>Pagar Prestação
             </button>
           </form>
+          <a href="{{ url_for('financiamento.financiamentos', editar=f.id) }}" class="btn btn-sm btn-outline-primary rounded-pill"><i class="bi bi-pencil-square me-1"></i>Editar</a>
+          {% if f.parcela_atual|int == 0 %}<form method="POST" class="form-loading" onsubmit="return confirm('Excluir este financiamento? Esta ação só é permitida sem histórico.');"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="acao" value="delete_safe"><input type="hidden" name="id" value="{{ f.id }}"><button class="btn btn-sm btn-outline-danger rounded-pill"><i class="bi bi-trash me-1"></i>Excluir</button></form>{% endif %}
           <form method="POST" class="form-loading" onsubmit="return confirm('Arquivar este financiamento?');">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <input type="hidden" name="acao" value="del">

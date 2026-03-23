@@ -194,7 +194,7 @@ def financiamentos():
         if request.method == "POST":
             acao = request.form.get("acao", "add")
 
-            if acao == "add":
+            if acao in {"add", "edit"}:
                 nome          = (request.form.get("nome") or "").strip()
                 valor_total   = _parse_centavos(request.form.get("valor_total",   "0"))
                 valor_entrada = _parse_centavos(request.form.get("valor_entrada", "0"))
@@ -228,23 +228,57 @@ def financiamentos():
                                 conn, uid, -abs(int(valor_entrada)), f"Entrada financiamento: {nome}", None,
                                 int(id_cat) if id_cat else None, None, meio, data_inicio, data_inicio, data_inicio, "SIM", 0
                             )
-                    cur_fin = conn.execute(
-                        "INSERT INTO financiamentos (usuario_id,nome,pv,taxa_mes,prazo,sistema,data_inicio,id_categoria,id_conta,valor_total,valor_entrada,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-                        (uid,nome,pv,taxa_mes,prazo,sistema,data_inicio,id_cat,id_conta,valor_total,valor_entrada,status),
-                    )
-                    bem_id, divida_id = _upsert_patrimonio_financiamento(conn, uid, nome, valor_total, pv)
-                    conn.execute(
-                        "UPDATE financiamentos SET id_patrimonio_bem=?, id_patrimonio_divida=? WHERE id=? AND usuario_id=?",
-                        (bem_id, divida_id, cur_fin.lastrowid, uid),
-                    )
-                    conn.commit()
-                    flash(f'Financiamento "{nome}" cadastrado e integrado ao patrimônio! 🏦', "success")
+                    edit_id = int(request.form.get('id') or 0)
+                    if acao == 'edit' and edit_id > 0:
+                        row_old = conn.execute("SELECT id_patrimonio_bem, id_patrimonio_divida FROM financiamentos WHERE id=? AND usuario_id=?", (edit_id, uid)).fetchone()
+                        if not row_old:
+                            flash("Financiamento não encontrado para edição.", "warning")
+                        else:
+                            conn.execute(
+                                "UPDATE financiamentos SET nome=?, pv=?, taxa_mes=?, prazo=?, sistema=?, data_inicio=?, id_categoria=?, id_conta=?, valor_total=?, valor_entrada=?, status=?, ativo=? WHERE id=? AND usuario_id=?",
+                                (nome,pv,taxa_mes,prazo,sistema,data_inicio,id_cat,id_conta,valor_total,valor_entrada,status,0 if status == 'PAUSADO' else 1,edit_id,uid),
+                            )
+                            bem_id, divida_id = _upsert_patrimonio_financiamento(conn, uid, nome, valor_total, pv, row_old['id_patrimonio_bem'], row_old['id_patrimonio_divida'])
+                            conn.execute("UPDATE financiamentos SET id_patrimonio_bem=?, id_patrimonio_divida=? WHERE id=? AND usuario_id=?", (bem_id, divida_id, edit_id, uid))
+                            conn.commit()
+                            flash(f'Financiamento "{nome}" atualizado! ✏️', "success")
+                    else:
+                        cur_fin = conn.execute(
+                            "INSERT INTO financiamentos (usuario_id,nome,pv,taxa_mes,prazo,sistema,data_inicio,id_categoria,id_conta,valor_total,valor_entrada,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                            (uid,nome,pv,taxa_mes,prazo,sistema,data_inicio,id_cat,id_conta,valor_total,valor_entrada,status),
+                        )
+                        bem_id, divida_id = _upsert_patrimonio_financiamento(conn, uid, nome, valor_total, pv)
+                        conn.execute(
+                            "UPDATE financiamentos SET id_patrimonio_bem=?, id_patrimonio_divida=? WHERE id=? AND usuario_id=?",
+                            (bem_id, divida_id, cur_fin.lastrowid, uid),
+                        )
+                        conn.commit()
+                        flash(f'Financiamento "{nome}" cadastrado e integrado ao patrimônio! 🏦', "success")
 
             elif acao == "del":
                 fid = request.form.get("id")
                 conn.execute("UPDATE financiamentos SET ativo=0 WHERE id=? AND usuario_id=?", (fid, uid))
                 conn.commit()
                 flash("Financiamento arquivado.", "info")
+
+            elif acao == "delete_safe":
+                fid = int(request.form.get('id') or 0)
+                row = conn.execute("SELECT parcelas_pagas, id_patrimonio_bem, id_patrimonio_divida, nome FROM financiamentos WHERE id=? AND usuario_id=?", (fid, uid)).fetchone()
+                tem_hist = False
+                if row:
+                    tem_hist = int(row['parcelas_pagas'] or 0) > 0
+                if not row:
+                    flash("Financiamento não encontrado.", "warning")
+                elif tem_hist:
+                    flash("Esse financiamento já possui histórico. Use Arquivar.", "warning")
+                else:
+                    conn.execute("DELETE FROM financiamentos WHERE id=? AND usuario_id=?", (fid, uid))
+                    if row['id_patrimonio_bem']:
+                        conn.execute("DELETE FROM patrimonio WHERE id=? AND usuario_id=?", (row['id_patrimonio_bem'], uid))
+                    if row['id_patrimonio_divida']:
+                        conn.execute("DELETE FROM patrimonio WHERE id=? AND usuario_id=?", (row['id_patrimonio_divida'], uid))
+                    conn.commit()
+                    flash(f'Financiamento "{row["nome"]}" excluído.', "success")
 
             elif acao == "pagar":
                 # Registra pagamento de 1 prestação e lança nos lançamentos
@@ -317,12 +351,18 @@ def financiamentos():
         ).fetchall()
         categorias = _fetch_categorias_visiveis(conn, uid)
         contas = conn.execute("SELECT id, nome FROM contas WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall()
+        editar_id = int(request.args.get('editar') or 0)
+        editar_financiamento = None
+        if editar_id:
+            row_edit = conn.execute("SELECT * FROM financiamentos WHERE id=? AND usuario_id=? AND COALESCE(ativo,1)=1", (editar_id, uid)).fetchone()
+            editar_financiamento = dict(row_edit) if row_edit else None
 
     return render_template(
         "financiamentos.html",
         financiamentos=[_enrich(r) for r in rows],
         categorias=categorias,
         contas=contas,
+        editar_financiamento=editar_financiamento,
         hoje=date.today().isoformat(),
         version=APP_VERSION,
     )

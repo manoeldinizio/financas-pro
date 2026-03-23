@@ -955,14 +955,14 @@ def implantacao_inicial():
                 conn.execute("UPDATE implantacao_inicial SET etapa_contratos_concluida=1, updated_at=datetime('now') WHERE usuario_id=?", (uid,))
                 flash('Etapa de contratos marcada como concluída.', 'success')
             elif acao == 'salvar_patrimonio_inicial':
-                patrimonio_id = _safe_int(request.form.get('patrimonio_id') or 0, 0)
+                patrimonio_id = _safe_int(request.form.get('patrimonio_id') or request.form.get('patrimonio_item_id') or 0, 0)
                 tipo = (request.form.get('tipo_patrimonio') or 'bem').strip().lower()
                 descricao = (request.form.get('descricao_patrimonio') or '').strip()
                 if not descricao and patrimonio_id <= 0:
                     flash('Informe a descrição do item patrimonial.', 'warning')
                     return redirect(url_for('config.implantacao_inicial'))
                 instituicao = (request.form.get('instituicao_patrimonio') or '').strip()
-                valor_ref = max(0, _parse_centavos(request.form.get('valor_referencia_patrimonio')))
+                valor_ref = max(0, _parse_centavos(request.form.get('valor_referencia_patrimonio') or request.form.get('valor_patrimonio')))
                 acumulado = max(0, _parse_centavos(request.form.get('acumulado_patrimonio')))
                 classe = (request.form.get('classe_investimento') or '').strip() or None
                 prazo_proj = (request.form.get('prazo_projeto') or '').strip() or None
@@ -983,6 +983,29 @@ def implantacao_inicial():
                 )
                 conn.execute("UPDATE implantacao_inicial SET etapa_patrimonio_concluida=1, updated_at=datetime('now') WHERE usuario_id=?", (uid,))
                 flash('Patrimônio sincronizado na implantação.', 'success')
+            elif acao == 'remover_financiamento_inicial':
+                financiamento_id = _safe_int(request.form.get('financiamento_id') or 0, 0)
+                if financiamento_id > 0:
+                    conn.execute("DELETE FROM implantacao_financiamentos_snapshot WHERE usuario_id=? AND financiamento_id=?", (uid, financiamento_id))
+                    try:
+                        _remover_lancamento_contrato_mes(conn, uid, tipo='financiamento', contrato_id=financiamento_id, competencia=competencia)
+                    except Exception as e:
+                        _log.warning('[implantacao] remover obrigacao financiamento %s/%s: %s', uid, financiamento_id, e)
+                    flash('Financiamento removido da revisão da implantação.', 'info')
+            elif acao == 'remover_consorcio_inicial':
+                consorcio_id = _safe_int(request.form.get('consorcio_id') or 0, 0)
+                if consorcio_id > 0:
+                    conn.execute("DELETE FROM implantacao_consorcios_snapshot WHERE usuario_id=? AND consorcio_id=?", (uid, consorcio_id))
+                    try:
+                        _remover_lancamento_contrato_mes(conn, uid, tipo='consorcio', contrato_id=consorcio_id, competencia=competencia)
+                    except Exception as e:
+                        _log.warning('[implantacao] remover obrigacao consorcio %s/%s: %s', uid, consorcio_id, e)
+                    flash('Consórcio removido da revisão da implantação.', 'info')
+            elif acao == 'remover_patrimonio_inicial':
+                patrimonio_id = _safe_int(request.form.get('patrimonio_id') or request.form.get('patrimonio_item_id') or 0, 0)
+                if patrimonio_id > 0:
+                    conn.execute("DELETE FROM implantacao_patrimonio_snapshot WHERE usuario_id=? AND patrimonio_id=?", (uid, patrimonio_id))
+                    flash('Item patrimonial removido da revisão da implantação.', 'info')
             elif acao == 'marcar_sem_patrimonio':
                 conn.execute("UPDATE implantacao_inicial SET etapa_patrimonio_concluida=1, updated_at=datetime('now') WHERE usuario_id=?", (uid,))
                 flash('Etapa patrimonial marcada como concluída.', 'success')
@@ -1201,6 +1224,13 @@ def implantacao_inicial():
         if not recorrente_snapshots:
             alertas.append('Assinaturas e débitos automáticos em andamento devem ser implantados para projeção e alertas funcionarem direito.')
         categorias = _fetch_categorias_com_subs(conn, uid)
+        financiamentos_existing_data = [dict(r) for r in conn.execute("SELECT id, nome, valor_total, valor_entrada, pv, taxa_mes, prazo, sistema, data_inicio, id_categoria, id_conta, parcelas_pagas, status FROM financiamentos WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall()]
+        for d in financiamentos_existing_data:
+            snapf = conn.execute("SELECT saldo_devedor_snapshot, prestacao_snapshot FROM implantacao_financiamentos_snapshot WHERE usuario_id=? AND financiamento_id=? LIMIT 1", (uid, int(d.get('id') or 0))).fetchone()
+            d['saldo_devedor_snapshot'] = int((snapf['saldo_devedor_snapshot'] if snapf else 0) or 0)
+            d['prestacao_snapshot'] = int((snapf['prestacao_snapshot'] if snapf else 0) or 0)
+        consorcios_existing_data = [dict(r) for r in conn.execute("SELECT id, nome, valor_credito, parcela_atual, total_parcelas, parcela_valor, taxa_adm_pct, contemplado, status, data_inicio, id_categoria, id_conta FROM consorcios WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall()]
+        patrimonios_existing_data = [dict(r) for r in conn.execute("SELECT id, tipo, descricao, instituicao, valor, acumulado, classe_investimento, prazo_projeto, ano_alvo FROM patrimonio WHERE usuario_id=? AND lower(tipo) IN ('bem','investimento','reserva','projeto') ORDER BY descricao", (uid,)).fetchall()]
         conn.commit()
         return render_template(
             'implantacao_inicial.html',
@@ -1222,6 +1252,9 @@ def implantacao_inicial():
             patrimonio_existentes=patrimonio_existentes,
             patrimonio_ativos_existentes=patrimonio_existentes,
             patrimonio_snapshots=patrimonio_snapshots,
+            financiamentos_existing_data=financiamentos_existing_data,
+            consorcios_existing_data=consorcios_existing_data,
+            patrimonios_existing_data=patrimonios_existing_data,
             competencia_implantacao=competencia_implantacao,
             app_version=APP_VERSION,
         )

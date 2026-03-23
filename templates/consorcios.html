@@ -16,48 +16,49 @@
   <!-- Formulário -->
   <div class="col-12 col-xl-4">
     <div class="card p-4 shadow-sm border-0" style="border-radius:var(--r-xl);border-top:5px solid var(--info,#0dcaf0)!important;">
-      <h5 class="fw-bold mb-4"><i class="bi bi-plus-circle-fill me-2" style="color:var(--info,#0dcaf0);"></i>Novo Consórcio</h5>
+      {% set editing_cons = editar_consorcio %}<h5 class="fw-bold mb-4"><i class="bi {% if editing_cons %}bi-pencil-square{% else %}bi-plus-circle-fill{% endif %} me-2" style="color:var(--info,#0dcaf0);"></i>{% if editing_cons %}Editar Consórcio{% else %}Novo Consórcio{% endif %}</h5>
       <form method="POST" class="form-loading row g-3">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input type="hidden" name="acao" value="add">
+        <input type="hidden" name="acao" value="{{ "edit" if editing_cons else "add" }}">
+        <input type="hidden" name="id" value="{{ editing_cons.id if editing_cons else "" }}">
 
         <div class="col-12">
           <label class="form-label text-muted small fw-bold">Descrição</label>
-          <input type="text" class="form-control form-control-lg fw-bold" name="nome" placeholder="Ex: Consórcio de Carro Honda" required>
+          <input type="text" class="form-control form-control-lg fw-bold" name="nome" placeholder="Ex: Consórcio de Carro Honda" value="{{ editing_cons.nome if editing_cons else "" }}" required>
         </div>
         <div class="col-12 col-md-6">
           <label class="form-label text-muted small fw-bold">Crédito Total (R$)</label>
-          <input type="text" inputmode="numeric" class="form-control fw-bold money-input" name="valor_credito" placeholder="0,00" required>
+          <input type="text" inputmode="numeric" class="form-control fw-bold money-input" name="valor_credito" placeholder="0,00" value="{{ (('%.2f' % ((editing_cons.valor_credito or 0)/100)).replace('.',',')) if editing_cons else "" }}" required>
         </div>
         <div class="col-12 col-md-6">
           <label class="form-label text-muted small fw-bold">Parcela Mensal (R$)</label>
-          <input type="text" inputmode="numeric" class="form-control fw-bold money-input" name="parcela_valor" placeholder="0,00" required>
+          <input type="text" inputmode="numeric" class="form-control fw-bold money-input" name="parcela_valor" placeholder="0,00" value="{{ (('%.2f' % ((editing_cons.parcela_valor or 0)/100)).replace('.',',')) if editing_cons else "" }}" required>
         </div>
         <div class="col-12 col-md-6">
           <label class="form-label text-muted small fw-bold">Total de Parcelas</label>
-          <input type="number" class="form-control fw-bold" name="total_parcelas" placeholder="Ex: 60" min="1" max="360" required>
+          <input type="number" class="form-control fw-bold" name="total_parcelas" placeholder="Ex: 60" min="1" max="360" value="{{ editing_cons.total_parcelas if editing_cons else "" }}" required>
         </div>
         <div class="col-12 col-md-6">
           <label class="form-label text-muted small fw-bold">Taxa Adm. Total (%)</label>
-          <input type="text" inputmode="decimal" class="form-control fw-bold" name="taxa_adm_pct" placeholder="Ex: 18">
+          <input type="text" inputmode="decimal" class="form-control fw-bold" name="taxa_adm_pct" placeholder="Ex: 18" value="{{ ((('%.6f' % (editing_cons.taxa_adm_pct or 0)).rstrip('0').rstrip('.')).replace('.',',')) if editing_cons else "" }}">
         </div>
         <div class="col-12 col-md-6">
           <label class="form-label text-muted small fw-bold">Status inicial</label>
           <select class="form-select" name="status">
-            <option value="EM_ANDAMENTO" selected>Em andamento</option>
-            <option value="PAUSADO">Pausado</option>
+            <option value="EM_ANDAMENTO" {% if not editing_cons or editing_cons.status == "EM_ANDAMENTO" %}selected{% endif %}>Em andamento</option>
+            <option value="PAUSADO" {% if editing_cons and editing_cons.status == "PAUSADO" %}selected{% endif %}>Pausado</option>
           </select>
         </div>
         <div class="col-12">
           <label class="form-label text-muted small fw-bold">Data de Início</label>
-          <input type="date" class="form-control fw-bold" name="data_inicio" value="{{ hoje }}" required>
+          <input type="date" class="form-control fw-bold" name="data_inicio" value="{{ editing_cons.data_inicio if editing_cons else hoje }}" required>
         </div>
         <div class="col-12">
           <label class="form-label text-muted small fw-bold">Categoria (opcional)</label>
           <select class="form-select" name="id_categoria">
             <option value="">Sem categoria</option>
             {% for cat in categorias %}
-            <option value="{{ cat['id'] }}">{{ cat['nome'] }}</option>
+            <option value="{{ cat['id'] }}" {% if editing_cons and editing_cons.id_categoria == cat['id'] %}selected{% endif %}>{{ cat['nome'] }}</option>
             {% endfor %}
           </select>
         </div>
@@ -66,7 +67,7 @@
           <select class="form-select" name="id_conta">
             <option value="">Selecionar conta (opcional)</option>
             {% for conta in contas %}
-            <option value="{{ conta['id'] }}">{{ conta['nome'] }}</option>
+            <option value="{{ conta['id'] }}" {% if editing_cons and editing_cons.id_conta == conta['id'] %}selected{% endif %}>{{ conta['nome'] }}</option>
             {% endfor %}
           </select>
         </div>
@@ -80,9 +81,7 @@
           <div class="text-muted" style="font-size:.72rem;">Lança a parcela automaticamente todo mês nas suas transações</div>
         </div>
         <div class="col-12 mt-2">
-          <button type="submit" class="btn w-100 fw-bold btn-lg text-white" style="background:var(--info,#0dcaf0);color:#000!important;">
-            <i class="bi bi-save2-fill me-2"></i>Cadastrar Consórcio
-          </button>
+          <div class="d-flex gap-2">{% if editing_cons %}<a href="{{ url_for('consorcio.consorcios') }}" class="btn btn-outline-secondary flex-fill fw-bold btn-lg"><i class="bi bi-x-circle me-2"></i>Cancelar</a>{% endif %}<button type="submit" class="btn w-100 fw-bold btn-lg text-white" style="background:var(--info,#0dcaf0);color:#000!important;"><i class="bi bi-save2-fill me-2"></i>{% if editing_cons %}Salvar alterações{% else %}Cadastrar Consórcio{% endif %}</button></div>
         </div>
       </form>
     </div>
@@ -116,12 +115,12 @@
           </div>
           {% if c.integrado_patrimonio %}<div class="small mt-1"><span class="badge rounded-pill" style="background:var(--investido-bg);color:var(--investido);"><i class="bi bi-diagram-3-fill me-1"></i>Patrimônio vinculado</span></div>{% endif %}
         </div>
-        <form method="POST" class="form-loading" onsubmit="return confirm('Arquivar este consórcio?');">
+        <div class="d-flex gap-2 flex-wrap"><a href="{{ url_for('consorcio.consorcios', editar=c.id) }}" class="btn btn-sm btn-outline-primary rounded-pill"><i class="bi bi-pencil-square me-1"></i>Editar</a>{% if c.parcela_atual|int == 0 and not c.contemplado and (c.lance_valor or 0) == 0 %}<form method="POST" class="form-loading" onsubmit="return confirm('Excluir este consórcio? Esta ação só é permitida sem histórico.');"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="acao" value="delete_safe"><input type="hidden" name="id" value="{{ c.id }}"><button class="btn btn-sm btn-outline-danger rounded-pill"><i class="bi bi-trash me-1"></i>Excluir</button></form>{% endif %}<form method="POST" class="form-loading" onsubmit="return confirm('Arquivar este consórcio?');">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="acao" value="del">
           <input type="hidden" name="id" value="{{ c.id }}">
           <button class="btn btn-sm btn-outline-danger rounded-pill"><i class="bi bi-archive-fill me-1"></i>Arquivar</button>
-        </form>
+        </form></div>
       </div>
 
       <div class="row g-3 mb-3">
