@@ -497,14 +497,14 @@
         </div>
 
         <ul class="nav nav-pills gap-2 mb-3" id="impl-contratos-tab" role="tablist">
-          <li class="nav-item" role="presentation"><button class="btn btn-sm btn-outline-secondary {% if edit_tab == 'financiamentos' %}active{% endif %}" id="tab-financiamentos" data-bs-toggle="pill" data-bs-target="#pane-financiamentos" type="button" role="tab">Financiamentos</button></li>
-          <li class="nav-item" role="presentation"><button class="btn btn-sm btn-outline-secondary {% if edit_tab == 'consorcios' %}active{% endif %}" id="tab-consorcios" data-bs-toggle="pill" data-bs-target="#pane-consorcios" type="button" role="tab">Consórcios</button></li>
-          <li class="nav-item" role="presentation"><button class="btn btn-sm btn-outline-secondary {% if edit_tab == 'dividas' %}active{% endif %}" id="tab-dividas" data-bs-toggle="pill" data-bs-target="#pane-dividas" type="button" role="tab">Outras dívidas</button></li>
+          <li class="nav-item" role="presentation"><button class="btn btn-sm btn-outline-secondary active" id="tab-financiamentos" data-bs-toggle="pill" data-bs-target="#pane-financiamentos" type="button" role="tab">Financiamentos</button></li>
+          <li class="nav-item" role="presentation"><button class="btn btn-sm btn-outline-secondary" id="tab-consorcios" data-bs-toggle="pill" data-bs-target="#pane-consorcios" type="button" role="tab">Consórcios</button></li>
+          <li class="nav-item" role="presentation"><button class="btn btn-sm btn-outline-secondary" id="tab-dividas" data-bs-toggle="pill" data-bs-target="#pane-dividas" type="button" role="tab">Outras dívidas</button></li>
         </ul>
 
         <div class="tab-content">
-          <div class="tab-pane fade {% if edit_tab == 'financiamentos' %}show active{% endif %}" id="pane-financiamentos" role="tabpanel">
-            <form method="POST" class="row g-3 form-loading" id="impl-form-financiamento">
+          <div class="tab-pane fade show active" id="pane-financiamentos" role="tabpanel">
+            <form method="POST" class="row g-3 form-loading">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
               <input type="hidden" name="acao" value="salvar_financiamento_inicial">
               <input type="hidden" name="data_base" value="{{ resumo.data_base }}">
@@ -513,63 +513,63 @@
                 <select name="financiamento_id" class="form-select">
                   <option value="">Criar um financiamento nesta implantação</option>
                   {% for item in financiamentos_existentes %}
-                  <option value="{{ item.id }}" {% if fin_form.financiamento_id == item.id %}selected{% endif %}>{{ item.nome }} — {{ item.valor_total | brl }}</option>
+                  <option value="{{ item.id }}">{{ item.nome }} — {{ item.valor_total | brl }}</option>
                   {% endfor %}
                 </select>
               </div>
               <div class="col-12 col-md-6">
                 <label class="form-label fw-bold">Descrição</label>
-                <input type="text" name="nome_financiamento" class="form-control" placeholder="Ex.: Financiamento do carro, imóvel, moto..." value="{{ fin_form.nome }}">
+                <input type="text" name="nome_financiamento" class="form-control" placeholder="Ex.: Financiamento do carro, imóvel, moto...">
               </div>
               <div class="col-6 col-md-3">
                 <label class="form-label fw-bold">Valor do bem</label>
-                <input type="text" name="valor_total_financiamento" class="form-control money-input" placeholder="0,00" value="{{ fin_form.valor_total }}">
+                <input type="text" name="valor_total_financiamento" class="form-control money-input" placeholder="0,00">
               </div>
               <div class="col-6 col-md-3">
                 <label class="form-label fw-bold">Entrada já paga</label>
-                <input type="text" name="valor_entrada_financiamento" class="form-control money-input" placeholder="0,00" value="{{ fin_form.valor_entrada }}">
+                <input type="text" name="valor_entrada_financiamento" class="form-control money-input" placeholder="0,00">
               </div>
               <div class="col-6 col-md-3">
                 <label class="form-label fw-bold">Saldo devedor atual</label>
-                <input type="text" name="saldo_devedor_financiamento" class="form-control money-input" placeholder="0,00" value="{{ fin_form.saldo_devedor }}">
+                <input type="text" name="saldo_devedor_financiamento" class="form-control money-input" placeholder="0,00">
               </div>
               <div class="col-6 col-md-3">
                 <label class="form-label fw-bold">Taxa ao mês (%)</label>
-                <input type="text" inputmode="decimal" name="taxa_juros_mes" class="form-control" placeholder="0,00" value="{{ fin_form.taxa_juros_mes }}" autocomplete="off">
+                <input type="text" inputmode="decimal" name="taxa_juros_mes" class="form-control" placeholder="0,00">
               </div>
               <div class="col-6 col-md-3">
                 <label class="form-label fw-bold">Prazo total</label>
-                <input type="number" min="1" name="prazo_meses_financiamento" class="form-control" placeholder="360" value="{{ fin_form.prazo_meses }}">
+                <input type="number" min="1" name="prazo_meses_financiamento" class="form-control" placeholder="360">
               </div>
               <div class="col-6 col-md-3">
                 <label class="form-label fw-bold">Parcelas pagas</label>
-                <input type="number" min="0" name="parcelas_pagas_financiamento" class="form-control" placeholder="0" value="{{ fin_form.parcelas_pagas }}">
+                <input type="number" min="0" name="parcelas_pagas_financiamento" class="form-control" placeholder="0">
               </div>
               <div class="col-6 col-md-3">
                 <label class="form-label fw-bold">Sistema</label>
                 <select name="sistema_financiamento" class="form-select">
-                  <option value="PRICE" {% if fin_form.sistema == 'PRICE' %}selected{% endif %}>Price</option>
-                  <option value="SAC" {% if fin_form.sistema == 'SAC' %}selected{% endif %}>SAC</option>
+                  <option value="PRICE">Price</option>
+                  <option value="SAC">SAC</option>
                 </select>
               </div>
               <div class="col-6 col-md-3">
                 <label class="form-label fw-bold">Status</label>
                 <select name="status_financiamento" class="form-select">
-                  <option value="EM_ANDAMENTO" {% if fin_form.status == 'EM_ANDAMENTO' %}selected{% endif %}>Em andamento</option>
-                  <option value="PAUSADO" {% if fin_form.status == 'PAUSADO' %}selected{% endif %}>Pausado</option>
-                  <option value="QUITADO" {% if fin_form.status == 'QUITADO' %}selected{% endif %}>Quitado</option>
+                  <option value="EM_ANDAMENTO">Em andamento</option>
+                  <option value="PAUSADO">Pausado</option>
+                  <option value="QUITADO">Quitado</option>
                 </select>
               </div>
               <div class="col-12 col-md-4">
                 <label class="form-label fw-bold">Data de início</label>
-                <input type="date" name="data_inicio_financiamento" class="form-control" value="{{ fin_form.data_inicio }}">
+                <input type="date" name="data_inicio_financiamento" class="form-control">
               </div>
               <div class="col-12 col-md-4">
                 <label class="form-label fw-bold">Conta de pagamento</label>
                 <select name="id_conta_financiamento" class="form-select">
                   <option value="">Opcional</option>
                   {% for conta in contas %}
-                  <option value="{{ conta.id }}" {% if fin_form.id_conta == conta.id %}selected{% endif %}>{{ conta.nome }}</option>
+                  <option value="{{ conta.id }}">{{ conta.nome }}</option>
                   {% endfor %}
                 </select>
               </div>
@@ -578,19 +578,18 @@
                 <select name="id_categoria_financiamento" class="form-select">
                   <option value="">Opcional</option>
                   {% for cat in categorias %}
-                  <option value="{{ cat.id }}" {% if fin_form.id_categoria == cat.id %}selected{% endif %}>{{ cat.nome }}</option>
+                  <option value="{{ cat.id }}">{{ cat.nome }}</option>
                   {% endfor %}
                 </select>
               </div>
-              <div class="col-12 d-flex justify-content-end gap-2">
-                {% if fin_form.financiamento_id %}<a href="{{ url_for('config.implantacao_inicial', _anchor='etapa-5') }}" class="btn btn-outline-secondary rounded-pill px-4">Cancelar edição</a>{% endif %}
-                <button type="submit" class="btn btn-brand fw-bold rounded-pill px-4"><i class="bi bi-save2 me-2"></i>{% if fin_form.financiamento_id %}Salvar alterações{% else %}Sincronizar financiamento{% endif %}</button>
+              <div class="col-12 d-flex justify-content-end">
+                <button type="submit" class="btn btn-brand fw-bold rounded-pill px-4"><i class="bi bi-save2 me-2"></i>Sincronizar financiamento</button>
               </div>
             </form>
           </div>
 
-          <div class="tab-pane fade {% if edit_tab == 'consorcios' %}show active{% endif %}" id="pane-consorcios" role="tabpanel">
-            <form method="POST" class="row g-3 form-loading" id="impl-form-consorcio">
+          <div class="tab-pane fade" id="pane-consorcios" role="tabpanel">
+            <form method="POST" class="row g-3 form-loading">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
               <input type="hidden" name="acao" value="salvar_consorcio_inicial">
               <input type="hidden" name="data_base" value="{{ resumo.data_base }}">
@@ -599,58 +598,58 @@
                 <select name="consorcio_id" class="form-select">
                   <option value="">Criar um consórcio nesta implantação</option>
                   {% for item in consorcios_existentes %}
-                  <option value="{{ item.id }}" {% if cons_form.consorcio_id == item.id %}selected{% endif %}>{{ item.nome }} — {{ item.valor_credito | brl }}</option>
+                  <option value="{{ item.id }}">{{ item.nome }} — {{ item.valor_credito | brl }}</option>
                   {% endfor %}
                 </select>
               </div>
               <div class="col-12 col-md-6">
                 <label class="form-label fw-bold">Descrição</label>
-                <input type="text" name="nome_consorcio" class="form-control" placeholder="Ex.: Consórcio do carro, imóvel, reforma..." value="{{ cons_form.nome }}">
+                <input type="text" name="nome_consorcio" class="form-control" placeholder="Ex.: Consórcio do carro, imóvel, reforma...">
               </div>
               <div class="col-6 col-md-3">
                 <label class="form-label fw-bold">Valor de crédito</label>
-                <input type="text" name="valor_credito_consorcio" class="form-control money-input" placeholder="0,00" value="{{ cons_form.valor_credito }}">
+                <input type="text" name="valor_credito_consorcio" class="form-control money-input" placeholder="0,00">
               </div>
               <div class="col-6 col-md-3">
                 <label class="form-label fw-bold">Parcela atual</label>
-                <input type="number" min="0" name="parcela_atual_consorcio" class="form-control" placeholder="0" value="{{ cons_form.parcela_atual }}">
+                <input type="number" min="0" name="parcela_atual_consorcio" class="form-control" placeholder="0">
               </div>
               <div class="col-6 col-md-3">
                 <label class="form-label fw-bold">Total de parcelas</label>
-                <input type="number" min="1" name="total_parcelas_consorcio" class="form-control" placeholder="72" value="{{ cons_form.total_parcelas }}">
+                <input type="number" min="1" name="total_parcelas_consorcio" class="form-control" placeholder="72">
               </div>
               <div class="col-6 col-md-3">
                 <label class="form-label fw-bold">Valor da parcela</label>
-                <input type="text" name="parcela_valor_consorcio" class="form-control money-input" placeholder="0,00" value="{{ cons_form.parcela_valor }}">
+                <input type="text" name="parcela_valor_consorcio" class="form-control money-input" placeholder="0,00">
               </div>
               <div class="col-6 col-md-3">
                 <label class="form-label fw-bold">Taxa adm. (%)</label>
-                <input type="text" inputmode="decimal" name="taxa_adm_pct_consorcio" class="form-control" placeholder="0,00" value="{{ cons_form.taxa_adm_pct }}" autocomplete="off">
+                <input type="text" inputmode="decimal" name="taxa_adm_pct_consorcio" class="form-control" placeholder="0,00">
               </div>
               <div class="col-6 col-md-3">
                 <label class="form-label fw-bold">Status</label>
                 <select name="status_consorcio" class="form-select">
-                  <option value="EM_ANDAMENTO" {% if cons_form.status == 'EM_ANDAMENTO' %}selected{% endif %}>Em andamento</option>
-                  <option value="PAUSADO" {% if cons_form.status == 'PAUSADO' %}selected{% endif %}>Pausado</option>
-                  <option value="QUITADO" {% if cons_form.status == 'QUITADO' %}selected{% endif %}>Quitado</option>
+                  <option value="EM_ANDAMENTO">Em andamento</option>
+                  <option value="PAUSADO">Pausado</option>
+                  <option value="QUITADO">Quitado</option>
                 </select>
               </div>
               <div class="col-12 col-md-3 d-flex align-items-end">
                 <div class="form-check form-switch mt-2">
-                  <input class="form-check-input" type="checkbox" value="1" id="contemplado_consorcio" name="contemplado_consorcio" {% if cons_form.contemplado %}checked{% endif %}>
+                  <input class="form-check-input" type="checkbox" value="1" id="contemplado_consorcio" name="contemplado_consorcio">
                   <label class="form-check-label fw-semibold" for="contemplado_consorcio">Já contemplado</label>
                 </div>
               </div>
               <div class="col-12 col-md-3">
                 <label class="form-label fw-bold">Data de início</label>
-                <input type="date" name="data_inicio_consorcio" class="form-control" value="{{ cons_form.data_inicio }}">
+                <input type="date" name="data_inicio_consorcio" class="form-control">
               </div>
               <div class="col-12 col-md-4">
                 <label class="form-label fw-bold">Conta de pagamento</label>
                 <select name="id_conta_consorcio" class="form-select">
                   <option value="">Opcional</option>
                   {% for conta in contas %}
-                  <option value="{{ conta.id }}" {% if cons_form.id_conta == conta.id %}selected{% endif %}>{{ conta.nome }}</option>
+                  <option value="{{ conta.id }}">{{ conta.nome }}</option>
                   {% endfor %}
                 </select>
               </div>
@@ -659,19 +658,18 @@
                 <select name="id_categoria_consorcio" class="form-select">
                   <option value="">Opcional</option>
                   {% for cat in categorias %}
-                  <option value="{{ cat.id }}" {% if cons_form.id_categoria == cat.id %}selected{% endif %}>{{ cat.nome }}</option>
+                  <option value="{{ cat.id }}">{{ cat.nome }}</option>
                   {% endfor %}
                 </select>
               </div>
-              <div class="col-12 d-flex justify-content-end gap-2">
-                {% if cons_form.consorcio_id %}<a href="{{ url_for('config.implantacao_inicial', _anchor='etapa-5') }}" class="btn btn-outline-secondary rounded-pill px-4">Cancelar edição</a>{% endif %}
-                <button type="submit" class="btn btn-brand fw-bold rounded-pill px-4"><i class="bi bi-save2 me-2"></i>{% if cons_form.consorcio_id %}Salvar alterações{% else %}Sincronizar consórcio{% endif %}</button>
+              <div class="col-12 d-flex justify-content-end">
+                <button type="submit" class="btn btn-brand fw-bold rounded-pill px-4"><i class="bi bi-save2 me-2"></i>Sincronizar consórcio</button>
               </div>
             </form>
           </div>
 
-          <div class="tab-pane fade {% if edit_tab == 'dividas' %}show active{% endif %}" id="pane-dividas" role="tabpanel">
-            <form method="POST" class="row g-3 form-loading" id="impl-form-divida">
+          <div class="tab-pane fade" id="pane-dividas" role="tabpanel">
+            <form method="POST" class="row g-3 form-loading">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
               <input type="hidden" name="acao" value="salvar_divida_inicial">
               <input type="hidden" name="data_base" value="{{ resumo.data_base }}">
@@ -680,37 +678,36 @@
                 <select name="divida_patrimonio_id" class="form-select">
                   <option value="">Criar uma nova dívida nesta implantação</option>
                   {% for item in dividas_existentes %}
-                  <option value="{{ item.id }}" {% if div_form.patrimonio_id == item.id %}selected{% endif %}>{{ item.descricao }} — {{ item.saldo_devedor | brl }}</option>
+                  <option value="{{ item.id }}">{{ item.descricao }} — {{ item.saldo_devedor | brl }}</option>
                   {% endfor %}
                 </select>
               </div>
               <div class="col-12 col-md-6">
                 <label class="form-label fw-bold">Descrição</label>
-                <input type="text" name="descricao_divida" class="form-control" placeholder="Ex.: Empréstimo pessoal, parcelamento, dívida com pessoa..." value="{{ div_form.descricao }}">
+                <input type="text" name="descricao_divida" class="form-control" placeholder="Ex.: Empréstimo pessoal, parcelamento, dívida com pessoa...">
               </div>
               <div class="col-12 col-md-4">
                 <label class="form-label fw-bold">Credor / instituição</label>
-                <input type="text" name="credor_divida" class="form-control" placeholder="Ex.: Banco, familiar, fornecedor..." value="{{ div_form.credor }}">
+                <input type="text" name="credor_divida" class="form-control" placeholder="Ex.: Banco, familiar, fornecedor...">
               </div>
               <div class="col-12 col-md-4">
                 <label class="form-label fw-bold">Saldo devedor atual</label>
-                <input type="text" name="saldo_devedor_divida" class="form-control money-input" placeholder="0,00" value="{{ div_form.saldo_devedor }}">
+                <input type="text" name="saldo_devedor_divida" class="form-control money-input" placeholder="0,00">
               </div>
               <div class="col-12 col-md-4">
                 <label class="form-label fw-bold">Parcela de referência</label>
-                <input type="text" name="parcela_referencia_divida" class="form-control money-input" placeholder="0,00" value="{{ div_form.parcela_referencia }}">
+                <input type="text" name="parcela_referencia_divida" class="form-control money-input" placeholder="0,00">
               </div>
               <div class="col-12 col-md-4">
                 <label class="form-label fw-bold">Status</label>
                 <select name="status_divida" class="form-select">
-                  <option value="EM_ANDAMENTO" {% if div_form.status == 'EM_ANDAMENTO' %}selected{% endif %}>Em andamento</option>
-                  <option value="PAUSADO" {% if div_form.status == 'PAUSADO' %}selected{% endif %}>Pausado</option>
-                  <option value="QUITADO" {% if div_form.status == 'QUITADO' %}selected{% endif %}>Quitado</option>
+                  <option value="EM_ANDAMENTO">Em andamento</option>
+                  <option value="PAUSADO">Pausado</option>
+                  <option value="QUITADO">Quitado</option>
                 </select>
               </div>
-              <div class="col-12 d-flex justify-content-end align-items-center gap-2">
-                {% if div_form.patrimonio_id %}<a href="{{ url_for('config.implantacao_inicial', _anchor='etapa-5') }}" class="btn btn-outline-secondary rounded-pill px-4">Cancelar edição</a>{% endif %}
-                <button type="submit" class="btn btn-brand fw-bold rounded-pill px-4"><i class="bi bi-save2 me-2"></i>{% if div_form.patrimonio_id %}Salvar alterações{% else %}Sincronizar dívida{% endif %}</button>
+              <div class="col-12 d-flex justify-content-between align-items-center gap-3">
+                <button type="submit" class="btn btn-brand fw-bold rounded-pill px-4"><i class="bi bi-save2 me-2"></i>Sincronizar dívida</button>
               </div>
             </form>
           </div>
@@ -745,7 +742,6 @@
                 <th>Contrato / dívida</th>
                 <th>Situação</th>
                 <th class="text-end">Saldo atual</th>
-                <th class="text-end">Ações</th>
               </tr>
             </thead>
             <tbody>
@@ -757,18 +753,6 @@
                 </td>
                 <td><span class="badge rounded-pill text-bg-light border">{{ item.status_label }}</span><div class="small mt-1 {% if item.reflexo_key == 'evoluiu' %}text-success{% elif item.reflexo_key == 'divergente' %}text-danger{% else %}text-muted{% endif %}">{{ item.reflexo_label }}</div></td>
                 <td class="text-end valor-negativo">{{ item.saldo_devedor_snapshot | brl }}{% if item.delta_saldo %}<div class="small {% if item.delta_saldo > 0 %}text-success{% else %}text-danger{% endif %}">Δ {{ item.delta_saldo | brl }}</div>{% endif %}</td>
-                <td class="text-end">
-                  <div class="d-inline-flex gap-2">
-                    <a href="{{ url_for('config.implantacao_inicial', editar_financiamento=item.financiamento_id, _anchor='etapa-5') }}" class="btn btn-sm btn-outline-primary rounded-pill">Editar</a>
-                    <form method="POST" class="form-loading d-inline" onsubmit="return confirm('Remover este financiamento apenas da implantação? O cadastro principal continuará disponível para ajuste depois.');">
-                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                      <input type="hidden" name="acao" value="remover_financiamento_implantacao">
-                      <input type="hidden" name="data_base" value="{{ resumo.data_base }}">
-                      <input type="hidden" name="financiamento_id" value="{{ item.financiamento_id }}">
-                      <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill">Remover</button>
-                    </form>
-                  </div>
-                </td>
               </tr>
               {% endfor %}
               {% for item in consorcio_snapshots %}
@@ -779,18 +763,6 @@
                 </td>
                 <td><span class="badge rounded-pill text-bg-light border">{{ item.status_label }}</span><div class="small mt-1 {% if item.reflexo_key == 'evoluiu' %}text-success{% elif item.reflexo_key == 'divergente' %}text-danger{% else %}text-muted{% endif %}">{{ item.reflexo_label }}</div></td>
                 <td class="text-end">Crédito {{ item.valor_credito | brl }}{% if item.delta_parcelas %}<div class="small {% if item.delta_parcelas > 0 %}text-success{% else %}text-danger{% endif %}">Δ {{ item.delta_parcelas }} parcela(s)</div>{% endif %}</td>
-                <td class="text-end">
-                  <div class="d-inline-flex gap-2">
-                    <a href="{{ url_for('config.implantacao_inicial', editar_consorcio=item.consorcio_id, _anchor='etapa-5') }}" class="btn btn-sm btn-outline-primary rounded-pill">Editar</a>
-                    <form method="POST" class="form-loading d-inline" onsubmit="return confirm('Remover este consórcio apenas da implantação? O cadastro principal continuará disponível para ajuste depois.');">
-                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                      <input type="hidden" name="acao" value="remover_consorcio_implantacao">
-                      <input type="hidden" name="data_base" value="{{ resumo.data_base }}">
-                      <input type="hidden" name="consorcio_id" value="{{ item.consorcio_id }}">
-                      <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill">Remover</button>
-                    </form>
-                  </div>
-                </td>
               </tr>
               {% endfor %}
               {% for item in divida_snapshots %}
@@ -801,21 +773,10 @@
                 </td>
                 <td><span class="badge rounded-pill text-bg-light border">{{ item.status_label }}</span></td>
                 <td class="text-end valor-negativo">{{ item.saldo_devedor | brl }}</td>
-                <td class="text-end">
-                  <div class="d-inline-flex gap-2">
-                    <a href="{{ url_for('config.implantacao_inicial', editar_divida=item.patrimonio_id, _anchor='etapa-5') }}" class="btn btn-sm btn-outline-primary rounded-pill">Editar</a>
-                    <form method="POST" class="form-loading d-inline" onsubmit="return confirm('Remover esta dívida apenas da implantação?');">
-                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                      <input type="hidden" name="acao" value="remover_divida_implantacao">
-                      <input type="hidden" name="patrimonio_id" value="{{ item.patrimonio_id }}">
-                      <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill">Remover</button>
-                    </form>
-                  </div>
-                </td>
               </tr>
               {% else %}
                 {% if financiamento_snapshots|length == 0 and consorcio_snapshots|length == 0 %}
-                <tr><td colspan="4" class="text-center text-muted py-5">Nenhum contrato em andamento sincronizado ainda. Se já existe financiamento, consórcio ou dívida, traga agora para o sistema não começar do zero.</td></tr>
+                <tr><td colspan="3" class="text-center text-muted py-5">Nenhum contrato em andamento sincronizado ainda. Se já existe financiamento, consórcio ou dívida, traga agora para o sistema não começar do zero.</td></tr>
                 {% endif %}
               {% endfor %}
             </tbody>
@@ -835,63 +796,63 @@
           </div>
           <span class="badge rounded-pill {% if resumo.etapa_patrimonio_concluida %}text-bg-success{% else %}text-bg-light border{% endif %}">{% if resumo.etapa_patrimonio_concluida %}Etapa de patrimônio concluída{% else %}Etapa de patrimônio pendente{% endif %}</span>
         </div>
-        <form method="POST" class="row g-3 form-loading" id="impl-form-patrimonio">
+        <form method="POST" class="row g-3 form-loading">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="acao" value="salvar_patrimonio_inicial">
           <input type="hidden" name="data_base" value="{{ resumo.data_base }}">
           <div class="col-12 col-md-6">
             <label class="form-label fw-bold">Item patrimonial existente</label>
-            <select name="patrimonio_id" class="form-select">
+            <select name="patrimonio_item_id" class="form-select">
               <option value="">Criar um novo item nesta implantação</option>
               {% for item in patrimonio_ativos_existentes %}
-              <option value="{{ item.id }}" {% if pat_form.patrimonio_id == item.id %}selected{% endif %}>{{ item.descricao }} — {{ item.valor | brl }}</option>
+              <option value="{{ item.id }}">{{ item.descricao }} — {{ item.valor | brl }}</option>
               {% endfor %}
             </select>
           </div>
           <div class="col-12 col-md-3">
             <label class="form-label fw-bold">Tipo</label>
             <select name="tipo_patrimonio" class="form-select">
-              <option value="bem" {% if pat_form.tipo == 'bem' %}selected{% endif %}>Bem</option>
-              <option value="investimento" {% if pat_form.tipo == 'investimento' %}selected{% endif %}>Investimento</option>
-              <option value="reserva" {% if pat_form.tipo == 'reserva' %}selected{% endif %}>Reserva</option>
-              <option value="projeto" {% if pat_form.tipo == 'projeto' %}selected{% endif %}>Projeto</option>
+              <option value="bem">Bem</option>
+              <option value="investimento">Investimento</option>
+              <option value="reserva">Reserva</option>
+              <option value="projeto">Projeto</option>
             </select>
           </div>
           <div class="col-12 col-md-3">
             <label class="form-label fw-bold">Classe</label>
             <select name="classe_investimento" class="form-select">
               <option value="">Opcional</option>
-              <option value="Fixa" {% if pat_form.classe_investimento == 'Fixa' %}selected{% endif %}>Fixa</option>
-              <option value="Variável" {% if pat_form.classe_investimento == 'Variável' %}selected{% endif %}>Variável</option>
+              <option value="Fixa">Fixa</option>
+              <option value="Variável">Variável</option>
             </select>
           </div>
           <div class="col-12 col-md-6">
             <label class="form-label fw-bold">Descrição</label>
-            <input type="text" name="descricao_patrimonio" class="form-control" placeholder="Ex.: Carro quitado, reserva de emergência, Tesouro Selic..." value="{{ pat_form.descricao }}">
+            <input type="text" name="descricao_patrimonio" class="form-control" placeholder="Ex.: Carro quitado, reserva de emergência, Tesouro Selic...">
           </div>
           <div class="col-12 col-md-6">
             <label class="form-label fw-bold">Instituição / custódia</label>
-            <input type="text" name="instituicao_patrimonio" class="form-control" placeholder="Ex.: Banco, corretora, seguradora, custódia..." value="{{ pat_form.instituicao }}">
+            <input type="text" name="instituicao_patrimonio" class="form-control" placeholder="Ex.: Banco, corretora, seguradora, custódia...">
           </div>
           <div class="col-6 col-md-4">
             <label class="form-label fw-bold">Valor de referência</label>
-            <input type="text" name="valor_patrimonio" class="form-control money-input" placeholder="0,00" value="{{ pat_form.valor }}">
+            <input type="text" name="valor_patrimonio" class="form-control money-input" placeholder="0,00">
           </div>
           <div class="col-6 col-md-4">
             <label class="form-label fw-bold">Acumulado</label>
-            <input type="text" name="acumulado_patrimonio" class="form-control money-input" placeholder="0,00" value="{{ pat_form.acumulado }}">
+            <input type="text" name="acumulado_patrimonio" class="form-control money-input" placeholder="0,00">
           </div>
           <div class="col-6 col-md-2">
             <label class="form-label fw-bold">Prazo</label>
-            <input type="text" name="prazo_projeto" class="form-control" placeholder="Curto, médio..." value="{{ pat_form.prazo_projeto }}">
+            <input type="text" name="prazo_projeto" class="form-control" placeholder="Curto, médio...">
           </div>
           <div class="col-6 col-md-2">
             <label class="form-label fw-bold">Ano alvo</label>
-            <input type="number" min="1900" max="2100" name="ano_alvo" class="form-control" placeholder="2030" value="{{ pat_form.ano_alvo }}">
+            <input type="number" min="1900" max="2100" name="ano_alvo" class="form-control" placeholder="2030">
           </div>
-          <div class="col-12 d-flex justify-content-end align-items-center gap-2">
-            {% if pat_form.patrimonio_id %}<a href="{{ url_for('config.implantacao_inicial', _anchor='etapa-6') }}" class="btn btn-outline-secondary rounded-pill px-4">Cancelar edição</a>{% endif %}
-            <button type="submit" class="btn btn-brand fw-bold rounded-pill px-4"><i class="bi bi-save2 me-2"></i>{% if pat_form.patrimonio_id %}Salvar alterações{% else %}Sincronizar patrimônio{% endif %}</button>
+          <div class="col-12 d-flex justify-content-between align-items-center gap-3">
+            <form method="POST" class="d-none"></form>
+            <button type="submit" class="btn btn-brand fw-bold rounded-pill px-4"><i class="bi bi-save2 me-2"></i>Sincronizar patrimônio</button>
           </div>
         </form>
         <div class="d-flex justify-content-end mt-3">
@@ -921,7 +882,6 @@
                 <th>Descrição</th>
                 <th>Tipo</th>
                 <th class="text-end">Valor</th>
-                <th class="text-end">Ações</th>
               </tr>
             </thead>
             <tbody>
@@ -936,20 +896,9 @@
                   <div class="fw-semibold">{{ item.valor_referencia | brl }}</div>
                   {% if item.acumulado and item.acumulado > 0 %}<div class="small text-muted">Acumulado {{ item.acumulado | brl }}</div>{% endif %}
                 </td>
-                <td class="text-end">
-                  <div class="d-inline-flex gap-2">
-                    <a href="{{ url_for('config.implantacao_inicial', editar_patrimonio=item.patrimonio_id, _anchor='etapa-6') }}" class="btn btn-sm btn-outline-primary rounded-pill">Editar</a>
-                    <form method="POST" class="form-loading d-inline" onsubmit="return confirm('Remover este item apenas da implantação?');">
-                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                      <input type="hidden" name="acao" value="remover_patrimonio_implantacao">
-                      <input type="hidden" name="patrimonio_id" value="{{ item.patrimonio_id }}">
-                      <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill">Remover</button>
-                    </form>
-                  </div>
-                </td>
               </tr>
               {% else %}
-              <tr><td colspan="4" class="text-center text-muted py-5">Nenhum item patrimonial sincronizado ainda. Traga o que já existe hoje para o patrimônio líquido inicial nascer certo.</td></tr>
+              <tr><td colspan="3" class="text-center text-muted py-5">Nenhum item patrimonial sincronizado ainda. Traga o que já existe hoje para o patrimônio líquido inicial nascer certo.</td></tr>
               {% endfor %}
             </tbody>
           </table>

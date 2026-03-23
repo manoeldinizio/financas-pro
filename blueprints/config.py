@@ -13,7 +13,7 @@ from flask_login import current_user, login_required
 from database import get_db_connection, _ensure_user_config, ensure_defensive_schema_compatibility, registrar_fallback_schema
 from settings import APP_VERSION
 from common import _visao_where, _fetch_categorias_com_subs, _fetch_categorias_visiveis, _fetch_subcategorias_visiveis, _validar_categoria_subcategoria, gerar_recorrentes_do_mes
-from services import _parse_centavos, _centavos_to_reais, _parse_float, _add_months, _apply_regras, _sugerir_categoria_por_historico, _safe_ymd, _normalizar_valor_por_categoria, _conta_id_from_meio, _ajustar_saldo_conta, _calcular_ano_mes_fatura
+from services import _parse_centavos, _centavos_to_reais, _add_months, _apply_regras, _sugerir_categoria_por_historico, _safe_ymd, _normalizar_valor_por_categoria, _conta_id_from_meio, _ajustar_saldo_conta, _calcular_ano_mes_fatura, _parse_decimal
 from services_v21_additions import sugerir_categoria_alta_confianca, sugerir_operacao_financeira, construir_meta_sugestao
 from flow_utils import criar_recorrencia, dia_referencia_para_recorrencia, resumo_meio_pagamento
 from financiamento import _ensure_table as _ensure_financiamentos_table, _upsert_patrimonio_financiamento, _label_status as _label_status_financiamento, _enrich as _enrich_financiamento
@@ -38,86 +38,6 @@ def _safe_int(value, default: int, *, min_value: int | None = None, max_value: i
 
 def _table_cols(conn, table: str) -> set[str]:
     return snapshot_cols(conn, table, contexto='config')
-
-
-def _money_mask(value) -> str:
-    cents = int(value or 0) if isinstance(value, int) else _parse_centavos(value, 0)
-    reais = abs(cents) / 100.0
-    s = f"{reais:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
-    return f"-{s}" if cents < 0 else s
-
-
-def _prestacao_implantacao_segura(fin_row, fin_info: dict, saldo_snapshot_cent: int) -> int:
-    try:
-        prest_reais = float(fin_info.get('prestacao_atual') or 0.0)
-    except Exception:
-        prest_reais = 0.0
-    try:
-        saldo_reais = float(fin_info.get('saldo_devedor') or 0.0)
-    except Exception:
-        saldo_reais = 0.0
-    saldo_reais = max(saldo_reais, _centavos_to_reais(saldo_snapshot_cent, 0.0), 0.0)
-    prazo_total = _safe_int((fin_row or {}).get('prazo') or 0, 0, min_value=0)
-    pagas = _safe_int((fin_row or {}).get('parcelas_pagas') or 0, 0, min_value=0)
-    restantes = max(1, prazo_total - pagas) if prazo_total > 0 else 1
-    fallback_reais = (saldo_reais / restantes) if saldo_reais > 0 else 0.0
-    absurdo = False
-    if prest_reais <= 0 and fallback_reais > 0:
-        prest_reais = fallback_reais
-    if prest_reais > 100000:
-        absurdo = True
-    if saldo_reais > 0 and prest_reais > (saldo_reais * 1.25):
-        absurdo = True
-    if fallback_reais > 0 and prest_reais > (fallback_reais * 25):
-        absurdo = True
-    if absurdo and fallback_reais > 0:
-        prest_reais = fallback_reais
-    return max(0, int(round(prest_reais * 100)))
-
-
-def _prefill_implantacao_financiamento(conn, uid: int, financiamento_id: int) -> dict:
-    base = {'financiamento_id': financiamento_id or '', 'nome': '', 'valor_total': '', 'valor_entrada': '', 'saldo_devedor': '', 'taxa_juros_mes': '', 'prazo_meses': '', 'parcelas_pagas': '', 'sistema': 'PRICE', 'status': 'EM_ANDAMENTO', 'data_inicio': '', 'id_conta': '', 'id_categoria': ''}
-    if financiamento_id <= 0:
-        return base
-    row = conn.execute('SELECT * FROM financiamentos WHERE id=? AND usuario_id=?', (financiamento_id, uid)).fetchone()
-    if not row:
-        return base
-    info = _enrich_financiamento(dict(row))
-    base.update({'financiamento_id': int(row['id']), 'nome': row['nome'] or '', 'valor_total': _money_mask(row['valor_total'] or 0), 'valor_entrada': _money_mask(row['valor_entrada'] or 0), 'saldo_devedor': _money_mask(int(round(float(info.get('saldo_devedor') or 0.0) * 100))), 'taxa_juros_mes': str(row['taxa_mes'] or '').replace('.', ','), 'prazo_meses': int(row['prazo'] or 0) or '', 'parcelas_pagas': int(row['parcelas_pagas'] or 0), 'sistema': (row['sistema'] or 'PRICE').upper(), 'status': row['status'] or 'EM_ANDAMENTO', 'data_inicio': row['data_inicio'] or '', 'id_conta': int(row['id_conta'] or 0) or '', 'id_categoria': int(row['id_categoria'] or 0) or ''})
-    return base
-
-
-def _prefill_implantacao_consorcio(conn, uid: int, consorcio_id: int) -> dict:
-    base = {'consorcio_id': consorcio_id or '', 'nome': '', 'valor_credito': '', 'parcela_atual': '', 'total_parcelas': '', 'parcela_valor': '', 'taxa_adm_pct': '', 'status': 'EM_ANDAMENTO', 'contemplado': False, 'data_inicio': '', 'id_conta': '', 'id_categoria': ''}
-    if consorcio_id <= 0:
-        return base
-    row = conn.execute('SELECT * FROM consorcios WHERE id=? AND usuario_id=?', (consorcio_id, uid)).fetchone()
-    if not row:
-        return base
-    base.update({'consorcio_id': int(row['id']), 'nome': row['nome'] or '', 'valor_credito': _money_mask(row['valor_credito'] or 0), 'parcela_atual': int(row['parcela_atual'] or 0), 'total_parcelas': int(row['total_parcelas'] or 0) or '', 'parcela_valor': _money_mask(row['parcela_valor'] or 0), 'taxa_adm_pct': str(row['taxa_adm_pct'] or '').replace('.', ','), 'status': row['status'] or 'EM_ANDAMENTO', 'contemplado': bool(int(row['contemplado'] or 0)), 'data_inicio': row['data_inicio'] or '', 'id_conta': int(row['id_conta'] or 0) or '', 'id_categoria': int(row['id_categoria'] or 0) or ''})
-    return base
-
-
-def _prefill_implantacao_divida(conn, uid: int, patrimonio_id: int) -> dict:
-    base = {'patrimonio_id': patrimonio_id or '', 'descricao': '', 'credor': '', 'saldo_devedor': '', 'parcela_referencia': '', 'status': 'EM_ANDAMENTO'}
-    if patrimonio_id <= 0:
-        return base
-    row = conn.execute("SELECT * FROM patrimonio WHERE id=? AND usuario_id=? AND lower(tipo)='divida'", (patrimonio_id, uid)).fetchone()
-    if not row:
-        return base
-    base.update({'patrimonio_id': int(row['id']), 'descricao': row['descricao'] or '', 'credor': row['instituicao'] or '', 'saldo_devedor': _money_mask(row['saldo_devedor'] or 0), 'parcela_referencia': _money_mask(row['valor'] or 0), 'status': 'QUITADO' if int(row['saldo_devedor'] or 0) <= 0 else 'EM_ANDAMENTO'})
-    return base
-
-
-def _prefill_implantacao_patrimonio(conn, uid: int, patrimonio_id: int) -> dict:
-    base = {'patrimonio_id': patrimonio_id or '', 'tipo': 'bem', 'classe_investimento': '', 'descricao': '', 'instituicao': '', 'valor': '', 'acumulado': '', 'prazo_projeto': '', 'ano_alvo': ''}
-    if patrimonio_id <= 0:
-        return base
-    row = conn.execute("SELECT * FROM patrimonio WHERE id=? AND usuario_id=? AND lower(tipo) IN ('bem','investimento','reserva','projeto')", (patrimonio_id, uid)).fetchone()
-    if not row:
-        return base
-    base.update({'patrimonio_id': int(row['id']), 'tipo': row['tipo'] or 'bem', 'classe_investimento': row['classe_investimento'] or '', 'descricao': row['descricao'] or '', 'instituicao': row['instituicao'] or '', 'valor': _money_mask(row['valor'] or 0), 'acumulado': _money_mask(row['acumulado'] or 0), 'prazo_projeto': row['prazo_projeto'] or '', 'ano_alvo': int(row['ano_alvo'] or 0) or ''})
-    return base
 
 
 def _compute_db_perf(conn) -> dict:
@@ -402,6 +322,22 @@ def _ensure_implantacao_schema(conn) -> None:
             "fatura_aberta": "INTEGER NOT NULL DEFAULT 0",
             "created_at": "TEXT",
         },
+        "implantacao_financiamentos_snapshot": {
+            "id_categoria": "INTEGER",
+            "categoria_nome": "TEXT",
+            "id_conta": "INTEGER",
+            "conta_nome": "TEXT",
+            "meio_pagamento": "TEXT",
+            "prestacao_snapshot": "INTEGER NOT NULL DEFAULT 0",
+        },
+        "implantacao_consorcios_snapshot": {
+            "id_categoria": "INTEGER",
+            "categoria_nome": "TEXT",
+            "id_conta": "INTEGER",
+            "conta_nome": "TEXT",
+            "meio_pagamento": "TEXT",
+            "parcela_valor": "INTEGER NOT NULL DEFAULT 0",
+        },
     }
     for table, cols in missing_impl_cols.items():
         existing = _table_cols(conn, table)
@@ -461,10 +397,91 @@ def _resetar_execucoes_recorrente_mes(conn, uid: int, recorrente_id: int, compet
         conn.execute("DELETE FROM lancamentos WHERE id = ? AND usuario_id = ?", (int(row['lanc_id']), uid))
 
 
+def _resolver_contexto_contrato(conn, uid: int, *, tipo: str, contrato_id: int, competencia: str, id_categoria: int | None, meio: str | None) -> tuple[int | None, str]:
+    categoria = int(id_categoria) if id_categoria not in (None, '', 0, '0') else None
+    meio_final = str(meio or '').strip()
+    tabela = 'implantacao_financiamentos_snapshot' if tipo == 'financiamento' else 'implantacao_consorcios_snapshot'
+    id_col = 'financiamento_id' if tipo == 'financiamento' else 'consorcio_id'
+    try:
+        snap_cols = _table_cols(conn, tabela)
+        cols = ['*'] if {'id_categoria', 'id_conta', 'meio_pagamento'} & snap_cols else ['*']
+        snap = conn.execute(
+            f"SELECT {', '.join(cols)} FROM {tabela} WHERE usuario_id=? AND {id_col}=? LIMIT 1",
+            (uid, contrato_id),
+        ).fetchone()
+    except Exception:
+        snap = None
+    if categoria is None and snap is not None:
+        try:
+            snap_cat = int(snap['id_categoria'] or 0)
+            if snap_cat > 0:
+                categoria = snap_cat
+        except Exception:
+            pass
+    if not meio_final and snap is not None:
+        try:
+            if snap['meio_pagamento']:
+                meio_final = str(snap['meio_pagamento'])
+        except Exception:
+            pass
+        if not meio_final:
+            try:
+                snap_conta = int(snap['id_conta'] or 0)
+                if snap_conta > 0:
+                    meio_final = f'conta_{snap_conta}'
+            except Exception:
+                pass
+    if not meio_final:
+        meio_final = 'pix' if tipo == 'consorcio' else 'financiamento'
+    return categoria, meio_final
+
+
+def _sanear_valor_obrigacao_contrato(conn, uid: int, *, tipo: str, contrato_id: int, competencia: str, valor_centavos: int) -> int:
+    valor = abs(int(valor_centavos or 0))
+    if valor <= 0:
+        return 0
+    tabela = 'implantacao_financiamentos_snapshot' if tipo == 'financiamento' else 'implantacao_consorcios_snapshot'
+    id_col = 'financiamento_id' if tipo == 'financiamento' else 'consorcio_id'
+    snap = None
+    try:
+        snap = conn.execute(
+            f"SELECT * FROM {tabela} WHERE usuario_id=? AND {id_col}=? LIMIT 1",
+            (uid, contrato_id),
+        ).fetchone()
+    except Exception:
+        snap = None
+    # tenta usar obrigação pendente existente como referência
+    ref_pendente = conn.execute(
+        "SELECT ABS(valor) AS valor FROM lancamentos WHERE usuario_id=? AND COALESCE(realizado,'NAO')='NAO' AND tags LIKE ? AND substr(COALESCE(ano_mes_ciclo, ano_mes_fatura, data_competencia),1,7)=? ORDER BY id DESC LIMIT 1",
+        (uid, f'%implantacao-{tipo}:{contrato_id}:{competencia}%', competencia),
+    ).fetchone()
+    if ref_pendente and int(ref_pendente['valor'] or 0) > 0:
+        valor_ref = int(ref_pendente['valor'])
+        if valor > max(valor_ref * 8, valor_ref + 100000):
+            return valor_ref
+    if tipo == 'financiamento' and snap is not None:
+        saldo = int(snap['saldo_devedor_snapshot'] or 0) if 'saldo_devedor_snapshot' in snap.keys() else 0
+        prest_snap = int(snap['prestacao_snapshot'] or 0) if 'prestacao_snapshot' in snap.keys() else 0
+        parcelas_total = int(snap['parcelas_total'] or 0) if 'parcelas_total' in snap.keys() else 0
+        parcela_atual = int(snap['parcela_atual'] or 0) if 'parcela_atual' in snap.keys() else 0
+        restantes = max(1, parcelas_total - max(0, parcela_atual))
+        fallback = prest_snap if prest_snap > 0 else (int(round(saldo / restantes)) if saldo > 0 else 0)
+        limite = max(saldo, prest_snap * 12, fallback * 12) if max(saldo, prest_snap, fallback) > 0 else 0
+        if limite > 0 and valor > limite:
+            return fallback or min(valor, limite)
+    if tipo == 'consorcio' and snap is not None:
+        parcela_valor = int(snap['parcela_valor'] or 0) if 'parcela_valor' in snap.keys() else 0
+        valor_credito = int(snap['valor_credito'] or 0) if 'valor_credito' in snap.keys() else 0
+        if parcela_valor > 0 and valor > max(parcela_valor * 8, valor_credito or 0):
+            return parcela_valor
+    return valor
+
+
 def _garantir_lancamento_contrato_mes(conn, uid: int, *, tipo: str, contrato_id: int, competencia: str, descricao: str, valor_centavos: int, data_base: str, meio: str, id_categoria: int | None) -> None:
-    valor_centavos = abs(int(valor_centavos or 0))
+    valor_centavos = _sanear_valor_obrigacao_contrato(conn, uid, tipo=tipo, contrato_id=contrato_id, competencia=competencia, valor_centavos=valor_centavos)
     if valor_centavos <= 0:
         return
+    id_categoria, meio = _resolver_contexto_contrato(conn, uid, tipo=tipo, contrato_id=contrato_id, competencia=competencia, id_categoria=id_categoria, meio=meio)
     tag = f'implantacao-{tipo}:{contrato_id}:{competencia}'
     try:
         dia = int((_safe_ymd(data_base) or date.today().isoformat())[8:10])
@@ -477,12 +494,22 @@ def _garantir_lancamento_contrato_mes(conn, uid: int, *, tipo: str, contrato_id:
         "SELECT id, realizado FROM lancamentos WHERE usuario_id = ? AND tags LIKE ? AND substr(COALESCE(ano_mes_ciclo, ano_mes_fatura, data_competencia),1,7) = ? ORDER BY id DESC",
         (uid, f'%{tag}%', competencia),
     ).fetchall()
-    has_paid = any(str(r['realizado'] or 'NAO').upper() == 'SIM' for r in rows)
-    conn.execute(
-        "DELETE FROM lancamentos WHERE usuario_id = ? AND tags LIKE ? AND substr(COALESCE(ano_mes_ciclo, ano_mes_fatura, data_competencia),1,7) = ? AND COALESCE(realizado,'NAO') = 'NAO'",
-        (uid, f'%{tag}%', competencia),
-    )
-    if has_paid:
+    pendente_id = None
+    pendentes_extra = []
+    for r in rows:
+        if str(r['realizado'] or 'NAO').upper() != 'NAO':
+            continue
+        if pendente_id is None:
+            pendente_id = int(r['id'])
+        else:
+            pendentes_extra.append(int(r['id']))
+    if pendente_id is not None:
+        conn.execute(
+            "UPDATE lancamentos SET valor = ?, descricao = ?, id_categoria = ?, meio_pagamento = ?, data_competencia = ?, vencimento = ?, ano_mes_ciclo = ?, tags = ? WHERE id = ? AND usuario_id = ?",
+            (-valor_centavos, descricao, id_categoria, meio, data_comp, data_comp, competencia, tag, pendente_id, uid),
+        )
+        for lanc_id in pendentes_extra:
+            conn.execute("DELETE FROM lancamentos WHERE id = ? AND usuario_id = ? AND COALESCE(realizado,'NAO')='NAO'", (lanc_id, uid))
         return
     conn.execute(
         "INSERT INTO lancamentos (valor, descricao, data_competencia, vencimento, id_categoria, meio_pagamento, ano_mes_ciclo, usuario_id, realizado, tags) VALUES (?,?,?,?,?,?,?,?,?,?)",
@@ -774,7 +801,7 @@ def implantacao_inicial():
                 valor_total = max(0, _parse_centavos(request.form.get('valor_total_financiamento')))
                 valor_entrada = max(0, _parse_centavos(request.form.get('valor_entrada_financiamento')))
                 saldo_devedor = max(0, _parse_centavos(request.form.get('saldo_devedor_financiamento')))
-                taxa_mes = _parse_float(request.form.get('taxa_juros_mes') or 0)
+                taxa_mes = _parse_decimal(request.form.get('taxa_juros_mes'), 0.0, max_decimals=6)
                 prazo = _safe_int(request.form.get('prazo_meses_financiamento') or 12, 12, min_value=1)
                 parcelas_pagas = _safe_int(request.form.get('parcelas_pagas_financiamento') or 0, 0, min_value=0)
                 sistema = (request.form.get('sistema_financiamento') or 'PRICE').strip().upper()
@@ -799,14 +826,14 @@ def implantacao_inicial():
                 bem_id, divida_id = _upsert_patrimonio_financiamento(conn, uid, nome, valor_total, saldo_devedor, bem_id, divida_id)
                 conn.execute("UPDATE financiamentos SET id_patrimonio_bem=?, id_patrimonio_divida=? WHERE id=? AND usuario_id=?", (bem_id, divida_id, financiamento_id, uid))
                 conn.execute(
-                    "INSERT INTO implantacao_financiamentos_snapshot (usuario_id, financiamento_id, nome, data_base, parcela_atual, parcelas_total, saldo_devedor_snapshot, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
-                    "ON CONFLICT(usuario_id, financiamento_id) DO UPDATE SET nome=excluded.nome, data_base=excluded.data_base, parcela_atual=excluded.parcela_atual, parcelas_total=excluded.parcelas_total, saldo_devedor_snapshot=excluded.saldo_devedor_snapshot, status=excluded.status, created_at=datetime('now')",
-                    (uid, financiamento_id, nome, data_base, parcelas_pagas, prazo, saldo_devedor, status),
+                    "INSERT INTO implantacao_financiamentos_snapshot (usuario_id, financiamento_id, nome, data_base, parcela_atual, parcelas_total, saldo_devedor_snapshot, status, id_categoria, categoria_nome, id_conta, conta_nome, meio_pagamento, prestacao_snapshot) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                    "ON CONFLICT(usuario_id, financiamento_id) DO UPDATE SET nome=excluded.nome, data_base=excluded.data_base, parcela_atual=excluded.parcela_atual, parcelas_total=excluded.parcelas_total, saldo_devedor_snapshot=excluded.saldo_devedor_snapshot, status=excluded.status, id_categoria=excluded.id_categoria, categoria_nome=excluded.categoria_nome, id_conta=excluded.id_conta, conta_nome=excluded.conta_nome, meio_pagamento=excluded.meio_pagamento, prestacao_snapshot=excluded.prestacao_snapshot, created_at=datetime('now')",
+                    (uid, financiamento_id, nome, data_base, parcelas_pagas, prazo, saldo_devedor, status, id_categoria, (conn.execute("SELECT nome FROM categorias WHERE id=?", (id_categoria,)).fetchone() or {'nome': None})['nome'] if id_categoria else None, id_conta or None, (conn.execute("SELECT nome FROM contas WHERE id=? AND usuario_id=?", (id_conta, uid)).fetchone() or {'nome': None})['nome'] if id_conta else None, (f'conta_{id_conta}' if id_conta else 'financiamento'), int(round(float(fin_info.get('prestacao_atual') or 0.0) * 100))),
                 )
                 try:
                     fin_row = conn.execute("SELECT * FROM financiamentos WHERE id=? AND usuario_id=?", (financiamento_id, uid)).fetchone()
                     fin_info = _enrich_financiamento(fin_row) if fin_row else {}
-                    prest_cent = _prestacao_implantacao_segura(fin_row, fin_info, saldo_devedor)
+                    prest_cent = int(round(float(fin_info.get('prestacao_atual') or 0.0) * 100))
                     meio_fin = f"conta_{id_conta}" if id_conta else 'pix'
                     if status in {'PAUSADO', 'QUITADO'}:
                         _remover_lancamento_contrato_mes(conn, uid, tipo='financiamento', contrato_id=financiamento_id, competencia=competencia)
@@ -826,7 +853,7 @@ def implantacao_inicial():
                 parcela_atual = _safe_int(request.form.get('parcela_atual_consorcio') or 0, 0, min_value=0)
                 total_parcelas = _safe_int(request.form.get('total_parcelas_consorcio') or 1, 1, min_value=1)
                 parcela_valor = max(0, _parse_centavos(request.form.get('parcela_valor_consorcio')))
-                taxa_adm = _parse_float(request.form.get('taxa_adm_pct_consorcio') or 0)
+                taxa_adm = float((request.form.get('taxa_adm_pct_consorcio') or '0').replace(',', '.')) if (request.form.get('taxa_adm_pct_consorcio') or '').strip() else 0.0
                 contemplado = 1 if request.form.get('contemplado_consorcio') else 0
                 status = (request.form.get('status_consorcio') or 'EM_ANDAMENTO').strip().upper()
                 data_inicio = _safe_ymd(request.form.get('data_inicio_consorcio') or data_base) or data_base
@@ -849,9 +876,9 @@ def implantacao_inicial():
                 projeto_id, bem_id = _upsert_patrimonio_consorcio(conn, uid, nome, valor_credito, acumulado, projeto_id, bem_id, bool(contemplado))
                 conn.execute("UPDATE consorcios SET id_patrimonio_projeto=?, id_patrimonio_bem=? WHERE id=? AND usuario_id=?", (projeto_id, bem_id, consorcio_id, uid))
                 conn.execute(
-                    "INSERT INTO implantacao_consorcios_snapshot (usuario_id, consorcio_id, nome, data_base, parcela_atual, total_parcelas, valor_credito, contemplado, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
-                    "ON CONFLICT(usuario_id, consorcio_id) DO UPDATE SET nome=excluded.nome, data_base=excluded.data_base, parcela_atual=excluded.parcela_atual, total_parcelas=excluded.total_parcelas, valor_credito=excluded.valor_credito, contemplado=excluded.contemplado, status=excluded.status, created_at=datetime('now')",
-                    (uid, consorcio_id, nome, data_base, parcela_atual, total_parcelas, valor_credito, contemplado, status),
+                    "INSERT INTO implantacao_consorcios_snapshot (usuario_id, consorcio_id, nome, data_base, parcela_atual, total_parcelas, valor_credito, contemplado, status, id_categoria, categoria_nome, id_conta, conta_nome, meio_pagamento, parcela_valor) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                    "ON CONFLICT(usuario_id, consorcio_id) DO UPDATE SET nome=excluded.nome, data_base=excluded.data_base, parcela_atual=excluded.parcela_atual, total_parcelas=excluded.total_parcelas, valor_credito=excluded.valor_credito, contemplado=excluded.contemplado, status=excluded.status, id_categoria=excluded.id_categoria, categoria_nome=excluded.categoria_nome, id_conta=excluded.id_conta, conta_nome=excluded.conta_nome, meio_pagamento=excluded.meio_pagamento, parcela_valor=excluded.parcela_valor, created_at=datetime('now')",
+                    (uid, consorcio_id, nome, data_base, parcela_atual, total_parcelas, valor_credito, contemplado, status, id_categoria, (conn.execute("SELECT nome FROM categorias WHERE id=?", (id_categoria,)).fetchone() or {'nome': None})['nome'] if id_categoria else None, id_conta or None, (conn.execute("SELECT nome FROM contas WHERE id=? AND usuario_id=?", (id_conta, uid)).fetchone() or {'nome': None})['nome'] if id_conta else None, (f'conta_{id_conta}' if id_conta else 'pix'), parcela_valor),
                 )
                 try:
                     meio_con = f"conta_{id_conta}" if id_conta else 'pix'
@@ -889,37 +916,11 @@ def implantacao_inicial():
                 )
                 conn.execute("UPDATE implantacao_inicial SET etapa_contratos_concluida=1, updated_at=datetime('now') WHERE usuario_id=?", (uid,))
                 flash('Dívida sincronizada na implantação.', 'success')
-            elif acao == 'remover_financiamento_implantacao':
-                financiamento_id = _safe_int(request.form.get('financiamento_id') or 0, 0)
-                if financiamento_id > 0:
-                    _remover_lancamento_contrato_mes(conn, uid, tipo='financiamento', contrato_id=financiamento_id, competencia=data_base[:7])
-                    conn.execute('DELETE FROM implantacao_financiamentos_snapshot WHERE usuario_id=? AND financiamento_id=?', (uid, financiamento_id))
-                    flash('Financiamento removido da implantação.', 'success')
-                return redirect(url_for('config.implantacao_inicial', _anchor='etapa-5'))
-            elif acao == 'remover_consorcio_implantacao':
-                consorcio_id = _safe_int(request.form.get('consorcio_id') or 0, 0)
-                if consorcio_id > 0:
-                    _remover_lancamento_contrato_mes(conn, uid, tipo='consorcio', contrato_id=consorcio_id, competencia=data_base[:7])
-                    conn.execute('DELETE FROM implantacao_consorcios_snapshot WHERE usuario_id=? AND consorcio_id=?', (uid, consorcio_id))
-                    flash('Consórcio removido da implantação.', 'success')
-                return redirect(url_for('config.implantacao_inicial', _anchor='etapa-5'))
-            elif acao == 'remover_divida_implantacao':
-                patrimonio_id = _safe_int(request.form.get('patrimonio_id') or 0, 0)
-                if patrimonio_id > 0:
-                    conn.execute('DELETE FROM implantacao_dividas_snapshot WHERE usuario_id=? AND patrimonio_id=?', (uid, patrimonio_id))
-                    flash('Dívida removida da implantação.', 'success')
-                return redirect(url_for('config.implantacao_inicial', _anchor='etapa-5'))
-            elif acao == 'remover_patrimonio_implantacao':
-                patrimonio_id = _safe_int(request.form.get('patrimonio_id') or 0, 0)
-                if patrimonio_id > 0:
-                    conn.execute('DELETE FROM implantacao_patrimonio_snapshot WHERE usuario_id=? AND patrimonio_id=?', (uid, patrimonio_id))
-                    flash('Item patrimonial removido da implantação.', 'success')
-                return redirect(url_for('config.implantacao_inicial', _anchor='etapa-6'))
             elif acao == 'marcar_sem_contratos':
                 conn.execute("UPDATE implantacao_inicial SET etapa_contratos_concluida=1, updated_at=datetime('now') WHERE usuario_id=?", (uid,))
                 flash('Etapa de contratos marcada como concluída.', 'success')
             elif acao == 'salvar_patrimonio_inicial':
-                patrimonio_id = _safe_int(request.form.get('patrimonio_id') or request.form.get('patrimonio_item_id') or 0, 0)
+                patrimonio_id = _safe_int(request.form.get('patrimonio_id') or 0, 0)
                 tipo = (request.form.get('tipo_patrimonio') or 'bem').strip().lower()
                 descricao = (request.form.get('descricao_patrimonio') or '').strip()
                 if not descricao and patrimonio_id <= 0:
@@ -968,22 +969,6 @@ def implantacao_inicial():
             'revisao_concluida': int(resumo_row.get('revisao_concluida') or 0) == 1,
         }
         competencia_implantacao = resumo['data_base'][:7]
-        edit_financiamento_id = _safe_int(request.args.get('editar_financiamento') or 0, 0)
-        edit_consorcio_id = _safe_int(request.args.get('editar_consorcio') or 0, 0)
-        edit_divida_id = _safe_int(request.args.get('editar_divida') or 0, 0)
-        edit_patrimonio_id = _safe_int(request.args.get('editar_patrimonio') or 0, 0)
-        edit_tab = 'financiamentos'
-        if edit_consorcio_id > 0:
-            edit_tab = 'consorcios'
-        elif edit_divida_id > 0:
-            edit_tab = 'dividas'
-        elif edit_patrimonio_id > 0:
-            edit_tab = 'patrimonio'
-        fin_form = _prefill_implantacao_financiamento(conn, uid, edit_financiamento_id)
-        cons_form = _prefill_implantacao_consorcio(conn, uid, edit_consorcio_id)
-        div_form = _prefill_implantacao_divida(conn, uid, edit_divida_id)
-        pat_form = _prefill_implantacao_patrimonio(conn, uid, edit_patrimonio_id)
-
         contas_rows = [dict(r) for r in conn.execute("SELECT id, nome, saldo_atual FROM contas WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall()]
         for r in contas_rows:
             r['saldo_atual'] = _centavos_to_reais(r.get('saldo_atual'), 0.0)
@@ -1203,11 +1188,6 @@ def implantacao_inicial():
             patrimonio_ativos_existentes=patrimonio_existentes,
             patrimonio_snapshots=patrimonio_snapshots,
             competencia_implantacao=competencia_implantacao,
-            edit_tab=edit_tab,
-            fin_form=fin_form,
-            cons_form=cons_form,
-            div_form=div_form,
-            pat_form=pat_form,
             app_version=APP_VERSION,
         )
 

@@ -73,43 +73,6 @@ def _parse_centavos(value: Any, default: int = 0) -> int:
         return int(default)
 
 
-
-
-def _parse_percentual(value: Any, default: float = 0.0) -> float:
-    """Parseia percentuais digitados em locale BR/EN sem assumir moeda.
-
-    Exemplos aceitos:
-    - "0,4923" -> 0.4923
-    - "18,5" -> 18.5
-    - "1.234,56" -> 1234.56
-    - 0.8 -> 0.8
-    """
-    if value is None or isinstance(value, bool):
-        return float(default)
-    if isinstance(value, (int, float)):
-        try:
-            return float(value)
-        except Exception:
-            return float(default)
-
-    s = str(value).strip()
-    if not s:
-        return float(default)
-    s = re.sub(r"[^0-9,\.\-]", "", s)
-    if not s:
-        return float(default)
-    if "," in s and "." in s:
-        if s.rfind(",") > s.rfind("."):
-            s = s.replace(".", "").replace(",", ".")
-        else:
-            s = s.replace(",", "")
-    elif "," in s:
-        s = s.replace(".", "").replace(",", ".")
-    try:
-        return float(s)
-    except Exception:
-        return float(default)
-
 def _centavos_to_reais(centavos: Any, default: float = 0.0) -> float:
     try:
         if centavos is None:
@@ -133,6 +96,51 @@ def _parse_float(value: Any, default: float = 0.0) -> float:
         return _centavos_to_reais(_parse_centavos(value, int(round(float(default) * 100))), float(default))
     except Exception:
         _log.warning('[services] Erro silencioso em: return _centavos_to_reais(_parse_centavos(value, i')
+        return float(default)
+
+def _parse_decimal(value: Any, default: float = 0.0, *, max_decimals: int = 6) -> float:
+    """Parseia decimal com locale BR/EN preservando mais casas que dinheiro.
+
+    Aceita exemplos:
+    - "0,4923"
+    - "0.4923"
+    - "1.234,5678"
+    - 18.5
+    """
+    from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+
+    if value is None or value == '':
+        return float(default)
+    if isinstance(value, bool):
+        return float(default)
+    if isinstance(value, (int, float)):
+        try:
+            return float(value)
+        except Exception:
+            return float(default)
+
+    s = str(value).strip()
+    if not s:
+        return float(default)
+    s = re.sub(r"[^0-9,\.\-\(\)]", "", s)
+    neg = False
+    if s.startswith('(') and s.endswith(')'):
+        neg = True
+        s = s[1:-1]
+    if ',' in s and '.' in s:
+        if s.rfind(',') > s.rfind('.'):
+            s = s.replace('.', '').replace(',', '.')
+        else:
+            s = s.replace(',', '')
+    elif ',' in s:
+        s = s.replace('.', '').replace(',', '.')
+
+    try:
+        q = Decimal('1').scaleb(-int(max(0, max_decimals)))
+        d = Decimal(s).quantize(q, rounding=ROUND_HALF_UP)
+        out = float(d)
+        return -out if neg else out
+    except (InvalidOperation, ValueError):
         return float(default)
 
 def _normalizar_valor_por_categoria(conn: sqlite3.Connection, id_categoria: Any, valor_centavos: int) -> int:
