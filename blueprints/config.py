@@ -1253,8 +1253,79 @@ def implantacao_inicial():
         if not recorrente_snapshots:
             alertas.append('Assinaturas e débitos automáticos em andamento devem ser implantados para projeção e alertas funcionarem direito.')
         categorias = _fetch_categorias_com_subs(conn, uid)
-        financiamentos_existing_full = [dict(r) for r in conn.execute("SELECT id, nome, valor_total, valor_entrada, saldo_devedor, taxa_mes, prazo, parcelas_pagas, sistema, status, data_inicio, id_conta, id_categoria FROM financiamentos WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall()]
-        consorcios_existing_full = [dict(r) for r in conn.execute("SELECT id, nome, valor_credito, parcela_atual, total_parcelas, parcela_valor, taxa_adm_pct, contemplado, status, data_inicio, id_conta, id_categoria FROM consorcios WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall()]
+        fin_cols = _table_cols(conn, 'financiamentos')
+        fin_select = [
+            'id',
+            'nome',
+            'pv',
+            'taxa_mes',
+            'prazo',
+            'sistema',
+            'data_inicio',
+            'id_conta',
+            'id_categoria',
+            'parcelas_pagas',
+        ]
+        if 'valor_total' in fin_cols:
+            fin_select.append('valor_total')
+        if 'valor_entrada' in fin_cols:
+            fin_select.append('valor_entrada')
+        if 'status' in fin_cols:
+            fin_select.append('status')
+        financiamentos_existing_full = []
+        for r in conn.execute(f"SELECT {', '.join(fin_select)} FROM financiamentos WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall():
+            base = dict(r)
+            enr = _enrich_financiamento(base)
+            financiamentos_existing_full.append({
+                'id': int(enr.get('id') or 0),
+                'nome': enr.get('nome') or '',
+                'valor_total': int(base.get('valor_total') or base.get('pv') or 0),
+                'valor_entrada': int(base.get('valor_entrada') or 0),
+                'saldo_devedor': int(round(float(enr.get('saldo_devedor') or 0.0) * 100)),
+                'taxa_mes': enr.get('taxa_mes'),
+                'prazo': enr.get('prazo'),
+                'parcelas_pagas': enr.get('parcelas_pagas'),
+                'sistema': enr.get('sistema'),
+                'status': enr.get('status'),
+                'data_inicio': enr.get('data_inicio'),
+                'id_conta': enr.get('id_conta'),
+                'id_categoria': enr.get('id_categoria'),
+            })
+
+        cons_cols = _table_cols(conn, 'consorcios')
+        cons_select = [
+            'id',
+            'nome',
+            'valor_credito',
+            'parcela_atual',
+            'total_parcelas',
+            'parcela_valor',
+            'taxa_adm_pct',
+            'contemplado',
+            'data_inicio',
+            'id_conta',
+            'id_categoria',
+        ]
+        if 'status' in cons_cols:
+            cons_select.append('status')
+        consorcios_existing_full = []
+        for r in conn.execute(f"SELECT {', '.join(cons_select)} FROM consorcios WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall():
+            enr = _enrich_consorcio(dict(r))
+            consorcios_existing_full.append({
+                'id': int(enr.get('id') or 0),
+                'nome': enr.get('nome') or '',
+                'valor_credito': int(r.get('valor_credito') or 0),
+                'parcela_atual': enr.get('parcela_atual'),
+                'total_parcelas': enr.get('total_parcelas'),
+                'parcela_valor': int(r.get('parcela_valor') or 0),
+                'taxa_adm_pct': enr.get('taxa_adm_pct'),
+                'contemplado': int(enr.get('contemplado') or 0),
+                'status': enr.get('status'),
+                'data_inicio': enr.get('data_inicio'),
+                'id_conta': enr.get('id_conta'),
+                'id_categoria': enr.get('id_categoria'),
+            })
+
         patrimonio_existing_full = [dict(r) for r in conn.execute("SELECT id, tipo, classe_investimento, descricao, instituicao, valor, acumulado, prazo_projeto, ano_alvo FROM patrimonio WHERE usuario_id=? AND lower(tipo) IN ('bem','investimento','reserva','projeto') ORDER BY descricao", (uid,)).fetchall()]
         contas_map = {int(r['id']): r for r in contas_rows}
         cartoes_map = {int(r['id']): r for r in cartoes_rows}
