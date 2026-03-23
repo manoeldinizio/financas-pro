@@ -100,8 +100,64 @@ def _enrich(row: Any) -> Dict:
     d["status"] = status
     d["status_label"] = _label_status(status)
     d["integrado_patrimonio"] = bool(d.get("id_patrimonio_projeto") or d.get("id_patrimonio_bem"))
+    bloqueios = []
+    if int(d.get("parcela_atual") or 0) > 0:
+        bloqueios.append("já existem parcelas registradas")
+    if bool(d.get("contemplado")):
+        bloqueios.append("o consórcio já foi contemplado")
+    if int(d.get("lance_valor") or 0) > 0:
+        bloqueios.append("há lance registrado")
+    d["pode_excluir"] = not bloqueios
+    d["motivo_bloqueio_exclusao"] = None if not bloqueios else "Este consórcio não pode ser excluído porque " + ", ".join(bloqueios) + "; use Arquivar para preservar o histórico."
     return d
 
+
+
+def _delete_patrimonio_item(conn, uid: int, pid: Optional[int]) -> None:
+    if pid:
+        conn.execute("DELETE FROM patrimonio WHERE id=? AND usuario_id=?", (int(pid), uid))
+
+
+def _delete_recorrente_safe(conn, uid: int, recorrente_id: Optional[int]) -> bool:
+    if not recorrente_id:
+        return True
+    execucoes = conn.execute(
+        "SELECT e.id AS exec_id, e.lancamento_id, COALESCE(l.realizado,'SIM') AS realizado FROM recorrentes_execucoes e LEFT JOIN lancamentos l ON l.id = e.lancamento_id WHERE e.recorrente_id=? AND e.usuario_id=?",
+        (int(recorrente_id), uid),
+    ).fetchall()
+    for ex in execucoes:
+        if str(ex["realizado"] or "SIM").upper() == "SIM":
+            return False
+    for ex in execucoes:
+        if ex["lancamento_id"]:
+            conn.execute("DELETE FROM lancamentos WHERE id=? AND usuario_id=?", (int(ex["lancamento_id"]), uid))
+        conn.execute("DELETE FROM recorrentes_execucoes WHERE id=?", (int(ex["exec_id"]),))
+    conn.execute("DELETE FROM recorrentes WHERE id=? AND usuario_id=?", (int(recorrente_id), uid))
+    return True
+
+
+def _sync_recorrente_consorcio(conn, uid: int, row: Any, nome: str, parcela_valor: int, data_inicio: str, id_cat: Optional[str], id_conta: Optional[int], criar_rec: bool) -> Optional[int]:
+    atual_id = int(row["id_recorrente"] or 0) if row and "id_recorrente" in row.keys() and row["id_recorrente"] else 0
+    meio = f"conta_{id_conta}" if id_conta else "pix"
+    try:
+        dia = min(max(int(str(data_inicio or date.today().isoformat())[8:10]), 1), 28)
+    except Exception:
+        dia = 10
+    if criar_rec:
+        if atual_id:
+            conn.execute(
+                "UPDATE recorrentes SET descricao=?, valor=?, dia_vencimento=?, meio_pagamento=?, id_categoria=?, ativo=1 WHERE id=? AND usuario_id=?",
+                (f"Parcela consórcio: {nome}", -abs(parcela_valor), dia, meio, id_cat, atual_id, uid),
+            )
+            return atual_id
+        cur = conn.execute(
+            "INSERT INTO recorrentes (descricao,valor,dia_vencimento,meio_pagamento,id_categoria,usuario_id,ativo) VALUES (?,?,?,?,?,?,1)",
+            (f"Parcela consórcio: {nome}", -abs(parcela_valor), dia, meio, id_cat, uid),
+        )
+        return cur.lastrowid
+    if atual_id:
+        conn.execute("UPDATE recorrentes SET ativo=0 WHERE id=? AND usuario_id=?", (atual_id, uid))
+    return atual_id or None
 
 
 def _upsert_patrimonio_consorcio(conn, uid: int, nome: str, valor_credito: int, acumulado: int,
@@ -202,6 +258,70 @@ def consorcios():
                 conn.execute("UPDATE consorcios SET ativo=0 WHERE id=? AND usuario_id=?", (cid, uid))
                 conn.commit()
                 flash("Consórcio arquivado.", "info")
+
+            elif acao == "editar":
+                cid = request.form.get("id")
+                atual = conn.execute("SELECT * FROM consorcios WHERE id=? AND usuario_id=?", (cid, uid)).fetchone()
+                if not atual:
+                    flash("Consórcio não encontrado.", "danger")
+                else:
+                    nome = (request.form.get("nome") or "").strip()
+                    valor_credito = _parse_centavos(request.form.get("valor_credito", "0"))
+                    parcela_valor = _parse_centavos(request.form.get("parcela_valor", "0"))
+                    total_parcelas = int(request.form.get("total_parcelas") or 1)
+                    taxa_adm_pct = float(request.form.get("taxa_adm_pct") or 0)
+                    data_inicio = request.form.get("data_inicio") or (atual["data_inicio"] or date.today().isoformat())
+                    id_cat = request.form.get("id_categoria") or None
+                    id_conta_raw = request.form.get("id_conta") or None
+                    id_conta = int(id_conta_raw) if id_conta_raw else None
+                    criar_rec = request.form.get("criar_recorrente") == "1"
+                    status = _normalizar_status(request.form.get("status"))
+                    parcela_atual = int(atual["parcela_atual"] or 0)
+
+                    if not nome:
+                        flash("Informe uma descrição.", "danger")
+                    elif valor_credito <= 0 or parcela_valor <= 0:
+                        flash("Informe valores válidos.", "danger")
+                    elif total_parcelas < 1:
+                        flash("Informe uma quantidade de parcelas válida.", "danger")
+                    elif total_parcelas < parcela_atual:
+                        flash("O total de parcelas não pode ser menor que a quantidade já registrada.", "warning")
+                    else:
+                        rec_id = _sync_recorrente_consorcio(conn, uid, atual, nome, parcela_valor, data_inicio, id_cat, id_conta, criar_rec)
+                        status_final = "QUITADO" if parcela_atual >= total_parcelas else status
+                        conn.execute(
+                            "UPDATE consorcios SET nome=?, valor_credito=?, parcela_valor=?, total_parcelas=?, taxa_adm_pct=?, data_inicio=?, id_categoria=?, id_conta=?, id_recorrente=?, status=? WHERE id=? AND usuario_id=?",
+                            (nome, valor_credito, parcela_valor, total_parcelas, taxa_adm_pct, data_inicio, id_cat, id_conta, rec_id, status_final, cid, uid),
+                        )
+                        acumulado = int(parcela_atual * parcela_valor)
+                        projeto_id, bem_id = _upsert_patrimonio_consorcio(
+                            conn, uid, nome, valor_credito, acumulado,
+                            atual["id_patrimonio_projeto"] if "id_patrimonio_projeto" in atual.keys() else None,
+                            atual["id_patrimonio_bem"] if "id_patrimonio_bem" in atual.keys() else None,
+                            bool(atual["contemplado"]),
+                        )
+                        conn.execute(
+                            "UPDATE consorcios SET id_patrimonio_projeto=?, id_patrimonio_bem=? WHERE id=? AND usuario_id=?",
+                            (projeto_id, bem_id, cid, uid),
+                        )
+                        conn.commit()
+                        flash("Consórcio atualizado.", "success")
+
+            elif acao == "excluir":
+                cid = int(request.form.get("id") or 0)
+                row = conn.execute("SELECT * FROM consorcios WHERE id=? AND usuario_id=?", (cid, uid)).fetchone()
+                if not row:
+                    flash("Consórcio não encontrado.", "danger")
+                elif int(row["parcela_atual"] or 0) > 0 or bool(row["contemplado"]) or int(row["lance_valor"] or 0) > 0:
+                    flash("Este consórcio já possui histórico relevante e só pode ser arquivado.", "warning")
+                elif not _delete_recorrente_safe(conn, uid, row["id_recorrente"] if "id_recorrente" in row.keys() else None):
+                    flash("Há lançamentos recorrentes já realizados vinculados; use Arquivar para preservar o histórico.", "warning")
+                else:
+                    _delete_patrimonio_item(conn, uid, row["id_patrimonio_projeto"] if "id_patrimonio_projeto" in row.keys() else None)
+                    _delete_patrimonio_item(conn, uid, row["id_patrimonio_bem"] if "id_patrimonio_bem" in row.keys() else None)
+                    conn.execute("DELETE FROM consorcios WHERE id=? AND usuario_id=?", (cid, uid))
+                    conn.commit()
+                    flash("Consórcio excluído com sucesso.", "success")
 
             elif acao == "parcela":
                 cid = request.form.get("id")
