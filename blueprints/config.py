@@ -436,6 +436,35 @@ def _resolver_contexto_contrato(conn, uid: int, *, tipo: str, contrato_id: int, 
     return categoria, meio_final
 
 
+
+
+def _prestacao_implantacao_segura_cent(info: dict | None, *, saldo_devedor_cent: int = 0, pv_cent: int = 0, parcelas_pagas: int = 0, prazo: int = 0) -> int:
+    """Calcula uma prestação segura em centavos para uso na implantação/auditoria.
+
+    Usa a prestação enriquecida quando ela parece plausível. Quando vier zerada ou
+    absurdamente desproporcional, faz fallback para saldo/parcelas restantes.
+    """
+    info = info or {}
+    try:
+        prestacao_cent = int(round(abs(float(info.get('prestacao_atual') or 0.0)) * 100))
+    except Exception:
+        prestacao_cent = 0
+    saldo = abs(int(saldo_devedor_cent or 0))
+    pv = abs(int(pv_cent or 0))
+    pagas = max(0, int(parcelas_pagas or 0))
+    total = max(0, int(prazo or 0))
+    restantes = max(1, total - pagas) if total > 0 else 1
+    fallback = int(round(saldo / restantes)) if saldo > 0 else 0
+    if prestacao_cent <= 0:
+        return fallback
+    referencias = [v for v in (saldo, pv, fallback) if v > 0]
+    if not referencias:
+        return prestacao_cent
+    limite = max(max(referencias), fallback * 12 if fallback > 0 else 0)
+    if limite > 0 and prestacao_cent > max(limite, fallback * 8 if fallback > 0 else 0):
+        return fallback or min(prestacao_cent, limite)
+    return prestacao_cent
+
 def _sanear_valor_obrigacao_contrato(conn, uid: int, *, tipo: str, contrato_id: int, competencia: str, valor_centavos: int) -> int:
     valor = abs(int(valor_centavos or 0))
     if valor <= 0:
@@ -825,15 +854,21 @@ def implantacao_inicial():
                     divida_id = None
                 bem_id, divida_id = _upsert_patrimonio_financiamento(conn, uid, nome, valor_total, saldo_devedor, bem_id, divida_id)
                 conn.execute("UPDATE financiamentos SET id_patrimonio_bem=?, id_patrimonio_divida=? WHERE id=? AND usuario_id=?", (bem_id, divida_id, financiamento_id, uid))
+                fin_row = conn.execute("SELECT * FROM financiamentos WHERE id=? AND usuario_id=?", (financiamento_id, uid)).fetchone()
+                fin_info = _enrich_financiamento(fin_row) if fin_row else {}
+                prest_cent = _prestacao_implantacao_segura_cent(
+                    fin_info,
+                    saldo_devedor_cent=saldo_devedor,
+                    pv_cent=pv,
+                    parcelas_pagas=parcelas_pagas,
+                    prazo=prazo,
+                )
                 conn.execute(
                     "INSERT INTO implantacao_financiamentos_snapshot (usuario_id, financiamento_id, nome, data_base, parcela_atual, parcelas_total, saldo_devedor_snapshot, status, id_categoria, categoria_nome, id_conta, conta_nome, meio_pagamento, prestacao_snapshot) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                     "ON CONFLICT(usuario_id, financiamento_id) DO UPDATE SET nome=excluded.nome, data_base=excluded.data_base, parcela_atual=excluded.parcela_atual, parcelas_total=excluded.parcelas_total, saldo_devedor_snapshot=excluded.saldo_devedor_snapshot, status=excluded.status, id_categoria=excluded.id_categoria, categoria_nome=excluded.categoria_nome, id_conta=excluded.id_conta, conta_nome=excluded.conta_nome, meio_pagamento=excluded.meio_pagamento, prestacao_snapshot=excluded.prestacao_snapshot, created_at=datetime('now')",
-                    (uid, financiamento_id, nome, data_base, parcelas_pagas, prazo, saldo_devedor, status, id_categoria, (conn.execute("SELECT nome FROM categorias WHERE id=?", (id_categoria,)).fetchone() or {'nome': None})['nome'] if id_categoria else None, id_conta or None, (conn.execute("SELECT nome FROM contas WHERE id=? AND usuario_id=?", (id_conta, uid)).fetchone() or {'nome': None})['nome'] if id_conta else None, (f'conta_{id_conta}' if id_conta else 'financiamento'), int(round(float(fin_info.get('prestacao_atual') or 0.0) * 100))),
+                    (uid, financiamento_id, nome, data_base, parcelas_pagas, prazo, saldo_devedor, status, id_categoria, (conn.execute("SELECT nome FROM categorias WHERE id=?", (id_categoria,)).fetchone() or {'nome': None})['nome'] if id_categoria else None, id_conta or None, (conn.execute("SELECT nome FROM contas WHERE id=? AND usuario_id=?", (id_conta, uid)).fetchone() or {'nome': None})['nome'] if id_conta else None, (f'conta_{id_conta}' if id_conta else 'financiamento'), prest_cent),
                 )
                 try:
-                    fin_row = conn.execute("SELECT * FROM financiamentos WHERE id=? AND usuario_id=?", (financiamento_id, uid)).fetchone()
-                    fin_info = _enrich_financiamento(fin_row) if fin_row else {}
-                    prest_cent = int(round(float(fin_info.get('prestacao_atual') or 0.0) * 100))
                     meio_fin = f"conta_{id_conta}" if id_conta else 'pix'
                     if status in {'PAUSADO', 'QUITADO'}:
                         _remover_lancamento_contrato_mes(conn, uid, tipo='financiamento', contrato_id=financiamento_id, competencia=competencia)
