@@ -1310,14 +1310,15 @@ def implantacao_inicial():
             cons_select.append('status')
         consorcios_existing_full = []
         for r in conn.execute(f"SELECT {', '.join(cons_select)} FROM consorcios WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall():
-            enr = _enrich_consorcio(dict(r))
+            base = dict(r)
+            enr = _enrich_consorcio(base)
             consorcios_existing_full.append({
                 'id': int(enr.get('id') or 0),
                 'nome': enr.get('nome') or '',
-                'valor_credito': int(r.get('valor_credito') or 0),
+                'valor_credito': int(base.get('valor_credito') or 0),
                 'parcela_atual': enr.get('parcela_atual'),
                 'total_parcelas': enr.get('total_parcelas'),
-                'parcela_valor': int(r.get('parcela_valor') or 0),
+                'parcela_valor': int(base.get('parcela_valor') or 0),
                 'taxa_adm_pct': enr.get('taxa_adm_pct'),
                 'contemplado': int(enr.get('contemplado') or 0),
                 'status': enr.get('status'),
