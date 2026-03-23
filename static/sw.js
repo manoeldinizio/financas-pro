@@ -1,53 +1,25 @@
 /* ================================================================
-   SERVICE WORKER — FinançasPro v54-assist
+   SERVICE WORKER — FinançasPro v54-quickfix
    Estratégia Híbrida: 
      - Estáticos (CSS/JS/Imagens): Cache-First
      - Navegação (HTML/APIs): Network-First
    ================================================================ */
 
-const CACHE_NAME = 'financas-pro-v54-assist';
+const CACHE_NAME = 'financas-pro-v54-quickfix';
 const OFFLINE_URL = '/offline';
 
 const DB_NAME = 'financas-offline-queue';
 const STORE_NAME = 'pending-actions';
-const OFFLINE_POST_PATTERNS = [
-  '/lancamentos',
-  '/lancar',
-  '/api/lancar-texto/salvar',
-  '/api/quick/lancar',
-  '/transferencias',
-  '/api/ocr/salvar',
-  '/deletar_lancamento/'
-];
+const OFFLINE_POST_PATTERNS = ['/lancamentos', '/lancar', '/api/lancar-texto/salvar', '/api/quick/lancar', '/transferencias', '/api/lancamento/', '/deletar_lancamento/'];
 
 function shouldQueueRequest(request) {
   if (!request || request.method !== 'POST') return false;
   try {
     const url = new URL(request.url);
     if (url.origin !== self.location.origin) return false;
-    if (url.pathname.startsWith('/api/lancamento/') && url.pathname.endsWith('/editar')) return true;
     return OFFLINE_POST_PATTERNS.some(pattern => url.pathname.startsWith(pattern));
   } catch (_) {
     return false;
-  }
-}
-
-async function parseRequestBody(request) {
-  const contentType = request.headers.get('Content-Type') || 'application/json';
-  if (contentType.includes('application/x-www-form-urlencoded')) {
-    return { bodyType: 'form', data: await request.clone().text() };
-  }
-  if (contentType.includes('application/json')) {
-    try {
-      return { bodyType: 'json', data: await request.clone().json() };
-    } catch (_) {
-      return { bodyType: 'json', data: {} };
-    }
-  }
-  try {
-    return { bodyType: 'text', data: await request.clone().text() };
-  } catch (_) {
-    return { bodyType: 'json', data: {} };
   }
 }
 
@@ -96,8 +68,6 @@ async function deleteQueuedAction(id) {
 }
 
 async function syncOfflineQueue() {
-  // BUG-SW-001 FIX: Busca token CSRF fresco antes de fazer replay,
-  // evitando falhas 400 se o token da sessão tiver mudado desde o enqueue.
   let freshCsrfToken = '';
   try {
     const tokenResp = await fetch('/api/csrf-token', { credentials: 'same-origin' });
@@ -105,18 +75,23 @@ async function syncOfflineQueue() {
       const tokenData = await tokenResp.json();
       freshCsrfToken = tokenData.csrf_token || '';
     }
-  } catch (_) { /* offline ainda — usa token salvo */ }
+  } catch (_) {}
 
   const jobs = await getQueuedActions();
   for (const job of jobs) {
     try {
-      const csrfToUse = freshCsrfToken || (job.headers && job.headers['X-CSRFToken']) || '';
-      const contentType = (job.headers && job.headers['Content-Type']) || (job.bodyType === 'form' ? 'application/x-www-form-urlencoded' : 'application/json');
-      const body = job.bodyType === 'form'
-        ? String(job.data || '')
-        : job.bodyType === 'text'
-          ? String(job.data || '')
-          : JSON.stringify(job.data || {});
+      const headers = new Headers(job.headers || {});
+      const csrfToUse = freshCsrfToken || headers.get('X-CSRFToken') || '';
+      if (csrfToUse) headers.set('X-CSRFToken', csrfToUse);
+      let body = null;
+      const contentType = headers.get('Content-Type') || 'application/json';
+      if (job.bodyMode === 'form') {
+        body = typeof job.rawBody === 'string' ? job.rawBody : new URLSearchParams(job.data || {}).toString();
+      } else if (job.bodyMode === 'text') {
+        body = typeof job.rawBody === 'string' ? job.rawBody : '';
+      } else {
+        body = JSON.stringify(job.data || {});
+      }
       const resp = await fetch(job.url, {
         method: 'POST',
         credentials: 'same-origin',
@@ -218,17 +193,35 @@ self.addEventListener('fetch', event => {
       try {
         return await fetch(request.clone());
       } catch (_) {
-        const parsedBody = await parseRequestBody(request);
+        const contentType = request.headers.get('Content-Type') || 'application/json';
+        let data = {};
+        let rawBody = '';
+        let bodyMode = 'json';
+        try {
+          if (contentType.includes('application/json')) {
+            data = await request.clone().json();
+            rawBody = JSON.stringify(data || {});
+            bodyMode = 'json';
+          } else if (contentType.includes('application/x-www-form-urlencoded')) {
+            rawBody = await request.clone().text();
+            data = Object.fromEntries(new URLSearchParams(rawBody).entries());
+            bodyMode = 'form';
+          } else {
+            rawBody = await request.clone().text();
+            bodyMode = 'text';
+          }
+        } catch (_) {}
         await enqueueAction({
           url: request.url,
-          data: parsedBody.data,
-          bodyType: parsedBody.bodyType,
+          data,
+          rawBody,
+          bodyMode,
           headers: {
-            'Content-Type': request.headers.get('Content-Type') || 'application/json',
+            'Content-Type': contentType,
             'X-CSRFToken': request.headers.get('X-CSRFToken') || ''
           }
         });
-        return new Response(JSON.stringify({ queued: true, message: 'Salvo offline. Sincronizando quando a conexão voltar.' }), {
+        return new Response(JSON.stringify({ queued: true, ok: true, message: 'Salvo offline. Sincronizando quando a conexão voltar.' }), {
           status: 202,
           headers: { 'Content-Type': 'application/json' }
         });

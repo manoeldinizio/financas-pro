@@ -295,6 +295,7 @@ async function atualizarBadge(count){
     } catch(_) {}
 }
 
+var quickLaunchReturnFocusEl = null;
 function abrirModalLancamentoRapido(){
     // No PWA standalone, vai direto para o mini-app
     var isStandalone = window.matchMedia('(display-mode: standalone)').matches
@@ -302,18 +303,14 @@ function abrirModalLancamentoRapido(){
     if (isStandalone) { window.location.href = '/lancar-rapido'; return; }
     var modalEl = document.getElementById('modalLancamentoRapido');
     if(!modalEl) { window.location.href = '/lancar-texto'; return; }
-
-    if (!modalEl.dataset.focusBound) {
-      modalEl.addEventListener('show.bs.modal', function(){
-        modalEl.__returnFocusEl = document.activeElement instanceof HTMLElement
-          ? document.activeElement
-          : null;
-      });
+    quickLaunchReturnFocusEl = document.activeElement || null;
+    if (!modalEl.dataset.fpFocusBound) {
+      modalEl.dataset.fpFocusBound = '1';
       modalEl.addEventListener('shown.bs.modal', function(){
         window.requestAnimationFrame(function(){
           var input = document.getElementById('quickLaunchText');
-          if (input && typeof input.focus === 'function') {
-            input.focus({ preventScroll: true });
+          if (input) {
+            try { input.focus({ preventScroll: true }); } catch(_) { input.focus(); }
           }
         });
       });
@@ -324,18 +321,13 @@ function abrirModalLancamentoRapido(){
         }
       });
       modalEl.addEventListener('hidden.bs.modal', function(){
-        var returnFocusEl = modalEl.__returnFocusEl;
-        modalEl.__returnFocusEl = null;
-        if (returnFocusEl && document.contains(returnFocusEl) && typeof returnFocusEl.focus === 'function') {
-          window.requestAnimationFrame(function(){
-            returnFocusEl.focus({ preventScroll: true });
-          });
+        if (quickLaunchReturnFocusEl && typeof quickLaunchReturnFocusEl.focus === 'function') {
+          try { quickLaunchReturnFocusEl.focus({ preventScroll: true }); } catch(_) { quickLaunchReturnFocusEl.focus(); }
         }
+        quickLaunchReturnFocusEl = null;
       });
-      modalEl.dataset.focusBound = '1';
     }
-
-    bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    new bootstrap.Modal(modalEl).show();
 }
 
 async function processarLancamentoRapido(){

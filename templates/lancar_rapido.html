@@ -53,18 +53,17 @@
     }
 
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { height: 100%; overflow-x: hidden; }
+    html, body { min-height: 100%; overflow: hidden; }
     body {
       font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
       background: var(--bg-dark);
       color: var(--text-1);
       -webkit-tap-highlight-color: transparent;
       user-select: none;
-      overflow-y: auto;
     }
 
     /* ── App shell ── */
-    #app { display: flex; flex-direction: column; height: var(--app-h, 100dvh); min-height: var(--app-h, 100dvh); overflow: hidden; }
+    #app { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; height: 100%; overflow: hidden; }
 
     /* ══════════════════════════════════════════
        FUNDO ESCURO — contexto + dados do mês
@@ -147,9 +146,7 @@
     #sheet-scroll {
       flex: 1; overflow-y: auto; overflow-x: clip;
       -webkit-overflow-scrolling: touch;
-      overscroll-behavior: contain;
-      padding: 4px 18px calc(var(--nav-h) + env(safe-area-inset-bottom,0px) + 20px);
-      scroll-padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom,0px) + 26px);
+      padding: 4px 18px calc(var(--nav-h) + env(safe-area-inset-bottom,0px) + 16px);
     }
 
     /* ── Tipo chips ── */
@@ -322,78 +319,6 @@
       color: var(--text-3); cursor: pointer;
     }
     .ext-link i { display: block; font-size: 1.1rem; margin-bottom: 3px; }
-
-    /* ── Assistido ── */
-    .assist-switch {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
-      margin-top: 12px; margin-bottom: 12px;
-    }
-    .assist-switch-btn {
-      border: 1.5px solid var(--border); background: var(--sheet-2); color: var(--text-2);
-      border-radius: var(--r-xl); padding: 11px 12px; font-size: .8rem; font-weight: 800;
-      font-family: inherit; cursor: pointer;
-      display:flex; align-items:center; justify-content:center; gap:8px;
-    }
-    .assist-switch-btn.active {
-      background: rgba(var(--brand-rgb),.08); color: var(--brand); border-color: var(--brand-border);
-    }
-    .assist-pane { display:none; }
-    .assist-pane.active { display:block; }
-    .assist-card {
-      background: var(--sheet); border: 1px solid var(--border); border-radius: var(--r-xl);
-      padding: 15px; margin-bottom: 12px; box-shadow: 0 8px 20px rgba(15,23,42,.04);
-    }
-    .assist-card.hero { padding: 16px; }
-    .assist-kicker { font-size: .62rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--text-3); margin-bottom: 6px; }
-    .assist-title { font-size: 1rem; font-weight: 900; color: var(--text-1); letter-spacing: -.02em; }
-    .assist-copy { font-size: .78rem; line-height: 1.45; color: var(--text-2); margin-top: 4px; }
-    .assist-copy strong { color: var(--text-1); }
-    .assist-textarea {
-      width: 100%; min-height: 108px; resize: vertical; border: 1.5px solid var(--border);
-      border-radius: var(--r-lg); padding: 12px 13px; font-family: inherit; font-size: .9rem;
-      background: var(--sheet-2); color: var(--text-1); outline: none; margin-top: 14px;
-    }
-    .assist-textarea:focus, .assist-field input:focus, .assist-field select:focus { border-color: var(--brand); background: var(--sheet); }
-    .assist-primary, .assist-secondary {
-      width:100%; border:none; border-radius: var(--r-xl); padding: 14px 16px; font-size: .92rem; font-weight: 800;
-      font-family: inherit; cursor: pointer; margin-top: 12px;
-      display:flex; align-items:center; justify-content:center; gap:8px;
-    }
-    .assist-primary { background: var(--brand); color:#fff; }
-    .assist-secondary { background: #7C3AED; color:#fff; }
-    .assist-primary:disabled, .assist-secondary:disabled { opacity:.6; cursor: default; }
-    .assist-grid { display:grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .assist-field { margin-top: 12px; }
-    .assist-field label { display:block; font-size: .65rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--text-3); margin-bottom: 6px; }
-    .assist-field input, .assist-field select {
-      width:100%; border:1.5px solid var(--border); border-radius: var(--r-lg); background: var(--sheet-2);
-      color: var(--text-1); font-size: .88rem; font-weight: 700; font-family: inherit; padding: 11px 12px; outline:none;
-      -webkit-appearance:none; appearance:none;
-    }
-    .assist-pill-row { display:flex; gap:8px; flex-wrap:wrap; margin-top: 12px; }
-    .assist-pill { border:1px solid var(--border); background: var(--sheet-2); color: var(--text-2); border-radius: 999px; padding: 7px 10px; font-size: .72rem; font-weight: 700; }
-    .assist-pill.warn { color: #B45309; border-color: rgba(245,158,11,.22); background: rgba(245,158,11,.10); }
-    .assist-note { font-size: .72rem; color: var(--text-3); margin-top: 10px; line-height: 1.45; }
-    .assist-divider { height:1px; background: var(--border); margin: 14px 0; }
-    .assist-upload { border:1.5px dashed var(--border); border-radius: var(--r-xl); padding: 18px 14px; text-align:center; background: var(--sheet-2); }
-    .assist-upload i { font-size: 2.2rem; color: #7C3AED; display:block; margin-bottom: 8px; }
-    .assist-upload input { display:none; }
-    .assist-upload-btn { border:none; background:#7C3AED; color:#fff; border-radius:999px; padding:10px 16px; font-size:.82rem; font-weight:800; font-family:inherit; cursor:pointer; margin-top:10px; }
-    .assist-preview { margin-top: 12px; border-radius: var(--r-lg); overflow:hidden; border:1px solid var(--border); display:none; }
-    .assist-preview img { display:block; width:100%; max-height: 220px; object-fit: cover; }
-    .assist-status { display:none; align-items:center; justify-content:center; gap:8px; font-size:.8rem; font-weight:700; color: var(--text-2); margin-top:12px; }
-    .assist-status.show { display:flex; }
-    .assist-result { display:none; }
-    .assist-result.show { display:block; }
-    .assist-inline-actions { display:flex; gap:8px; margin-top: 12px; }
-    .assist-inline-actions > * { flex:1; }
-    .assist-ghost { border:1.5px solid var(--border); background: var(--sheet); color: var(--text-2); border-radius: var(--r-xl); padding: 12px 14px; font-size: .84rem; font-weight: 800; font-family: inherit; cursor:pointer; }
-    @media (max-width: 360px), (max-height: 740px) {
-      .assist-grid { grid-template-columns: 1fr; }
-      .bg-bal-value { font-size: 1.95rem; }
-      .tipo-chip { padding: 6px 12px; font-size: .71rem; }
-      #quick-valor { font-size: 2.2rem; }
-    }
 
     /* ══════════════════════════════════════════
        ABAS — Hoje e Mês
@@ -778,166 +703,17 @@
           </button>
         </div><!-- /form-transferencia -->
 
+        <!-- Links externos -->
+        <div class="ext-links" id="ext-links-row">
+          <div class="ext-link" onclick="location.href='/lancar-texto'">
+            <i class="bi bi-chat-dots-fill" style="color:var(--brand);"></i>Texto (IA)
+          </div>
+          <div class="ext-link" onclick="location.href='/ocr'">
+            <i class="bi bi-camera-fill" style="color:#8B5CF6;"></i>Foto do recibo
+          </div>
+        </div>
+
       </div><!-- /aba-lancar -->
-
-      <!-- ─── ABA ASSISTIDO ─── -->
-      <div id="aba-assistido" class="aba">
-        <div class="assist-switch">
-          <button class="assist-switch-btn active" id="assist-tab-texto" onclick="setAssistMode('texto')"><i class="bi bi-chat-dots-fill"></i>Texto com IA</button>
-          <button class="assist-switch-btn" id="assist-tab-foto" onclick="setAssistMode('foto')"><i class="bi bi-camera-fill"></i>Foto do recibo</button>
-        </div>
-
-        <div id="assist-texto-pane" class="assist-pane active">
-          <div class="assist-card hero">
-            <div class="assist-kicker">Assistido</div>
-            <div class="assist-title">Descreva a transação em linguagem natural</div>
-            <div class="assist-copy">A IA interpreta <strong>valor</strong>, <strong>data</strong>, <strong>categoria</strong>, <strong>meio</strong> e regras como parcelado ou recorrente. Você revisa antes de salvar.</div>
-            <textarea id="assist-texto-input" class="assist-textarea" placeholder="Ex: paguei 48,90 no mercado no cartão hoje
-Ex: recebi 2.500 de salário na conta ontem"></textarea>
-            <button id="btn-assist-analisar" class="assist-primary" onclick="analisarTextoIA()"><i class="bi bi-stars"></i>Analisar texto</button>
-            <div class="assist-note">Dica: escreva como você falaria no WhatsApp. Se parecer transferência entre contas, eu aviso para usar a aba manual.</div>
-          </div>
-
-          <div class="assist-card assist-result" id="assist-texto-result">
-            <div class="assist-kicker">Revisão</div>
-            <div class="assist-title">Confira os dados interpretados</div>
-            <div class="assist-pill-row" id="assist-texto-pills"></div>
-            <div class="assist-field">
-              <label for="assist-texto-desc">Descrição</label>
-              <input id="assist-texto-desc" type="text" autocomplete="off">
-            </div>
-            <div class="assist-grid">
-              <div class="assist-field">
-                <label for="assist-texto-valor">Valor</label>
-                <input id="assist-texto-valor" type="text" inputmode="numeric" autocomplete="off">
-              </div>
-              <div class="assist-field">
-                <label for="assist-texto-data">Data</label>
-                <input id="assist-texto-data" type="date">
-              </div>
-            </div>
-            <div class="assist-grid">
-              <div class="assist-field">
-                <label for="assist-texto-cat">Categoria</label>
-                <select id="assist-texto-cat">
-                  <option value="">Sem categoria</option>
-                  {% for cat in categorias %}
-                  <option value="{{ cat.id }}">{{ cat.nome }} ({{ cat.tipo }})</option>
-                  {% endfor %}
-                </select>
-              </div>
-              <div class="assist-field">
-                <label for="assist-texto-meio">Origem / recebimento</label>
-                <select id="assist-texto-meio">
-                  <optgroup label="Dinheiro e contas">
-                    <option value="dinheiro">Dinheiro</option>
-                    {% for c in contas %}<option value="conta_{{ c.id }}">{{ c.nome }}</option>{% endfor %}
-                    {% for c in contas %}<option value="pix_{{ c.id }}">Pix — {{ c.nome }}</option>{% endfor %}
-                    {% if not contas %}<option value="pix">Pix</option>{% endif %}
-                  </optgroup>
-                  {% if cartoes %}
-                  <optgroup label="Cartões">
-                    {% for ca in cartoes %}<option value="cartao_{{ ca.id }}">{{ ca.nome }}</option>{% endfor %}
-                  </optgroup>
-                  {% endif %}
-                </select>
-              </div>
-            </div>
-            <div class="assist-grid">
-              <div class="assist-field">
-                <label for="assist-texto-parcelas">Parcelas</label>
-                <input id="assist-texto-parcelas" type="number" min="1" max="360" inputmode="numeric" value="1">
-              </div>
-              <div class="assist-field">
-                <label for="assist-texto-rec">Recorrência</label>
-                <select id="assist-texto-rec">
-                  <option value="">Sem recorrência</option>
-                  <option value="mensal">Mensal</option>
-                  <option value="semanal">Semanal</option>
-                  <option value="anual">Anual</option>
-                </select>
-              </div>
-            </div>
-            <div class="assist-field">
-              <label style="display:flex;align-items:center;gap:8px;text-transform:none;letter-spacing:0;color:var(--text-2);font-size:.78rem;font-weight:700;">
-                <input id="assist-texto-debito" type="checkbox" style="width:auto;transform:translateY(1px);">Ativar débito automático quando fizer sentido
-              </label>
-            </div>
-            <div class="assist-inline-actions">
-              <button id="btn-assist-salvar" class="assist-primary" onclick="salvarTextoIA()"><i class="bi bi-check-lg"></i>Salvar revisão</button>
-              <button class="assist-ghost" type="button" onclick="resetAssistTexto()"><i class="bi bi-arrow-counterclockwise"></i>Limpar</button>
-            </div>
-            <div class="assist-note">O lançamento só é salvo depois da sua confirmação acima.</div>
-          </div>
-        </div>
-
-        <div id="assist-foto-pane" class="assist-pane">
-          <div class="assist-card hero">
-            <div class="assist-kicker">Assistido</div>
-            <div class="assist-title">Fotografe ou envie o recibo</div>
-            <div class="assist-copy">A leitura OCR extrai os dados principais do comprovante. Depois você revisa e confirma o lançamento.</div>
-            <div class="assist-upload" id="assist-upload-zone">
-              <i class="bi bi-receipt-cutoff"></i>
-              <div style="font-size:.9rem;font-weight:800;color:var(--text-1);">JPG ou PNG do recibo</div>
-              <div class="assist-note" style="margin-top:4px;">Funciona melhor com imagem nítida, sem cortes e com boa iluminação.</div>
-              <input type="file" id="assist-foto-input" accept="image/*" capture="environment">
-              <button class="assist-upload-btn" type="button" onclick="document.getElementById('assist-foto-input').click()">Abrir câmera ou galeria</button>
-              <div class="assist-preview" id="assist-foto-preview"><img id="assist-foto-img" alt="Prévia do recibo"></div>
-            </div>
-            <div class="assist-status" id="assist-foto-status"><span class="spin" style="border-color:rgba(124,58,237,.25);border-top-color:#7C3AED;"></span><span>Analisando a imagem…</span></div>
-          </div>
-
-          <div class="assist-card assist-result" id="assist-foto-result">
-            <div class="assist-kicker">Revisão OCR</div>
-            <div class="assist-title">Confira os dados extraídos</div>
-            <div class="assist-field">
-              <label for="assist-foto-desc">Descrição</label>
-              <input id="assist-foto-desc" type="text" autocomplete="off">
-            </div>
-            <div class="assist-grid">
-              <div class="assist-field">
-                <label for="assist-foto-valor">Valor</label>
-                <input id="assist-foto-valor" type="text" inputmode="numeric" autocomplete="off">
-              </div>
-              <div class="assist-field">
-                <label for="assist-foto-data">Data</label>
-                <input id="assist-foto-data" type="date">
-              </div>
-            </div>
-            <div class="assist-grid">
-              <div class="assist-field">
-                <label for="assist-foto-cat">Categoria</label>
-                <select id="assist-foto-cat">
-                  <option value="">Autocategorizar / sem categoria</option>
-                  {% for cat in categorias %}
-                  <option value="{{ cat.id }}">{{ cat.nome }} ({{ cat.tipo }})</option>
-                  {% endfor %}
-                </select>
-              </div>
-              <div class="assist-field">
-                <label for="assist-foto-meio">Origem / recebimento</label>
-                <select id="assist-foto-meio">
-                  <optgroup label="Dinheiro e contas">
-                    <option value="dinheiro">Dinheiro</option>
-                    {% for c in contas %}<option value="conta_{{ c.id }}">{{ c.nome }}</option>{% endfor %}
-                    {% for c in contas %}<option value="pix_{{ c.id }}">Pix — {{ c.nome }}</option>{% endfor %}
-                    {% if not contas %}<option value="pix">Pix</option>{% endif %}
-                  </optgroup>
-                  {% if cartoes %}
-                  <optgroup label="Cartões">
-                    {% for ca in cartoes %}<option value="cartao_{{ ca.id }}">{{ ca.nome }}</option>{% endfor %}
-                  </optgroup>
-                  {% endif %}
-                </select>
-              </div>
-            </div>
-            <div class="assist-inline-actions">
-              <button id="btn-assist-foto-salvar" class="assist-secondary" onclick="salvarAssistFoto()"><i class="bi bi-hdd-fill"></i>Salvar recibo</button>
-              <button class="assist-ghost" type="button" onclick="resetAssistFoto()"><i class="bi bi-arrow-counterclockwise"></i>Novo recibo</button>
-            </div>
-          </div>
-        </div>
-      </div>
 
       <!-- ─── ABA HOJE ─── -->
       <div id="aba-hoje" class="aba">
@@ -986,9 +762,6 @@ Ex: recebi 2.500 de salário na conta ontem"></textarea>
   <div id="bottom-nav">
     <button class="nav-tab-lr active" id="tab-lancar" onclick="mudarAba('lancar')">
       <i class="bi bi-lightning-charge-fill"></i>Lançar
-    </button>
-    <button class="nav-tab-lr" id="tab-assistido" onclick="mudarAba('assistido')">
-      <i class="bi bi-stars"></i>Assistido
     </button>
     <button class="nav-tab-lr" id="tab-hoje" onclick="mudarAba('hoje')">
       <i class="bi bi-calendar-check"></i>Hoje
@@ -1072,9 +845,6 @@ let catSel    = null;
 let meioSel   = 'dinheiro';
 let snapshot  = null;
 let iaTimer   = null;
-let assistMode = 'texto';
-let assistTextoSug = null;
-let assistFotoPayload = null;
 
 // ── Utils ─────────────────────────────────────────────────────────────────────
 const brlFmt = v => {
@@ -1115,52 +885,10 @@ function bindMoneyMask(id) {
   });
   el.addEventListener('focus', () => {
     if (!el.value.trim()) el.value = '0,00';
-    const scroll = document.getElementById('sheet-scroll');
-    window.setTimeout(() => { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); scroll && scroll.scrollBy({ top: 0, behavior: 'smooth' }); }, 120);
   });
   el.addEventListener('blur', () => {
     if (!el.value.trim()) el.value = '';
   });
-}
-
-function syncViewportHeight() {
-  const vv = window.visualViewport;
-  const h = vv && vv.height ? vv.height : window.innerHeight;
-  document.documentElement.style.setProperty('--app-h', `${Math.max(420, Math.round(h))}px`);
-}
-
-function getTipoFinanceiroAtual() {
-  return tipoAtual === 'receita' ? 'Receita' : 'Despesa';
-}
-
-function categoriaPertenceAoTipo(catId, tipo) {
-  if (!catId) return false;
-  const alvo = tipo === 'receita' ? 'Receita' : 'Despesa';
-  return CATS_RAW.some(c => c.id === Number(catId) && c.tipo === alvo);
-}
-
-function limparCategoriaSelecionada() {
-  catSel = null;
-  const catSelEl = document.getElementById('quick-cat-select');
-  if (catSelEl) catSelEl.value = '';
-  const subSelEl = document.getElementById('quick-sub');
-  if (subSelEl) subSelEl.innerHTML = '<option value="">Nenhuma</option>';
-}
-
-function garantirCategoriaCompativel() {
-  if (!catSel) return;
-  if (!categoriaPertenceAoTipo(catSel, tipoAtual)) limparCategoriaSelecionada();
-}
-
-function scrollChipAtivo() {
-  const active = document.querySelector('.tipo-row .tipo-chip[class*="active-"]');
-  if (active && typeof active.scrollIntoView === 'function') {
-    active.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-  }
-}
-
-function queuedMessage(d, fallback) {
-  return (d && (d.message || d.mensagem)) || fallback || 'Salvo offline. Sincronizando quando a conexão voltar.';
 }
 
 // ── Tipo ──────────────────────────────────────────────────────────────────────
@@ -1169,19 +897,36 @@ function setTipo(tipo) {
   const chips = {gasto:'chip-gasto',receita:'chip-receita',parcelado:'chip-parcelado',assinatura:'chip-assinatura',transferencia:'chip-transferencia'};
   Object.entries(chips).forEach(([t,id])=>{
     const el = document.getElementById(id);
-    if(el) el.className = 'tipo-chip' + (t===tipo?' active-'+t:'');
+    if(el) {
+      el.className = 'tipo-chip' + (t===tipo?' active-'+t:'');
+      if (t === tipo && typeof el.scrollIntoView === 'function') {
+        requestAnimationFrame(()=>{
+          try { el.scrollIntoView({ behavior:'smooth', block:'nearest', inline:'center' }); } catch(_) {}
+        });
+      }
+    }
   });
   const isTrf = tipo === 'transferencia';
-  document.getElementById('form-padrao').style.display        = isTrf ? 'none' : 'block';
+  document.getElementById('form-padrao').style.display      = isTrf ? 'none' : 'block';
   document.getElementById('form-transferencia').style.display = isTrf ? 'block' : 'none';
-  document.getElementById('row-parcelas').style.display       = tipo==='parcelado' ? 'block' : 'none';
-  document.getElementById('row-assinatura').style.display     = tipo==='assinatura' ? 'block' : 'none';
+  document.getElementById('row-parcelas').style.display     = tipo==='parcelado'    ? 'block' : 'none';
+  document.getElementById('row-assinatura').style.display   = tipo==='assinatura'   ? 'block' : 'none';
+  const el = document.getElementById('ext-links-row');
+  if(el) el.style.display = isTrf ? 'none' : 'flex';
   if(!isTrf) {
-    garantirCategoriaCompativel();
+    const tf = tipoAtual==='receita' ? 'Receita' : 'Despesa';
+    const cats = CATS_RAW.filter(c=>c.tipo===tf);
+    const validCatIds = new Set(cats.map(c=>Number(c.id)));
+    if (!validCatIds.has(Number(catSel))) {
+      catSel = null;
+      const selCat = document.getElementById('quick-cat-select');
+      if (selCat) selCat.value = '';
+      const selSub = document.getElementById('quick-sub');
+      if (selSub) selSub.innerHTML = '<option value="">Nenhuma</option>';
+    }
     renderCatChips();
     restaurarMeio();
   }
-  scrollChipAtivo();
   document.getElementById('sheet-scroll').scrollTop = 0;
 }
 
@@ -1190,7 +935,6 @@ function renderCatChips() {
   const tf = tipoAtual==='receita' ? 'Receita' : 'Despesa';
   const cats = CATS_RAW.filter(c=>c.tipo===tf);
   const wrap = document.getElementById('cat-chips');
-  if (catSel && !cats.some(c => c.id === Number(catSel))) limparCategoriaSelecionada();
   let html = '';
   cats.slice(0,12).forEach(c => {
     html += `<div class="cat-chip${catSel===c.id?' sel':''}" onclick="selCat(${c.id},this)">${c.nome}</div>`;
@@ -1198,6 +942,7 @@ function renderCatChips() {
   if(cats.length>12) html += `<div class="cat-chip ver-todas" onclick="abrirSelectCat()"><i class="bi bi-grid"></i> Ver todas</div>`;
   wrap.innerHTML = html;
   const sel = document.getElementById('quick-cat-select');
+  sel.style.display = 'none';
   Array.from(sel.options).forEach(o=>{ if(!o.value) return; o.style.display=(o.dataset.tipo===tf||!o.dataset.tipo)?'':'none'; });
 }
 
@@ -1212,7 +957,6 @@ function onSelectCat(val) {
   catSel = val ? parseInt(val) : null;
   renderCatChips();
   if(catSel) carregarSubs(catSel);
-  else { const sub = document.getElementById('quick-sub'); if (sub) sub.innerHTML = '<option value="">Nenhuma</option>'; }
 }
 function abrirSelectCat() {
   const s = document.getElementById('quick-cat-select');
@@ -1406,294 +1150,19 @@ function aceitarIA() {
   iaSugSubId = null;
 }
 
-function setAssistMode(mode) {
-  assistMode = mode === 'foto' ? 'foto' : 'texto';
-  document.getElementById('assist-tab-texto').classList.toggle('active', assistMode === 'texto');
-  document.getElementById('assist-tab-foto').classList.toggle('active', assistMode === 'foto');
-  document.getElementById('assist-texto-pane').classList.toggle('active', assistMode === 'texto');
-  document.getElementById('assist-foto-pane').classList.toggle('active', assistMode === 'foto');
-  document.getElementById('sheet-scroll').scrollTop = 0;
-}
-
-function renderAssistTextoPills(data) {
-  const wrap = document.getElementById('assist-texto-pills');
-  if (!wrap) return;
-  const pills = [];
-  if (data && data.trilha_categoria) pills.push(`<span class="assist-pill"><i class="bi bi-tag-fill"></i> ${data.trilha_categoria}</span>`);
-  if (data && data.meio_nome) pills.push(`<span class="assist-pill"><i class="bi bi-wallet2"></i> ${data.meio_nome}</span>`);
-  if (data && data.confianca) pills.push(`<span class="assist-pill"><i class="bi bi-graph-up"></i> Confiança ${Math.round(data.confianca)}%</span>`);
-  if (data && data.possivel_transferencia) pills.push(`<span class="assist-pill warn"><i class="bi bi-arrow-left-right"></i> Parece transferência entre contas</span>`);
-  wrap.innerHTML = pills.join('');
-}
-
-function showAssistTextoResult(show) {
-  document.getElementById('assist-texto-result').classList.toggle('show', !!show);
-}
-
-function fillMoneyInputFromCents(id, cents) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  el.value = cents ? formatMoneyDigits(Math.abs(parseInt(cents, 10) || 0)) : '';
-}
-
-async function analisarTextoIA() {
-  const btn = document.getElementById('btn-assist-analisar');
-  const texto = (document.getElementById('assist-texto-input').value || '').trim();
-  if (!texto) { showToast('Descreva a transação primeiro.','danger'); return; }
-  btn.disabled = true;
-  btn.innerHTML = '<span class="spin"></span>';
-  try {
-    const r = await fetch('/api/lancar-texto/analisar', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
-      credentials: 'same-origin',
-      body: JSON.stringify({ texto })
-    });
-    const d = await r.json();
-    if (!r.ok || d.erro) throw new Error(d.erro || 'Não foi possível analisar o texto.');
-    assistTextoSug = d;
-    document.getElementById('assist-texto-desc').value = d.descricao || '';
-    fillMoneyInputFromCents('assist-texto-valor', d.valor || 0);
-    document.getElementById('assist-texto-data').value = d.data || hj();
-    document.getElementById('assist-texto-cat').value = d.id_categoria ? String(d.id_categoria) : '';
-    document.getElementById('assist-texto-meio').value = d.meio_pagamento || 'dinheiro';
-    document.getElementById('assist-texto-parcelas').value = Math.max(1, parseInt(d.parcelas || 1, 10));
-    document.getElementById('assist-texto-rec').value = d.periodicidade_recorrencia || '';
-    document.getElementById('assist-texto-debito').checked = !!d.debito_automatico;
-    renderAssistTextoPills(d);
-    showAssistTextoResult(true);
-    showToast('Texto interpretado. Revise antes de salvar.','success');
-  } catch (e) {
-    showToast(e.message || 'Erro ao analisar o texto.','danger');
-  } finally {
-    btn.disabled = false;
-    btn.innerHTML = '<i class="bi bi-stars"></i>Analisar texto';
-  }
-}
-
-function resetAssistTexto() {
-  assistTextoSug = null;
-  document.getElementById('assist-texto-input').value = '';
-  document.getElementById('assist-texto-desc').value = '';
-  document.getElementById('assist-texto-valor').value = '';
-  document.getElementById('assist-texto-data').value = hj();
-  document.getElementById('assist-texto-cat').value = '';
-  document.getElementById('assist-texto-meio').value = 'dinheiro';
-  document.getElementById('assist-texto-parcelas').value = 1;
-  document.getElementById('assist-texto-rec').value = '';
-  document.getElementById('assist-texto-debito').checked = false;
-  document.getElementById('assist-texto-pills').innerHTML = '';
-  showAssistTextoResult(false);
-}
-
-async function salvarTextoIA() {
-  const btn = document.getElementById('btn-assist-salvar');
-  const descricao = (document.getElementById('assist-texto-desc').value || '').trim();
-  const valorReais = parseMoneyInput(document.getElementById('assist-texto-valor').value || 0);
-  const data = document.getElementById('assist-texto-data').value || hj();
-  const idCategoria = document.getElementById('assist-texto-cat').value || '';
-  const meio = document.getElementById('assist-texto-meio').value || 'dinheiro';
-  const parcelas = Math.max(1, Math.min(parseInt(document.getElementById('assist-texto-parcelas').value || 1, 10), 360));
-  const periodicidade = document.getElementById('assist-texto-rec').value || '';
-  const debitoAutomatico = !!document.getElementById('assist-texto-debito').checked;
-  if (!descricao) { showToast('Informe a descrição.','danger'); return; }
-  if (!valorReais || valorReais <= 0) { showToast('Informe um valor válido.','danger'); return; }
-
-  let valorCentavos = Math.round(valorReais * 100);
-  const catInfo = CATS_RAW.find(c => c.id === Number(idCategoria));
-  if (catInfo) valorCentavos = catInfo.tipo === 'Receita' ? Math.abs(valorCentavos) : -Math.abs(valorCentavos);
-  else if (assistTextoSug && assistTextoSug.e_receita) valorCentavos = Math.abs(valorCentavos);
-  else valorCentavos = -Math.abs(valorCentavos);
-
-  const payload = {
-    descricao,
-    valor: valorCentavos,
-    data,
-    id_categoria: idCategoria || null,
-    id_subcategoria: (assistTextoSug && Number(assistTextoSug.id_categoria || 0) === Number(idCategoria || 0)) ? (assistTextoSug.id_subcategoria || null) : null,
-    meio_pagamento: meio,
-    parcelas,
-    periodicidade_recorrencia: periodicidade,
-    debito_automatico: debitoAutomatico,
-    ai_feedback: assistTextoSug ? {
-      id_categoria_sugerida: assistTextoSug.id_categoria || null,
-      id_subcategoria_sugerida: assistTextoSug.id_subcategoria || null,
-      fonte_sugestao: 'assistido_texto',
-      confianca_sugestao: Number(assistTextoSug.confianca || 0) / 100
-    } : null
-  };
-
-  btn.disabled = true;
-  btn.innerHTML = '<span class="spin"></span>';
-  try {
-    const r = await fetch('/api/lancar-texto/salvar', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
-      credentials: 'same-origin',
-      body: JSON.stringify(payload)
-    });
-    const d = await r.json();
-    if (r.status === 202 || d.queued) {
-      showToast(queuedMessage(d, 'Lançamento assistido salvo offline.'), 'info');
-      resetAssistTexto();
-      snapshot = null;
-      mudarAba('hoje');
-      return;
-    }
-    if (!r.ok || d.erro) throw new Error(d.erro || 'Erro ao salvar lançamento assistido.');
-    showToast(d.mensagem || 'Lançamento salvo com sucesso.','success');
-    resetAssistTexto();
-    snapshot = null;
-    mudarAba('hoje');
-  } catch (e) {
-    showToast(e.message || 'Erro ao salvar lançamento assistido.','danger');
-  } finally {
-    btn.disabled = false;
-    btn.innerHTML = '<i class="bi bi-check-lg"></i>Salvar revisão';
-  }
-}
-
-function resetAssistFoto() {
-  assistFotoPayload = null;
-  document.getElementById('assist-foto-input').value = '';
-  document.getElementById('assist-foto-preview').style.display = 'none';
-  document.getElementById('assist-foto-img').src = '';
-  document.getElementById('assist-foto-status').classList.remove('show');
-  document.getElementById('assist-foto-desc').value = '';
-  document.getElementById('assist-foto-valor').value = '';
-  document.getElementById('assist-foto-data').value = hj();
-  document.getElementById('assist-foto-cat').value = '';
-  document.getElementById('assist-foto-meio').value = 'dinheiro';
-  document.getElementById('assist-foto-result').classList.remove('show');
-}
-
-async function processarAssistFoto(file) {
-  if (!file || !String(file.type || '').startsWith('image/')) { showToast('Selecione uma imagem JPG ou PNG.','danger'); return; }
-  const preview = document.getElementById('assist-foto-preview');
-  const img = document.getElementById('assist-foto-img');
-  const status = document.getElementById('assist-foto-status');
-  const reader = new FileReader();
-  reader.onload = async function(ev) {
-    img.src = ev.target.result;
-    preview.style.display = 'block';
-    status.classList.add('show');
-    try {
-      const r = await fetch('/api/ocr/processar', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
-        credentials: 'same-origin',
-        body: JSON.stringify({ imagem: ev.target.result })
-      });
-      const d = await r.json();
-      if (!r.ok || d.erro) throw new Error(d.erro || 'Não foi possível ler o recibo.');
-      assistFotoPayload = d;
-      document.getElementById('assist-foto-desc').value = d.descricao || '';
-      fillMoneyInputFromCents('assist-foto-valor', d.valor || 0);
-      document.getElementById('assist-foto-data').value = d.data || hj();
-      document.getElementById('assist-foto-cat').value = d.id_categoria ? String(d.id_categoria) : '';
-      document.getElementById('assist-foto-result').classList.add('show');
-      showToast('Recibo lido. Revise antes de salvar.','success');
-    } catch (e) {
-      showToast(e.message || 'Erro ao processar a imagem.','danger');
-      resetAssistFoto();
-    } finally {
-      status.classList.remove('show');
-    }
-  };
-  reader.readAsDataURL(file);
-}
-
-async function salvarAssistFoto() {
-  const btn = document.getElementById('btn-assist-foto-salvar');
-  const descricao = (document.getElementById('assist-foto-desc').value || '').trim();
-  const valorReais = parseMoneyInput(document.getElementById('assist-foto-valor').value || 0);
-  const data = document.getElementById('assist-foto-data').value || hj();
-  const idCategoria = document.getElementById('assist-foto-cat').value || '';
-  const meio = document.getElementById('assist-foto-meio').value || 'dinheiro';
-  if (!descricao) { showToast('Informe a descrição do recibo.','danger'); return; }
-  if (!valorReais || valorReais <= 0) { showToast('Informe um valor válido.','danger'); return; }
-  btn.disabled = true;
-  btn.innerHTML = '<span class="spin"></span>';
-  try {
-    const r = await fetch('/api/ocr/salvar', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
-      credentials: 'same-origin',
-      body: JSON.stringify({
-        descricao,
-        valor: Math.round(valorReais * 100),
-        data,
-        id_categoria: idCategoria || null,
-        meio_pagamento: meio,
-        ai_feedback: assistFotoPayload ? {
-          id_categoria_sugerida: assistFotoPayload.id_categoria || null,
-          fonte_sugestao: 'assistido_ocr'
-        } : null
-      })
-    });
-    const d = await r.json();
-    if (r.status === 202 || d.queued) {
-      showToast(queuedMessage(d, 'Recibo salvo offline.'), 'info');
-      resetAssistFoto();
-      snapshot = null;
-      mudarAba('hoje');
-      return;
-    }
-    if (!r.ok || d.erro) throw new Error(d.erro || 'Erro ao salvar recibo.');
-    showToast(d.mensagem || 'Recibo salvo com sucesso.','success');
-    resetAssistFoto();
-    snapshot = null;
-    mudarAba('hoje');
-  } catch (e) {
-    showToast(e.message || 'Erro ao salvar recibo.','danger');
-  } finally {
-    btn.disabled = false;
-    btn.innerHTML = '<i class="bi bi-hdd-fill"></i>Salvar recibo';
-  }
-}
-
 // ── Init ──────────────────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', ()=>{
-  syncViewportHeight();
   document.getElementById('quick-data').value = hj();
   document.getElementById('trf-data').value   = hj();
-  resetAssistTexto();
-  resetAssistFoto();
   bindMoneyMask('quick-valor');
   bindMoneyMask('trf-valor');
-  bindMoneyMask('assist-texto-valor');
-  bindMoneyMask('assist-foto-valor');
   setTipo('gasto');
-  setAssistMode('texto');
   carregarSnapshot('header');
-
-  if('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/sw.js', {scope: '/', updateViaCache: 'none'}).catch(()=>{});
-  }
-
-  const fotoInput = document.getElementById('assist-foto-input');
-  if (fotoInput) fotoInput.addEventListener('change', e => { if (e.target.files && e.target.files[0]) processarAssistFoto(e.target.files[0]); });
-  const upZone = document.getElementById('assist-upload-zone');
-  if (upZone) {
-    upZone.addEventListener('dragover', e => { e.preventDefault(); upZone.style.borderColor = '#7C3AED'; });
-    upZone.addEventListener('dragleave', () => { upZone.style.borderColor = 'var(--border)'; });
-    upZone.addEventListener('drop', e => {
-      e.preventDefault();
-      upZone.style.borderColor = 'var(--border)';
-      if (e.dataTransfer.files && e.dataTransfer.files[0]) processarAssistFoto(e.dataTransfer.files[0]);
-    });
-  }
 
   document.getElementById('quick-desc').addEventListener('input', function(){
     clearTimeout(iaTimer);
     iaTimer = setTimeout(()=>sugerirIA(this.value.trim()), 600);
   });
-
-  window.addEventListener('resize', syncViewportHeight);
-  if (window.visualViewport) {
-    window.visualViewport.addEventListener('resize', syncViewportHeight);
-    window.visualViewport.addEventListener('scroll', syncViewportHeight);
-  }
 });
 
 // ── Salvar ────────────────────────────────────────────────────────────────────
@@ -1730,13 +1199,8 @@ async function salvar() {
       }),
     });
     const d = await r.json();
-    if (r.status === 202 || d.queued) {
-      showToast(queuedMessage(d, 'Lançamento salvo offline.'), 'info');
-      resetForm();
-      snapshot = null;
-      mudarAba('hoje');
-    } else if(d.ok) {
-      const msg = d.parcelas>1 ? `${d.parcelas}x de ${brl(d.valor/d.parcelas)} ✓` : `Salvo: ${brl(d.valor)} ✓`;
+    if(d.ok || d.queued) {
+      const msg = d.queued ? (d.message || 'Salvo offline. Sincronizando quando a conexão voltar.') : (d.parcelas>1 ? `${d.parcelas}x de ${brl(d.valor/d.parcelas)} ✓` : `Salvo: ${brl(d.valor)} ✓`);
       showToast(msg,'success');
       resetForm();
       snapshot = null;
@@ -1762,23 +1226,10 @@ async function salvarTransferencia() {
   try {
     const body = new URLSearchParams({csrf_token:CSRF,conta_origem:origem,conta_destino:dest,valor: String(parseMoneyInput(valor)).replace('.',','),descricao:desc,data});
     const r = await fetch('/transferencias',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-CSRFToken':CSRF},credentials:'same-origin',redirect:'follow',body:body.toString()});
-    let queued = false;
-    let queuedData = null;
-    if (r.status === 202) {
-      try { queuedData = await r.json(); } catch(_) {}
-      queued = !!(queuedData && queuedData.queued);
-    }
-    if(queued) {
-      showToast(queuedMessage(queuedData, 'Transferência salva offline.'),'info');
-      document.getElementById('trf-valor').value='';
-      document.getElementById('trf-desc').value='';
-      document.getElementById('trf-origem').value='';
-      document.getElementById('trf-destino').value='';
-      snapshot=null;
-      setTipo('gasto');
-      mudarAba('hoje');
-    } else if(r.ok||r.redirected) {
-      showToast('Transferência realizada ✓','success');
+    let d = null;
+    try { d = await r.clone().json(); } catch(_) {}
+    if((d && d.queued) || r.ok || r.redirected) {
+      showToast((d && d.queued ? (d.message || 'Transferência salva offline. Sincronizando quando a conexão voltar.') : 'Transferência realizada ✓'),'success');
       document.getElementById('trf-valor').value='';
       document.getElementById('trf-desc').value='';
       document.getElementById('trf-origem').value='';
@@ -1814,13 +1265,12 @@ function resetForm() {
 
 // ── Abas ──────────────────────────────────────────────────────────────────────
 function mudarAba(aba) {
-  ['lancar','assistido','hoje','mes'].forEach(a=>{
+  ['lancar','hoje','mes'].forEach(a=>{
     document.getElementById('aba-'+a).classList.toggle('active', a===aba);
     document.getElementById('tab-'+a).classList.toggle('active', a===aba);
   });
-  document.getElementById('sheet-scroll').scrollTop = 0;
   if((aba==='hoje'||aba==='mes')&&!snapshot) carregarSnapshot(aba);
-  else if(snapshot && (aba==='hoje' || aba==='mes' || aba==='header')) renderSnapshot(aba);
+  else if(snapshot) renderSnapshot(aba);
 }
 
 // ── Snapshot ──────────────────────────────────────────────────────────────────
@@ -1881,41 +1331,37 @@ function renderSnapshot(aba) {
       orcEl.style.display='none';
     }
     const cats=d.top_cats||[];
-    const topWrap=document.getElementById('top-cats-wrap');
-    const topList=document.getElementById('top-cats-lista');
-    if(topWrap && topList) {
-      if(cats.length) {
-        topWrap.style.display='block';
-        topList.innerHTML=cats.map(c=>`
-          <div class="cat-line">
-            <div class="cat-dot"></div>
-            <div class="cat-name">${c.nome||'Sem categoria'}</div>
-            <div class="cat-bar-wrap"><div class="cat-bar-fill" style="width:${Math.min(c.pct||0,100)}%;"></div></div>
-            <div class="cat-val">${brl(c.valor)}</div>
-          </div>`).join('');
-      } else {
-        topWrap.style.display='none';
-        topList.innerHTML='';
-      }
+    const topCatsWrap=document.getElementById('top-cats-wrap');
+    const topCatsLista=document.getElementById('top-cats-lista');
+    if(cats.length) {
+      topCatsWrap.style.display='block';
+      topCatsLista.innerHTML=cats.map(c=>`
+        <div class="cat-line">
+          <div class="cat-dot"></div>
+          <div class="cat-name">${c.nome}</div>
+          <div class="cat-bar-wrap"><div class="cat-bar-fill" style="width:${Math.min(c.pct||0,100)}%;"></div></div>
+          <div class="cat-val">${brl(c.valor)}</div>
+        </div>`).join('');
+    } else {
+      topCatsWrap.style.display='none';
+      topCatsLista.innerHTML='';
     }
     const lm=d.lancamentos_mes||[];
     const wmEl=document.getElementById('ultimos-mes-wrap');
     const lmEl=document.getElementById('ultimos-mes-lista');
-    if(wmEl&&lmEl) {
-      if(lm.length) {
-        wmEl.style.display='block';
-        lmEl.innerHTML=lm.map(l=>{
-          const eh=l.valor>0;
-          return `<div class="swipe-item" style="cursor:default;">
-            <div class="lanc-ico ${eh?'entrada':'saida'}"><i class="bi bi-${eh?'arrow-up':'arrow-down'}"></i></div>
-            <div class="lanc-info"><div class="lanc-nome">${l.descricao}</div><div class="lanc-cat">${l.cat_nome||'Sem categoria'}</div></div>
-            <div class="lanc-val ${eh?'entrada':'saida'}">${eh?'+':'−'}${brl(Math.abs(l.valor))}</div>
-          </div>`;
-        }).join('');
-      } else {
-        wmEl.style.display='none';
-        lmEl.innerHTML='';
-      }
+    if(wmEl&&lmEl&&lm.length) {
+      wmEl.style.display='block';
+      lmEl.innerHTML=lm.map(l=>{
+        const eh=l.valor>0;
+        return `<div class="swipe-item" style="cursor:default;">
+          <div class="lanc-ico ${eh?'entrada':'saida'}"><i class="bi bi-${eh?'arrow-up':'arrow-down'}"></i></div>
+          <div class="lanc-info"><div class="lanc-nome">${l.descricao}</div><div class="lanc-cat">${l.cat_nome||'Sem categoria'}</div></div>
+          <div class="lanc-val ${eh?'entrada':'saida'}">${eh?'+':'−'}${brl(Math.abs(l.valor))}</div>
+        </div>`;
+      }).join('');
+    } else if (wmEl && lmEl) {
+      wmEl.style.display='none';
+      lmEl.innerHTML='';
     }
   }
 }
@@ -1981,8 +1427,7 @@ async function salvarEdit(id){
   try {
     const r=await fetch(`/api/lancamento/${id}/editar`,{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':CSRF},credentials:'same-origin',body:JSON.stringify({descricao:desc,valor_reais:val})});
     const d=await r.json();
-    if(r.status===202 || d.queued){ showToast(queuedMessage(d, 'Edição salva offline.'),'info'); snapshot=null; carregarSnapshot('hoje'); }
-    else if(d.ok){ showToast('Atualizado ✓','success'); snapshot=null; carregarSnapshot('hoje'); }
+    if(d.ok || d.queued){ showToast(d.queued ? (d.message || 'Atualização salva offline. Sincronizando quando a conexão voltar.') : 'Atualizado ✓','success'); snapshot=null; carregarSnapshot('hoje'); }
     else showToast(d.erro||'Erro.','danger');
   } catch(e){ showToast('Erro de conexão.','danger'); }
 }
@@ -1993,14 +1438,9 @@ async function excluirLanc(id){
   if(!confirm('Excluir este lançamento?')) return;
   try {
     const r=await fetch(`/deletar_lancamento/${id}`,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-CSRFToken':CSRF},credentials:'same-origin',redirect:'follow',body:`csrf_token=${encodeURIComponent(CSRF)}`});
-    let queued = false;
-    let queuedData = null;
-    if (r.status === 202) {
-      try { queuedData = await r.json(); } catch(_) {}
-      queued = !!(queuedData && queuedData.queued);
-    }
-    if(queued){ showToast(queuedMessage(queuedData, 'Exclusão salva offline.'),'info'); snapshot=null; carregarSnapshot('hoje'); }
-    else if(r.ok||r.redirected){ showToast('Excluído ✓','success'); snapshot=null; carregarSnapshot('hoje'); }
+    let d = null;
+    try { d = await r.clone().json(); } catch(_) {}
+    if((d && d.queued) || r.ok || r.redirected){ showToast((d && d.queued ? (d.message || 'Exclusão salva offline. Sincronizando quando a conexão voltar.') : 'Excluído ✓'),'success'); snapshot=null; carregarSnapshot('hoje'); }
     else showToast('Erro ao excluir.','danger');
   } catch(e){ showToast('Erro de conexão.','danger'); }
 }
