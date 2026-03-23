@@ -304,15 +304,32 @@ function abrirModalLancamentoRapido(){
     if(!modalEl) { window.location.href = '/lancar-texto'; return; }
 
     if (!modalEl.dataset.focusBound) {
+      modalEl.addEventListener('show.bs.modal', function(){
+        modalEl.__returnFocusEl = document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+      });
       modalEl.addEventListener('shown.bs.modal', function(){
         window.requestAnimationFrame(function(){
-          document.getElementById('quickLaunchText')?.focus();
+          var input = document.getElementById('quickLaunchText');
+          if (input && typeof input.focus === 'function') {
+            input.focus({ preventScroll: true });
+          }
         });
       });
-      modalEl.addEventListener('hidden.bs.modal', function(){
+      modalEl.addEventListener('hide.bs.modal', function(){
         var active = document.activeElement;
         if (active && modalEl.contains(active) && typeof active.blur === 'function') {
           active.blur();
+        }
+      });
+      modalEl.addEventListener('hidden.bs.modal', function(){
+        var returnFocusEl = modalEl.__returnFocusEl;
+        modalEl.__returnFocusEl = null;
+        if (returnFocusEl && document.contains(returnFocusEl) && typeof returnFocusEl.focus === 'function') {
+          window.requestAnimationFrame(function(){
+            returnFocusEl.focus({ preventScroll: true });
+          });
         }
       });
       modalEl.dataset.focusBound = '1';
