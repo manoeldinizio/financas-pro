@@ -687,8 +687,8 @@ def implantacao_inicial():
                         flash('Conta selecionada é inválida.', 'warning')
                         return redirect(url_for('config.implantacao_inicial'))
                     conta_id = int(row['id'])
-                    conta_nome = row['nome']
-                    conn.execute("UPDATE contas SET saldo_inicial=?, saldo_atual=? WHERE id=? AND usuario_id=?", (saldo, saldo, conta_id, uid))
+                    conta_nome = (nome_nova or row['nome']).strip()
+                    conn.execute("UPDATE contas SET nome=?, saldo_inicial=?, saldo_atual=? WHERE id=? AND usuario_id=?", (conta_nome, saldo, saldo, conta_id, uid))
                 else:
                     if not nome_nova:
                         flash('Informe a conta existente ou o nome de uma nova conta.', 'warning')
@@ -731,8 +731,8 @@ def implantacao_inicial():
                         flash('Cartão selecionado é inválido.', 'warning')
                         return redirect(url_for('config.implantacao_inicial'))
                     cartao_id = int(row['id'])
-                    cartao_nome = row['nome']
-                    conn.execute("UPDATE cartoes SET limite=?, dia_fechamento=?, dia_vencimento=?, id_conta=? WHERE id=? AND usuario_id=?", (limite_total, dia_fechamento, dia_vencimento, id_conta, cartao_id, uid))
+                    cartao_nome = (nome_cartao or row['nome']).strip()
+                    conn.execute("UPDATE cartoes SET nome=?, limite=?, dia_fechamento=?, dia_vencimento=?, id_conta=? WHERE id=? AND usuario_id=?", (cartao_nome, limite_total, dia_fechamento, dia_vencimento, id_conta, cartao_id, uid))
                 else:
                     if not nome_cartao:
                         flash('Informe o cartão existente ou o nome de um novo cartão.', 'warning')
@@ -983,32 +983,61 @@ def implantacao_inicial():
                 )
                 conn.execute("UPDATE implantacao_inicial SET etapa_patrimonio_concluida=1, updated_at=datetime('now') WHERE usuario_id=?", (uid,))
                 flash('Patrimônio sincronizado na implantação.', 'success')
-            elif acao == 'remover_financiamento_inicial':
-                financiamento_id = _safe_int(request.form.get('financiamento_id') or 0, 0)
-                if financiamento_id > 0:
-                    conn.execute("DELETE FROM implantacao_financiamentos_snapshot WHERE usuario_id=? AND financiamento_id=?", (uid, financiamento_id))
-                    try:
-                        _remover_lancamento_contrato_mes(conn, uid, tipo='financiamento', contrato_id=financiamento_id, competencia=competencia)
-                    except Exception as e:
-                        _log.warning('[implantacao] remover obrigacao financiamento %s/%s: %s', uid, financiamento_id, e)
-                    flash('Financiamento removido da revisão da implantação.', 'info')
-            elif acao == 'remover_consorcio_inicial':
-                consorcio_id = _safe_int(request.form.get('consorcio_id') or 0, 0)
-                if consorcio_id > 0:
-                    conn.execute("DELETE FROM implantacao_consorcios_snapshot WHERE usuario_id=? AND consorcio_id=?", (uid, consorcio_id))
-                    try:
-                        _remover_lancamento_contrato_mes(conn, uid, tipo='consorcio', contrato_id=consorcio_id, competencia=competencia)
-                    except Exception as e:
-                        _log.warning('[implantacao] remover obrigacao consorcio %s/%s: %s', uid, consorcio_id, e)
-                    flash('Consórcio removido da revisão da implantação.', 'info')
-            elif acao == 'remover_patrimonio_inicial':
-                patrimonio_id = _safe_int(request.form.get('patrimonio_id') or request.form.get('patrimonio_item_id') or 0, 0)
-                if patrimonio_id > 0:
-                    conn.execute("DELETE FROM implantacao_patrimonio_snapshot WHERE usuario_id=? AND patrimonio_id=?", (uid, patrimonio_id))
-                    flash('Item patrimonial removido da revisão da implantação.', 'info')
             elif acao == 'marcar_sem_patrimonio':
                 conn.execute("UPDATE implantacao_inicial SET etapa_patrimonio_concluida=1, updated_at=datetime('now') WHERE usuario_id=?", (uid,))
                 flash('Etapa patrimonial marcada como concluída.', 'success')
+            elif acao == 'remover_implantacao_item':
+                tipo = (request.form.get('tipo') or '').strip().lower()
+                item_id = _safe_int(request.form.get('item_id') or 0, 0)
+                competencia = (data_base or data_base_atual)[:7]
+                if item_id <= 0 or tipo not in {'conta','cartao','recorrente','financiamento','consorcio','divida','patrimonio'}:
+                    flash('Item inválido para remoção da implantação.', 'warning')
+                    return redirect(url_for('config.implantacao_inicial'))
+                if tipo == 'conta':
+                    conn.execute("DELETE FROM implantacao_contas_snapshot WHERE usuario_id=? AND conta_id=?", (uid, item_id))
+                    principal = conn.execute("SELECT conta_principal_id FROM implantacao_inicial WHERE usuario_id=?", (uid,)).fetchone()
+                    restante = conn.execute("SELECT conta_id FROM implantacao_contas_snapshot WHERE usuario_id=? ORDER BY COALESCE(is_principal,0) DESC, conta_nome LIMIT 1", (uid,)).fetchone()
+                    novo_principal = int(restante['conta_id']) if restante else None
+                    if principal and int(principal['conta_principal_id'] or 0) == item_id:
+                        conn.execute("UPDATE implantacao_inicial SET conta_principal_id=?, etapa_contas_concluida=?, updated_at=datetime('now') WHERE usuario_id=?", (novo_principal, 1 if restante else 0, uid))
+                    else:
+                        ok = conn.execute("SELECT 1 FROM implantacao_contas_snapshot WHERE usuario_id=? LIMIT 1", (uid,)).fetchone()
+                        conn.execute("UPDATE implantacao_inicial SET etapa_contas_concluida=?, updated_at=datetime('now') WHERE usuario_id=?", (1 if ok else 0, uid))
+                elif tipo == 'cartao':
+                    conn.execute("DELETE FROM implantacao_cartoes_snapshot WHERE usuario_id=? AND cartao_id=?", (uid, item_id))
+                    ok = conn.execute("SELECT 1 FROM implantacao_cartoes_snapshot WHERE usuario_id=? LIMIT 1", (uid,)).fetchone()
+                    conn.execute("UPDATE implantacao_inicial SET etapa_cartoes_concluida=?, updated_at=datetime('now') WHERE usuario_id=?", (1 if ok else 0, uid))
+                elif tipo == 'recorrente':
+                    try:
+                        _resetar_execucoes_recorrente_mes(conn, uid, item_id, competencia)
+                    except Exception:
+                        pass
+                    conn.execute("DELETE FROM implantacao_recorrentes_snapshot WHERE usuario_id=? AND recorrente_id=?", (uid, item_id))
+                    ok = conn.execute("SELECT 1 FROM implantacao_recorrentes_snapshot WHERE usuario_id=? LIMIT 1", (uid,)).fetchone()
+                    conn.execute("UPDATE implantacao_inicial SET etapa_recorrencias_concluida=?, updated_at=datetime('now') WHERE usuario_id=?", (1 if ok else 0, uid))
+                elif tipo == 'financiamento':
+                    try:
+                        _remover_lancamento_contrato_mes(conn, uid, tipo='financiamento', contrato_id=item_id, competencia=competencia)
+                    except Exception:
+                        pass
+                    conn.execute("DELETE FROM implantacao_financiamentos_snapshot WHERE usuario_id=? AND financiamento_id=?", (uid, item_id))
+                elif tipo == 'consorcio':
+                    try:
+                        _remover_lancamento_contrato_mes(conn, uid, tipo='consorcio', contrato_id=item_id, competencia=competencia)
+                    except Exception:
+                        pass
+                    conn.execute("DELETE FROM implantacao_consorcios_snapshot WHERE usuario_id=? AND consorcio_id=?", (uid, item_id))
+                elif tipo == 'divida':
+                    conn.execute("DELETE FROM implantacao_dividas_snapshot WHERE usuario_id=? AND patrimonio_id=?", (uid, item_id))
+                elif tipo == 'patrimonio':
+                    conn.execute("DELETE FROM implantacao_patrimonio_snapshot WHERE usuario_id=? AND patrimonio_id=?", (uid, item_id))
+                if tipo in {'financiamento','consorcio','divida'}:
+                    ok = conn.execute("SELECT 1 FROM implantacao_financiamentos_snapshot WHERE usuario_id=? LIMIT 1", (uid,)).fetchone() or conn.execute("SELECT 1 FROM implantacao_consorcios_snapshot WHERE usuario_id=? LIMIT 1", (uid,)).fetchone() or conn.execute("SELECT 1 FROM implantacao_dividas_snapshot WHERE usuario_id=? LIMIT 1", (uid,)).fetchone()
+                    conn.execute("UPDATE implantacao_inicial SET etapa_contratos_concluida=?, updated_at=datetime('now') WHERE usuario_id=?", (1 if ok else 0, uid))
+                if tipo == 'patrimonio':
+                    ok = conn.execute("SELECT 1 FROM implantacao_patrimonio_snapshot WHERE usuario_id=? LIMIT 1", (uid,)).fetchone()
+                    conn.execute("UPDATE implantacao_inicial SET etapa_patrimonio_concluida=?, updated_at=datetime('now') WHERE usuario_id=?", (1 if ok else 0, uid))
+                flash('Item removido da revisão da implantação.', 'success')
             elif acao == 'concluir_revisao_implantacao':
                 conn.execute("UPDATE implantacao_inicial SET revisao_concluida=1, updated_at=datetime('now') WHERE usuario_id=?", (uid,))
                 flash('Revisão da implantação concluída.', 'success')
@@ -1079,7 +1108,7 @@ def implantacao_inicial():
             r['limite_disponivel'] = _centavos_to_reais(max(0, lt - lu), 0.0)
             r['fatura_aberta'] = _centavos_to_reais(fa, 0.0)
             r['pct_uso'] = round((lu / lt) * 100, 1) if lt > 0 else 0.0
-        recorrentes_existentes = [dict(r) for r in conn.execute("SELECT id, descricao, valor FROM recorrentes WHERE usuario_id=? ORDER BY descricao", (uid,)).fetchall()]
+        recorrentes_existentes = [dict(r) for r in conn.execute("SELECT id, descricao, valor, id_categoria, id_subcategoria, meio_pagamento, dia_vencimento, debito_automatico, frequencia, dia_semana, mes_vencimento, ativo FROM recorrentes WHERE usuario_id=? ORDER BY descricao", (uid,)).fetchall()]
         for r in recorrentes_existentes:
             r['valor'] = _centavos_to_reais(r.get('valor'), 0.0)
         rec_cols = _table_cols(conn, 'implantacao_recorrentes_snapshot')
@@ -1224,13 +1253,99 @@ def implantacao_inicial():
         if not recorrente_snapshots:
             alertas.append('Assinaturas e débitos automáticos em andamento devem ser implantados para projeção e alertas funcionarem direito.')
         categorias = _fetch_categorias_com_subs(conn, uid)
-        financiamentos_existing_data = [dict(r) for r in conn.execute("SELECT id, nome, valor_total, valor_entrada, pv, taxa_mes, prazo, sistema, data_inicio, id_categoria, id_conta, parcelas_pagas, status FROM financiamentos WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall()]
-        for d in financiamentos_existing_data:
-            snapf = conn.execute("SELECT saldo_devedor_snapshot, prestacao_snapshot FROM implantacao_financiamentos_snapshot WHERE usuario_id=? AND financiamento_id=? LIMIT 1", (uid, int(d.get('id') or 0))).fetchone()
-            d['saldo_devedor_snapshot'] = int((snapf['saldo_devedor_snapshot'] if snapf else 0) or 0)
-            d['prestacao_snapshot'] = int((snapf['prestacao_snapshot'] if snapf else 0) or 0)
-        consorcios_existing_data = [dict(r) for r in conn.execute("SELECT id, nome, valor_credito, parcela_atual, total_parcelas, parcela_valor, taxa_adm_pct, contemplado, status, data_inicio, id_categoria, id_conta FROM consorcios WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall()]
-        patrimonios_existing_data = [dict(r) for r in conn.execute("SELECT id, tipo, descricao, instituicao, valor, acumulado, classe_investimento, prazo_projeto, ano_alvo FROM patrimonio WHERE usuario_id=? AND lower(tipo) IN ('bem','investimento','reserva','projeto') ORDER BY descricao", (uid,)).fetchall()]
+        financiamentos_existing_full = [dict(r) for r in conn.execute("SELECT id, nome, valor_total, valor_entrada, saldo_devedor, taxa_mes, prazo, parcelas_pagas, sistema, status, data_inicio, id_conta, id_categoria FROM financiamentos WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall()]
+        consorcios_existing_full = [dict(r) for r in conn.execute("SELECT id, nome, valor_credito, parcela_atual, total_parcelas, parcela_valor, taxa_adm_pct, contemplado, status, data_inicio, id_conta, id_categoria FROM consorcios WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall()]
+        patrimonio_existing_full = [dict(r) for r in conn.execute("SELECT id, tipo, classe_investimento, descricao, instituicao, valor, acumulado, prazo_projeto, ano_alvo FROM patrimonio WHERE usuario_id=? AND lower(tipo) IN ('bem','investimento','reserva','projeto') ORDER BY descricao", (uid,)).fetchall()]
+        contas_map = {int(r['id']): r for r in contas_rows}
+        cartoes_map = {int(r['id']): r for r in cartoes_rows}
+        recorrentes_map = {int(r['id']): r for r in recorrentes_existentes}
+        existing_data = {
+            'contas': [
+                {
+                    'id': int(r.get('conta_id') or 0),
+                    'nome': r.get('conta_nome') or (contas_map.get(int(r.get('conta_id') or 0), {}) or {}).get('nome') or '',
+                    'saldo_inicial_cent': int(r.get('saldo_inicial') or 0),
+                    'is_principal': int(r.get('is_principal') or 0),
+                } for r in snapshots
+            ],
+            'cartoes': [
+                {
+                    'id': int(r.get('cartao_id') or 0),
+                    'nome': r.get('cartao_nome') or (cartoes_map.get(int(r.get('cartao_id') or 0), {}) or {}).get('nome') or '',
+                    'id_conta': int(r.get('conta_id') or 0) or None,
+                    'dia_fechamento': int((cartoes_map.get(int(r.get('cartao_id') or 0), {}) or {}).get('dia_fechamento') or 1),
+                    'dia_vencimento': int((cartoes_map.get(int(r.get('cartao_id') or 0), {}) or {}).get('dia_vencimento') or 10),
+                    'mes_fatura_aberta': r.get('mes_fatura_aberta') or competencia_implantacao,
+                    'limite_total_cent': int(r.get('limite_total') or 0),
+                    'limite_utilizado_cent': int(r.get('limite_utilizado') or 0),
+                    'fatura_aberta_cent': int(r.get('fatura_aberta') or 0),
+                } for r in cartao_snapshots
+            ],
+            'recorrentes': [
+                {
+                    'id': int(r.get('recorrente_id') or 0),
+                    'descricao': r.get('descricao') or (recorrentes_map.get(int(r.get('recorrente_id') or 0), {}) or {}).get('descricao') or '',
+                    'valor_cent': int(r.get('valor') or 0),
+                    'dia_vencimento': int((recorrentes_map.get(int(r.get('recorrente_id') or 0), {}) or {}).get('dia_vencimento') or 1),
+                    'frequencia': ((recorrentes_map.get(int(r.get('recorrente_id') or 0), {}) or {}).get('frequencia') or r.get('frequencia') or 'mensal'),
+                    'competencia_ym': (r.get('data_base') or data_base_atual)[:7],
+                    'dia_semana': (recorrentes_map.get(int(r.get('recorrente_id') or 0), {}) or {}).get('dia_semana'),
+                    'mes_vencimento': (recorrentes_map.get(int(r.get('recorrente_id') or 0), {}) or {}).get('mes_vencimento'),
+                    'meio_pagamento': (recorrentes_map.get(int(r.get('recorrente_id') or 0), {}) or {}).get('meio_pagamento') or r.get('meio_pagamento') or '',
+                    'id_categoria': (recorrentes_map.get(int(r.get('recorrente_id') or 0), {}) or {}).get('id_categoria'),
+                    'id_subcategoria': (recorrentes_map.get(int(r.get('recorrente_id') or 0), {}) or {}).get('id_subcategoria'),
+                    'status_mes': r.get('status_mes') or 'pendente',
+                    'debito_automatico': int((recorrentes_map.get(int(r.get('recorrente_id') or 0), {}) or {}).get('debito_automatico') or 0),
+                } for r in recorrente_snapshots
+            ],
+            'financiamentos': [
+                {
+                    'id': int(r.get('id') or 0),
+                    'nome': r.get('nome') or '',
+                    'valor_total_cent': int(r.get('valor_total') or 0),
+                    'valor_entrada_cent': int(r.get('valor_entrada') or 0),
+                    'saldo_devedor_cent': int(r.get('saldo_devedor') or 0),
+                    'taxa_mes': r.get('taxa_mes'),
+                    'prazo': r.get('prazo'),
+                    'parcelas_pagas': r.get('parcelas_pagas'),
+                    'sistema': r.get('sistema'),
+                    'status': r.get('status'),
+                    'data_inicio': r.get('data_inicio'),
+                    'id_conta': r.get('id_conta'),
+                    'id_categoria': r.get('id_categoria'),
+                } for r in financiamentos_existing_full
+            ],
+            'consorcios': [
+                {
+                    'id': int(r.get('id') or 0),
+                    'nome': r.get('nome') or '',
+                    'valor_credito_cent': int(r.get('valor_credito') or 0),
+                    'parcela_atual': r.get('parcela_atual'),
+                    'total_parcelas': r.get('total_parcelas'),
+                    'parcela_valor_cent': int(r.get('parcela_valor') or 0),
+                    'taxa_adm_pct': r.get('taxa_adm_pct'),
+                    'contemplado': r.get('contemplado'),
+                    'status': r.get('status'),
+                    'data_inicio': r.get('data_inicio'),
+                    'id_conta': r.get('id_conta'),
+                    'id_categoria': r.get('id_categoria'),
+                } for r in consorcios_existing_full
+            ],
+            'patrimonios': [
+                {
+                    'id': int(r.get('id') or 0),
+                    'tipo': r.get('tipo') or 'bem',
+                    'classe_investimento': r.get('classe_investimento') or '',
+                    'descricao': r.get('descricao') or '',
+                    'instituicao': r.get('instituicao') or '',
+                    'valor_cent': int(r.get('valor') or 0),
+                    'acumulado_cent': int(r.get('acumulado') or 0),
+                    'prazo_projeto': r.get('prazo_projeto') or '',
+                    'ano_alvo': r.get('ano_alvo'),
+                } for r in patrimonio_existing_full
+            ],
+            'dividas': dividas_existentes,
+        }
         conn.commit()
         return render_template(
             'implantacao_inicial.html',
@@ -1252,11 +1367,9 @@ def implantacao_inicial():
             patrimonio_existentes=patrimonio_existentes,
             patrimonio_ativos_existentes=patrimonio_existentes,
             patrimonio_snapshots=patrimonio_snapshots,
-            financiamentos_existing_data=financiamentos_existing_data,
-            consorcios_existing_data=consorcios_existing_data,
-            patrimonios_existing_data=patrimonios_existing_data,
             competencia_implantacao=competencia_implantacao,
             app_version=APP_VERSION,
+            existing_data=existing_data,
         )
 
 
