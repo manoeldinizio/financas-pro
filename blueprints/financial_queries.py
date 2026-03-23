@@ -185,6 +185,8 @@ def top_categorias_despesa(
         {
             "id_categoria": int(r["id_categoria"]) if r["id_categoria"] not in (None, "") else None,
             "cat": r["cat"] or "Sem categoria",
+            "nome": r["cat"] or "Sem categoria",
+            "categoria": r["cat"] or "Sem categoria",
             "total_cent": int(r["total"] or 0),
         }
         for r in rows
