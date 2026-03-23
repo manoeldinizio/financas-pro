@@ -2,26 +2,6 @@
 {% block title %}Financiamentos — FinançasPro{% endblock %}
 {% block page_key %}financiamentos{% endblock %}
 
-{% block head %}
-{{ super() }}
-<style>
-  .entity-edit-modal .modal-dialog { width: min(960px, calc(100vw - 1rem)); margin: .5rem auto; }
-  .entity-edit-modal .modal-content { max-height: calc(100dvh - 1rem); overflow: hidden !important; }
-  .entity-edit-modal form { display:flex; flex-direction:column; min-height:0; }
-  .entity-edit-modal .modal-body {
-    overflow-y:auto;
-    -webkit-overflow-scrolling:touch;
-    overscroll-behavior:contain;
-    max-height: calc(100dvh - 150px);
-  }
-  @media (max-width: 767.98px) {
-    .entity-edit-modal .modal-dialog { margin: 0; width: 100vw; max-width: 100vw; height: 100dvh; }
-    .entity-edit-modal .modal-content { border-radius: 0 !important; max-height: 100dvh; min-height: 100dvh; }
-    .entity-edit-modal .modal-body { max-height: calc(100dvh - 132px); padding-bottom: 2rem !important; }
-  }
-</style>
-{% endblock %}
-
 {% block content %}
 <div class="py-3 py-lg-4">
 
@@ -55,7 +35,7 @@
         </div>
         <div class="col-12 col-md-6">
           <label class="form-label text-muted small fw-bold">Taxa de Juros ao Mês (%)</label>
-          <input type="text" inputmode="decimal" class="form-control fw-bold" name="taxa_juros_mes" placeholder="Ex: 0,4923" autocomplete="off">
+          <input type="text" inputmode="decimal" class="form-control fw-bold" name="taxa_juros_mes" placeholder="Ex: 0,80">
         </div>
         <div class="col-12 col-md-6">
           <label class="form-label text-muted small fw-bold">Prazo (meses)</label>
@@ -149,7 +129,7 @@
           </div>
           {% if f.integrado_patrimonio %}<div class="small mt-1"><span class="badge rounded-pill" style="background:var(--receita-bg);color:var(--receita);"><i class="bi bi-box-seam me-1"></i>Integrado ao patrimônio</span></div>{% endif %}
         </div>
-        <div class="d-flex gap-2 flex-wrap justify-content-end">
+        <div class="d-flex gap-2 flex-wrap">
           <form method="POST" class="form-loading">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <input type="hidden" name="acao" value="pagar">
@@ -158,23 +138,12 @@
               <i class="bi bi-cash-coin me-1"></i>Pagar Prestação
             </button>
           </form>
-          <button type="button" class="btn btn-sm btn-outline-primary rounded-pill" data-bs-toggle="modal" data-bs-target="#modalEditarFin{{ f.id }}">
-            <i class="bi bi-pencil-square me-1"></i>Editar
-          </button>
           <form method="POST" class="form-loading" onsubmit="return confirm('Arquivar este financiamento?');">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <input type="hidden" name="acao" value="del">
             <input type="hidden" name="id" value="{{ f.id }}">
             <button class="btn btn-sm btn-outline-danger rounded-pill"><i class="bi bi-archive-fill me-1"></i>Arquivar</button>
           </form>
-          {% if f.pode_excluir %}
-          <form method="POST" class="form-loading" onsubmit="return confirm('Excluir este financiamento em definitivo? Essa ação remove o cadastro e os vínculos criados sem histórico de prestações.');">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <input type="hidden" name="acao" value="excluir">
-            <input type="hidden" name="id" value="{{ f.id }}">
-            <button class="btn btn-sm btn-outline-secondary rounded-pill"><i class="bi bi-trash3 me-1"></i>Excluir</button>
-          </form>
-          {% endif %}
         </div>
       </div>
 
@@ -209,98 +178,6 @@
       <div class="text-muted" style="font-size:.72rem;">
         Valor do bem: <strong>{{ f.valor_total | brl }}</strong> · Financiado: <strong>{{ f.pv | brl }}</strong> · Total pago previsto: <strong>{{ f.total_pago | brl }}</strong>
         {% if f.cat_nome %} · <i class="bi bi-tag-fill me-1"></i>{{ f.cat_nome }}{% endif %}
-      </div>
-      {% if not f.pode_excluir %}
-      <div class="small mt-2" style="color:var(--text-2);">
-        <i class="bi bi-info-circle me-1"></i>{{ f.motivo_bloqueio_exclusao }}
-      </div>
-      {% endif %}
-    </div>
-
-    <div class="modal fade entity-edit-modal" id="modalEditarFin{{ f.id }}" tabindex="-1" aria-hidden="true">
-      <div class="modal-dialog modal-fullscreen-md-down modal-dialog-scrollable modal-lg modal-dialog-centered">
-        <div class="modal-content border-0" style="border-radius:var(--r-xl);overflow:hidden;">
-          <div class="modal-header" style="background:var(--surface-2);">
-            <h5 class="modal-title fw-bold"><i class="bi bi-pencil-square me-2 text-brand"></i>Editar financiamento</h5>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
-          </div>
-          <form method="POST" class="form-loading">
-            <div class="modal-body row g-3 p-4">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-              <input type="hidden" name="acao" value="editar">
-              <input type="hidden" name="id" value="{{ f.id }}">
-
-              <div class="col-12">
-                <label class="form-label text-muted small fw-bold">Descrição</label>
-                <input type="text" class="form-control form-control-lg fw-bold" name="nome" value="{{ f.nome }}" required>
-              </div>
-              <div class="col-12 col-md-6">
-                <label class="form-label text-muted small fw-bold">Valor Total do Bem (R$)</label>
-                <input type="text" inputmode="numeric" class="form-control fw-bold money-input" name="valor_total" value="{{ ('%.2f'|format(f.valor_total)).replace('.', ',') }}" required>
-              </div>
-              <div class="col-12 col-md-6">
-                <label class="form-label text-muted small fw-bold">Entrada (R$)</label>
-                <input type="text" inputmode="numeric" class="form-control fw-bold money-input" name="valor_entrada" value="{{ ('%.2f'|format(f.valor_entrada)).replace('.', ',') }}">
-              </div>
-              <div class="col-12 col-md-6">
-                <label class="form-label text-muted small fw-bold">Taxa de Juros ao Mês (%)</label>
-                <input type="text" inputmode="decimal" class="form-control fw-bold" name="taxa_juros_mes" value="{{ ('%.4f'|format(f.taxa_mes)).replace('.', ',') }}" autocomplete="off">
-              </div>
-              <div class="col-12 col-md-6">
-                <label class="form-label text-muted small fw-bold">Prazo (meses)</label>
-                <input type="number" class="form-control fw-bold" name="prazo_meses" value="{{ f.prazo }}" min="{{ 1 if f.parcelas_pagas < 1 else f.parcelas_pagas }}" max="480" required>
-                {% if f.parcelas_pagas > 0 %}<div class="form-text">Já existem {{ f.parcelas_pagas }} prestações registradas.</div>{% endif %}
-              </div>
-              <div class="col-12">
-                <label class="form-label text-muted small fw-bold">Sistema de Amortização</label>
-                <div class="d-flex gap-2">
-                  <label class="flex-fill p-3 rounded-3 border text-center" style="cursor:pointer;background:var(--surface-2);">
-                    <input type="radio" name="sistema" value="PRICE" class="form-check-input me-1" {% if f.sistema == 'PRICE' %}checked{% endif %}>
-                    <strong>Price</strong><div class="text-muted" style="font-size:.75rem;">Prestação fixa</div>
-                  </label>
-                  <label class="flex-fill p-3 rounded-3 border text-center" style="cursor:pointer;background:var(--surface-2);">
-                    <input type="radio" name="sistema" value="SAC" class="form-check-input me-1" {% if f.sistema == 'SAC' %}checked{% endif %}>
-                    <strong>SAC</strong><div class="text-muted" style="font-size:.75rem;">Amortização fixa</div>
-                  </label>
-                </div>
-              </div>
-              <div class="col-12 col-md-6">
-                <label class="form-label text-muted small fw-bold">Status</label>
-                <select class="form-select" name="status">
-                  <option value="EM_ANDAMENTO" {% if f.status == 'EM_ANDAMENTO' %}selected{% endif %}>Em andamento</option>
-                  <option value="PAUSADO" {% if f.status == 'PAUSADO' %}selected{% endif %}>Pausado</option>
-                  <option value="QUITADO" {% if f.status == 'QUITADO' %}selected{% endif %}>Quitado</option>
-                </select>
-              </div>
-              <div class="col-12 col-md-6">
-                <label class="form-label text-muted small fw-bold">Data de Início</label>
-                <input type="date" class="form-control fw-bold" name="data_inicio" value="{{ f.data_inicio }}" required>
-              </div>
-              <div class="col-12 col-md-6">
-                <label class="form-label text-muted small fw-bold">Categoria (opcional)</label>
-                <select class="form-select" name="id_categoria">
-                  <option value="">Sem categoria</option>
-                  {% for cat in categorias %}
-                  <option value="{{ cat['id'] }}" {% if f.id_categoria == cat['id'] %}selected{% endif %}>{{ cat['nome'] | icone }} {{ cat['nome'] }}</option>
-                  {% endfor %}
-                </select>
-              </div>
-              <div class="col-12 col-md-6">
-                <label class="form-label text-muted small fw-bold">Conta para pagamento</label>
-                <select class="form-select" name="id_conta">
-                  <option value="">Selecionar conta (opcional)</option>
-                  {% for conta in contas %}
-                  <option value="{{ conta['id'] }}" {% if f.id_conta == conta['id'] %}selected{% endif %}>{{ conta['nome'] }}</option>
-                  {% endfor %}
-                </select>
-              </div>
-            </div>
-            <div class="modal-footer" style="background:var(--surface-2);">
-              <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
-              <button type="submit" class="btn btn-brand fw-bold"><i class="bi bi-check2-circle me-1"></i>Salvar alterações</button>
-            </div>
-          </form>
-        </div>
       </div>
     </div>
     {% endfor %}

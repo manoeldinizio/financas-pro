@@ -18,7 +18,7 @@ from flask_login import current_user, login_required
 
 from database import get_db_connection, ensure_defensive_schema_compatibility
 from settings import APP_VERSION
-from services import _parse_centavos, _centavos_to_reais, _parse_float
+from services import _parse_centavos, _centavos_to_reais, _parse_percentual
 from common import _inserir_lancamento, _lancamentos_sql_ctx, _fetch_categorias_visiveis
 from implantacao_snapshots import table_cols
 
@@ -149,55 +149,8 @@ def _enrich(row: Any) -> Dict:
     d["status"] = status
     d["status_label"] = _label_status(status)
     d["integrado_patrimonio"] = bool(d.get("id_patrimonio_bem") or d.get("id_patrimonio_divida"))
-    d["pode_excluir"] = int(d.get("parcelas_pagas") or 0) <= 0
-    d["motivo_bloqueio_exclusao"] = None if d["pode_excluir"] else "Já existem prestações registradas; use Arquivar para preservar o histórico."
     return d
 
-
-
-def _saldo_devedor_cents(pv_cent: int, taxa_mes: float, prazo: int, parcelas_pagas: int, sistema: str) -> int:
-    pv_reais = _centavos_to_reais(pv_cent, 0.0)
-    tabela = _tabela_price(pv_reais, taxa_mes, prazo) if (sistema or "PRICE").upper() == "PRICE" else _tabela_sac(pv_reais, taxa_mes, prazo)
-    idx = max(0, min(int(parcelas_pagas or 0), int(prazo or 0)))
-    if idx < len(tabela):
-        return int(round(float(tabela[idx]["saldo"]) * 100))
-    return 0
-
-
-def _delete_patrimonio_item(conn, uid: int, pid: Optional[int]) -> None:
-    if pid:
-        conn.execute("DELETE FROM patrimonio WHERE id=? AND usuario_id=?", (int(pid), uid))
-
-
-def _remover_lancamentos_iniciais_financiamento(conn, uid: int, row: Any) -> None:
-    nome = str(row["nome"] or "").strip()
-    data_inicio = str(row["data_inicio"] or "")[:10]
-    valor_total = int(row["valor_total"] or 0)
-    valor_entrada = int(row["valor_entrada"] or 0)
-    if nome and data_inicio and valor_total > 0:
-        conn.execute(
-            "DELETE FROM lancamentos WHERE usuario_id=? AND descricao=? AND valor=? AND data_competencia=?",
-            (uid, f"Bem financiado: {nome}", valor_total, data_inicio),
-        )
-    if nome and data_inicio and valor_entrada > 0:
-        conn.execute(
-            "DELETE FROM lancamentos WHERE usuario_id=? AND descricao=? AND valor=? AND data_competencia=?",
-            (uid, f"Entrada financiamento: {nome}", -abs(valor_entrada), data_inicio),
-        )
-
-
-def _remover_lancamentos_pendentes_financiamento(conn, uid: int, fid: int) -> bool:
-    _, lanc_expr = _lancamentos_sql_ctx(conn, "financiamento:excluir")
-    rows = conn.execute(
-        f"SELECT id, COALESCE({lanc_expr['realizado']}, 'SIM') AS realizado FROM lancamentos WHERE usuario_id=? AND COALESCE({lanc_expr['tags']}, '') LIKE ?",
-        (uid, f"%implantacao-financiamento:{fid}:%"),
-    ).fetchall()
-    for r in rows:
-        if str(r["realizado"] or "SIM").upper() == "SIM":
-            return False
-    for r in rows:
-        conn.execute("DELETE FROM lancamentos WHERE id=? AND usuario_id=?", (int(r["id"]), uid))
-    return True
 
 
 def _upsert_patrimonio_financiamento(conn, uid: int, nome: str, valor_total: int, saldo_devedor: int,
@@ -245,7 +198,7 @@ def financiamentos():
                 nome          = (request.form.get("nome") or "").strip()
                 valor_total   = _parse_centavos(request.form.get("valor_total",   "0"))
                 valor_entrada = _parse_centavos(request.form.get("valor_entrada", "0"))
-                taxa_mes      = _parse_float(request.form.get("taxa_juros_mes") or 0)
+                taxa_mes      = _parse_percentual(request.form.get("taxa_juros_mes") or 0, 0.0)
                 prazo         = int(request.form.get("prazo_meses") or 0)
                 sistema       = (request.form.get("sistema") or "PRICE").upper()
                 data_inicio   = request.form.get("data_inicio") or date.today().isoformat()
@@ -292,70 +245,6 @@ def financiamentos():
                 conn.execute("UPDATE financiamentos SET ativo=0 WHERE id=? AND usuario_id=?", (fid, uid))
                 conn.commit()
                 flash("Financiamento arquivado.", "info")
-
-            elif acao == "editar":
-                fid = request.form.get("id")
-                atual = conn.execute("SELECT * FROM financiamentos WHERE id=? AND usuario_id=?", (fid, uid)).fetchone()
-                if not atual:
-                    flash("Financiamento não encontrado.", "danger")
-                else:
-                    nome = (request.form.get("nome") or "").strip()
-                    valor_total = _parse_centavos(request.form.get("valor_total", "0"))
-                    valor_entrada = _parse_centavos(request.form.get("valor_entrada", "0"))
-                    taxa_mes = _parse_float(request.form.get("taxa_juros_mes") or 0)
-                    prazo = int(request.form.get("prazo_meses") or 0)
-                    sistema = (request.form.get("sistema") or "PRICE").upper()
-                    data_inicio = request.form.get("data_inicio") or (atual["data_inicio"] or date.today().isoformat())
-                    id_cat = request.form.get("id_categoria") or None
-                    id_conta_raw = request.form.get("id_conta") or None
-                    id_conta = int(id_conta_raw) if id_conta_raw else None
-                    status = _normalizar_status(request.form.get("status"))
-                    pv = max(0, valor_total - valor_entrada)
-                    parcelas_pagas = int(atual["parcelas_pagas"] or 0)
-
-                    if not nome:
-                        flash("Informe uma descrição.", "danger")
-                    elif pv <= 0:
-                        flash("O valor financiado precisa ser maior que zero.", "danger")
-                    elif prazo < 1:
-                        flash("Prazo mínimo de 1 mês.", "danger")
-                    elif prazo < parcelas_pagas:
-                        flash("O prazo não pode ser menor que a quantidade de prestações já registradas.", "warning")
-                    else:
-                        status_final = "QUITADO" if parcelas_pagas >= prazo else status
-                        conn.execute(
-                            "UPDATE financiamentos SET nome=?, pv=?, taxa_mes=?, prazo=?, sistema=?, data_inicio=?, id_categoria=?, id_conta=?, valor_total=?, valor_entrada=?, status=? WHERE id=? AND usuario_id=?",
-                            (nome, pv, taxa_mes, prazo, sistema, data_inicio, id_cat, id_conta, valor_total, valor_entrada, status_final, fid, uid),
-                        )
-                        saldo_cents = _saldo_devedor_cents(pv, taxa_mes, prazo, parcelas_pagas, sistema)
-                        bem_id, divida_id = _upsert_patrimonio_financiamento(
-                            conn, uid, nome, valor_total, saldo_cents,
-                            atual["id_patrimonio_bem"] if "id_patrimonio_bem" in atual.keys() else None,
-                            atual["id_patrimonio_divida"] if "id_patrimonio_divida" in atual.keys() else None,
-                        )
-                        conn.execute(
-                            "UPDATE financiamentos SET id_patrimonio_bem=?, id_patrimonio_divida=? WHERE id=? AND usuario_id=?",
-                            (bem_id, divida_id, fid, uid),
-                        )
-                        conn.commit()
-                        flash("Financiamento atualizado.", "success")
-
-            elif acao == "excluir":
-                fid = int(request.form.get("id") or 0)
-                row = conn.execute("SELECT * FROM financiamentos WHERE id=? AND usuario_id=?", (fid, uid)).fetchone()
-                if not row:
-                    flash("Financiamento não encontrado.", "danger")
-                elif int(row["parcelas_pagas"] or 0) > 0:
-                    flash("Este financiamento já tem prestações registradas e só pode ser arquivado.", "warning")
-                elif not _remover_lancamentos_pendentes_financiamento(conn, uid, fid):
-                    flash("Existem lançamentos vinculados já realizados; use Arquivar para preservar o histórico.", "warning")
-                else:
-                    _remover_lancamentos_iniciais_financiamento(conn, uid, row)
-                    _delete_patrimonio_item(conn, uid, row["id_patrimonio_bem"] if "id_patrimonio_bem" in row.keys() else None)
-                    _delete_patrimonio_item(conn, uid, row["id_patrimonio_divida"] if "id_patrimonio_divida" in row.keys() else None)
-                    conn.execute("DELETE FROM financiamentos WHERE id=? AND usuario_id=?", (fid, uid))
-                    conn.commit()
-                    flash("Financiamento excluído com sucesso.", "success")
 
             elif acao == "pagar":
                 # Registra pagamento de 1 prestação e lança nos lançamentos
@@ -446,7 +335,7 @@ def api_tabela():
         data         = request.get_json(force=True) or {}
         valor_total  = float(data.get("valor_total")  or 0)
         valor_entrada= float(data.get("valor_entrada") or 0)
-        taxa_mes     = _parse_float(data.get("taxa_juros_mes") or 0)
+        taxa_mes     = _parse_percentual(data.get("taxa_juros_mes") or 0, 0.0)
         prazo        = int(data.get("prazo_meses") or 0)
         sistema      = str(data.get("sistema","PRICE")).upper()
         pv           = max(0.0, valor_total - valor_entrada)
@@ -476,7 +365,7 @@ def api_comparativo():
         data          = request.get_json(force=True) or {}
         valor_total   = float(data.get("valor_total")  or 0)
         valor_entrada = float(data.get("valor_entrada") or 0)
-        taxa_mes      = _parse_float(data.get("taxa_juros_mes") or 0)
+        taxa_mes      = _parse_percentual(data.get("taxa_juros_mes") or 0, 0.0)
         prazo         = int(data.get("prazo_meses") or 0)
         pv            = max(0.0, valor_total - valor_entrada)
 

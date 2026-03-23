@@ -73,6 +73,43 @@ def _parse_centavos(value: Any, default: int = 0) -> int:
         return int(default)
 
 
+
+
+def _parse_percentual(value: Any, default: float = 0.0) -> float:
+    """Parseia percentuais digitados em locale BR/EN sem assumir moeda.
+
+    Exemplos aceitos:
+    - "0,4923" -> 0.4923
+    - "18,5" -> 18.5
+    - "1.234,56" -> 1234.56
+    - 0.8 -> 0.8
+    """
+    if value is None or isinstance(value, bool):
+        return float(default)
+    if isinstance(value, (int, float)):
+        try:
+            return float(value)
+        except Exception:
+            return float(default)
+
+    s = str(value).strip()
+    if not s:
+        return float(default)
+    s = re.sub(r"[^0-9,\.\-]", "", s)
+    if not s:
+        return float(default)
+    if "," in s and "." in s:
+        if s.rfind(",") > s.rfind("."):
+            s = s.replace(".", "").replace(",", ".")
+        else:
+            s = s.replace(",", "")
+    elif "," in s:
+        s = s.replace(".", "").replace(",", ".")
+    try:
+        return float(s)
+    except Exception:
+        return float(default)
+
 def _centavos_to_reais(centavos: Any, default: float = 0.0) -> float:
     try:
         if centavos is None:

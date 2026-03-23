@@ -34,6 +34,7 @@ from config import (
     _garantir_lancamento_contrato_mes,
     _remover_lancamento_contrato_mes,
     _enrich_financiamento as _cfg_enrich_financiamento,
+    _prestacao_implantacao_segura_cent,
     _enrich_consorcio as _cfg_enrich_consorcio,
 )
 from services import _centavos_to_reais
@@ -867,7 +868,7 @@ def auditoria_implantacao_ajustar_contrato():
                 _remover_lancamento_contrato_mes(conn, uid, tipo="financiamento", contrato_id=contrato_id, competencia=competencia)
                 msg = "Obrigação do financiamento removida do mês-base."
             else:
-                valor_cent = int(round(float(info.get("prestacao_atual") or 0) * 100))
+                valor_cent = _prestacao_implantacao_segura_cent(info, saldo_devedor_cent=int(snap["saldo_devedor_snapshot"] or 0), pv_cent=int(row["pv"] or 0), parcelas_pagas=int(row["parcelas_pagas"] or 0), prazo=int(row["prazo"] or 0))
                 desc_nome = str(info.get("nome") or snap["nome"] or "Financiamento")
                 meio = f"conta_{int(row['id_conta'])}" if ("id_conta" in row.keys() and row["id_conta"]) else "dinheiro"
                 id_categoria = int(row["id_categoria"]) if ("id_categoria" in row.keys() and row["id_categoria"]) else None

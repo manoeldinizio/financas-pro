@@ -7,6 +7,170 @@
   const wrapDiaSemana = document.getElementById('wrap-dia-semana');
   const wrapMes = document.getElementById('wrap-mes-vencimento');
 
+  const dataNode = document.getElementById('implantacao-existing-data');
+  let existing = { financiamentos: [], consorcios: [], patrimonios: [] };
+  try {
+    existing = JSON.parse(dataNode?.textContent || '{}') || existing;
+  } catch (_) {}
+
+  const financiamentoMap = new Map((existing.financiamentos || []).map(item => [String(item.id), item]));
+  const consorcioMap = new Map((existing.consorcios || []).map(item => [String(item.id), item]));
+  const patrimonioMap = new Map((existing.patrimonios || []).map(item => [String(item.id), item]));
+
+  function brMoneyFromCents(value) {
+    const n = Math.abs(parseInt(value || 0, 10));
+    return (n / 100).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  }
+
+  function pctStr(value) {
+    const n = Number(value || 0);
+    if (!Number.isFinite(n)) return '';
+    return String(n).replace('.', ',');
+  }
+
+  function setValue(id, value) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.value = value == null ? '' : String(value);
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  function setChecked(id, checked) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.checked = !!checked;
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  function setEditingState(kind, editing) {
+    const submit = document.getElementById(`implant-${kind}-submit`);
+    const cancel = document.getElementById(`implant-${kind}-cancelar`);
+    if (submit) submit.innerHTML = editing
+      ? '<i class="bi bi-check2-circle me-2"></i>Salvar alterações'
+      : (kind === 'patrimonio'
+        ? '<i class="bi bi-save2 me-2"></i>Sincronizar patrimônio'
+        : (kind === 'consorcio'
+          ? '<i class="bi bi-save2 me-2"></i>Sincronizar consórcio'
+          : '<i class="bi bi-save2 me-2"></i>Sincronizar financiamento'));
+    if (cancel) cancel.classList.toggle('d-none', !editing);
+  }
+
+  function activateTab(buttonId) {
+    const btn = document.getElementById(buttonId);
+    if (!btn || typeof bootstrap === 'undefined' || !bootstrap.Tab) return;
+    bootstrap.Tab.getOrCreateInstance(btn).show();
+  }
+
+  function scrollToEl(selector) {
+    const el = document.querySelector(selector);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function resetFinanciamento() {
+    setValue('implant-financiamento-id', '');
+    setValue('implant-financiamento-nome', '');
+    setValue('implant-financiamento-valor-total', '');
+    setValue('implant-financiamento-entrada', '');
+    setValue('implant-financiamento-saldo', '');
+    setValue('implant-financiamento-taxa', '');
+    setValue('implant-financiamento-prazo', '');
+    setValue('implant-financiamento-pagas', '0');
+    setValue('implant-financiamento-sistema', 'PRICE');
+    setValue('implant-financiamento-status', 'EM_ANDAMENTO');
+    setValue('implant-financiamento-data-inicio', '');
+    setValue('implant-financiamento-conta', '');
+    setValue('implant-financiamento-categoria', '');
+    setEditingState('financiamento', false);
+  }
+
+  function loadFinanciamento(id) {
+    const item = financiamentoMap.get(String(id));
+    if (!item) return resetFinanciamento();
+    activateTab('tab-financiamentos');
+    setValue('implant-financiamento-id', item.id);
+    setValue('implant-financiamento-nome', item.nome || '');
+    setValue('implant-financiamento-valor-total', brMoneyFromCents(item.valor_total_cent || 0));
+    setValue('implant-financiamento-entrada', brMoneyFromCents(item.valor_entrada_cent || 0));
+    setValue('implant-financiamento-saldo', brMoneyFromCents(item.saldo_devedor_cent || 0));
+    setValue('implant-financiamento-taxa', pctStr(item.taxa_mes));
+    setValue('implant-financiamento-prazo', item.prazo || '');
+    setValue('implant-financiamento-pagas', item.parcelas_pagas || 0);
+    setValue('implant-financiamento-sistema', item.sistema || 'PRICE');
+    setValue('implant-financiamento-status', item.status || 'EM_ANDAMENTO');
+    setValue('implant-financiamento-data-inicio', item.data_inicio || '');
+    setValue('implant-financiamento-conta', item.id_conta || '');
+    setValue('implant-financiamento-categoria', item.id_categoria || '');
+    setEditingState('financiamento', true);
+    scrollToEl('#pane-financiamentos');
+  }
+
+  function resetConsorcio() {
+    setValue('implant-consorcio-id', '');
+    setValue('implant-consorcio-nome', '');
+    setValue('implant-consorcio-credito', '');
+    setValue('implant-consorcio-parcela-atual', '0');
+    setValue('implant-consorcio-total-parcelas', '');
+    setValue('implant-consorcio-parcela-valor', '');
+    setValue('implant-consorcio-taxa', '');
+    setValue('implant-consorcio-status', 'EM_ANDAMENTO');
+    setChecked('implant-consorcio-contemplado', false);
+    setValue('implant-consorcio-data-inicio', '');
+    setValue('implant-consorcio-conta', '');
+    setValue('implant-consorcio-categoria', '');
+    setEditingState('consorcio', false);
+  }
+
+  function loadConsorcio(id) {
+    const item = consorcioMap.get(String(id));
+    if (!item) return resetConsorcio();
+    activateTab('tab-consorcios');
+    setValue('implant-consorcio-id', item.id);
+    setValue('implant-consorcio-nome', item.nome || '');
+    setValue('implant-consorcio-credito', brMoneyFromCents(item.valor_credito_cent || 0));
+    setValue('implant-consorcio-parcela-atual', item.parcela_atual || 0);
+    setValue('implant-consorcio-total-parcelas', item.total_parcelas || '');
+    setValue('implant-consorcio-parcela-valor', brMoneyFromCents(item.parcela_valor_cent || 0));
+    setValue('implant-consorcio-taxa', pctStr(item.taxa_adm_pct));
+    setValue('implant-consorcio-status', item.status || 'EM_ANDAMENTO');
+    setChecked('implant-consorcio-contemplado', Number(item.contemplado || 0) === 1);
+    setValue('implant-consorcio-data-inicio', item.data_inicio || '');
+    setValue('implant-consorcio-conta', item.id_conta || '');
+    setValue('implant-consorcio-categoria', item.id_categoria || '');
+    setEditingState('consorcio', true);
+    scrollToEl('#pane-consorcios');
+  }
+
+  function resetPatrimonio() {
+    setValue('implant-patrimonio-id', '');
+    setValue('implant-patrimonio-tipo', 'bem');
+    setValue('implant-patrimonio-classe', '');
+    setValue('implant-patrimonio-descricao', '');
+    setValue('implant-patrimonio-instituicao', '');
+    setValue('implant-patrimonio-valor', '');
+    setValue('implant-patrimonio-acumulado', '');
+    setValue('implant-patrimonio-prazo', '');
+    setValue('implant-patrimonio-ano-alvo', '');
+    setEditingState('patrimonio', false);
+  }
+
+  function loadPatrimonio(id) {
+    const item = patrimonioMap.get(String(id));
+    if (!item) return resetPatrimonio();
+    setValue('implant-patrimonio-id', item.id);
+    setValue('implant-patrimonio-tipo', item.tipo || 'bem');
+    setValue('implant-patrimonio-classe', item.classe_investimento || '');
+    setValue('implant-patrimonio-descricao', item.descricao || '');
+    setValue('implant-patrimonio-instituicao', item.instituicao || '');
+    setValue('implant-patrimonio-valor', brMoneyFromCents(item.valor_cent || 0));
+    setValue('implant-patrimonio-acumulado', brMoneyFromCents(item.acumulado_cent || 0));
+    setValue('implant-patrimonio-prazo', item.prazo_projeto || '');
+    setValue('implant-patrimonio-ano-alvo', item.ano_alvo || '');
+    setEditingState('patrimonio', true);
+    scrollToEl('#etapa-6');
+  }
+
   function refreshSubs() {
     if (!catSel || !subSel) return;
     const catId = Number(catSel.value || 0);
@@ -25,8 +189,8 @@
   function refreshFreq() {
     if (!freqSel) return;
     const freq = freqSel.value || 'mensal';
-    wrapDiaSemana.classList.toggle('d-none', freq !== 'semanal');
-    wrapMes.classList.toggle('d-none', freq !== 'anual');
+    if (wrapDiaSemana) wrapDiaSemana.classList.toggle('d-none', freq !== 'semanal');
+    if (wrapMes) wrapMes.classList.toggle('d-none', freq !== 'anual');
   }
 
   if (catSel) {
@@ -37,5 +201,32 @@
     freqSel.addEventListener('change', refreshFreq);
     refreshFreq();
   }
+
+  document.getElementById('implant-financiamento-id')?.addEventListener('change', (e) => {
+    const id = e.target.value;
+    if (!id) resetFinanciamento(); else loadFinanciamento(id);
+  });
+  document.getElementById('implant-consorcio-id')?.addEventListener('change', (e) => {
+    const id = e.target.value;
+    if (!id) resetConsorcio(); else loadConsorcio(id);
+  });
+  document.getElementById('implant-patrimonio-id')?.addEventListener('change', (e) => {
+    const id = e.target.value;
+    if (!id) resetPatrimonio(); else loadPatrimonio(id);
+  });
+
+  document.getElementById('implant-financiamento-cancelar')?.addEventListener('click', resetFinanciamento);
+  document.getElementById('implant-consorcio-cancelar')?.addEventListener('click', resetConsorcio);
+  document.getElementById('implant-patrimonio-cancelar')?.addEventListener('click', resetPatrimonio);
+
+  document.querySelectorAll('.js-editar-implant').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const kind = btn.dataset.kind;
+      const id = btn.dataset.id;
+      if (kind === 'financiamento') loadFinanciamento(id);
+      if (kind === 'consorcio') loadConsorcio(id);
+      if (kind === 'patrimonio') loadPatrimonio(id);
+    });
+  });
 })();
 </script>
