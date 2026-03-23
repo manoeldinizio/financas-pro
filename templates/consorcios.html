@@ -2,6 +2,26 @@
 {% block title %}Consórcios — FinançasPro{% endblock %}
 {% block page_key %}consorcios{% endblock %}
 
+{% block head %}
+{{ super() }}
+<style>
+  .entity-edit-modal .modal-dialog { width: min(960px, calc(100vw - 1rem)); margin: .5rem auto; }
+  .entity-edit-modal .modal-content { max-height: calc(100dvh - 1rem); overflow: hidden !important; }
+  .entity-edit-modal form { display:flex; flex-direction:column; min-height:0; }
+  .entity-edit-modal .modal-body {
+    overflow-y:auto;
+    -webkit-overflow-scrolling:touch;
+    overscroll-behavior:contain;
+    max-height: calc(100dvh - 150px);
+  }
+  @media (max-width: 767.98px) {
+    .entity-edit-modal .modal-dialog { margin: 0; width: 100vw; max-width: 100vw; height: 100dvh; }
+    .entity-edit-modal .modal-content { border-radius: 0 !important; max-height: 100dvh; min-height: 100dvh; }
+    .entity-edit-modal .modal-body { max-height: calc(100dvh - 132px); padding-bottom: 2rem !important; }
+  }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="py-3 py-lg-4">
 
@@ -39,7 +59,7 @@
         </div>
         <div class="col-12 col-md-6">
           <label class="form-label text-muted small fw-bold">Taxa Adm. Total (%)</label>
-          <input type="number" step="0.01" class="form-control fw-bold" name="taxa_adm_pct" placeholder="Ex: 18" min="0">
+          <input type="text" inputmode="decimal" class="form-control fw-bold" name="taxa_adm_pct" placeholder="Ex: 18,50" autocomplete="off">
         </div>
         <div class="col-12 col-md-6">
           <label class="form-label text-muted small fw-bold">Status inicial</label>
@@ -222,8 +242,8 @@
       {% endif %}
     </div>
 
-    <div class="modal fade" id="modalEditarCons{{ c.id }}" tabindex="-1" aria-hidden="true">
-      <div class="modal-dialog modal-dialog-scrollable modal-lg modal-dialog-centered">
+    <div class="modal fade entity-edit-modal" id="modalEditarCons{{ c.id }}" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-fullscreen-md-down modal-dialog-scrollable modal-lg modal-dialog-centered">
         <div class="modal-content border-0" style="border-radius:var(--r-xl);overflow:hidden;">
           <div class="modal-header" style="background:var(--surface-2);">
             <h5 class="modal-title fw-bold"><i class="bi bi-pencil-square me-2" style="color:var(--info,#0dcaf0);"></i>Editar consórcio</h5>
@@ -254,7 +274,7 @@
               </div>
               <div class="col-12 col-md-6">
                 <label class="form-label text-muted small fw-bold">Taxa Adm. Total (%)</label>
-                <input type="number" step="0.01" class="form-control fw-bold" name="taxa_adm_pct" value="{{ '%.2f'|format(c.taxa_adm_pct) }}" min="0">
+                <input type="text" inputmode="decimal" class="form-control fw-bold" name="taxa_adm_pct" value="{{ ('%.2f'|format(c.taxa_adm_pct)).replace('.', ',') }}" autocomplete="off">
               </div>
               <div class="col-12 col-md-6">
                 <label class="form-label text-muted small fw-bold">Status</label>

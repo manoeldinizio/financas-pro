@@ -18,7 +18,7 @@ from flask_login import current_user, login_required
 
 from database import get_db_connection, ensure_defensive_schema_compatibility
 from settings import APP_VERSION
-from services import _parse_centavos, _centavos_to_reais
+from services import _parse_centavos, _centavos_to_reais, _parse_float
 from common import _inserir_lancamento, _lancamentos_sql_ctx, _fetch_categorias_visiveis
 from implantacao_snapshots import table_cols
 
@@ -245,7 +245,7 @@ def financiamentos():
                 nome          = (request.form.get("nome") or "").strip()
                 valor_total   = _parse_centavos(request.form.get("valor_total",   "0"))
                 valor_entrada = _parse_centavos(request.form.get("valor_entrada", "0"))
-                taxa_mes      = float(request.form.get("taxa_juros_mes") or 0)
+                taxa_mes      = _parse_float(request.form.get("taxa_juros_mes") or 0)
                 prazo         = int(request.form.get("prazo_meses") or 0)
                 sistema       = (request.form.get("sistema") or "PRICE").upper()
                 data_inicio   = request.form.get("data_inicio") or date.today().isoformat()
@@ -302,7 +302,7 @@ def financiamentos():
                     nome = (request.form.get("nome") or "").strip()
                     valor_total = _parse_centavos(request.form.get("valor_total", "0"))
                     valor_entrada = _parse_centavos(request.form.get("valor_entrada", "0"))
-                    taxa_mes = float(request.form.get("taxa_juros_mes") or 0)
+                    taxa_mes = _parse_float(request.form.get("taxa_juros_mes") or 0)
                     prazo = int(request.form.get("prazo_meses") or 0)
                     sistema = (request.form.get("sistema") or "PRICE").upper()
                     data_inicio = request.form.get("data_inicio") or (atual["data_inicio"] or date.today().isoformat())
@@ -446,7 +446,7 @@ def api_tabela():
         data         = request.get_json(force=True) or {}
         valor_total  = float(data.get("valor_total")  or 0)
         valor_entrada= float(data.get("valor_entrada") or 0)
-        taxa_mes     = float(data.get("taxa_juros_mes") or 0)
+        taxa_mes     = _parse_float(data.get("taxa_juros_mes") or 0)
         prazo        = int(data.get("prazo_meses") or 0)
         sistema      = str(data.get("sistema","PRICE")).upper()
         pv           = max(0.0, valor_total - valor_entrada)
@@ -476,7 +476,7 @@ def api_comparativo():
         data          = request.get_json(force=True) or {}
         valor_total   = float(data.get("valor_total")  or 0)
         valor_entrada = float(data.get("valor_entrada") or 0)
-        taxa_mes      = float(data.get("taxa_juros_mes") or 0)
+        taxa_mes      = _parse_float(data.get("taxa_juros_mes") or 0)
         prazo         = int(data.get("prazo_meses") or 0)
         pv            = max(0.0, valor_total - valor_entrada)
 

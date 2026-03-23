@@ -19,7 +19,7 @@ from flask_login import current_user, login_required
 
 from database import get_db_connection, ensure_defensive_schema_compatibility
 from settings import APP_VERSION
-from services import _parse_centavos, _centavos_to_reais
+from services import _parse_centavos, _centavos_to_reais, _parse_float
 from common import _inserir_lancamento, _lancamentos_sql_ctx, _fetch_categorias_visiveis
 from implantacao_snapshots import table_cols
 
@@ -213,7 +213,7 @@ def consorcios():
                 valor_credito  = _parse_centavos(request.form.get("valor_credito",  "0"))
                 parcela_valor  = _parse_centavos(request.form.get("parcela_valor",  "0"))
                 total_parcelas = int(request.form.get("total_parcelas") or 1)
-                taxa_adm_pct   = float(request.form.get("taxa_adm_pct") or 0)
+                taxa_adm_pct   = _parse_float(request.form.get("taxa_adm_pct") or 0)
                 data_inicio    = request.form.get("data_inicio") or date.today().isoformat()
                 id_cat         = request.form.get("id_categoria") or None
                 id_conta_raw   = request.form.get("id_conta") or None
@@ -269,7 +269,7 @@ def consorcios():
                     valor_credito = _parse_centavos(request.form.get("valor_credito", "0"))
                     parcela_valor = _parse_centavos(request.form.get("parcela_valor", "0"))
                     total_parcelas = int(request.form.get("total_parcelas") or 1)
-                    taxa_adm_pct = float(request.form.get("taxa_adm_pct") or 0)
+                    taxa_adm_pct = _parse_float(request.form.get("taxa_adm_pct") or 0)
                     data_inicio = request.form.get("data_inicio") or (atual["data_inicio"] or date.today().isoformat())
                     id_cat = request.form.get("id_categoria") or None
                     id_conta_raw = request.form.get("id_conta") or None
