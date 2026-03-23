@@ -1544,7 +1544,6 @@ def api_quick_snapshot():
         # Top 5 categorias do mês (para aba Mês)
         from financial_queries import top_categorias_despesa
         top_cats = top_categorias_despesa(conn, uid, contexto="quick:snapshot:top", mes_ref=mes, limit=5)
-        top_cats_total = sum(int(c.get("total_cent") or 0) for c in (top_cats or []))
 
         # Orçamento total x realizado (barra de progresso)
         orc_total = conn.execute(
@@ -1584,7 +1583,7 @@ def api_quick_snapshot():
             {
                 "nome": c.get("categoria") or c.get("nome") or c.get("cat") or "Sem categoria",
                 "valor": _centavos_to_reais(c.get("total_cent", 0), 0.0),
-                "pct": round((float(c.get("total_cent") or 0) / top_cats_total * 100.0), 1) if top_cats_total > 0 else 0.0,
+                "pct": round(((float(c.get("total_cent") or 0) / float(fluxo["saidas_cent"] or 0)) * 100.0), 1) if float(fluxo["saidas_cent"] or 0) > 0 else 0.0,
             }
             for c in (top_cats or [])
         ],

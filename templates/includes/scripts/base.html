@@ -302,8 +302,23 @@ function abrirModalLancamentoRapido(){
     if (isStandalone) { window.location.href = '/lancar-rapido'; return; }
     var modalEl = document.getElementById('modalLancamentoRapido');
     if(!modalEl) { window.location.href = '/lancar-texto'; return; }
-    new bootstrap.Modal(modalEl).show();
-    setTimeout(function(){ document.getElementById('quickLaunchText')?.focus(); }, 250);
+
+    if (!modalEl.dataset.focusBound) {
+      modalEl.addEventListener('shown.bs.modal', function(){
+        window.requestAnimationFrame(function(){
+          document.getElementById('quickLaunchText')?.focus();
+        });
+      });
+      modalEl.addEventListener('hidden.bs.modal', function(){
+        var active = document.activeElement;
+        if (active && modalEl.contains(active) && typeof active.blur === 'function') {
+          active.blur();
+        }
+      });
+      modalEl.dataset.focusBound = '1';
+    }
+
+    bootstrap.Modal.getOrCreateInstance(modalEl).show();
 }
 
 async function processarLancamentoRapido(){

@@ -1,11 +1,11 @@
 /* ================================================================
-   SERVICE WORKER — FinançasPro v54-quick-pwa
+   SERVICE WORKER — FinançasPro v54-assist
    Estratégia Híbrida: 
      - Estáticos (CSS/JS/Imagens): Cache-First
      - Navegação (HTML/APIs): Network-First
    ================================================================ */
 
-const CACHE_NAME = 'financas-pro-v54-quick-pwa';
+const CACHE_NAME = 'financas-pro-v54-assist';
 const OFFLINE_URL = '/offline';
 
 const DB_NAME = 'financas-offline-queue';
@@ -16,8 +16,8 @@ const OFFLINE_POST_PATTERNS = [
   '/api/lancar-texto/salvar',
   '/api/quick/lancar',
   '/transferencias',
-  '/api/lancamento/',
-  '/deletar_lancamento/',
+  '/api/ocr/salvar',
+  '/deletar_lancamento/'
 ];
 
 function shouldQueueRequest(request) {
@@ -25,9 +25,29 @@ function shouldQueueRequest(request) {
   try {
     const url = new URL(request.url);
     if (url.origin !== self.location.origin) return false;
+    if (url.pathname.startsWith('/api/lancamento/') && url.pathname.endsWith('/editar')) return true;
     return OFFLINE_POST_PATTERNS.some(pattern => url.pathname.startsWith(pattern));
   } catch (_) {
     return false;
+  }
+}
+
+async function parseRequestBody(request) {
+  const contentType = request.headers.get('Content-Type') || 'application/json';
+  if (contentType.includes('application/x-www-form-urlencoded')) {
+    return { bodyType: 'form', data: await request.clone().text() };
+  }
+  if (contentType.includes('application/json')) {
+    try {
+      return { bodyType: 'json', data: await request.clone().json() };
+    } catch (_) {
+      return { bodyType: 'json', data: {} };
+    }
+  }
+  try {
+    return { bodyType: 'text', data: await request.clone().text() };
+  } catch (_) {
+    return { bodyType: 'json', data: {} };
   }
 }
 
@@ -53,14 +73,6 @@ async function enqueueAction(action) {
     tx.oncomplete = () => resolve(true);
     tx.onerror = () => reject(tx.error);
   });
-}
-
-async function serializeRequestBody(request) {
-  try {
-    return await request.clone().text();
-  } catch (_) {
-    return '';
-  }
 }
 
 async function getQueuedActions() {
@@ -99,10 +111,12 @@ async function syncOfflineQueue() {
   for (const job of jobs) {
     try {
       const csrfToUse = freshCsrfToken || (job.headers && job.headers['X-CSRFToken']) || '';
-      const contentType = (job.headers && job.headers['Content-Type']) || 'application/json';
-      const rawBody = typeof job.rawBody === 'string'
-        ? job.rawBody
-        : (contentType.includes('application/json') ? JSON.stringify(job.data || {}) : '');
+      const contentType = (job.headers && job.headers['Content-Type']) || (job.bodyType === 'form' ? 'application/x-www-form-urlencoded' : 'application/json');
+      const body = job.bodyType === 'form'
+        ? String(job.data || '')
+        : job.bodyType === 'text'
+          ? String(job.data || '')
+          : JSON.stringify(job.data || {});
       const resp = await fetch(job.url, {
         method: 'POST',
         credentials: 'same-origin',
@@ -110,7 +124,7 @@ async function syncOfflineQueue() {
           'Content-Type': contentType,
           'X-CSRFToken': csrfToUse,
         },
-        body: rawBody
+        body,
       });
       if (resp.ok) await deleteQueuedAction(job.id);
     } catch (_) {}
@@ -137,7 +151,7 @@ const OFFLINE_FALLBACK_ROUTES = [
 ];
 
 // APIs com cache curto para o mini-app funcionar offline
-const QUICK_API_CACHE = 'financas-quick-api-v2';
+const QUICK_API_CACHE = 'financas-quick-api-v1';
 const QUICK_API_ROUTES = ['/api/quick/snapshot'];
 
 // ── Instalação Segura ───────────────────────────────────────────
@@ -204,22 +218,17 @@ self.addEventListener('fetch', event => {
       try {
         return await fetch(request.clone());
       } catch (_) {
-        const contentType = request.headers.get('Content-Type') || 'application/json';
-        let body = {};
-        if (contentType.includes('application/json')) {
-          try { body = await request.clone().json(); } catch (_) {}
-        }
-        const rawBody = await serializeRequestBody(request);
+        const parsedBody = await parseRequestBody(request);
         await enqueueAction({
           url: request.url,
-          data: body,
-          rawBody,
+          data: parsedBody.data,
+          bodyType: parsedBody.bodyType,
           headers: {
-            'Content-Type': contentType,
+            'Content-Type': request.headers.get('Content-Type') || 'application/json',
             'X-CSRFToken': request.headers.get('X-CSRFToken') || ''
           }
         });
-        return new Response(JSON.stringify({ queued: true, ok: true, message: 'Salvo offline. Sincronizando quando a conexão voltar.' }), {
+        return new Response(JSON.stringify({ queued: true, message: 'Salvo offline. Sincronizando quando a conexão voltar.' }), {
           status: 202,
           headers: { 'Content-Type': 'application/json' }
         });
