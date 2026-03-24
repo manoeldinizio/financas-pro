@@ -400,7 +400,6 @@ function showAssistOnboarding(force=false) {
   const card = document.getElementById('assist-onboarding');
   if (!card) return;
   if (force) {
-    markAssistOnboardingSeen();
     card.hidden = false;
     card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     return;
