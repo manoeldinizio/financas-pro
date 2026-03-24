@@ -837,3 +837,74 @@ body[data-page-key="lancamento-editar"] .fab-lancamento {
     .fp-page-actions .btn{ width:100%; }
     .fp-action-cluster{ width:100%; }
 }
+
+
+/* ================= Implantação inicial: refinamento real de hierarquia ================= */
+body[data-page-key="implantacao-inicial"] .panel-card .btn:not(.btn-close):not(.btn-link) {
+  min-height: 42px;
+}
+body[data-page-key="implantacao-inicial"] .fp-implant-submit {
+  min-height: 44px !important;
+  padding: .62rem 1rem !important;
+  font-size: .93rem !important;
+  border-radius: 14px !important;
+  box-shadow: none !important;
+}
+body[data-page-key="implantacao-inicial"] .fp-implant-secondary {
+  min-height: 40px !important;
+  padding: .55rem .95rem !important;
+  font-size: .9rem !important;
+  border-radius: 14px !important;
+}
+body[data-page-key="implantacao-inicial"] .fp-implant-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: .75rem;
+  flex-wrap: wrap;
+}
+body[data-page-key="implantacao-inicial"] .fp-implant-skip {
+  display: flex;
+  justify-content: flex-end;
+}
+body[data-page-key="implantacao-inicial"] .fp-implant-review-actions,
+body[data-page-key="implantacao-inicial"] .fp-inline-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+body[data-page-key="implantacao-inicial"] .fp-implant-review-btn,
+body[data-page-key="implantacao-inicial"] .js-editar-implant,
+body[data-page-key="implantacao-inicial"] .js-remover-implant {
+  min-height: 34px !important;
+  padding: .4rem .8rem !important;
+  font-size: .82rem !important;
+  font-weight: 700 !important;
+  border-radius: 12px !important;
+  line-height: 1.1 !important;
+}
+body[data-page-key="implantacao-inicial"] .fp-implant-review-btn i,
+body[data-page-key="implantacao-inicial"] .js-editar-implant i,
+body[data-page-key="implantacao-inicial"] .js-remover-implant i {
+  font-size: .82rem !important;
+}
+body[data-page-key="implantacao-inicial"] .fp-implant-review-btn--danger,
+body[data-page-key="implantacao-inicial"] .js-remover-implant {
+  color: var(--danger) !important;
+  border-color: rgba(226, 83, 83, .38) !important;
+  background: rgba(226, 83, 83, .04) !important;
+}
+body[data-page-key="implantacao-inicial"] .table td .btn,
+body[data-page-key="implantacao-inicial"] .table-responsive .btn {
+  box-shadow: none !important;
+}
+@media (max-width: 768px) {
+  body[data-page-key="implantacao-inicial"] .fp-implant-actions,
+  body[data-page-key="implantacao-inicial"] .fp-implant-skip {
+    justify-content: stretch;
+  }
+  body[data-page-key="implantacao-inicial"] .fp-implant-actions > .btn,
+  body[data-page-key="implantacao-inicial"] .fp-implant-skip .btn {
+    width: 100%;
+  }
+}
