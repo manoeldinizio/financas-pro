@@ -785,126 +785,176 @@ body[data-page-key="lancamento-editar"] .fab-lancamento {
 }
 
 
-/* === Lote 12: consolidação final visível === */
-.fp-auth-form{
-    display:flex;
-    flex-direction:column;
-    gap:1rem;
-}
-.fp-auth-stack > * + *{ margin-top: .85rem; }
-.fp-auth-note{
-    font-size:.78rem;
-    color:var(--text-3);
-    margin-top:8px;
-    background:var(--surface-2);
-    border:1px solid var(--border);
-    border-radius:12px;
-    padding:10px 12px;
-}
-.fp-auth-submit,
-.btn-auth.fp-auth-submit{
-    width:100%;
-    min-height:var(--fp-control-h-lg);
-    border-radius:16px;
-    justify-content:center;
-    box-shadow:var(--brand-shadow-soft);
-}
-.fp-status-card{
-    max-width:560px;
-    margin-inline:auto;
-    border-radius:24px;
-}
-.fp-status-actions,
-.fp-utility-actions{
-    display:flex;
-    gap:.75rem;
-    flex-wrap:wrap;
-    align-items:center;
-}
-.fp-page-actions .fp-btn-compact,
-.fp-inline-actions .fp-btn-compact,
-.fp-admin-actions .fp-btn-compact,
-.fp-card-actions .fp-btn-compact{
-    min-height:var(--fp-control-h-sm);
-    padding:.5rem .85rem;
-    border-radius:999px;
-}
-.fp-action-cluster{ display:flex; gap:.65rem; flex-wrap:wrap; align-items:center; }
-@media (max-width: 767.98px){
-    .fp-auth-submit,
-    .fp-status-actions .btn,
-    .fp-utility-actions .btn,
-    .fp-page-actions .btn{ width:100%; }
-    .fp-action-cluster{ width:100%; }
+/* ========================================================================== 
+   CONSOLIDACAO FINAL DE HIERARQUIA DE ACOES
+   Mantem CTA principal visivel sem deixar a interface pesada.
+   ========================================================================== */
+
+.fp-stage-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: .65rem;
 }
 
+.fp-stage-submit,
+.fp-stage-cancel,
+.fp-stage-skip {
+    min-height: 40px !important;
+    border-radius: 999px !important;
+    padding: .55rem .9rem !important;
+    font-size: .88rem !important;
+    line-height: 1.15 !important;
+    box-shadow: none !important;
+}
 
-/* ================= Implantação inicial: refinamento real de hierarquia ================= */
-body[data-page-key="implantacao-inicial"] .panel-card .btn:not(.btn-close):not(.btn-link) {
-  min-height: 42px;
+.fp-stage-submit {
+    min-width: 0;
 }
-body[data-page-key="implantacao-inicial"] .fp-implant-submit {
-  min-height: 44px !important;
-  padding: .62rem 1rem !important;
-  font-size: .93rem !important;
-  border-radius: 14px !important;
-  box-shadow: none !important;
+
+.fp-stage-submit i,
+.fp-stage-cancel i,
+.fp-stage-skip i,
+.fp-btn-compact i {
+    font-size: .92em;
 }
-body[data-page-key="implantacao-inicial"] .fp-implant-secondary {
-  min-height: 40px !important;
-  padding: .55rem .95rem !important;
-  font-size: .9rem !important;
-  border-radius: 14px !important;
+
+.fp-stage-skip,
+.fp-stage-cancel {
+    font-weight: 700 !important;
 }
-body[data-page-key="implantacao-inicial"] .fp-implant-actions {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: .75rem;
-  flex-wrap: wrap;
+
+.fp-review-actions,
+.fp-inline-actions,
+.fp-card-actions,
+.fp-table-actions,
+.fp-admin-actions,
+.fp-utility-actions {
+    gap: .5rem !important;
 }
-body[data-page-key="implantacao-inicial"] .fp-implant-skip {
-  display: flex;
-  justify-content: flex-end;
+
+.fp-btn-compact,
+.btn.btn-sm.btn-outline-secondary,
+.btn.btn-sm.btn-outline-danger,
+.btn.btn-sm.btn-outline-primary,
+.btn.btn-sm.btn-outline-info,
+.btn.btn-sm.btn-outline-dark {
+    min-height: 34px !important;
+    padding: .36rem .7rem !important;
+    font-size: .79rem !important;
+    border-radius: 999px !important;
+    font-weight: 700 !important;
+    box-shadow: none !important;
 }
-body[data-page-key="implantacao-inicial"] .fp-implant-review-actions,
-body[data-page-key="implantacao-inicial"] .fp-inline-actions {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: .5rem;
+
+main .btn.btn-brand.fw-bold.rounded-pill:not(.btn-lg):not(.fp-auth-submit),
+main .btn.btn-outline-secondary.fw-bold.rounded-pill:not(.rounded-circle):not(.btn-lg),
+main .btn.btn-outline-danger.fw-bold.rounded-pill:not(.rounded-circle):not(.btn-lg),
+main .btn.btn-outline-primary.fw-bold.rounded-pill:not(.rounded-circle):not(.btn-lg),
+main .btn.btn-dark.fw-bold.rounded-pill:not(.rounded-circle):not(.btn-lg) {
+    min-height: 40px !important;
+    padding: .58rem .95rem !important;
+    font-size: .89rem !important;
+    box-shadow: none !important;
 }
-body[data-page-key="implantacao-inicial"] .fp-implant-review-btn,
-body[data-page-key="implantacao-inicial"] .js-editar-implant,
-body[data-page-key="implantacao-inicial"] .js-remover-implant {
-  min-height: 34px !important;
-  padding: .4rem .8rem !important;
-  font-size: .82rem !important;
-  font-weight: 700 !important;
-  border-radius: 12px !important;
-  line-height: 1.1 !important;
+
+main .btn.btn-lg.rounded-pill,
+main .btn.btn-brand.btn-lg.rounded-pill,
+main .btn.btn-dark.btn-lg.rounded-pill,
+main .btn.btn-success.btn-lg.rounded-pill,
+main .btn.btn-info.btn-lg.rounded-pill {
+    min-height: 46px !important;
+    padding: .7rem 1rem !important;
+    font-size: .94rem !important;
 }
-body[data-page-key="implantacao-inicial"] .fp-implant-review-btn i,
-body[data-page-key="implantacao-inicial"] .js-editar-implant i,
-body[data-page-key="implantacao-inicial"] .js-remover-implant i {
-  font-size: .82rem !important;
+
+main .btn.w-100.rounded-pill {
+    padding-inline: 1rem !important;
 }
-body[data-page-key="implantacao-inicial"] .fp-implant-review-btn--danger,
-body[data-page-key="implantacao-inicial"] .js-remover-implant {
-  color: var(--danger) !important;
-  border-color: rgba(226, 83, 83, .38) !important;
-  background: rgba(226, 83, 83, .04) !important;
+
+.fp-form-actions,
+.fp-modal-footer,
+.form-submit-bar,
+.modal-footer {
+    gap: .65rem;
 }
-body[data-page-key="implantacao-inicial"] .table td .btn,
-body[data-page-key="implantacao-inicial"] .table-responsive .btn {
-  box-shadow: none !important;
+
+.fp-form-actions .btn,
+.fp-modal-footer .btn,
+.modal-footer .btn {
+    min-width: 0;
 }
-@media (max-width: 768px) {
-  body[data-page-key="implantacao-inicial"] .fp-implant-actions,
-  body[data-page-key="implantacao-inicial"] .fp-implant-skip {
-    justify-content: stretch;
-  }
-  body[data-page-key="implantacao-inicial"] .fp-implant-actions > .btn,
-  body[data-page-key="implantacao-inicial"] .fp-implant-skip .btn {
-    width: 100%;
-  }
+
+.fp-section-card {
+    border-radius: var(--fp-card-radius);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    box-shadow: var(--shadow-xs);
+}
+
+.fp-surface-strip {
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    background: linear-gradient(180deg, rgba(255,255,255,.98), rgba(248,250,252,.96));
+}
+
+#implantacao-inicial .panel-card,
+#implantacao-inicial .border.rounded-4.p-4,
+#implantacao-inicial .border.rounded-4.p-3 {
+    border-radius: 18px !important;
+}
+
+#implantacao-inicial .badge.rounded-pill {
+    padding: .42rem .72rem !important;
+}
+
+#implantacao-inicial .fp-review-actions .btn,
+#implantacao-inicial .js-editar-implant,
+#implantacao-inicial .btn.btn-sm.btn-outline-danger,
+#implantacao-inicial .btn.btn-sm.btn-outline-secondary {
+    min-height: 32px !important;
+    padding: .33rem .62rem !important;
+    font-size: .77rem !important;
+}
+
+#implantacao-inicial .table td:last-child .d-inline-flex {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+@media (max-width: 767.98px) {
+    .fp-stage-actions,
+    .fp-form-actions,
+    .fp-modal-footer,
+    .modal-footer,
+    .fp-page-actions,
+    .fp-page-actions__tools,
+    .fp-toolbar-actions,
+    .fp-inline-actions,
+    .fp-card-actions,
+    .fp-table-actions,
+    .fp-admin-actions,
+    .fp-utility-actions {
+        width: 100%;
+    }
+
+    .fp-stage-actions > *,
+    .fp-form-actions > *,
+    .fp-modal-footer > *,
+    .modal-footer > *,
+    .fp-page-actions > *,
+    .fp-page-actions__tools > *,
+    .fp-toolbar-actions > *,
+    .fp-inline-actions > *,
+    .fp-card-actions > *,
+    .fp-table-actions > *,
+    .fp-admin-actions > *,
+    .fp-utility-actions > * {
+        flex: 1 1 auto;
+    }
+
+    #implantacao-inicial .table td:last-child {
+        min-width: 160px;
+    }
 }

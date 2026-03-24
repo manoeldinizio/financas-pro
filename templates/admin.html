@@ -3,7 +3,7 @@
 {% block content %}
 <div class="container-lg py-4" style="max-width:1280px;">
 
-  <div class="d-flex flex-wrap align-items-center justify-content-between mb-4 gap-3 fp-page-actions">
+  <div class="d-flex flex-wrap align-items-center justify-content-between mb-4 gap-3">
     <div class="d-flex align-items-center gap-3">
       <div style="width:56px;height:56px;border-radius:16px;background:linear-gradient(135deg, #F5A623, #D97706);color:white;display:flex;align-items:center;justify-content:center;font-size:1.8rem;box-shadow:var(--shadow-sm);">
           <i class="bi bi-shield-lock-fill"></i>
@@ -13,7 +13,7 @@
         <p class="section-subtitle mb-0">Área restrita para gestão de usuários, infraestrutura e integrações globais.</p>
       </div>
     </div>
-    <a href="{{ url_for('admin.logs') }}" class="btn btn-dark fw-bold rounded-pill px-4 shadow-sm fp-btn-compact fp-btn-soft-dark">
+    <a href="{{ url_for('admin.logs') }}" class="btn btn-dark fp-stage-submit">
         <i class="bi bi-terminal-fill me-2"></i>Ver Logs do Sistema
     </a>
   </div>
@@ -71,24 +71,24 @@
                 <td class="text-muted small"><i class="bi bi-clock-history me-1"></i>{{ u.ultimo_acesso[:16] if u.ultimo_acesso else 'Nunca acessou' }}</td>
                 
                 <td class="text-end pe-4">
-                  <div class="d-flex gap-2 justify-content-end fp-admin-actions">
+                  <div class="d-flex gap-2 justify-content-end">
                     {% if u.id != current_user.id %}
                     <form method="post" action="{{ url_for('admin.toggle_ativo', uid=u.id) }}" class="m-0 form-loading">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                      <button class="btn btn-sm {% if u.ativo %}btn-outline-danger{% else %}btn-outline-success{% endif %} fw-bold fp-btn-compact" title="{{ 'Cortar Acesso' if u.ativo else 'Restaurar Acesso' }}">
+                      <button class="btn btn-sm {% if u.ativo %}btn-outline-danger{% else %}btn-outline-success{% endif %} fw-bold" title="{{ 'Cortar Acesso' if u.ativo else 'Restaurar Acesso' }}">
                         <i class="bi {% if u.ativo %}bi-person-x-fill{% else %}bi-person-check-fill{% endif %}"></i>
                       </button>
                     </form>
                     <form method="post" action="{{ url_for('admin.toggle_admin', uid=u.id) }}" class="m-0 form-loading">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                      <button class="btn btn-sm {% if u.is_admin %}btn-outline-warning{% else %}btn-outline-secondary{% endif %} fw-bold fp-btn-compact" title="Promover/Despromover">
+                      <button class="btn btn-sm {% if u.is_admin %}btn-outline-warning{% else %}btn-outline-secondary{% endif %} fw-bold" title="Promover/Despromover">
                         <i class="bi bi-star-fill"></i>
                       </button>
                     </form>
                     {% endif %}
                     <form method="post" action="{{ url_for('admin.revogar_sessao', uid=u.id) }}" class="m-0 form-loading" onsubmit="return confirm('Este aviso ficará registrado. Prosseguir?');">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                      <button class="btn btn-sm btn-outline-dark fw-bold fp-btn-compact" title="Gerar Alerta Disciplinar">
+                      <button class="btn btn-sm btn-outline-dark fw-bold" title="Gerar Alerta Disciplinar">
                         <i class="bi bi-exclamation-triangle-fill"></i>
                       </button>
                     </form>
@@ -117,7 +117,7 @@
                         <div class="text-muted fw-bold small text-uppercase" style="letter-spacing:1px;">Peso do Arquivo SQL</div>
                         <div class="fw-black fs-2 text-dark">{{ stats.db_size_mb }} <span class="fs-5 text-muted">MB</span></div>
                     </div>
-                    <a href="{{ download_db_url }}" class="btn btn-brand btn-lg fw-bold rounded-pill shadow-sm" onclick="return confirm('O Arquivo bruto .db contém todas as senhas criptografadas e dados de todos os usuários. Tem certeza de que quer baixar para a sua máquina local?');">
+                    <a href="{{ download_db_url }}" class="btn btn-brand fp-stage-submit" onclick="return confirm('O Arquivo bruto .db contém todas as senhas criptografadas e dados de todos os usuários. Tem certeza de que quer baixar para a sua máquina local?');">
                         <i class="bi bi-cloud-arrow-down-fill me-2"></i>Extrair DB
                     </a>
                 </div>
@@ -147,7 +147,7 @@
                     <div class="text-muted small mb-3 lh-sm">Ao mudar de domínio, o Telegram tem de ser re-avisado de onde está o código-fonte atual.</div>
                     <form method="post" action="{{ url_for('admin.admin_registrar_webhook') }}" class="form-loading">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                        <button class="btn btn-outline-primary fw-bold rounded-pill px-4 shadow-sm w-100">Disparar Sinal Webhook</button>
+                        <button class="btn btn-outline-primary fp-stage-submit w-100">Disparar Sinal Webhook</button>
                     </form>
                 </div>
                 
@@ -156,7 +156,7 @@
                     <div class="text-muted small mb-3 lh-sm">Força todos os usuários que ainda tenham modelos obsoletos nas configurações a usar o motor mais rápido atual.</div>
                     <form method="post" action="{{ url_for('admin.resetar_gemini') }}" class="form-loading" onsubmit="return confirm('Alterar os bancos de dados de todos os usuários?');">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                        <button class="btn btn-warning text-dark fw-bold rounded-pill px-4 shadow-sm w-100">Injetar Upgrade IA</button>
+                        <button class="btn btn-warning fp-stage-submit text-dark w-100">Injetar Upgrade IA</button>
                     </form>
                 </div>
             </div>

@@ -11,10 +11,10 @@
       <p class="section-subtitle mb-0">Separe dinheiro por objetivo — viagem, reserva, reforma...</p>
     </div>
     <div class="d-flex gap-2">
-      <button class="btn btn-outline-secondary btn-sm fw-bold shadow-sm fp-btn-compact" data-bs-toggle="modal" data-bs-target="#modalAlocar">
+      <button class="btn btn-outline-secondary btn-sm fw-bold rounded-pill shadow-sm" data-bs-toggle="modal" data-bs-target="#modalAlocar">
         <i class="bi bi-box-arrow-in-down me-1"></i>Transferir Fundos
       </button>
-      <button class="btn btn-brand btn-sm fw-bold shadow-sm fp-btn-compact" data-bs-toggle="modal" data-bs-target="#modalNovoEnvelope">
+      <button class="btn btn-brand btn-sm fw-bold rounded-pill shadow-sm" data-bs-toggle="modal" data-bs-target="#modalNovoEnvelope">
         <i class="bi bi-plus-lg me-1"></i>Novo Cofre
       </button>
     </div>
@@ -120,7 +120,7 @@
                     <strong class="text-success" style="font-size:0.85rem;">+{{ a.valor | brl }}</strong>
                     <form method="POST" action="{{ url_for('envelopes.remover_alocacao', aloc_id=a.id) }}" class="m-0 form-loading" onsubmit="return confirm('Estornar esta movimentação do cofre?');">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                      <button type="submit" class="btn btn-link btn-sm text-danger p-0 border-0 text-decoration-none fp-btn-soft-danger"><i class="bi bi-x-circle-fill"></i></button>
+                      <button type="submit" class="btn btn-link btn-sm text-danger p-0 border-0 text-decoration-none"><i class="bi bi-x-circle-fill"></i></button>
                     </form>
                   </div>
                 </div>
@@ -147,7 +147,7 @@
       <h4 class="fw-bold text-dark">Nenhum Cofre Ativo</h4>
       <p class="text-muted mb-4">Crie cofres para organizar seu capital em projetos futuros de forma inteligente.<br>
         Ex: <strong><i class="bi bi-house me-1"></i>Reforma da Casa</strong>, <strong><i class="bi bi-car-front me-1"></i>Troca de Carro</strong></p>
-      <button class="btn btn-brand fw-bold shadow-sm fp-btn-compact" data-bs-toggle="modal" data-bs-target="#modalNovoEnvelope">
+      <button class="btn btn-brand btn-lg fw-bold rounded-pill px-4 shadow-sm" data-bs-toggle="modal" data-bs-target="#modalNovoEnvelope">
         <i class="bi bi-plus-lg me-2"></i>Criar Primeiro Cofre
       </button>
     </div>
@@ -184,12 +184,12 @@
               {% if envelopes %}
                 {% if l.sugestao_envelope_id %}
                     <span class="badge bg-success me-2"><i class="bi bi-stars me-1"></i>Conexão Identificada</span>
-                    <button class="btn btn-sm btn-brand fw-bold shadow-sm fp-btn-compact"
+                    <button class="btn btn-sm btn-brand fp-btn-compact"
                             onclick="vincularLancamento('{{ l.id }}', '{{ l.descricao|e }}', {{ l.valor }}, '{{ l.data_competencia | dataBR }}', '{{ l.sugestao_envelope_id }}')">
                         Associar
                     </button>
                 {% else %}
-                    <button class="btn btn-sm btn-outline-secondary fw-bold fp-btn-compact"
+                    <button class="btn btn-sm btn-outline-secondary fw-bold rounded-pill px-3"
                             onclick="vincularLancamento('{{ l.id }}', '{{ l.descricao|e }}', {{ l.valor }}, '{{ l.data_competencia | dataBR }}')">
                         Alocar no Cofre
                     </button>
@@ -256,8 +256,8 @@
           </div>
         </div>
         <div class="modal-footer border-top bg-light" style="border-radius:0 0 var(--r-xl) var(--r-xl);">
-          <button type="button" class="btn btn-outline-secondary fw-bold fp-btn-compact" data-bs-dismiss="modal">Cancelar</button>
-          <button type="submit" class="btn btn-brand fw-bold shadow-sm fp-btn-compact">Criar Cofre</button>
+          <button type="button" class="btn btn-outline-secondary fw-bold rounded-pill px-4" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-brand fp-stage-submit">Criar Cofre</button>
         </div>
       </form>
     </div>
@@ -303,8 +303,8 @@
           </div>
         </div>
         <div class="modal-footer border-top bg-light" style="border-radius:0 0 var(--r-xl) var(--r-xl);">
-          <button type="button" class="btn btn-outline-secondary fw-bold fp-btn-compact" data-bs-dismiss="modal">Fechar</button>
-          <button type="submit" class="btn btn-brand fw-bold shadow-sm fp-btn-compact">Salvar Configurações</button>
+          <button type="button" class="btn btn-outline-secondary fw-bold rounded-pill px-4" data-bs-dismiss="modal">Fechar</button>
+          <button type="submit" class="btn btn-brand fp-stage-submit">Salvar Configurações</button>
         </div>
       </form>
     </div>
@@ -368,8 +368,8 @@
           </div>
         </div>
         <div class="modal-footer border-top border-0 pb-4 px-4">
-          <button type="button" class="btn btn-outline-secondary flex-fill fw-bold fp-btn-compact" data-bs-dismiss="modal">Cancelar</button>
-          <button type="submit" class="btn btn-brand flex-fill fw-bold shadow-sm fp-btn-compact">Confirmar Alocação</button>
+          <button type="button" class="btn btn-outline-secondary flex-fill fw-bold rounded-pill" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-brand flex-fill fw-bold rounded-pill shadow-sm">Confirmar Alocação</button>
         </div>
       </form>
     </div>

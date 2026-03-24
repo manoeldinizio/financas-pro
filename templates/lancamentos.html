@@ -119,7 +119,7 @@
         {% endif %}
     </div>
     {% if not only_form %}
-    <div class="page-actions fp-page-actions action-toolbar align-items-center flex-wrap">
+    <div class="page-actions action-toolbar align-items-center flex-wrap">
         <form method="GET" class="d-flex align-items-center gap-2">
             <input type="hidden" name="mes" value="{{ request.args.get('mes', '') }}">
             <input type="hidden" name="ano" value="{{ request.args.get('ano', '') }}">
@@ -140,21 +140,21 @@
                 {% for opt in [50, 100, 200, 500] %}<option value="{{ opt }}" {% if per_page == opt %}selected{% endif %}>{{ opt }}</option>{% endfor %}
             </select>
         </form>
-        <a href="{{ url_for('contas.exportar_relatorio') }}" class="btn btn-sm btn-outline-secondary fw-bold fp-btn-compact">
+        <a href="{{ url_for('contas.exportar_relatorio') }}" class="btn btn-sm btn-outline-secondary fw-bold">
             <i class="bi bi-file-earmark-excel me-1 text-success"></i>Exportar planilha
         </a>
-        <a href="{{ url_for('lancamentos.lancar') }}" class="btn btn-sm btn-brand fw-bold fp-btn-compact">
+        <a href="{{ url_for('lancamentos.lancar') }}" class="btn btn-sm btn-brand fw-bold">
             <i class="bi bi-plus-lg me-1"></i>Novo lançamento
         </a>
     </div>
     {% endif %}
 </div>
 
-<div class="secondary-actions fp-inline-actions d-flex flex-wrap gap-2 mb-4">
-    <a href="{{ url_for('lancamentos.lancar') }}" class="btn btn-sm btn-brand fw-bold fp-btn-compact"><i class="bi bi-plus-circle me-1"></i>Formulário manual</a>
-    <a href="{{ url_for('lancar_texto.lancar_texto') }}" class="btn btn-sm btn-outline-secondary fw-bold fp-btn-compact"><i class="bi bi-stars me-1"></i>Lançamento por texto</a>
-    <a href="{{ url_for('assistente.assistente') }}" class="btn btn-sm btn-outline-secondary fw-bold fp-btn-compact"><i class="bi bi-robot me-1"></i>Assistente IA</a>
-    <a href="{{ url_for('patrimonio.recorrentes') }}" class="btn btn-sm btn-outline-secondary fw-bold fp-btn-compact"><i class="bi bi-arrow-repeat me-1"></i>Assinaturas</a>
+<div class="secondary-actions d-flex flex-wrap gap-2 mb-4">
+    <a href="{{ url_for('lancamentos.lancar') }}" class="btn btn-sm btn-brand fw-bold"><i class="bi bi-plus-circle me-1"></i>Formulário manual</a>
+    <a href="{{ url_for('lancar_texto.lancar_texto') }}" class="btn btn-sm btn-outline-secondary fw-bold"><i class="bi bi-stars me-1"></i>Lançamento por texto</a>
+    <a href="{{ url_for('assistente.assistente') }}" class="btn btn-sm btn-outline-secondary fw-bold"><i class="bi bi-robot me-1"></i>Assistente IA</a>
+    <a href="{{ url_for('patrimonio.recorrentes') }}" class="btn btn-sm btn-outline-secondary fw-bold"><i class="bi bi-arrow-repeat me-1"></i>Assinaturas</a>
 </div>
 
 {% if ultimos_modelos %}
@@ -351,7 +351,7 @@
                 </label>
             </div>
             
-            <button type="submit" class="btn btn-brand px-5 py-2 shadow-sm fw-bold fs-6" id="btnSalvarPrincipal">
+            <button type="submit" class="btn btn-brand fp-stage-submit" id="btnSalvarPrincipal">
                 <i class="bi bi-check2-circle me-2"></i>Processar Registro
             </button>
         </div>
@@ -450,7 +450,7 @@
             </select>
         </div>
         <div class="col-12 col-md-4 d-flex gap-2">
-            <button type="submit" class="btn btn-brand btn-sm flex-fill fw-bold fp-btn-compact"><i class="bi bi-funnel-fill me-1"></i>Aplicar filtros</button>
+            <button type="submit" class="btn btn-brand btn-sm flex-fill fw-bold"><i class="bi bi-funnel-fill me-1"></i>Aplicar filtros</button>
             <a href="{{ url_for('lancamentos.lancamentos') }}" class="btn btn-sm btn-outline-secondary" title="Resetar filtros"><i class="bi bi-eraser-fill"></i></a>
         </div>
     </form>
@@ -459,7 +459,7 @@
         <a href="{{ url_for('lancamentos.lancamentos', recorrencia='SIM') }}" class="btn btn-sm btn-outline-secondary rounded-pill">Recorrentes</a>
         <a href="{{ url_for('lancamentos.lancamentos', debito_auto='1') }}" class="btn btn-sm btn-outline-secondary rounded-pill">Débito automático</a>
         <a href="{{ url_for('lancamentos.lancamentos', meio='cartao') }}" class="btn btn-sm btn-outline-secondary rounded-pill">Somente cartões</a>
-        <button type="button" class="btn btn-sm rounded-pill fw-bold" style="background:var(--brand);color:#fff;" onclick="abrirCategorizarIA()">
+        <button type="button" class="btn btn-sm fp-btn-compact" style="background:var(--brand);color:#fff;" onclick="abrirCategorizarIA()">
           <i class="bi bi-stars me-1"></i>Categorizar com IA
         </button>
     </div>
@@ -482,7 +482,7 @@
       </div>
       <div class="d-flex align-items-center gap-2">
         <span class="small text-muted">{{ total_rows }} resultado(s)</span>
-        <a href="{{ url_for('lancamentos.lancamentos') }}" class="btn btn-sm btn-outline-secondary fw-bold rounded-pill"><i class="bi bi-eraser-fill me-1"></i>Limpar tudo</a>
+        <a href="{{ url_for('lancamentos.lancamentos') }}" class="btn btn-sm btn-outline-secondary fp-btn-compact"><i class="bi bi-eraser-fill me-1"></i>Limpar tudo</a>
       </div>
     </div>
     {% endif %}
@@ -536,8 +536,8 @@
         <select name="id_subcategoria" id="bulk-id-subcategoria" form="form-categoria-lote" class="form-select form-select-sm" style="min-width:160px;" disabled>
             <option value="">Subcategoria</option>
         </select>
-        <button type="submit" form="form-categoria-lote" class="btn btn-sm btn-outline-secondary fw-bold fp-btn-compact"><i class="bi bi-tags me-1"></i>Reclassificar</button>
-        <button type="submit" form="form-deletar-lote" class="btn btn-sm btn-outline-danger fw-bold fp-btn-compact"><i class="bi bi-trash3 me-1"></i>Excluir selecionados</button>
+        <button type="submit" form="form-categoria-lote" class="btn btn-sm btn-outline-secondary fw-bold"><i class="bi bi-tags me-1"></i>Reclassificar</button>
+        <button type="submit" form="form-deletar-lote" class="btn btn-sm btn-outline-danger fw-bold"><i class="bi bi-trash3 me-1"></i>Excluir selecionados</button>
         <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-deselect-all" style="background:var(--surface);"><i class="bi bi-x"></i></button>
     </div>
 </div>
