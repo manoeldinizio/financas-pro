@@ -176,7 +176,7 @@ def auditar_contratos_implantados(
         )
         if enrich_financiamento is None:
             try:
-                from config import _enrich_financiamento as enrich_financiamento  # type: ignore
+                from financiamento import _enrich as enrich_financiamento  # import direto — evita dependencia circular via config
             except Exception:
                 enrich_financiamento = None
         fin_oper = {int(row['id'] or 0): dict(row) for row in conn.execute(
@@ -355,7 +355,7 @@ def piso_obrigacoes_mes(
         ).fetchall()
         if enrich_financiamento is None:
             try:
-                from config import _enrich_financiamento as enrich_financiamento  # type: ignore
+                from financiamento import _enrich as enrich_financiamento  # import direto — evita dependencia circular via config
             except Exception:
                 enrich_financiamento = None
         for row in fin_rows:

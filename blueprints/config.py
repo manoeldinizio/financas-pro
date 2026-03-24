@@ -473,6 +473,37 @@ def _tipo_label_patrimonio(tipo: str | None) -> str:
     return mapa.get(str(tipo or '').lower(), 'Patrimônio')
 
 
+def _prestacao_implantacao_segura_cent(
+    info: dict | None,
+    *,
+    saldo_devedor_cent: int = 0,
+    pv_cent: int = 0,
+    parcelas_pagas: int = 0,
+    prazo: int = 0,
+) -> int:
+    """Retorna o valor da prestação em centavos com fallback seguro.
+
+    Usa ``prestacao_atual`` do enrich quando disponível e plausível.
+    Se o valor for zero ou suspeito (> 3× o saldo base / parcelas restantes),
+    cai para o cálculo simples saldo ÷ restantes.
+    """
+    d = info or {}
+    prest_cent = int(round(float(d.get('prestacao_atual') or 0.0) * 100))
+    base_cent = max(int(saldo_devedor_cent or 0), int(pv_cent or 0))
+    restantes = max(1, int(prazo or 0) - int(parcelas_pagas or 0))
+    fallback_cent = max(1, int(round(base_cent / restantes))) if base_cent > 0 else 0
+    if prest_cent <= 0:
+        return fallback_cent
+    if base_cent > 0 and prest_cent > base_cent * 3:
+        _log.warning(
+            '[implantacao] prestacao suspeita — usando fallback. '
+            'prest=%s base=%s prazo=%s pagas=%s',
+            prest_cent, base_cent, prazo, parcelas_pagas,
+        )
+        return fallback_cent or prest_cent
+    return prest_cent
+
+
 def _status_implantacao_recorrente_mes(conn, uid: int, recorrente_id: int, competencia: str) -> tuple[str, str]:
     try:
         row = conn.execute(
