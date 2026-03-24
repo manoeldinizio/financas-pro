@@ -209,7 +209,7 @@ def _csrf_protect():
         
     if request.method == "POST":
         # BUG-CSRF-001 FIX: Caminhos sem CSRF (protegidos por autenticação ou mecanismo próprio)
-        _CSRF_EXEMPT_PATHS = {"/telegram/webhook", "/lancar-texto", "/lancar-rapido"}
+        _CSRF_EXEMPT_PATHS = {"/telegram/webhook", "/lancar-texto"}
         if request.path in _CSRF_EXEMPT_PATHS:
             return
             
@@ -268,7 +268,7 @@ def inject_ui_text():
         'ui_text': {
             'dashboard': 'Início',
             'orcamento': 'Orçamento',
-            'lancar_texto': 'Assistente — lançar',
+            'lancar_texto': 'Assistente (texto/IA)',
             'notificacoes': 'Notificações',
             'seguranca': 'Segurança e Senha',
             'config_contas': 'Contas e Cartões',
@@ -336,7 +336,6 @@ def inject_ui_navigation():
 
     nav_mobile_highlights = [
         build_item("novo_lancamento", "Novo lançamento", "lancamentos.lancar", "bi-plus-lg", tone="brand", badge="Atalho", track_recent=False),
-        build_item("assistente_pwa", "Assistente", "lancamentos.assistente_pwa", "bi-stars", tone="brand", href=url_for("lancamentos.assistente_pwa", modo="lancar"), match_endpoints={"lancamentos.lancar_rapido", "assistente.assistente", "lancar_texto.lancar_texto", "ocr_recibo.analisar"}, badge="PWA"),
         build_item("lancar_agora", "Lançar Agora", "lancamentos.lancar_rapido", "bi-lightning-charge-fill", tone="brand", badge="PWA"),
     ]
 
@@ -383,9 +382,9 @@ def inject_ui_navigation():
             "title": "Inteligência",
             "description": "",
             "items": [
-                build_item("assistente_ia", "Assistente IA", "assistente.assistente", "bi-robot", tone="brand", href=url_for("assistente.assistente"), match_endpoints={"assistente.assistente"}),
-                build_item("lancar_texto", "Assistente — lançar", "lancar_texto.lancar_texto", "bi-chat-dots-fill", tone="receita", href=url_for("lancar_texto.lancar_texto"), match_endpoints={"lancar_texto.lancar_texto"}),
-                build_item("ocr", "Assistente — foto", "ocr_recibo.analisar", "bi-receipt", tone="purple", href=url_for("ocr_recibo.analisar"), match_endpoints={"ocr_recibo.analisar"}),
+                build_item("assistente_ia", "Assistente IA", "assistente.assistente", "bi-robot", tone="brand"),
+                build_item("lancar_texto", "Assistente (texto/IA)", "lancar_texto.lancar_texto", "bi-chat-dots-fill", tone="receita"),
+                build_item("ocr", "Assistente (foto/OCR)", "ocr_recibo.analisar", "bi-receipt", tone="purple"),
                 build_item("importacao", "Importar arquivo", "importacao.importar", "bi-cloud-download", tone="neutral", match_prefixes=("importacao.",)),
             ],
         },
@@ -531,29 +530,22 @@ def manifest():
                 "icons": [{"src": "/static/icons/icon-96.png", "sizes": "96x96"}]
             },
             {
-                "name": "Assistente",
-                "short_name": "🤖 Assistente",
-                "description": "Usar IA, texto livre e foto de recibo dentro do PWA",
-                "url": "/lancar-rapido?source=shortcut&aba=assistente",
+                "name": "Extrato",
+                "short_name": "📋 Extrato",
+                "description": "Ver histórico de lançamentos",
+                "url": "/lancamentos?source=shortcut",
                 "icons": [{"src": "/static/icons/icon-96.png", "sizes": "96x96"}]
             },
             {
-                "name": "Hoje",
-                "short_name": "📅 Hoje",
-                "description": "Ver os lançamentos do dia",
-                "url": "/lancar-rapido?source=shortcut&aba=hoje",
-                "icons": [{"src": "/static/icons/icon-96.png", "sizes": "96x96"}]
-            },
-            {
-                "name": "Mês",
-                "short_name": "📊 Mês",
-                "description": "Acompanhar saldo, orçamento e categorias do mês",
-                "url": "/lancar-rapido?source=shortcut&aba=mes",
+                "name": "Orçamento",
+                "short_name": "📊 Orçamento",
+                "description": "Planejar e controlar gastos por categoria",
+                "url": "/orcamento?source=shortcut",
                 "icons": [{"src": "/static/icons/icon-96.png", "sizes": "96x96"}]
             },
         ],
         "share_target": {
-            "action": "/lancar-rapido?aba=assistente&share=1",
+            "action": "/lancar-texto",
             "method": "POST",
             "enctype": "multipart/form-data",
             "params": {"title": "title", "text": "text", "url": "url"}
