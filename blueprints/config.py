@@ -887,10 +887,20 @@ def implantacao_inicial():
                 item_tipo = (request.form.get('item_tipo') or '').strip().lower()
                 item_id = _safe_int(request.form.get('item_id') or 0, 0)
                 competencia = (data_base or date.today().isoformat())[:7]
-                if item_id <= 0 or item_tipo not in {'financiamento','consorcio','divida','patrimonio'}:
+                if item_id <= 0 or item_tipo not in {'conta','cartao','recorrente','financiamento','consorcio','divida','patrimonio'}:
                     flash('Item inválido para remoção.', 'warning')
                     return redirect(url_for('config.implantacao_inicial'))
-                if item_tipo == 'financiamento':
+                if item_tipo == 'conta':
+                    conn.execute("DELETE FROM implantacao_contas_snapshot WHERE usuario_id=? AND conta_id=?", (uid, item_id))
+                elif item_tipo == 'cartao':
+                    conn.execute("DELETE FROM implantacao_cartoes_snapshot WHERE usuario_id=? AND cartao_id=?", (uid, item_id))
+                elif item_tipo == 'recorrente':
+                    conn.execute("DELETE FROM implantacao_recorrentes_snapshot WHERE usuario_id=? AND recorrente_id=?", (uid, item_id))
+                    try:
+                        _resetar_execucoes_recorrente_mes(conn, uid, item_id, competencia)
+                    except Exception as e:
+                        _log.warning('[implantacao] reset execucoes recorrente %s/%s: %s', uid, item_id, e)
+                elif item_tipo == 'financiamento':
                     conn.execute("DELETE FROM implantacao_financiamentos_snapshot WHERE usuario_id=? AND financiamento_id=?", (uid, item_id))
                     _remover_lancamento_contrato_mes(conn, uid, tipo='financiamento', contrato_id=item_id, competencia=competencia)
                     conn.execute("DELETE FROM financiamentos WHERE id=? AND usuario_id=?", (item_id, uid))
@@ -1199,7 +1209,52 @@ def implantacao_inicial():
                 'status': status_divida,
             })
 
+        # Build existing data for contas, cartoes, recorrentes (used by Editar buttons in etapas 2-4)
+        contas_existing_full = []
+        for r in conn.execute("SELECT conta_id, conta_nome, saldo_inicial FROM implantacao_contas_snapshot WHERE usuario_id=? ORDER BY conta_nome", (uid,)).fetchall():
+            base = dict(r)
+            contas_existing_full.append({
+                'id': int(base.get('conta_id') or 0),
+                'nome': base.get('conta_nome') or '',
+                'saldo': _fmt_money_cent(base.get('saldo_inicial') or 0),
+            })
+
+        cartoes_existing_full = []
+        for r in conn.execute("SELECT cartao_id, cartao_nome, conta_id, mes_fatura_aberta, limite_total, limite_utilizado, fatura_aberta FROM implantacao_cartoes_snapshot WHERE usuario_id=? ORDER BY cartao_nome", (uid,)).fetchall():
+            base = dict(r)
+            cartao_meta = conn.execute("SELECT dia_fechamento, dia_vencimento FROM cartoes WHERE id=? AND usuario_id=?", (int(base.get('cartao_id') or 0), uid)).fetchone()
+            cartoes_existing_full.append({
+                'id': int(base.get('cartao_id') or 0),
+                'nome': base.get('cartao_nome') or '',
+                'id_conta': int(base.get('conta_id') or 0),
+                'mes_fatura_aberta': base.get('mes_fatura_aberta') or '',
+                'limite_total': _fmt_money_cent(base.get('limite_total') or 0),
+                'limite_utilizado': _fmt_money_cent(base.get('limite_utilizado') or 0),
+                'fatura_aberta': _fmt_money_cent(base.get('fatura_aberta') or 0),
+                'dia_fechamento': int(cartao_meta['dia_fechamento'] or 1) if cartao_meta else 1,
+                'dia_vencimento': int(cartao_meta['dia_vencimento'] or 10) if cartao_meta else 10,
+            })
+
+        recorrentes_existing_full = []
+        for r in conn.execute("SELECT recorrente_id, descricao, valor, meio_pagamento, frequencia, status_mes FROM implantacao_recorrentes_snapshot WHERE usuario_id=? ORDER BY descricao", (uid,)).fetchall():
+            base = dict(r)
+            rec_meta = conn.execute("SELECT dia_vencimento, id_categoria, id_subcategoria FROM recorrentes WHERE id=? AND usuario_id=?", (int(base.get('recorrente_id') or 0), uid)).fetchone()
+            recorrentes_existing_full.append({
+                'id': int(base.get('recorrente_id') or 0),
+                'descricao': base.get('descricao') or '',
+                'valor': _fmt_money_cent(abs(int(base.get('valor') or 0))),
+                'meio': base.get('meio_pagamento') or '',
+                'frequencia': base.get('frequencia') or 'mensal',
+                'status_mes': base.get('status_mes') or 'pendente',
+                'dia_vencimento': int(rec_meta['dia_vencimento'] or 1) if rec_meta else 1,
+                'id_categoria': int(rec_meta['id_categoria'] or 0) if rec_meta and rec_meta['id_categoria'] else '',
+                'id_subcategoria': int(rec_meta['id_subcategoria'] or 0) if rec_meta and rec_meta['id_subcategoria'] else '',
+            })
+
         implantacao_existing_data = {
+            'contas': contas_existing_full,
+            'cartoes': cartoes_existing_full,
+            'recorrentes': recorrentes_existing_full,
             'financiamentos': financiamentos_existing_full,
             'consorcios': consorcios_existing_full,
             'dividas': dividas_existing_full,

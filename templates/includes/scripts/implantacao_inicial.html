@@ -51,6 +51,76 @@
     if (btn) btn.innerHTML = text;
   }
 
+  // Etapa 2 - Contas
+  function fillConta(item) {
+    setVal('implant-conta-id', item.id);
+    setVal('implant-conta-nome', '');
+    setVal('implant-conta-saldo', item.saldo);
+    show(document.getElementById('implant-conta-cancelar'), true);
+    setButtonText('implant-conta-submit', '<i class="bi bi-save2 me-2"></i>Salvar alterações');
+  }
+  function resetConta() {
+    setVal('implant-conta-id', '');
+    setVal('implant-conta-nome', '');
+    setVal('implant-conta-saldo', '');
+    show(document.getElementById('implant-conta-cancelar'), false);
+    setButtonText('implant-conta-submit', '<i class="bi bi-plus-circle me-2"></i>Sincronizar conta');
+  }
+
+  // Etapa 3 - Cartoes
+  function fillCartao(item) {
+    setVal('implant-cartao-id', item.id);
+    setVal('implant-cartao-nome', '');
+    setVal('implant-cartao-conta', item.id_conta || '');
+    setVal('implant-cartao-fechamento', item.dia_fechamento || 1);
+    setVal('implant-cartao-vencimento', item.dia_vencimento || 10);
+    setVal('implant-cartao-mes-fatura', item.mes_fatura_aberta || '');
+    setVal('implant-cartao-limite', item.limite_total || '');
+    setVal('implant-cartao-utilizado', item.limite_utilizado || '');
+    setVal('implant-cartao-fatura', item.fatura_aberta || '');
+    show(document.getElementById('implant-cartao-cancelar'), true);
+    setButtonText('implant-cartao-submit', '<i class="bi bi-save2 me-2"></i>Salvar alterações');
+  }
+  function resetCartao() {
+    ['implant-cartao-id','implant-cartao-nome','implant-cartao-mes-fatura',
+     'implant-cartao-limite','implant-cartao-utilizado','implant-cartao-fatura'].forEach(id => setVal(id, ''));
+    setVal('implant-cartao-conta', '');
+    setVal('implant-cartao-fechamento', 1);
+    setVal('implant-cartao-vencimento', 10);
+    show(document.getElementById('implant-cartao-cancelar'), false);
+    setButtonText('implant-cartao-submit', '<i class="bi bi-credit-card me-2"></i>Sincronizar cartão');
+  }
+
+  // Etapa 4 - Recorrencias
+  function fillRecorrente(item) {
+    setVal('implant-recorrente-id', item.id);
+    setVal('implant-recorrente-descricao', item.descricao || '');
+    setVal('implant-recorrente-valor', item.valor || '');
+    setVal('implant-recorrente-dia', item.dia_vencimento || 1);
+    setVal('impl-frequencia', item.frequencia || 'mensal');
+    refreshFreq();
+    setVal('implant-recorrente-meio', item.meio || '');
+    setVal('impl-categoria', item.id_categoria || '');
+    refreshSubs();
+    setVal('impl-subcategoria', item.id_subcategoria || '');
+    setVal('implant-recorrente-status', item.status_mes || 'pendente');
+    show(document.getElementById('implant-recorrente-cancelar'), true);
+    setButtonText('implant-recorrente-submit', '<i class="bi bi-save2 me-2"></i>Salvar alterações');
+  }
+  function resetRecorrente() {
+    ['implant-recorrente-id','implant-recorrente-descricao','implant-recorrente-valor',
+     'implant-recorrente-dia','implant-recorrente-meio'].forEach(id => setVal(id, ''));
+    setVal('impl-frequencia', '');
+    refreshFreq();
+    setVal('impl-categoria', '');
+    refreshSubs();
+    setVal('impl-subcategoria', '');
+    setVal('implant-recorrente-status', 'pendente');
+    show(document.getElementById('implant-recorrente-cancelar'), false);
+    setButtonText('implant-recorrente-submit', '<i class="bi bi-arrow-repeat me-2"></i>Sincronizar recorrência');
+  }
+
+  // Etapa 5 - Financiamentos
   function fillFinanciamento(item) {
     setVal('implant-financiamento-id', item.id);
     setVal('implant-financiamento-nome', item.nome);
@@ -70,9 +140,10 @@
     document.getElementById('pane-financiamentos')?.classList.add('show','active');
     document.querySelector('[data-bs-target="#pane-financiamentos"]')?.click();
   }
-
   function resetFinanciamento() {
-    ['implant-financiamento-id','implant-financiamento-nome','implant-financiamento-valor-total','implant-financiamento-entrada','implant-financiamento-saldo','implant-financiamento-taxa','implant-financiamento-prazo','implant-financiamento-parcelas-pagas','implant-financiamento-data'].forEach(id => setVal(id, ''));
+    ['implant-financiamento-id','implant-financiamento-nome','implant-financiamento-valor-total',
+     'implant-financiamento-entrada','implant-financiamento-saldo','implant-financiamento-taxa',
+     'implant-financiamento-prazo','implant-financiamento-parcelas-pagas','implant-financiamento-data'].forEach(id => setVal(id, ''));
     setVal('implant-financiamento-sistema', 'PRICE');
     setVal('implant-financiamento-status', 'EM_ANDAMENTO');
     setVal('implant-financiamento-conta', '');
@@ -81,6 +152,7 @@
     setButtonText('implant-financiamento-submit', '<i class="bi bi-save2 me-2"></i>Sincronizar financiamento');
   }
 
+  // Etapa 5 - Consorcios
   function fillConsorcio(item) {
     setVal('implant-consorcio-id', item.id);
     setVal('implant-consorcio-nome', item.nome);
@@ -99,9 +171,10 @@
     document.getElementById('pane-consorcios')?.classList.add('show','active');
     document.querySelector('[data-bs-target="#pane-consorcios"]')?.click();
   }
-
   function resetConsorcio() {
-    ['implant-consorcio-id','implant-consorcio-nome','implant-consorcio-credito','implant-consorcio-parcela-atual','implant-consorcio-total','implant-consorcio-parcela-valor','implant-consorcio-taxa','implant-consorcio-data'].forEach(id => setVal(id, ''));
+    ['implant-consorcio-id','implant-consorcio-nome','implant-consorcio-credito',
+     'implant-consorcio-parcela-atual','implant-consorcio-total','implant-consorcio-parcela-valor',
+     'implant-consorcio-taxa','implant-consorcio-data'].forEach(id => setVal(id, ''));
     setVal('implant-consorcio-status', 'EM_ANDAMENTO');
     setVal('implant-consorcio-contemplado', 0);
     setVal('implant-consorcio-conta', '');
@@ -110,7 +183,7 @@
     setButtonText('implant-consorcio-submit', '<i class="bi bi-save2 me-2"></i>Sincronizar consórcio');
   }
 
-
+  // Etapa 5 - Dividas
   function fillDivida(item) {
     setVal('implant-divida-id', item.id);
     setVal('implant-divida-descricao', item.descricao || '');
@@ -123,14 +196,15 @@
     document.getElementById('pane-dividas')?.classList.add('show','active');
     document.querySelector('[data-bs-target="#pane-dividas"]')?.click();
   }
-
   function resetDivida() {
-    ['implant-divida-id','implant-divida-descricao','implant-divida-credor','implant-divida-saldo','implant-divida-parcela'].forEach(id => setVal(id, ''));
+    ['implant-divida-id','implant-divida-descricao','implant-divida-credor',
+     'implant-divida-saldo','implant-divida-parcela'].forEach(id => setVal(id, ''));
     setVal('implant-divida-status', 'EM_ANDAMENTO');
     show(document.getElementById('implant-divida-cancelar'), false);
     setButtonText('implant-divida-submit', '<i class="bi bi-save2 me-2"></i>Sincronizar dívida');
   }
 
+  // Etapa 6 - Patrimonio
   function fillPatrimonio(item) {
     setVal('implant-patrimonio-id', item.id);
     setVal('implant-patrimonio-tipo', item.tipo || 'bem');
@@ -144,30 +218,54 @@
     show(document.getElementById('implant-patrimonio-cancelar'), true);
     setButtonText('implant-patrimonio-submit', '<i class="bi bi-save2 me-2"></i>Salvar alterações');
   }
-
   function resetPatrimonio() {
-    ['implant-patrimonio-id','implant-patrimonio-descricao','implant-patrimonio-instituicao','implant-patrimonio-valor','implant-patrimonio-acumulado','implant-patrimonio-prazo','implant-patrimonio-ano'].forEach(id => setVal(id, ''));
+    ['implant-patrimonio-id','implant-patrimonio-descricao','implant-patrimonio-instituicao',
+     'implant-patrimonio-valor','implant-patrimonio-acumulado','implant-patrimonio-prazo',
+     'implant-patrimonio-ano'].forEach(id => setVal(id, ''));
     setVal('implant-patrimonio-tipo', 'bem');
     setVal('implant-patrimonio-classe', '');
     show(document.getElementById('implant-patrimonio-cancelar'), false);
     setButtonText('implant-patrimonio-submit', '<i class="bi bi-save2 me-2"></i>Sincronizar patrimônio');
   }
 
+  // Dispatcher: botoes Editar em todas as etapas
   document.querySelectorAll('.js-editar-implant').forEach(btn => {
     btn.addEventListener('click', () => {
       const kind = btn.dataset.kind;
       const id = Number(btn.dataset.id || 0);
       if (!kind || !id) return;
-      const item = (existingData[kind + 's'] || existingData[kind] || []).find(x => Number(x.id) === id);
+      const key = kind + 's';
+      const item = (existingData[key] || existingData[kind] || []).find(x => Number(x.id) === id);
       if (!item) return;
-      if (kind === 'financiamento') fillFinanciamento(item);
-      else if (kind === 'consorcio') fillConsorcio(item);
-      else if (kind === 'divida') fillDivida(item);
-      else if (kind === 'patrimonio') fillPatrimonio(item);
-      window.scrollTo({ top: kind === 'patrimonio' ? document.getElementById('etapa-6').offsetTop - 20 : document.getElementById('etapa-5').offsetTop - 20, behavior: 'smooth' });
+      if (kind === 'conta') {
+        fillConta(item);
+        window.scrollTo({ top: document.getElementById('etapa-2').offsetTop - 20, behavior: 'smooth' });
+      } else if (kind === 'cartao') {
+        fillCartao(item);
+        window.scrollTo({ top: document.getElementById('etapa-3').offsetTop - 20, behavior: 'smooth' });
+      } else if (kind === 'recorrente') {
+        fillRecorrente(item);
+        window.scrollTo({ top: document.getElementById('etapa-4').offsetTop - 20, behavior: 'smooth' });
+      } else if (kind === 'financiamento') {
+        fillFinanciamento(item);
+        window.scrollTo({ top: document.getElementById('etapa-5').offsetTop - 20, behavior: 'smooth' });
+      } else if (kind === 'consorcio') {
+        fillConsorcio(item);
+        window.scrollTo({ top: document.getElementById('etapa-5').offsetTop - 20, behavior: 'smooth' });
+      } else if (kind === 'divida') {
+        fillDivida(item);
+        window.scrollTo({ top: document.getElementById('etapa-5').offsetTop - 20, behavior: 'smooth' });
+      } else if (kind === 'patrimonio') {
+        fillPatrimonio(item);
+        window.scrollTo({ top: document.getElementById('etapa-6').offsetTop - 20, behavior: 'smooth' });
+      }
     });
   });
 
+  // Botoes Cancelar
+  document.getElementById('implant-conta-cancelar')?.addEventListener('click', resetConta);
+  document.getElementById('implant-cartao-cancelar')?.addEventListener('click', resetCartao);
+  document.getElementById('implant-recorrente-cancelar')?.addEventListener('click', resetRecorrente);
   document.getElementById('implant-financiamento-cancelar')?.addEventListener('click', resetFinanciamento);
   document.getElementById('implant-consorcio-cancelar')?.addEventListener('click', resetConsorcio);
   document.getElementById('implant-patrimonio-cancelar')?.addEventListener('click', resetPatrimonio);

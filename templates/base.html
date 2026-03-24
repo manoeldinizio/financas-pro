@@ -207,19 +207,50 @@
   {% endwith %}
 
   {% if session.get('undo_last_action') %}
-    <div class="alert alert-info d-flex flex-wrap align-items-center gap-3 shadow-sm" role="alert" style="border-radius:16px;border:1px solid rgba(13,110,253,.15);">
+    <div id="undo-action-banner" class="alert alert-info d-flex flex-wrap align-items-center gap-3 shadow-sm" role="alert" style="border-radius:16px;border:1px solid rgba(13,110,253,.15);transition:opacity .4s ease;">
       <div class="d-flex align-items-center gap-2 flex-grow-1">
         <i class="bi bi-arrow-counterclockwise"></i>
         <span class="fw-semibold">{{ session.get('undo_last_action', {}).get('label', 'Há uma ação recente disponível para desfazer.') }}</span>
       </div>
-      <form method="POST" action="{{ url_for('lancamentos.desfazer_ultima_acao') }}" class="m-0">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input type="hidden" name="next" value="{{ request.full_path if request.full_path else request.path }}">
-        <button type="submit" class="btn btn-sm btn-outline-primary fw-bold rounded-pill px-3">
-          <i class="bi bi-arrow-counterclockwise me-1"></i>Desfazer última ação
-        </button>
-      </form>
+      <div class="d-flex align-items-center gap-2">
+        <form method="POST" action="{{ url_for('lancamentos.desfazer_ultima_acao') }}" class="m-0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="next" value="{{ request.full_path if request.full_path else request.path }}">
+          <button type="submit" class="btn btn-sm btn-outline-primary fw-bold rounded-pill px-3">
+            <i class="bi bi-arrow-counterclockwise me-1"></i>Desfazer última ação
+          </button>
+        </form>
+        <button type="button" class="btn btn-sm btn-close ms-1" id="undo-banner-close" aria-label="Fechar"></button>
+      </div>
     </div>
+    <script>
+    (function() {
+      var banner = document.getElementById('undo-action-banner');
+      var csrfToken = document.querySelector('meta[name="csrf-token"]') ? document.querySelector('meta[name="csrf-token"]').content : '{{ csrf_token }}';
+
+      function dismissBanner() {
+        if (!banner) return;
+        banner.style.opacity = '0';
+        setTimeout(function() { banner.style.display = 'none'; }, 400);
+        fetch('{{ url_for("lancamentos.dismiss_undo") }}', {
+          method: 'POST',
+          headers: { 'X-CSRFToken': csrfToken, 'Content-Type': 'application/json' }
+        }).catch(function() {});
+      }
+
+      // Auto-dismiss após 10 segundos
+      var autoTimer = setTimeout(dismissBanner, 10000);
+
+      // Botão × cancela o timer e fecha imediatamente
+      var closeBtn = document.getElementById('undo-banner-close');
+      if (closeBtn) {
+        closeBtn.addEventListener('click', function() {
+          clearTimeout(autoTimer);
+          dismissBanner();
+        });
+      }
+    })();
+    </script>
   {% endif %}
   
   {% block content %}{% endblock %}

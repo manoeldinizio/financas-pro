@@ -1062,6 +1062,14 @@ def deletar_lancamento(id: int):
     return redirect(url_for("lancamentos.lancamentos", **_list_redirect_args()))
 
 
+@bp.route("/dismiss_undo", methods=["POST"])
+@login_required
+def dismiss_undo():
+    """Remove o banner de undo da sessão sem desfazer a ação (chamado por AJAX)."""
+    session.pop("undo_last_action", None)
+    return ("", 204)
+
+
 @bp.route("/desfazer_ultima_acao", methods=["POST"])
 @login_required
 def desfazer_ultima_acao():
