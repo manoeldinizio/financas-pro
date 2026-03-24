@@ -609,7 +609,19 @@
     }
     .assist-input::placeholder { color:var(--text-3); }
     .assist-footer { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
-    .assist-helper { font-size:.7rem; color:var(--text-3); display:flex; align-items:center; gap:6px; }
+    .assist-helper { font-size:.7rem; color:var(--text-3); display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+    .assist-helper-link {
+      border:none;
+      background:transparent;
+      color:var(--brand);
+      font-size:.72rem;
+      font-weight:800;
+      padding:0;
+      display:inline-flex;
+      align-items:center;
+      gap:6px;
+      cursor:pointer;
+    }
     .assist-btn-row { display:flex; gap:8px; flex-wrap:wrap; }
     .assist-history { display:flex; flex-direction:column; gap:10px; }
     .assist-msg {
@@ -943,9 +955,9 @@
             <div class="assist-top">
               <div>
                 <div class="assist-title"><i class="bi bi-stars"></i>Assistente</div>
-                <div class="assist-sub">Use IA, texto livre e foto de recibo sem sair do PWA. O assistente interpreta, mostra a prévia e só salva após sua confirmação.</div>
+                <div class="assist-sub" id="assist-intro-text">Use IA, texto livre e foto de recibo sem sair do PWA. O assistente interpreta, mostra a prévia e só salva após sua confirmação.</div>
               </div>
-              <div class="assist-badge"><i class="bi bi-shield-check"></i>Confirma antes de salvar</div>
+              <div class="assist-badge" id="assist-intro-badge"><i class="bi bi-shield-check"></i>Confirma antes de salvar</div>
             </div>
           </div>
 
@@ -978,7 +990,7 @@
             <textarea id="assist-input" class="assist-input" placeholder="Ex.: Mercado 156 no crédito hoje
 Ex.: Resuma meu mês e diga onde mais gastei"></textarea>
 
-            <div class="assist-suggestion-row">
+            <div class="assist-suggestion-row" id="assist-suggestion-row">
               <button type="button" class="assist-suggestion" onclick="usarSugestaoAssistente('Mercado 156 no crédito hoje', 'lancar')">Mercado 156 no crédito hoje</button>
               <button type="button" class="assist-suggestion" onclick="usarSugestaoAssistente('Posto 89 no débito ontem', 'lancar')">Posto 89 no débito ontem</button>
               <button type="button" class="assist-suggestion" onclick="usarSugestaoAssistente('Resuma meu mês e aponte excessos', 'perguntar')">Resumo do mês</button>
@@ -990,10 +1002,11 @@ Ex.: Resuma meu mês e diga onde mais gastei"></textarea>
               <button type="button" class="assist-chip" onclick="abrirAssistenteComFoto()"><i class="bi bi-camera-fill"></i>Foto do recibo</button>
               <button type="button" class="assist-chip" onclick="document.getElementById('assist-input').value=''; setAssistMode('lancar');"><i class="bi bi-arrow-repeat"></i>Novo lançamento</button>
               <button type="button" class="assist-chip" onclick="limparAssistente()"><i class="bi bi-eraser"></i>Limpar</button>
+              <button type="button" class="assist-chip" onclick="showAssistOnboarding(true)"><i class="bi bi-question-circle"></i>Ajuda</button>
             </div>
 
             <div class="assist-footer">
-              <div class="assist-helper"><i class="bi bi-lightbulb"></i><span id="assist-helper-text">Digite um lançamento em linguagem natural para gerar uma prévia estruturada.</span></div>
+              <div class="assist-helper" id="assist-helper"><i class="bi bi-lightbulb"></i><span id="assist-helper-text">Digite um lançamento em linguagem natural para gerar uma prévia estruturada.</span><button type="button" class="assist-helper-link" onclick="showAssistOnboarding(true)"><i class="bi bi-question-circle"></i>Como usar</button></div>
               <div class="assist-btn-row">
                 <button type="button" class="fp-pwa-secondary" id="assist-btn-processar" onclick="analisarAssistente()"><i class="bi bi-stars"></i>Processar</button>
               </div>

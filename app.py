@@ -209,7 +209,7 @@ def _csrf_protect():
         
     if request.method == "POST":
         # BUG-CSRF-001 FIX: Caminhos sem CSRF (protegidos por autenticação ou mecanismo próprio)
-        _CSRF_EXEMPT_PATHS = {"/telegram/webhook", "/lancar-texto"}
+        _CSRF_EXEMPT_PATHS = {"/telegram/webhook", "/lancar-texto", "/lancar-rapido"}
         if request.path in _CSRF_EXEMPT_PATHS:
             return
             
@@ -545,7 +545,7 @@ def manifest():
             },
         ],
         "share_target": {
-            "action": "/lancar-texto",
+            "action": "/lancar-rapido?aba=assistente&share=1",
             "method": "POST",
             "enctype": "multipart/form-data",
             "params": {"title": "title", "text": "text", "url": "url"}

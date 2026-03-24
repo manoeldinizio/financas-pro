@@ -10,10 +10,27 @@ from services import _centavos_to_reais, _safe_ymd, _normalizar_valor_por_catego
 from flow_utils import criar_recorrencia, dia_referencia_para_recorrencia, normalizar_meio_pagamento
 from services_v21_additions import sugerir_categoria_alta_confianca, sugerir_contexto_operacional, registrar_feedback_categorizacao, registrar_feedback_operacional, construir_meta_sugestao
 
+from ai_services import categorizar_lote
+
 import logging
 _log = logging.getLogger(__name__)
 
 bp = Blueprint("ocr_recibo", __name__)
+
+
+def _carregar_cfg_ai(conn, uid: int) -> dict:
+    row = conn.execute(
+        "SELECT ai_habilitada, ai_provider, ai_model, ai_scope FROM configuracoes WHERE usuario_id=?",
+        (uid,)
+    ).fetchone()
+    if not row:
+        return {"ai_habilitada": 0, "ai_provider": "off", "ai_model": "", "ai_scope": "aggregates"}
+    return {
+        "ai_habilitada": int(row["ai_habilitada"] or 0),
+        "ai_provider": row["ai_provider"] or "off",
+        "ai_model": row["ai_model"] or "",
+        "ai_scope": row["ai_scope"] or "aggregates",
+    }
 
 
 def _parse_valor_ocr(value) -> int:
@@ -88,6 +105,22 @@ def _extrair_dados_recibo(img_bytes: bytes, conn=None, uid: int=0) -> dict:
         if conn and uid and descricao and valor:
             try:
                 sug = sugerir_categoria_alta_confianca(conn, uid, descricao, valor, limiar=0.8)
+                if (not sug or not sug.get("id_categoria")):
+                    cfg_ai = _carregar_cfg_ai(conn, uid)
+                    resp_ai = categorizar_lote(
+                        conn, uid,
+                        [{"id": 1, "descricao": descricao, "valor": valor}],
+                        cfg_ai,
+                        tipo_preferido='despesa',
+                    )
+                    sugestoes = resp_ai.get('sugestoes') or []
+                    if sugestoes:
+                        sug = {
+                            "id_categoria": sugestoes[0].get("id_categoria"),
+                            "id_subcategoria": sugestoes[0].get("id_subcategoria"),
+                            "fonte_categoria": "ia",
+                            "confianca": 0.75,
+                        }
                 if sug and sug.get("id_categoria"):
                     resultado["id_categoria"] = sug["id_categoria"]
                     resultado["id_subcategoria"] = sug.get("id_subcategoria")

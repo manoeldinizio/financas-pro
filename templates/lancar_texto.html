@@ -7,18 +7,18 @@
 
   <div class="alert alert-warning border-0 shadow-sm rounded-4 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4" style="background:rgba(245,158,11,.12); color:var(--text-color);">
     <div>
-      <div class="fw-bold mb-1"><i class="bi bi-phone me-2"></i>Fluxo principal movido para o PWA</div>
-      <div class="small">Esta página continua disponível como <strong>modo legado</strong>. A experiência recomendada agora é o <strong>Assistente dentro do Lançar Rápido</strong>, com texto, OCR e confirmação antes de salvar.</div>
+      <div class="fw-bold mb-1"><i class="bi bi-phone me-2"></i>Fluxo web disponível</div>
+      <div class="small">Esta página continua disponível para uso na <strong>versão web</strong>. Se preferir, você também pode usar o Assistente web para perguntas e orientações, sem sair do navegador.</div>
     </div>
-    <a href="{{ url_for('lancamentos.assistente_pwa', modo='lancar', texto=shared_text) if shared_text else url_for('lancamentos.assistente_pwa', modo='lancar') }}" class="btn btn-sm btn-warning fw-bold rounded-pill">
-      <i class="bi bi-stars me-1"></i>Abrir Assistente no PWA
+    <a href="{{ url_for('assistente.assistente', q=shared_text) if shared_text else url_for('assistente.assistente') }}" class="btn btn-sm btn-warning fw-bold rounded-pill">
+      <i class="bi bi-stars me-1"></i>Abrir Assistente web
     </a>
   </div>
 
   <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-3">
     <div>
       <h1 class="section-title mb-1">
-        <i class="bi bi-stars me-2" style="color:var(--brand);"></i>Assistente — texto (modo legado)
+        <i class="bi bi-stars me-2" style="color:var(--brand);"></i>Assistente — texto
       </h1>
       <p class="section-subtitle mb-0">Descreva a transação em linguagem natural. A IA organiza os dados para você revisar antes de salvar.</p>
     </div>
@@ -26,8 +26,8 @@
       <a href="{{ url_for('lancamentos.lancar') }}{% if shared_text %}?texto={{ shared_text|urlencode }}{% endif %}" class="btn btn-outline-secondary fp-stage-cancel">
         <i class="bi bi-ui-checks-grid me-1"></i>Formulário manual
       </a>
-      <a href="{{ url_for('lancamentos.assistente_pwa', modo='lancar', texto=shared_text) if shared_text else url_for('lancamentos.assistente_pwa', modo='lancar') }}" class="btn btn-outline-secondary fp-stage-cancel">
-        <i class="bi bi-stars me-1"></i>Assistente IA
+      <a href="{{ url_for('assistente.assistente', q=shared_text) if shared_text else url_for('assistente.assistente') }}" class="btn btn-outline-secondary fp-stage-cancel">
+        <i class="bi bi-stars me-1"></i>Assistente web
       </a>
       <a href="{{ url_for('lancamentos.lancamentos') }}" class="btn btn-outline-secondary fp-stage-cancel">
         <i class="bi bi-journal-text me-1"></i>Ver lançamentos

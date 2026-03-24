@@ -32,7 +32,7 @@
     <div class="fw-bold mb-1"><i class="bi bi-phone me-2"></i>Experiência principal movida para o PWA</div>
     <div class="small">A versão recomendada do assistente agora roda dentro do <strong>Lançar Rápido</strong>, com IA, OCR e confirmação antes de salvar sem sair da shell do app.</div>
   </div>
-  <a class="btn btn-sm btn-warning fw-bold rounded-pill" href="{{ url_for('lancamentos.assistente_pwa', modo='perguntar', texto=q) if q else url_for('lancamentos.assistente_pwa', modo='perguntar') }}">
+  <a class="btn btn-sm btn-warning fw-bold rounded-pill" href="{{ url_for('assistente.assistente', q=q) if q else url_for('assistente.assistente') }}">
     <i class="bi bi-stars me-1"></i>Abrir no PWA
   </a>
 </div>
@@ -40,7 +40,7 @@
 
 <div class="d-flex flex-wrap gap-2 mb-4">
   <a class="btn btn-sm btn-brand fw-bold" href="{{ url_for('lancamentos.lancar') }}"><i class="bi bi-plus-circle me-1"></i>Novo lançamento</a>
-  <a class="btn btn-sm btn-outline-secondary fw-bold" href="{{ url_for('lancamentos.assistente_pwa', modo='lancar') }}"><i class="bi bi-stars me-1"></i>Assistente — lançar</a>
+  <a class="btn btn-sm btn-outline-secondary fw-bold" href="{{ url_for('lancar_texto.lancar_texto') }}"><i class="bi bi-stars me-1"></i>Assistente — lançar</a>
   <a class="btn btn-sm btn-outline-secondary fw-bold" href="{{ url_for('patrimonio.recorrentes') }}"><i class="bi bi-arrow-repeat me-1"></i>Assinaturas e recorrências</a>
   <a class="btn btn-sm btn-outline-secondary fw-bold" href="{{ url_for('contas.conta_cartao') }}"><i class="bi bi-credit-card-2-front me-1"></i>Contas e cartões</a>
 </div>

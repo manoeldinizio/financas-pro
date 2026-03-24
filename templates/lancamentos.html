@@ -81,8 +81,8 @@
 
 <div class="secondary-actions d-flex flex-wrap gap-2 mb-4">
     <a href="{{ url_for('lancamentos.lancar') }}" class="btn btn-sm btn-brand fw-bold"><i class="bi bi-plus-circle me-1"></i>Formulário manual</a>
-    <a href="{{ url_for('lancamentos.assistente_pwa', modo='lancar') }}" class="btn btn-sm btn-outline-secondary fw-bold"><i class="bi bi-stars me-1"></i>Assistente — lançar</a>
-    <a href="{{ url_for('lancamentos.assistente_pwa', modo='perguntar') }}" class="btn btn-sm btn-outline-secondary fw-bold"><i class="bi bi-robot me-1"></i>Assistente IA</a>
+    <a href="{{ url_for('lancar_texto.lancar_texto') }}" class="btn btn-sm btn-outline-secondary fw-bold"><i class="bi bi-stars me-1"></i>Assistente — lançar</a>
+    <a href="{{ url_for('assistente.assistente') }}" class="btn btn-sm btn-outline-secondary fw-bold"><i class="bi bi-robot me-1"></i>Assistente IA</a>
     <a href="{{ url_for('patrimonio.recorrentes') }}" class="btn btn-sm btn-outline-secondary fw-bold"><i class="bi bi-arrow-repeat me-1"></i>Assinaturas</a>
 </div>
 

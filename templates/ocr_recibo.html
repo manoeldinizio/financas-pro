@@ -1,19 +1,19 @@
 {% extends "base.html" %}
-{% block title %}Assistente — foto/OCR (modo legado) — FinançasPro{% endblock %}
+{% block title %}Assistente — foto/OCR — FinançasPro{% endblock %}
 {% block content %}
 <div class="row justify-content-center mt-4">
     <div class="col-12 col-md-8 col-lg-6">
 
         <div class="alert alert-warning border-0 shadow-sm rounded-4 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4" style="background:rgba(245,158,11,.12); color:var(--text-color);">
             <div>
-                <div class="fw-bold mb-1"><i class="bi bi-phone me-2"></i>Fluxo principal movido para o PWA</div>
-                <div class="small">Esta tela continua disponível como <strong>modo legado</strong>. A experiência recomendada agora é abrir o <strong>Assistente</strong> dentro do Lançar Rápido e enviar a foto sem sair da shell do app.</div>
+                <div class="fw-bold mb-1"><i class="bi bi-phone me-2"></i>Fluxo web disponível</div>
+                <div class="small">Esta tela continua disponível para uso na <strong>versão web</strong>. Se quiser conversar sobre o lançamento antes de salvar, você pode abrir o Assistente web sem sair do navegador.</div>
             </div>
-            <a href="{{ url_for('lancamentos.assistente_pwa', modo='lancar', acao='foto') }}" class="btn btn-sm btn-warning fw-bold rounded-pill"><i class="bi bi-stars me-1"></i>Abrir Assistente no PWA</a>
+            <a href="{{ url_for('assistente.assistente') }}" class="btn btn-sm btn-warning fw-bold rounded-pill"><i class="bi bi-stars me-1"></i>Abrir Assistente web</a>
         </div>
         <div class="fp-page-actions mb-4">
-            <h4 class="fw-bold mb-0" style="letter-spacing:-.5px;"><i class="bi bi-receipt me-2" style="color:var(--purple);"></i>Assistente — foto/OCR (modo legado)</h4>
-            <div class="d-flex flex-wrap gap-2"><a href="{{ url_for('lancamentos.assistente_pwa', modo='lancar', acao='foto') }}" class="btn fp-btn-compact btn-brand"><i class="bi bi-stars me-1"></i>Abrir no Assistente</a><a href="{{ url_for('dashboard.dashboard') }}" class="btn fp-btn-compact fp-btn-soft-dark">Voltar</a></div>
+            <h4 class="fw-bold mb-0" style="letter-spacing:-.5px;"><i class="bi bi-receipt me-2" style="color:var(--purple);"></i>Assistente — foto/OCR</h4>
+            <div class="d-flex flex-wrap gap-2"><a href="{{ url_for('assistente.assistente') }}" class="btn fp-btn-compact btn-brand"><i class="bi bi-stars me-1"></i>Abrir Assistente web</a><a href="{{ url_for('dashboard.dashboard') }}" class="btn fp-btn-compact fp-btn-soft-dark">Voltar</a></div>
         </div>
 
         <div class="card shadow-sm mb-4 border-0" id="upload-card" style="border-radius:var(--r-xl);">

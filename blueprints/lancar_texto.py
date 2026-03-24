@@ -21,11 +21,27 @@ from common import _inserir_lancamento, _validar_categoria_subcategoria, registr
 from flow_utils import normalizar_meio_pagamento, criar_recorrencia, dia_referencia_para_recorrencia
 from services_v21_additions import sugerir_categoria_alta_confianca, sugerir_contexto_operacional, registrar_feedback_categorizacao, registrar_feedback_operacional, construir_meta_sugestao
 from settings import APP_VERSION
+from ai_services import categorizar_lote
 from implantacao_snapshots import table_cols
 
 _log = logging.getLogger(__name__)
 
 bp = Blueprint("lancar_texto", __name__)
+
+
+def _carregar_cfg_ai(conn, uid: int) -> dict:
+    row = conn.execute(
+        "SELECT ai_habilitada, ai_provider, ai_model, ai_scope FROM configuracoes WHERE usuario_id=?",
+        (uid,)
+    ).fetchone()
+    if not row:
+        return {"ai_habilitada": 0, "ai_provider": "off", "ai_model": "", "ai_scope": "aggregates"}
+    return {
+        "ai_habilitada": int(row["ai_habilitada"] or 0),
+        "ai_provider": row["ai_provider"] or "off",
+        "ai_model": row["ai_model"] or "",
+        "ai_scope": row["ai_scope"] or "aggregates",
+    }
 
 
 def _parse_valor_salvar(value) -> int:
@@ -324,6 +340,25 @@ def _parse_linguagem_natural(texto: str, conn, uid: int) -> Dict[str, Any]:
                 fonte_categoria = sug.get('fonte_categoria') or 'historico'
         except Exception as _e:
             _log.debug("[lancar_texto] sugerir_categoria_alta_confianca: %s", _e)
+
+    if not cat_id and valor:
+        try:
+            cfg_ai = _carregar_cfg_ai(conn, uid)
+            tipo_lancamento = 'receita' if e_receita else 'gasto'
+            resp_ai = categorizar_lote(
+                conn, uid,
+                [{"id": 1, "descricao": descricao, "valor": abs(valor)}],
+                cfg_ai,
+                tipo_preferido='receita' if e_receita else 'despesa',
+            )
+            sugestoes = resp_ai.get('sugestoes') or []
+            if sugestoes:
+                sug0 = sugestoes[0]
+                cat_id = sug0.get('id_categoria')
+                sub_id = sug0.get('id_subcategoria')
+                fonte_categoria = 'ia'
+        except Exception as _e:
+            _log.debug("[lancar_texto] categorizar_lote fallback: %s", _e)
 
     if cat_id:
         row = conn.execute("SELECT c.nome AS cat_nome, s.nome AS sub_nome FROM categorias c LEFT JOIN subcategorias s ON s.id = ? WHERE c.id=?", (sub_id, cat_id)).fetchone()

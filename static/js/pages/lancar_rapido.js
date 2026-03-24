@@ -365,23 +365,63 @@ function handleRequestError(err, fallbackMessage='Erro ao processar a solicitaç
   return err?.message || fallbackMessage;
 }
 
-function dismissAssistOnboarding() {
+function markAssistOnboardingSeen() {
   try { localStorage.setItem(ASSIST_ONBOARD_KEY, '1'); } catch (_) {}
+}
+
+function assistOnboardingAlreadySeen() {
+  try {
+    return localStorage.getItem(ASSIST_ONBOARD_KEY) === '1';
+  } catch (_) {
+    return false;
+  }
+}
+
+function shouldCompactAssistGuidance() {
+  const inputValue = (document.getElementById('assist-input')?.value || '').trim();
+  return assistOnboardingAlreadySeen() || !!inputValue || !!assistPreview || assistHistory.length > 0;
+}
+
+function refreshAssistGuidance() {
+  const compact = shouldCompactAssistGuidance();
+  const introText = document.getElementById('assist-intro-text');
+  const introBadge = document.getElementById('assist-intro-badge');
+  const helper = document.getElementById('assist-helper');
+  if (introText) introText.hidden = compact;
+  if (introBadge) introBadge.hidden = compact;
+  if (helper) helper.hidden = compact;
+}
+
+function dismissAssistOnboarding() {
+  markAssistOnboardingSeen();
   document.getElementById('assist-onboarding')?.setAttribute('hidden', 'hidden');
+  refreshAssistGuidance();
+}
+
+function showAssistOnboarding(force=false) {
+  const card = document.getElementById('assist-onboarding');
+  if (!card) return;
+  if (force) {
+    card.hidden = false;
+    card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    return;
+  }
+  let shouldHide = assistOnboardingAlreadySeen();
+  if (!shouldHide && (assistHistory.length || assistPreview)) {
+    shouldHide = true;
+    markAssistOnboardingSeen();
+  }
+  card.hidden = shouldHide;
+  refreshAssistGuidance();
 }
 
 function initAssistOnboarding() {
-  const card = document.getElementById('assist-onboarding');
-  if (!card) return;
-  let shouldHide = false;
-  try {
-    shouldHide = localStorage.getItem(ASSIST_ONBOARD_KEY) === '1';
-  } catch (_) {}
-  if (assistHistory.length || assistPreview) shouldHide = true;
-  card.hidden = shouldHide;
+  showAssistOnboarding(false);
+  refreshAssistGuidance();
 }
 
 function saveAssistState() {
+  refreshAssistGuidance();
   try {
     const payload = {
       mode: assistMode,
@@ -834,8 +874,10 @@ function ensureAssistHistoryVisible() {
 }
 
 function appendAssistMessage(role, body, meta='') {
+  if (role === 'user') markAssistOnboardingSeen();
   assistHistory.push({ role, body, meta });
   const wrap = document.getElementById('assist-history');
+  refreshAssistGuidance();
   if (wrap) {
     wrap.innerHTML = assistHistory.map(msg => `
       <div class="assist-msg ${msg.role === 'user' ? 'user' : ''}">
@@ -1103,7 +1145,9 @@ function onAssistDraftField(field, value) {
 }
 
 function renderAssistPreview(preview, options={}) {
+  markAssistOnboardingSeen();
   assistPreview = preview;
+  refreshAssistGuidance();
   assistDraft = options.preserveDraft && assistDraft ? normalizeAssistDraft({ ...assistDraft, raw: preview.raw || assistDraft.raw || {} }) : buildAssistDraft(preview);
   const el = document.getElementById('assist-preview');
   if (!el || !preview) return;
@@ -1306,6 +1350,7 @@ function usarSugestaoAssistente(texto, mode='lancar') {
   if (input) input.value = texto;
   setAssistMode(mode);
   input?.focus();
+  saveAssistState();
 }
 
 function limparAssistente() {
@@ -1317,6 +1362,7 @@ function limparAssistente() {
   setAssistMode('lancar');
   clearPersistedAssistState();
   renderAssistStatus();
+  initAssistOnboarding();
 }
 
 function abrirAssistentePeloFormulario() {
@@ -1535,6 +1581,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
   ensureAssistHistoryVisible();
   if (assistPreview) renderAssistPreview(assistPreview, { preserveDraft: true });
   renderAssistStatus();
+  refreshAssistGuidance();
   registrarShellPwa();
   initAssistOnboarding();
   updateConnectionBanner();
@@ -1548,6 +1595,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
   });
 
   document.getElementById('assist-input')?.addEventListener('input', () => {
+    refreshAssistGuidance();
     saveAssistState();
     renderAssistStatus();
   });

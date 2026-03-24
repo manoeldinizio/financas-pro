@@ -92,7 +92,7 @@
     <a class="quick-action-tile" href="{{ url_for('config.implantacao_inicial') }}"><i class="bi bi-clipboard-data-fill"></i><span class="quick-action-text">Implantação inicial</span></a>
     <a class="quick-action-tile" href="/lancar-rapido" style="border-color:var(--brand-border);background:var(--brand-lt);"><i class="bi bi-lightning-charge-fill" style="background:var(--brand);color:#fff;"></i><span class="quick-action-text" style="color:var(--brand);font-weight:800;">⚡ Lançar Agora</span></a>
     <a class="quick-action-tile" href="{{ url_for('lancamentos.lancar') }}"><i class="bi bi-plus-circle-fill"></i><span class="quick-action-text">Lançamento completo</span></a>
-    <a class="quick-action-tile" href="{{ url_for('lancamentos.assistente_pwa', modo='lancar') }}"><i class="bi bi-chat-dots-fill"></i><span class="quick-action-text">{{ ui_text.lancar_texto }}</span></a>
+    <a class="quick-action-tile" href="{{ url_for('lancar_texto.lancar_texto') }}"><i class="bi bi-chat-dots-fill"></i><span class="quick-action-text">{{ ui_text.lancar_texto }}</span></a>
     <a class="quick-action-tile" href="{{ url_for('orcamento.orcamento', mes=mes) }}"><i class="bi bi-bullseye"></i><span class="quick-action-text">{{ ui_text.orcamento }}</span></a>
     <a class="quick-action-tile" href="{{ url_for('contas.conta_cartao') }}"><i class="bi bi-credit-card-2-front-fill"></i><span class="quick-action-text">Contas e Cartões</span></a>
   </div>
@@ -210,7 +210,7 @@
           </div>
           <div class="text-muted small">Simule rapidamente o impacto de uma nova compra no caixa do mês.</div>
         </div>
-        <a class="btn btn-sm btn-brand fw-bold" href="{{ url_for('lancamentos.assistente_pwa', modo='perguntar') }}">
+        <a class="btn btn-sm btn-brand fw-bold" href="{{ url_for('assistente.assistente') }}">
           <i class="bi bi-chat-dots me-1"></i>Acessar Assistente
         </a>
       </div>
