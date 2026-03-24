@@ -13,8 +13,6 @@
   <link rel="manifest" href="/static/manifest-quick.json?v=assistente-v7" crossorigin="use-credentials">
   <link rel="apple-touch-icon" href="/static/icons/icon-180.png">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/layout-harmony.css', v='20260323z') }}">
   <style>
     :root {
@@ -57,7 +55,7 @@
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { height: 100%; overflow: hidden; }
     body {
-      font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
+      font-family: var(--ui-font);
       background: var(--bg-dark);
       color: var(--text-1);
       -webkit-tap-highlight-color: transparent;
@@ -472,7 +470,7 @@
     .runtime-banner-text { font-size:.78rem; line-height:1.45; font-weight:700; }
     .runtime-banner-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
     .runtime-banner-btn {
-      border:none; border-radius:999px; padding:8px 12px; font:800 .72rem/1 'Plus Jakarta Sans', -apple-system, sans-serif; cursor:pointer;
+      border:none; border-radius:999px; padding:8px 12px; font:800 .72rem/1 var(--ui-font); cursor:pointer;
       background:rgba(15,23,42,.09); color:inherit;
     }
 
@@ -604,7 +602,7 @@
     .assist-composer { display:flex; flex-direction:column; gap:10px; }
     .assist-input {
       width:100%; min-height:112px; resize:vertical; border:1px solid var(--border); border-radius:18px; background:var(--sheet);
-      color:var(--text-1); padding:14px 16px; font:600 .92rem/1.45 'Plus Jakarta Sans', -apple-system, sans-serif;
+      color:var(--text-1); padding:14px 16px; font:600 .92rem/1.45 var(--ui-font);
       outline:none;
     }
     .assist-input::placeholder { color:var(--text-3); }
@@ -652,7 +650,7 @@
     .assist-editor-field { display:flex; flex-direction:column; gap:6px; }
     .assist-editor-span-2 { grid-column:1 / -1; }
     .assist-editor-label { font-size:.62rem; font-weight:900; text-transform:uppercase; letter-spacing:.08em; color:var(--text-3); }
-    .assist-editor-input { width:100%; min-height:44px; border:1px solid var(--border); border-radius:14px; background:var(--sheet); color:var(--text-1); padding:10px 12px; font:700 .84rem/1.3 'Plus Jakarta Sans', -apple-system, sans-serif; outline:none; }
+    .assist-editor-input { width:100%; min-height:44px; border:1px solid var(--border); border-radius:14px; background:var(--sheet); color:var(--text-1); padding:10px 12px; font:700 .84rem/1.3 var(--ui-font); outline:none; }
     .assist-editor-input:disabled { opacity:.55; background:var(--sheet-2); }
     .assist-toggle { display:flex; align-items:flex-start; gap:10px; border:1px dashed var(--border); border-radius:16px; padding:12px; font-size:.78rem; color:var(--text-2); background:var(--sheet-2); }
     .assist-toggle input { margin-top:2px; accent-color:var(--brand); }
@@ -955,9 +953,9 @@
             <div class="assist-top">
               <div>
                 <div class="assist-title"><i class="bi bi-stars"></i>Assistente</div>
-                <div class="assist-sub" id="assist-intro-text">Use IA, texto livre e foto de recibo sem sair do PWA. O assistente interpreta, mostra a prévia e só salva após sua confirmação.</div>
+                <div class="assist-sub" id="assist-intro-text" hidden>Use IA, texto livre e foto de recibo sem sair do PWA. O assistente interpreta, mostra a prévia e só salva após sua confirmação.</div>
               </div>
-              <div class="assist-badge" id="assist-intro-badge"><i class="bi bi-shield-check"></i>Confirma antes de salvar</div>
+              <div class="assist-badge" id="assist-intro-badge" hidden><i class="bi bi-shield-check"></i>Confirma antes de salvar</div>
             </div>
           </div>
 
@@ -1006,7 +1004,7 @@ Ex.: Resuma meu mês e diga onde mais gastei"></textarea>
             </div>
 
             <div class="assist-footer">
-              <div class="assist-helper" id="assist-helper"><i class="bi bi-lightbulb"></i><span id="assist-helper-text">Digite um lançamento em linguagem natural para gerar uma prévia estruturada.</span><button type="button" class="assist-helper-link" onclick="showAssistOnboarding(true)"><i class="bi bi-question-circle"></i>Como usar</button></div>
+              <div class="assist-helper" id="assist-helper" hidden><i class="bi bi-lightbulb"></i><span id="assist-helper-text">Digite um lançamento em linguagem natural para gerar uma prévia estruturada.</span><button type="button" class="assist-helper-link" onclick="showAssistOnboarding(true)"><i class="bi bi-question-circle"></i>Como usar</button></div>
               <div class="assist-btn-row">
                 <button type="button" class="fp-pwa-secondary" id="assist-btn-processar" onclick="analisarAssistente()"><i class="bi bi-stars"></i>Processar</button>
               </div>

@@ -378,18 +378,16 @@ function assistOnboardingAlreadySeen() {
 }
 
 function shouldCompactAssistGuidance() {
-  const inputValue = (document.getElementById('assist-input')?.value || '').trim();
-  return assistOnboardingAlreadySeen() || !!inputValue || !!assistPreview || assistHistory.length > 0;
+  return true;
 }
 
 function refreshAssistGuidance() {
-  const compact = shouldCompactAssistGuidance();
   const introText = document.getElementById('assist-intro-text');
   const introBadge = document.getElementById('assist-intro-badge');
   const helper = document.getElementById('assist-helper');
-  if (introText) introText.hidden = compact;
-  if (introBadge) introBadge.hidden = compact;
-  if (helper) helper.hidden = compact;
+  if (introText) introText.hidden = true;
+  if (introBadge) introBadge.hidden = true;
+  if (helper) helper.hidden = true;
 }
 
 function dismissAssistOnboarding() {
@@ -402,21 +400,17 @@ function showAssistOnboarding(force=false) {
   const card = document.getElementById('assist-onboarding');
   if (!card) return;
   if (force) {
+    markAssistOnboardingSeen();
     card.hidden = false;
     card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     return;
   }
-  let shouldHide = assistOnboardingAlreadySeen();
-  if (!shouldHide && (assistHistory.length || assistPreview)) {
-    shouldHide = true;
-    markAssistOnboardingSeen();
-  }
-  card.hidden = shouldHide;
+  card.hidden = true;
   refreshAssistGuidance();
 }
 
 function initAssistOnboarding() {
-  showAssistOnboarding(false);
+  document.getElementById('assist-onboarding')?.setAttribute('hidden', 'hidden');
   refreshAssistGuidance();
 }
 
