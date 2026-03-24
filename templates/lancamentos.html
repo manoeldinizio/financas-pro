@@ -3,78 +3,7 @@
 {% block page_key %}{% if only_form %}lancamento-form{% else %}lancamentos{% endif %}{% endblock %}
 
 {% block head %}
-<style>
-.tipo-col { width: 90px; }
-
-.tr-receita { border-left: 3px solid var(--receita) !important; }
-.tr-despesa { border-left: 3px solid var(--despesa) !important; }
-.tr-receita td:first-child { padding-left: .65rem !important; }
-.tr-despesa td:first-child { padding-left: .65rem !important; }
-
-.form-section {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--r-lg);
-    box-shadow: var(--shadow-sm);
-    padding: 1.5rem;
-    margin-bottom: 1.5rem;
-}
-
-.form-section-header {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 1.2rem;
-    padding-bottom: .75rem;
-    border-bottom: 1px solid var(--border);
-}
-
-.tipo-toggle { display: flex; gap: 8px; margin-bottom: 0; }
-.tipo-toggle label {
-    flex: 1; text-align: center; cursor: pointer;
-    padding: .6rem .75rem;
-    border: 2px solid var(--border);
-    border-radius: var(--r-md);
-    font-size: .85rem; font-weight: 700;
-    transition: all .2s;
-    margin: 0;
-    color: var(--text-2);
-}
-.tipo-toggle input[type="radio"] { display: none; }
-.tipo-toggle input[type="radio"]:checked + label[for="t_despesa"] {
-    border-color: var(--despesa);
-    background: var(--despesa-bg);
-    color: var(--despesa);
-    box-shadow: 0 4px 10px rgba(193,53,21,.15);
-}
-.tipo-toggle input[type="radio"]:checked + label[for="t_receita"] {
-    border-color: var(--receita);
-    background: var(--receita-bg);
-    color: var(--receita);
-    box-shadow: 0 4px 10px rgba(0,166,153,.15);
-}
-
-#cat-sugestao-badge {
-    font-size: .78rem;
-    padding: 6px 10px;
-    background: var(--brand-lt);
-    border-radius: var(--r-sm);
-    border-left: 4px solid var(--brand);
-    color: var(--text-1);
-    animation: toastIn .3s ease forwards;
-}
-
-.btn-tbl {
-    padding: 4px 8px !important;
-    font-size: .75rem !important;
-    border-radius: var(--r-sm) !important;
-}
-
-.table-custom { border-radius: var(--r-xl); border: 1px solid var(--border); overflow: hidden; }
-.table-lancamentos th { white-space: nowrap; }
-.table-lancamentos .desc-col { min-width: 240px; }
-.table-lancamentos .fonte-col { min-width: 180px; }
-</style>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/lancamentos.css') }}">
 {% endblock %}
 
 {% block content %}

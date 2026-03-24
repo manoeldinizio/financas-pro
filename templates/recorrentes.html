@@ -3,19 +3,7 @@
 {% block page_key %}recorrentes{% endblock %}
 
 {% block head %}
-<style>
-.metric-soft {
-  border: 1px solid var(--border);
-  border-radius: var(--r-xl);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-  padding: 1rem 1.1rem;
-  height: 100%;
-}
-.metric-soft .label { color: var(--text-2); font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
-.metric-soft .value { color: var(--text-1); font-size: 1.45rem; font-weight: 900; line-height: 1.05; margin-top: .35rem; }
-.next-chip { font-size: .72rem; font-weight: 800; padding: .42rem .66rem; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); }
-</style>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/recorrentes.css') }}">
 {% endblock %}
 
 {% block content %}
@@ -252,60 +240,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
-function toggleFrequenciaOpts() {
-  const freq = document.getElementById('sel_frequencia').value;
-  const blocoMes = document.getElementById('bloco_dia_mes');
-  const blocoSem = document.getElementById('bloco_dia_semana');
-  const blocoAnual = document.getElementById('bloco_mes_anual');
-  const labelDia = document.getElementById('label_dia_mes');
-  const inputDia = document.getElementById('dia_vencimento');
-
-  if (freq === 'mensal') {
-    blocoMes.style.display = '';
-    blocoSem.style.display = 'none';
-    blocoAnual.style.display = 'none';
-    labelDia.textContent = 'Dia da execução';
-    inputDia.required = true;
-  } else if (freq === 'semanal') {
-    blocoMes.style.display = 'none';
-    blocoSem.style.display = '';
-    blocoAnual.style.display = 'none';
-    inputDia.required = false;
-  } else {
-    blocoMes.style.display = '';
-    blocoSem.style.display = 'none';
-    blocoAnual.style.display = '';
-    labelDia.textContent = 'Dia do vencimento anual';
-    inputDia.required = true;
-  }
-}
-
-async function carregarSubcategorias() {
-  const idCategoria = document.getElementById('id_categoria').value;
-  const selectSub = document.getElementById('id_subcategoria');
-  selectSub.innerHTML = '<option value="">Carregando...</option>';
-  selectSub.disabled = true;
-  if (!idCategoria) {
-    selectSub.innerHTML = '<option value="">Selecione a categoria primeiro</option>';
-    return;
-  }
-  try {
-    const resp = await fetch(`/api/subcategorias/${idCategoria}`);
-    const data = await resp.json();
-    selectSub.innerHTML = '<option value="">Sem subcategoria</option>';
-    (data || []).forEach(item => {
-      const op = document.createElement('option');
-      op.value = item.id;
-      op.textContent = item.nome;
-      selectSub.appendChild(op);
-    });
-    selectSub.disabled = false;
-  } catch (e) {
-    selectSub.innerHTML = '<option value="">Não foi possível carregar</option>';
-  }
-}
-
-document.addEventListener('DOMContentLoaded', toggleFrequenciaOpts);
-</script>
+<script src="{{ url_for('static', filename='js/pages/recorrentes.js') }}" defer></script>
 {% endblock %}
