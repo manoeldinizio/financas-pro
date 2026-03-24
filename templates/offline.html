@@ -1,31 +1,24 @@
-<!DOCTYPE html>
-<html lang="pt-BR" class="offline-page">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sem conexão — FinançasPro</title>
-  <meta id="metaThemeColor" name="theme-color" content="{{ brand_color|default('#FF385C') }}">
-  <link rel="icon" href="/static/favicon.ico">
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-  {% include 'includes/theme_bootstrap_script.html' %}
-  {% include 'includes/base_theme_vars.html' %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20260320theme1') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/layout-harmony.css', v='20260320theme1') }}">
+{% extends "base_standalone.html" %}
+{% block title %}Sem conexão — FinançasPro{% endblock %}
+{% block html_class %}offline-page{% endblock %}
+{% block head %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/offline.css', v='20260320theme1') }}">
-</head>
-<body>
+{% endblock %}
+{% block body %}
   <div class="offline-card fp-status-card">
-    <span class="offline-icon">📡</span>
+    <span class="offline-icon"><i class="bi bi-wifi-off"></i></span>
     <h1 class="offline-title">Sem conexão</h1>
     <p class="offline-copy">Você está offline no momento.<br>Verifique sua rede e tente novamente.</p>
     <div class="offline-actions">
-    <button id="offlineRetry" class="btn fp-auth-submit" type="button">
-      🔄 Tentar novamente
-    </button>
+      <button id="offlineRetry" class="btn fp-auth-submit" type="button">
+        <i class="bi bi-arrow-clockwise me-2"></i>Tentar novamente
+      </button>
     </div>
     <p class="offline-hint">Lançamentos feitos offline serão sincronizados automaticamente quando a conexão voltar.</p>
     <div class="offline-logo">FinançasPro</div>
   </div>
+{% endblock %}
+{% block scripts %}
   <script src="{{ url_for('static', filename='js/pages/offline.js', v='20260320theme1') }}"></script>
-</body>
+{% endblock %}
 </html>
