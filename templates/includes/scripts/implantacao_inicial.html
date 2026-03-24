@@ -215,6 +215,11 @@
     setVal('implant-patrimonio-acumulado', item.acumulado || '');
     setVal('implant-patrimonio-prazo', item.prazo_projeto || '');
     setVal('implant-patrimonio-ano', item.ano_alvo || '');
+    // Dispara input event nos campos money para que moneyMask formate o valor corretamente
+    ['implant-patrimonio-valor', 'implant-patrimonio-acumulado'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.dispatchEvent(new Event('input'));
+    });
     show(document.getElementById('implant-patrimonio-cancelar'), true);
     setButtonText('implant-patrimonio-submit', '<i class="bi bi-save2 me-2"></i>Salvar alterações');
   }
@@ -257,7 +262,8 @@
         window.scrollTo({ top: document.getElementById('etapa-5').offsetTop - 20, behavior: 'smooth' });
       } else if (kind === 'patrimonio') {
         fillPatrimonio(item);
-        window.scrollTo({ top: document.getElementById('etapa-6').offsetTop - 20, behavior: 'smooth' });
+        const etapa6 = document.getElementById('etapa-6');
+        if (etapa6) etapa6.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
     });
   });

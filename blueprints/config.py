@@ -297,6 +297,8 @@ def _ensure_implantacao_schema(conn) -> None:
             instituicao TEXT,
             valor_referencia INTEGER NOT NULL DEFAULT 0,
             acumulado INTEGER NOT NULL DEFAULT 0,
+            classe_investimento TEXT,
+            prazo_projeto TEXT,
             ano_alvo INTEGER,
             data_base TEXT NOT NULL,
             created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -869,14 +871,15 @@ def implantacao_inicial():
                     if not row:
                         flash('Item patrimonial selecionado é inválido.', 'warning')
                         return redirect(url_for('config.implantacao_inicial'))
-                    conn.execute("UPDATE patrimonio SET tipo=?, descricao=?, instituicao=?, valor=?, acumulado=?, classe_investimento=?, data_atualizacao=?, prazo_projeto=?, ano_alvo=? WHERE id=? AND usuario_id=?", (tipo, descricao or row['descricao'], instituicao, valor_ref, acumulado, classe, data_base, prazo_proj, ano_alvo, patrimonio_id, uid))
+                    descricao = descricao or row['descricao']
+                    conn.execute("UPDATE patrimonio SET tipo=?, descricao=?, instituicao=?, valor=?, acumulado=?, classe_investimento=?, data_atualizacao=?, prazo_projeto=?, ano_alvo=? WHERE id=? AND usuario_id=?", (tipo, descricao, instituicao, valor_ref, acumulado, classe, data_base, prazo_proj, ano_alvo, patrimonio_id, uid))
                 else:
                     cur = conn.execute("INSERT INTO patrimonio (tipo, descricao, instituicao, valor, acumulado, classe_investimento, saldo_devedor, data_atualizacao, prazo_projeto, ano_alvo, usuario_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)", (tipo, descricao, instituicao, valor_ref, acumulado, classe, 0, data_base, prazo_proj, ano_alvo, uid))
                     patrimonio_id = int(cur.lastrowid)
                 conn.execute(
-                    "INSERT INTO implantacao_patrimonio_snapshot (usuario_id, patrimonio_id, tipo, descricao, instituicao, valor_referencia, acumulado, ano_alvo, data_base) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
-                    "ON CONFLICT(usuario_id, patrimonio_id) DO UPDATE SET tipo=excluded.tipo, descricao=excluded.descricao, instituicao=excluded.instituicao, valor_referencia=excluded.valor_referencia, acumulado=excluded.acumulado, ano_alvo=excluded.ano_alvo, data_base=excluded.data_base, created_at=datetime('now')",
-                    (uid, patrimonio_id, tipo, descricao, instituicao, valor_ref, acumulado, ano_alvo, data_base),
+                    "INSERT INTO implantacao_patrimonio_snapshot (usuario_id, patrimonio_id, tipo, descricao, instituicao, valor_referencia, acumulado, classe_investimento, prazo_projeto, ano_alvo, data_base) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                    "ON CONFLICT(usuario_id, patrimonio_id) DO UPDATE SET tipo=excluded.tipo, descricao=excluded.descricao, instituicao=excluded.instituicao, valor_referencia=excluded.valor_referencia, acumulado=excluded.acumulado, classe_investimento=excluded.classe_investimento, prazo_projeto=excluded.prazo_projeto, ano_alvo=excluded.ano_alvo, data_base=excluded.data_base, created_at=datetime('now')",
+                    (uid, patrimonio_id, tipo, descricao, instituicao, valor_ref, acumulado, classe, prazo_proj, ano_alvo, data_base),
                 )
                 conn.execute("UPDATE implantacao_inicial SET etapa_patrimonio_concluida=1, updated_at=datetime('now') WHERE usuario_id=?", (uid,))
                 flash('Patrimônio sincronizado na implantação.', 'success')
