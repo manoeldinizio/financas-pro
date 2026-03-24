@@ -408,6 +408,9 @@ def _migrate_money_tables_to_centavos(conn: sqlite3.Connection) -> None:
 
     # Patrimônio
     if _table_exists(conn, "patrimonio"):
+        patrimonio_cols = conn.execute("PRAGMA table_info(patrimonio)").fetchall()
+        patrimonio_has_ativo = any(((c["name"] if isinstance(c, sqlite3.Row) else c[1]) == 'ativo') for c in patrimonio_cols)
+        ativo_select = "COALESCE(ativo, 1)" if patrimonio_has_ativo else "1"
         conn.execute(
             "CREATE TABLE IF NOT EXISTS patrimonio__new ("
             "id INTEGER PRIMARY KEY AUTOINCREMENT, "
@@ -418,6 +421,7 @@ def _migrate_money_tables_to_centavos(conn: sqlite3.Connection) -> None:
             "acumulado INTEGER DEFAULT 0, "
             "classe_investimento TEXT, "
             "saldo_devedor INTEGER DEFAULT 0, "
+            "ativo INTEGER NOT NULL DEFAULT 1, "
             "data_atualizacao TEXT, "
             "prazo_projeto TEXT, "
             "ano_alvo INTEGER, "
@@ -426,12 +430,13 @@ def _migrate_money_tables_to_centavos(conn: sqlite3.Connection) -> None:
             ");"
         )
         conn.execute(
-            "INSERT INTO patrimonio__new (id, tipo, descricao, instituicao, valor, acumulado, classe_investimento, saldo_devedor, data_atualizacao, prazo_projeto, ano_alvo, usuario_id) "
+            "INSERT INTO patrimonio__new (id, tipo, descricao, instituicao, valor, acumulado, classe_investimento, saldo_devedor, ativo, data_atualizacao, prazo_projeto, ano_alvo, usuario_id) "
             "SELECT id, tipo, descricao, instituicao, "
             "CAST(ROUND(COALESCE(valor,0)*100,0) AS INTEGER), "
             "CAST(ROUND(COALESCE(acumulado,0)*100,0) AS INTEGER), "
             "classe_investimento, "
             "CAST(ROUND(COALESCE(saldo_devedor,0)*100,0) AS INTEGER), "
+            f"{ativo_select}, "
             "data_atualizacao, prazo_projeto, ano_alvo, usuario_id "
             "FROM patrimonio;"
         )
@@ -1119,6 +1124,7 @@ def ensure_defensive_schema_compatibility(conn: sqlite3.Connection) -> None:
             'acumulado': 'INTEGER DEFAULT 0',
             'classe_investimento': 'TEXT',
             'saldo_devedor': 'INTEGER DEFAULT 0',
+            'ativo': 'INTEGER NOT NULL DEFAULT 1',
             'data_atualizacao': 'TEXT',
             'prazo_projeto': 'TEXT',
             'ano_alvo': 'INTEGER',
@@ -1324,7 +1330,7 @@ def iniciar_banco_automatico() -> None:
         conn.execute("CREATE TABLE IF NOT EXISTS importacoes (id INTEGER PRIMARY KEY AUTOINCREMENT, usuario_id INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')), nome_arquivo TEXT, tipo_arquivo TEXT, meio_pagamento TEXT NOT NULL, itens_total INTEGER NOT NULL DEFAULT 0, itens_novos INTEGER NOT NULL DEFAULT 0, itens_duplicados INTEGER NOT NULL DEFAULT 0, itens_importados INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'draft', FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE);")
         conn.execute("CREATE TABLE IF NOT EXISTS extrato_itens (id INTEGER PRIMARY KEY AUTOINCREMENT, usuario_id INTEGER NOT NULL, importacao_id INTEGER NOT NULL, data TEXT NOT NULL, descricao TEXT NOT NULL, cliente_fornecedor TEXT, valor INTEGER NOT NULL, fingerprint TEXT NOT NULL, duplicado INTEGER NOT NULL DEFAULT 0, aplicado INTEGER NOT NULL DEFAULT 0, ignorado INTEGER NOT NULL DEFAULT 0, lancamento_id INTEGER, id_categoria INTEGER, id_subcategoria INTEGER, created_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE(usuario_id, fingerprint), FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE, FOREIGN KEY (importacao_id) REFERENCES importacoes(id) ON DELETE CASCADE, FOREIGN KEY (lancamento_id) REFERENCES lancamentos(id) ON DELETE SET NULL, FOREIGN KEY (id_categoria) REFERENCES categorias(id) ON DELETE SET NULL, FOREIGN KEY (id_subcategoria) REFERENCES subcategorias(id) ON DELETE SET NULL);")
         conn.execute("CREATE TABLE IF NOT EXISTS patrimonio_snapshots (id INTEGER PRIMARY KEY AUTOINCREMENT, usuario_id INTEGER NOT NULL, ano_mes TEXT NOT NULL, total_ativos INTEGER NOT NULL, total_passivos INTEGER NOT NULL, patrimonio_liquido INTEGER NOT NULL, total_fixa INTEGER NOT NULL, total_variavel INTEGER NOT NULL, pct_variavel REAL NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')), UNIQUE(usuario_id, ano_mes), FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE);")
-        conn.execute("CREATE TABLE IF NOT EXISTS patrimonio (id INTEGER PRIMARY KEY AUTOINCREMENT, tipo TEXT NOT NULL, descricao TEXT NOT NULL, instituicao TEXT, valor INTEGER NOT NULL, acumulado INTEGER DEFAULT 0, classe_investimento TEXT, saldo_devedor INTEGER DEFAULT 0, data_atualizacao TEXT, prazo_projeto TEXT, ano_alvo INTEGER, usuario_id INTEGER NOT NULL, FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE);")
+        conn.execute("CREATE TABLE IF NOT EXISTS patrimonio (id INTEGER PRIMARY KEY AUTOINCREMENT, tipo TEXT NOT NULL, descricao TEXT NOT NULL, instituicao TEXT, valor INTEGER NOT NULL, acumulado INTEGER DEFAULT 0, classe_investimento TEXT, saldo_devedor INTEGER DEFAULT 0, ativo INTEGER NOT NULL DEFAULT 1, data_atualizacao TEXT, prazo_projeto TEXT, ano_alvo INTEGER, usuario_id INTEGER NOT NULL, FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE);")
 
         ensure_defensive_schema_compatibility(conn)
         for _tbl, _already_exists in priority_tables_monitored.items():
@@ -1932,6 +1938,9 @@ def iniciar_banco_automatico() -> None:
         _schema_patches = {
             'cartoes': {
                 'ativo': 'INTEGER DEFAULT 1',
+            },
+            'patrimonio': {
+                'ativo': 'INTEGER NOT NULL DEFAULT 1',
             },
             'implantacao_contas_snapshot': {
                 'conta_nome': 'TEXT',

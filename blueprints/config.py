@@ -563,6 +563,7 @@ def implantacao_inicial():
         _ensure_implantacao_schema(conn)
         _ensure_financiamentos_table(conn)
         _ensure_consorcios_table(conn)
+        patrimonio_cols = _table_cols(conn, 'patrimonio')
         resumo_base = _upsert_implantacao_base(conn, uid)
         data_base_atual = _safe_ymd(resumo_base.get('data_base')) or date.today().isoformat()
         if request.method == 'POST':
@@ -823,14 +824,21 @@ def implantacao_inicial():
                 saldo_devedor = max(0, _parse_centavos(request.form.get('saldo_devedor_divida')))
                 parcela_ref = max(0, _parse_centavos(request.form.get('parcela_referencia_divida')))
                 status = (request.form.get('status_divida') or 'EM_ANDAMENTO').strip().upper()
+                ativo_divida = 0 if status == 'PAUSADO' else 1
                 if patrimonio_id > 0:
                     row = conn.execute("SELECT id, descricao FROM patrimonio WHERE id=? AND usuario_id=?", (patrimonio_id, uid)).fetchone()
                     if not row:
                         flash('Dívida selecionada é inválida.', 'warning')
                         return redirect(url_for('config.implantacao_inicial'))
-                    conn.execute("UPDATE patrimonio SET tipo='divida', descricao=?, instituicao=?, saldo_devedor=?, valor=?, data_atualizacao=? WHERE id=? AND usuario_id=?", (descricao or row['descricao'], credor, saldo_devedor, parcela_ref, data_base, patrimonio_id, uid))
+                    if 'ativo' in patrimonio_cols:
+                        conn.execute("UPDATE patrimonio SET tipo='divida', descricao=?, instituicao=?, saldo_devedor=?, valor=?, ativo=?, data_atualizacao=? WHERE id=? AND usuario_id=?", (descricao or row['descricao'], credor, saldo_devedor, parcela_ref, ativo_divida, data_base, patrimonio_id, uid))
+                    else:
+                        conn.execute("UPDATE patrimonio SET tipo='divida', descricao=?, instituicao=?, saldo_devedor=?, valor=?, data_atualizacao=? WHERE id=? AND usuario_id=?", (descricao or row['descricao'], credor, saldo_devedor, parcela_ref, data_base, patrimonio_id, uid))
                 else:
-                    cur = conn.execute("INSERT INTO patrimonio (tipo, descricao, instituicao, valor, acumulado, classe_investimento, saldo_devedor, data_atualizacao, prazo_projeto, ano_alvo, usuario_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)", ('divida', descricao, credor, parcela_ref, 0, None, saldo_devedor, data_base, None, None, uid))
+                    if 'ativo' in patrimonio_cols:
+                        cur = conn.execute("INSERT INTO patrimonio (tipo, descricao, instituicao, valor, acumulado, classe_investimento, saldo_devedor, ativo, data_atualizacao, prazo_projeto, ano_alvo, usuario_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", ('divida', descricao, credor, parcela_ref, 0, None, saldo_devedor, ativo_divida, data_base, None, None, uid))
+                    else:
+                        cur = conn.execute("INSERT INTO patrimonio (tipo, descricao, instituicao, valor, acumulado, classe_investimento, saldo_devedor, data_atualizacao, prazo_projeto, ano_alvo, usuario_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)", ('divida', descricao, credor, parcela_ref, 0, None, saldo_devedor, data_base, None, None, uid))
                     patrimonio_id = int(cur.lastrowid)
                 conn.execute(
                     "INSERT INTO implantacao_dividas_snapshot (usuario_id, patrimonio_id, descricao, instituicao, saldo_devedor, status, data_base) VALUES (?, ?, ?, ?, ?, ?, ?) "
@@ -1172,15 +1180,22 @@ def implantacao_inicial():
             })
 
         dividas_existing_full = []
-        for raw in conn.execute("SELECT id, descricao, instituicao, saldo_devedor, valor, ativo FROM patrimonio WHERE usuario_id=? AND lower(tipo)='divida' ORDER BY descricao", (uid,)).fetchall():
+        divida_status_snapshot_map = {
+            int(r.get('patrimonio_id') or 0): str(r.get('status') or '').strip().upper()
+            for r in divida_snapshots
+            if int(r.get('patrimonio_id') or 0) > 0
+        }
+        dividas_query = "SELECT id, descricao, instituicao, saldo_devedor, valor, ativo FROM patrimonio WHERE usuario_id=? AND lower(tipo)='divida' ORDER BY descricao" if 'ativo' in patrimonio_cols else "SELECT id, descricao, instituicao, saldo_devedor, valor FROM patrimonio WHERE usuario_id=? AND lower(tipo)='divida' ORDER BY descricao"
+        for raw in conn.execute(dividas_query, (uid,)).fetchall():
             base = dict(raw)
+            status_divida = divida_status_snapshot_map.get(int(base.get('id') or 0)) or ('PAUSADO' if int(base.get('ativo') or 1) == 0 else 'EM_ANDAMENTO')
             dividas_existing_full.append({
                 'id': int(base.get('id') or 0),
                 'descricao': base.get('descricao') or '',
                 'instituicao': base.get('instituicao') or '',
                 'saldo_devedor': _fmt_money_cent(base.get('saldo_devedor') or 0),
                 'parcela_referencia': _fmt_money_cent(base.get('valor') or 0),
-                'status': 'PAUSADO' if int(base.get('ativo') or 1) == 0 else 'EM_ANDAMENTO',
+                'status': status_divida,
             })
 
         implantacao_existing_data = {
