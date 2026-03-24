@@ -15,6 +15,7 @@ from settings import APP_VERSION
 from common import _visao_where, _fetch_categorias_com_subs, _fetch_categorias_visiveis, _fetch_subcategorias_visiveis, _validar_categoria_subcategoria, gerar_recorrentes_do_mes
 from services import _parse_centavos, _centavos_to_reais, _add_months, _apply_regras, _sugerir_categoria_por_historico, _safe_ymd, _normalizar_valor_por_categoria, _conta_id_from_meio, _ajustar_saldo_conta, _calcular_ano_mes_fatura
 from services_v21_additions import sugerir_categoria_alta_confianca, sugerir_operacao_financeira, construir_meta_sugestao
+from ai_services import categorizar_lote
 from flow_utils import criar_recorrencia, dia_referencia_para_recorrencia, resumo_meio_pagamento
 from financiamento import _ensure_table as _ensure_financiamentos_table, _upsert_patrimonio_financiamento, _label_status as _label_status_financiamento, _enrich as _enrich_financiamento
 from consorcio import _ensure_table as _ensure_consorcios_table, _upsert_patrimonio_consorcio, _label_status as _label_status_consorcio, _enrich as _enrich_consorcio
@@ -1334,6 +1335,133 @@ def api_fornecedores():
     with get_db_connection() as conn: return jsonify([r["nome"] for r in conn.execute("SELECT DISTINCT COALESCE(cliente_fornecedor,'') AS nome FROM lancamentos WHERE usuario_id = ? AND cliente_fornecedor IS NOT NULL AND cliente_fornecedor LIKE ? ORDER BY nome LIMIT 20", (int(current_user.id), f"%{(request.args.get('q') or '').strip()}%")).fetchall() if r["nome"]])
 
 
+def _tipo_lancamento_para_categoria(tipo_lancamento: str) -> str | None:
+    tipo = str(tipo_lancamento or '').strip().lower()
+    if tipo in {'receita', 'entrada'}:
+        return 'Receita'
+    if tipo in {'gasto', 'despesa', 'parcelado', 'assinatura', 'fixo', 'saida'}:
+        return 'Despesa'
+    return None
+
+
+def _categoria_compativel_com_tipo(conn, cat_id: int | None, tipo_lancamento: str = '') -> bool:
+    if not cat_id:
+        return False
+    tipo_esperado = _tipo_lancamento_para_categoria(tipo_lancamento)
+    if not tipo_esperado:
+        return True
+    try:
+        row = conn.execute(
+            "SELECT tipo FROM categorias WHERE id = ? AND COALESCE(ativo,1)=1",
+            (int(cat_id),),
+        ).fetchone()
+        tipo_real = str((row['tipo'] if row else '') or '').strip()
+        return not tipo_real or tipo_real == tipo_esperado
+    except Exception:
+        return True
+
+
+def _resolver_nomes_categoria(conn, cat_id: int | None, sub_id: int | None = None) -> tuple[str | None, str | None]:
+    if not cat_id:
+        return None, None
+    row = conn.execute(
+        "SELECT c.nome AS cat_nome, s.nome AS sub_nome FROM categorias c LEFT JOIN subcategorias s ON s.id = ? WHERE c.id = ?",
+        (sub_id, cat_id),
+    ).fetchone()
+    if not row:
+        return None, None
+    return row['cat_nome'], row['sub_nome']
+
+
+def _inferir_subcategoria_por_historico(conn, uid: int, descricao: str, cat_id: int | None) -> int | None:
+    if not cat_id or not descricao:
+        return None
+    desc_norm = regex.sub(r'[^a-z0-9 ]', ' ', str(descricao).lower()).strip()
+    palavras_busca = {p for p in desc_norm.split() if len(p) >= 3}
+    if not palavras_busca:
+        return None
+    try:
+        rows = conn.execute(
+            """SELECT id_subcategoria, COUNT(*) AS freq, lower(descricao) AS desc_lower
+               FROM lancamentos
+               WHERE usuario_id = ?
+                 AND id_categoria = ?
+                 AND id_subcategoria IS NOT NULL
+                 AND date(data_competencia) >= date('now','-365 day')
+               GROUP BY id_subcategoria, lower(descricao)
+               ORDER BY freq DESC
+               LIMIT 300""",
+            (uid, int(cat_id)),
+        ).fetchall()
+    except Exception:
+        return None
+
+    melhor_sub = None
+    melhor_score = 0.0
+    suporte_total = 0.0
+    scores = {}
+    for row in rows:
+        desc_hist = regex.sub(r'[^a-z0-9 ]', ' ', str(row['desc_lower'] or '').lower()).strip()
+        palavras_hist = {p for p in desc_hist.split() if len(p) >= 3}
+        if not palavras_hist:
+            continue
+        inter = palavras_busca & palavras_hist
+        if not inter:
+            continue
+        jaccard = len(inter) / max(1, len(palavras_busca | palavras_hist))
+        freq = max(1, int(row['freq'] or 0))
+        score = jaccard * min(1.8, 0.8 + (freq * 0.12))
+        if score < 0.18:
+            continue
+        sub = int(row['id_subcategoria'])
+        scores[sub] = scores.get(sub, 0.0) + score
+        suporte_total += score
+        if scores[sub] > melhor_score:
+            melhor_score = scores[sub]
+            melhor_sub = sub
+    if melhor_sub and suporte_total > 0 and (melhor_score / suporte_total) >= 0.52:
+        return melhor_sub
+    return None
+
+
+def _sugerir_categoria_por_ia(conn, uid: int, descricao: str, valor_cents: int, cfg: dict, tipo_lancamento: str = '') -> dict:
+    texto = str(descricao or '').strip()
+    if not texto:
+        return {}
+    tipo_preferido = _tipo_lancamento_para_categoria(tipo_lancamento)
+    valor_assinado = abs(int(valor_cents or 0))
+    if tipo_preferido != 'Receita':
+        valor_assinado = -valor_assinado
+    resultado = categorizar_lote(
+        conn,
+        uid,
+        [{'id': -1, 'descricao': texto, 'valor': valor_assinado}],
+        cfg,
+        tipo_preferido=tipo_preferido,
+    )
+    sug = next((s for s in (resultado.get('sugestoes') or []) if int(s.get('id') or 0) == -1), None)
+    if not sug:
+        return {}
+    cat_id = sug.get('id_categoria')
+    sub_id = sug.get('id_subcategoria')
+    if not _categoria_compativel_com_tipo(conn, cat_id, tipo_lancamento):
+        return {}
+    if cat_id and not sub_id:
+        sub_id = _inferir_subcategoria_por_historico(conn, uid, texto, cat_id)
+    cat_nome, sub_nome = _resolver_nomes_categoria(conn, cat_id, sub_id)
+    return {
+        'id_categoria': cat_id,
+        'id_subcategoria': sub_id,
+        'nome_categoria': cat_nome or sug.get('cat_nome'),
+        'nome_subcategoria': sub_nome or sug.get('sub_nome'),
+        'confianca': 0.76,
+        'fonte_categoria': 'ia',
+        'auto_aprovavel': False,
+        'convergencia_categoria': None,
+        'evidencias_categoria': None,
+    }
+
+
 @bp.route("/api/sugerir_categoria", methods=["GET", "POST"])
 @login_required
 def api_sugerir_categoria():
@@ -1342,7 +1470,8 @@ def api_sugerir_categoria():
     Estratégia em cascata:
     1. Regras manuais do usuário.
     2. Aprendizado por feedback + histórico de alta confiança.
-    3. IA externa fica como fallback no frontend.
+    3. Histórico mais permissivo para pré-preenchimento.
+    4. IA como fallback compartilhado.
 
     Resposta: {regra_id, id_categoria, id_subcategoria, nome_categoria, nome_subcategoria,
                confianca, fonte_categoria, auto_aprovavel}
@@ -1356,6 +1485,7 @@ def api_sugerir_categoria():
     fornecedor = str(payload.get("fornecedor") or "").strip()
     valor_str = str(payload.get("valor") or "0").strip()
     meio = str(payload.get("meio_pagamento") or payload.get("meio") or "").strip()
+    tipo_lancamento = str(payload.get("tipo_lancamento") or payload.get("tipo") or "").strip().lower()
 
     try:
         valor_cents = _parse_centavos(valor_str)
@@ -1363,8 +1493,14 @@ def api_sugerir_categoria():
         _log.warning('[config] Falha ao converter valor para sugestão operacional: %r', valor_str)
         valor_cents = 0
 
+    texto_busca = " ".join(p for p in [descricao, fornecedor] if p).strip()
+    sugestao = None
+    regra_id = None
+
     with get_db_connection() as conn:
         regra_id, cat_id, sub_id = _apply_regras(conn, uid, descricao, fornecedor)
+        if cat_id and not _categoria_compativel_com_tipo(conn, cat_id, tipo_lancamento):
+            regra_id, cat_id, sub_id = None, None, None
 
         nome_categoria = None
         nome_subcategoria = None
@@ -1373,23 +1509,35 @@ def api_sugerir_categoria():
         auto_aprovavel = False
 
         if cat_id:
-            row = conn.execute(
-                "SELECT c.nome AS cat_nome, s.nome AS sub_nome FROM categorias c LEFT JOIN subcategorias s ON s.id = ? WHERE c.id = ?",
-                (sub_id, cat_id),
-            ).fetchone()
-            nome_categoria = row["cat_nome"] if row else None
-            nome_subcategoria = row["sub_nome"] if row else None
+            if not sub_id:
+                sub_id = _inferir_subcategoria_por_historico(conn, uid, texto_busca or descricao, cat_id)
+            nome_categoria, nome_subcategoria = _resolver_nomes_categoria(conn, cat_id, sub_id)
             confianca = 1.0
             fonte_categoria = "regra"
             auto_aprovavel = True
         else:
-            texto_busca = " ".join(p for p in [descricao, fornecedor] if p).strip()
             sugestao = sugerir_categoria_alta_confianca(conn, uid, texto_busca, valor_cents, limiar=0.95, meio_pagamento=meio)
+            if sugestao and not _categoria_compativel_com_tipo(conn, sugestao.get("id_categoria"), tipo_lancamento):
+                sugestao = None
+            if not sugestao:
+                sugestao = sugerir_categoria_alta_confianca(conn, uid, texto_busca, valor_cents, limiar=0.78, meio_pagamento=meio)
+                if sugestao and not _categoria_compativel_com_tipo(conn, sugestao.get("id_categoria"), tipo_lancamento):
+                    sugestao = None
+                if sugestao:
+                    sugestao["auto_aprovavel"] = bool(sugestao.get("auto_aprovavel")) and float(sugestao.get("confianca") or 0) >= 0.9
+                    sugestao["fonte_categoria"] = sugestao.get("fonte_categoria") or "historico"
+            if not sugestao and texto_busca:
+                cfg = _ensure_user_config(conn, uid)
+                sugestao = _sugerir_categoria_por_ia(conn, uid, texto_busca, valor_cents, cfg, tipo_lancamento)
+
             if sugestao:
                 cat_id = sugestao.get("id_categoria")
                 sub_id = sugestao.get("id_subcategoria")
-                nome_categoria = sugestao.get("nome_categoria")
-                nome_subcategoria = sugestao.get("nome_subcategoria")
+                if cat_id and not sub_id:
+                    sub_id = _inferir_subcategoria_por_historico(conn, uid, texto_busca, cat_id)
+                nome_categoria, nome_subcategoria = _resolver_nomes_categoria(conn, cat_id, sub_id)
+                nome_categoria = nome_categoria or sugestao.get("nome_categoria")
+                nome_subcategoria = nome_subcategoria or sugestao.get("nome_subcategoria")
                 confianca = sugestao.get("confianca")
                 fonte_categoria = sugestao.get("fonte_categoria") or "historico"
                 auto_aprovavel = bool(sugestao.get("auto_aprovavel"))
@@ -1407,13 +1555,14 @@ def api_sugerir_categoria():
         "confianca": confianca,
         "fonte_categoria": fonte_categoria,
         "auto_aprovavel": auto_aprovavel,
-        "convergencia_categoria": (sugestao.get("convergencia_categoria") if "sugestao" in locals() and sugestao else None),
-        "evidencias_categoria": (sugestao.get("evidencias_categoria") if "sugestao" in locals() and sugestao else None),
+        "convergencia_categoria": (sugestao.get("convergencia_categoria") if sugestao else None),
+        "evidencias_categoria": (sugestao.get("evidencias_categoria") if sugestao else None),
     }
     meta = construir_meta_sugestao(sugestao_categoria, operacao)
 
     return jsonify({
         "regra_id": regra_id,
+        "tipo_lancamento": tipo_lancamento,
         **sugestao_categoria,
         "sugestao_meio_pagamento": operacao.get("sugestao_meio_pagamento"),
         "rotulo_meio_pagamento": operacao.get("rotulo_meio_pagamento"),

@@ -30,9 +30,9 @@ def assistente():
     uid = int(current_user.id)
     mes = (request.args.get("mes") or datetime.now().strftime("%Y-%m")).strip()
     q = (request.args.get("q") or "").strip()
-    legacy = request.args.get("legacy") == "1"
+    wants_pwa = str(request.args.get("pwa") or "").strip().lower() in {"1", "true", "yes", "sim"}
 
-    if not legacy:
+    if wants_pwa:
         params = {"aba": "assistente", "modo": "perguntar"}
         if q:
             params["texto"] = q

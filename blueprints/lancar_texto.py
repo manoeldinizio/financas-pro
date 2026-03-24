@@ -424,8 +424,8 @@ def lancar_texto():
     else:
         shared_text = (request.args.get("texto") or "").strip()
 
-    wants_legacy = str(request.args.get("legacy") or "").strip().lower() in {"1", "true", "yes", "sim"}
-    if not wants_legacy:
+    wants_pwa = str((request.args.get("pwa") or request.form.get("pwa") or "")).strip().lower() in {"1", "true", "yes", "sim"}
+    if wants_pwa:
         params = {"aba": "assistente", "modo": "lancar", "legacy": "lancar-texto"}
         if shared_text:
             params["texto"] = shared_text

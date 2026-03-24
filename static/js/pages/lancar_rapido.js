@@ -468,8 +468,6 @@ function setTipo(tipo) {
   document.getElementById('form-transferencia').style.display = isTrf ? 'block' : 'none';
   document.getElementById('row-parcelas').style.display     = tipo==='parcelado'    ? 'block' : 'none';
   document.getElementById('row-assinatura').style.display   = tipo==='assinatura'   ? 'block' : 'none';
-  const el = document.getElementById('ext-links-row');
-  if(el) el.style.display = isTrf ? 'none' : 'flex';
   if(!isTrf) {
     renderCatChips();
     restaurarMeio();
@@ -493,6 +491,7 @@ function renderCatChips() {
 }
 
 function selCat(id, el) {
+  iaAutoApplied = false;
   catSel = id;
   document.querySelectorAll('#cat-chips .cat-chip').forEach(c=>c.classList.remove('sel'));
   el.classList.add('sel');
@@ -500,6 +499,7 @@ function selCat(id, el) {
   carregarSubs(id);
 }
 function onSelectCat(val) {
+  iaAutoApplied = false;
   catSel = val ? parseInt(val) : null;
   renderCatChips();
   if(catSel) carregarSubs(catSel);
@@ -631,27 +631,85 @@ function toggleMais() {
 // ── IA — categorização em cascata: regras → histórico → Gemini ───────────────
 let iaSugCatId = null; // guarda o id sugerido para aceitarIA()
 let iaSugSubId = null; // guarda a subcategoria sugerida para aceitarIA()
+let iaAutoApplied = false;
+
+function isCategoriaCompativelComTipo(catId, tipo = tipoAtual) {
+  const tipoCat = String(getCategoriaTipo(catId) || '').trim().toLowerCase();
+  if (!tipoCat) return true;
+  const esperaReceita = tipo === 'receita';
+  return esperaReceita ? tipoCat === 'receita' : tipoCat !== 'receita';
+}
+
+function preencherCategoriaESubcategoria(catId, subId = null, { manual = false } = {}) {
+  if (!catId) return false;
+  if (!isCategoriaCompativelComTipo(catId)) return false;
+  catSel = Number(catId);
+  renderCatChips();
+  const catSelect = document.getElementById('quick-cat-select');
+  if (catSelect) catSelect.value = String(catId);
+  carregarSubs(catId);
+  const subSelEl = document.getElementById('quick-sub');
+  if (subSelEl) {
+    const desired = subId ? String(subId) : '';
+    const exists = Array.from(subSelEl.options || []).some(opt => String(opt.value) === desired);
+    subSelEl.value = exists ? desired : '';
+  }
+  iaAutoApplied = !manual;
+  return true;
+}
+
+function exibirSugestaoIA(label, { autoApplied = false } = {}) {
+  const chip = document.getElementById('ia-chip');
+  const nomeEl = document.getElementById('ia-nome');
+  if (!chip || !nomeEl) return;
+  nomeEl.textContent = autoApplied ? `IA aplicada: ${label}` : label;
+  chip.classList.add('show');
+}
+
+function limparSugestaoIA() {
+  iaSugCatId = null;
+  iaSugSubId = null;
+  iaAutoApplied = false;
+  const chip = document.getElementById('ia-chip');
+  if (chip) chip.classList.remove('show');
+}
 
 async function sugerirIA(desc) {
   const chip = document.getElementById('ia-chip');
   const nomeEl = document.getElementById('ia-nome');
-  if(!desc || desc.length < 3) { chip.classList.remove('show'); return; }
+  if(!desc || desc.length < 3) {
+    if (chip) chip.classList.remove('show');
+    return;
+  }
 
   const valor = parseMoneyInput(document.getElementById('quick-valor').value||0)||0;
 
+  const aplicarSugestao = (catId, subId, label, { source = '' } = {}) => {
+    if (!catId || !label) return false;
+    if (!isCategoriaCompativelComTipo(catId)) {
+      limparSugestaoIA();
+      return false;
+    }
+    iaSugCatId = Number(catId);
+    iaSugSubId = subId ? Number(subId) : null;
+    const jaTemManual = Boolean(catSel) && !iaAutoApplied && Number(catSel) !== Number(catId);
+    const applied = !jaTemManual && preencherCategoriaESubcategoria(iaSugCatId, iaSugSubId);
+    const prefixo = source ? `${source} · ` : '';
+    exibirSugestaoIA(prefixo + label, { autoApplied: applied });
+    return applied;
+  };
+
   try {
     // 1ª cascata: regras manuais + histórico (rápido, sem IA)
-    const params = new URLSearchParams({descricao: desc, valor: valor.toFixed(2)});
+    const params = new URLSearchParams({descricao: desc, valor: valor.toFixed(2), tipo_lancamento: tipoAtual});
     const r1 = await fetch('/api/sugerir_categoria?' + params, {credentials:'same-origin'});
     if(r1.ok) {
       const d1 = await getJsonOrThrow(r1, 'Falha ao sugerir categoria.');
       if(d1.id_categoria && d1.nome_categoria) {
-        iaSugCatId = d1.id_categoria;
-        iaSugSubId = d1.id_subcategoria || null;
-        const src = d1.confianca === 1.0 ? '📋' : '🕐';
-        nomeEl.textContent = src + ' ' + (d1.trilha_categoria || d1.nome_categoria);
-        chip.classList.add('show');
-        return;
+        const src = d1.confianca === 1.0 ? 'Regras' : 'Histórico';
+        if (aplicarSugestao(d1.id_categoria, d1.id_subcategoria || null, d1.trilha_categoria || d1.nome_categoria, { source: src })) {
+          return;
+        }
       }
     }
   } catch(e) {}
@@ -662,36 +720,31 @@ async function sugerirIA(desc) {
       method:'POST',
       headers:{'Content-Type':'application/json','X-CSRFToken':CSRF},
       credentials:'same-origin',
-      body: JSON.stringify({descricao_avulsa: desc, valor: valor})
+      body: JSON.stringify({descricao_avulsa: desc, valor: valor, tipo_lancamento: tipoAtual})
     });
     if(r2.ok) {
       const d2 = await getJsonOrThrow(r2, 'Falha ao categorizar com IA.');
       const sug = (d2.sugestoes||[])[0];
       if(sug && sug.id_categoria && sug.cat_nome) {
-        iaSugCatId = sug.id_categoria;
-        iaSugSubId = sug.id_subcategoria || null;
-        nomeEl.textContent = '✦ ' + [sug.cat_nome, sug.sub_nome].filter(Boolean).join(' › ');
-        chip.classList.add('show');
-        return;
+        if (aplicarSugestao(sug.id_categoria, sug.id_subcategoria || null, sug.trilha_categoria || sug.cat_nome, { source: 'IA' })) {
+          return;
+        }
       }
     }
   } catch(e) {}
 
-  chip.classList.remove('show');
+  limparSugestaoIA();
 }
 
 function aceitarIA() {
   if(!iaSugCatId) {
-    document.getElementById('ia-chip').classList.remove('show');
+    const chip = document.getElementById('ia-chip');
+    if (chip) chip.classList.remove('show');
     return;
   }
-  catSel = iaSugCatId;
-  renderCatChips();
-  document.getElementById('quick-cat-select').value = String(iaSugCatId);
-  carregarSubs(iaSugCatId);
-  const subSelEl = document.getElementById('quick-sub');
-  if(subSelEl) subSelEl.value = iaSugSubId ? String(iaSugSubId) : '';
-  document.getElementById('ia-chip').classList.remove('show');
+  preencherCategoriaESubcategoria(iaSugCatId, iaSugSubId);
+  const chip = document.getElementById('ia-chip');
+  if (chip) chip.classList.remove('show');
   iaSugCatId = null;
   iaSugSubId = null;
 }

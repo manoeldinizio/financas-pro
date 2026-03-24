@@ -1353,13 +1353,16 @@ def api_ia_categorizar_lote():
     if descricao_avulsa:
         valor_avulso = float(data.get("valor") or 0)
         valor_cents  = int(round(abs(valor_avulso) * 100))
+        tipo_lancamento = str(data.get("tipo_lancamento") or data.get("tipo") or "").strip().lower()
+        tipo_preferido = 'Receita' if tipo_lancamento in {'receita', 'entrada'} else 'Despesa'
+        valor_assinado = valor_cents if tipo_preferido == 'Receita' else -valor_cents
         with get_db_connection() as conn:
             from database import _ensure_user_config
             cfg = _ensure_user_config(conn, uid)
             from ai_services import categorizar_lote
             # Usa id=-1 como placeholder — não será salvo
-            lancamentos_avulso = [{"id": -1, "descricao": descricao_avulsa, "valor": -valor_cents}]
-            resultado = categorizar_lote(conn, uid, lancamentos_avulso, cfg)
+            lancamentos_avulso = [{"id": -1, "descricao": descricao_avulsa, "valor": valor_assinado}]
+            resultado = categorizar_lote(conn, uid, lancamentos_avulso, cfg, tipo_preferido=tipo_preferido)
         # Normaliza resposta para o frontend do Lançar Rápido
         sug = next((s for s in (resultado.get("sugestoes") or []) if s.get("id") == -1), None)
         if sug and sug.get("id_categoria"):

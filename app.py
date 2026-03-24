@@ -383,9 +383,9 @@ def inject_ui_navigation():
             "title": "Inteligência",
             "description": "",
             "items": [
-                build_item("assistente_ia", "Assistente IA", "lancamentos.assistente_pwa", "bi-robot", tone="brand", href=url_for("lancamentos.assistente_pwa", modo="perguntar"), match_endpoints={"lancamentos.lancar_rapido", "assistente.assistente", "lancar_texto.lancar_texto", "ocr_recibo.analisar"}),
-                build_item("lancar_texto", "Assistente — lançar", "lancamentos.assistente_pwa", "bi-chat-dots-fill", tone="receita", href=url_for("lancamentos.assistente_pwa", modo="lancar"), match_endpoints={"lancamentos.lancar_rapido", "lancar_texto.lancar_texto"}),
-                build_item("ocr", "Assistente — foto", "lancamentos.assistente_pwa", "bi-receipt", tone="purple", href=url_for("lancamentos.assistente_pwa", modo="lancar", acao="foto"), match_endpoints={"lancamentos.lancar_rapido", "ocr_recibo.analisar"}),
+                build_item("assistente_ia", "Assistente IA", "assistente.assistente", "bi-robot", tone="brand", href=url_for("assistente.assistente"), match_endpoints={"assistente.assistente"}),
+                build_item("lancar_texto", "Assistente — lançar", "lancar_texto.lancar_texto", "bi-chat-dots-fill", tone="receita", href=url_for("lancar_texto.lancar_texto"), match_endpoints={"lancar_texto.lancar_texto"}),
+                build_item("ocr", "Assistente — foto", "ocr_recibo.analisar", "bi-receipt", tone="purple", href=url_for("ocr_recibo.analisar"), match_endpoints={"ocr_recibo.analisar"}),
                 build_item("importacao", "Importar arquivo", "importacao.importar", "bi-cloud-download", tone="neutral", match_prefixes=("importacao.",)),
             ],
         },

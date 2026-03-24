@@ -137,8 +137,8 @@ def _extrair_dados_recibo(img_bytes: bytes, conn=None, uid: int=0) -> dict:
 @bp.route("/ocr-recibo", methods=["GET"])
 @login_required
 def analisar():
-    wants_legacy = str(request.args.get("legacy") or "").strip().lower() in {"1", "true", "yes", "sim"}
-    if not wants_legacy:
+    wants_pwa = str(request.args.get("pwa") or "").strip().lower() in {"1", "true", "yes", "sim"}
+    if wants_pwa:
         return redirect(url_for('lancamentos.lancar_rapido', aba='assistente', modo='lancar', acao='foto', legacy='ocr'))
 
     uid = int(current_user.id)

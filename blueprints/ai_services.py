@@ -787,6 +787,7 @@ def categorizar_lote(
     uid: int,
     lancamentos: List[Dict[str, Any]],
     cfg: dict,
+    tipo_preferido: str | None = None,
 ) -> Dict[str, Any]:
     """Sugere categoria/subcategoria para lançamentos sem categoria.
     Retorna sugestões para revisão — nunca salva no banco.
@@ -797,6 +798,9 @@ def categorizar_lote(
     lancamentos = lancamentos[:50]
 
     categorias = _fetch_categorias_visiveis(conn, uid)
+    tipo_pref_norm = str(tipo_preferido or '').strip().lower()
+    if tipo_pref_norm in {'receita', 'despesa'}:
+        categorias = [c for c in categorias if str(c.get('tipo') or '').strip().lower() == tipo_pref_norm]
     subs_rows = conn.execute(
         "SELECT id, nome, id_categoria FROM subcategorias "
         "WHERE (usuario_id=? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1 ORDER BY nome",

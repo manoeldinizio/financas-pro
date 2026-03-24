@@ -111,7 +111,8 @@ async function pedirSugestaoIA() {
     if ((desc.length + forn.length) < 3) return;
     
     try {
-        const req = await fetch(`/api/sugerir_categoria?descricao=${encodeURIComponent(desc)}&fornecedor=${encodeURIComponent(forn)}`);
+        const tipoAtualIA = document.getElementById('t_receita')?.checked ? 'receita' : 'gasto';
+        const req = await fetch(`/api/sugerir_categoria?descricao=${encodeURIComponent(desc)}&fornecedor=${encodeURIComponent(forn)}&tipo_lancamento=${encodeURIComponent(tipoAtualIA)}`);
         const res = await req.json();
         
         if (!res?.id_categoria) { 
@@ -119,21 +120,26 @@ async function pedirSugestaoIA() {
             return; 
         }
         
+        if (res.auto_aprovavel || (Number(res.confianca || 0) >= 0.9 && res.id_categoria !== lastSuggestedId)) {
+            await aceitarSugestaoIA(res.id_categoria, res.id_subcategoria || null, true);
+            return;
+        }
+
         if (badge && res.id_categoria !== lastSuggestedId) {
             const conf = Math.round((res.confianca || 0) * 100);
             const escL = s => String(s||'').replace(/&/g,"&amp;").replace(/</g,"&lt;");
             
             badge.innerHTML = `
                 <div class="d-flex justify-content-between align-items-center">
-                    <span><i class="bi bi-robot me-1" style="color:var(--brand);"></i> IA Autocompleta: <strong>${escL(res.nome_categoria)}</strong></span>
-                    <button type="button" class="btn btn-sm btn-brand fw-bold py-0" onclick="aceitarSugestaoIA(${res.id_categoria}, ${res.id_subcategoria || 'null'})">Confirmar Dica</button>
+                    <span><i class="bi bi-robot me-1" style="color:var(--brand);"></i> IA sugere: <strong>${escL(res.nome_categoria)}</strong> <small class="text-muted">(${conf}%${res.nome_subcategoria ? ' · ' + escL(res.nome_subcategoria) : ''})</small></span>
+                    <button type="button" class="btn btn-sm btn-brand fw-bold py-0" onclick="aceitarSugestaoIA(${res.id_categoria}, ${res.id_subcategoria || 'null'})">Aplicar</button>
                 </div>`;
             badge.classList.remove('d-none');
         }
     } catch (e) {}
 }
 
-window.aceitarSugestaoIA = async function(idCat, idSub) {
+window.aceitarSugestaoIA = async function(idCat, idSub, auto = false) {
     const catSel = document.getElementById('id_categoria');
     if(catSel) {
         catSel.value = idCat;
@@ -142,7 +148,7 @@ window.aceitarSugestaoIA = async function(idCat, idSub) {
         if(idSub && subSel) subSel.value = String(idSub);
         lastSuggestedId = idCat;
         
-        badge.innerHTML = '<i class="bi bi-check-circle-fill me-1 text-success"></i>Automação concluída com sucesso!';
+        badge.innerHTML = auto ? '<i class="bi bi-check-circle-fill me-1 text-success"></i>Categoria aplicada automaticamente.' : '<i class="bi bi-check-circle-fill me-1 text-success"></i>Categoria aplicada com sucesso!';
         setTimeout(() => badge.classList.add('d-none'), 2000);
     }
 };
