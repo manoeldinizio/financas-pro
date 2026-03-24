@@ -293,7 +293,7 @@ def _criar_lancamento_from_form(conn, uid: int) -> dict:
             conn, uid, int(valor_total), descricao, forn,
             int(id_categoria) if id_categoria else None, sub_id,
             meio_pagamento, data_comp,
-            _safe_ymd(request.form.get("vencimento")) if request.form.get("vencimento") else None,
+            None if str(meio_pagamento).startswith("cartao_") else (_safe_ymd(request.form.get("vencimento")) if request.form.get("vencimento") else None),
             _safe_ymd(request.form.get("data_pagamento")) if request.form.get("data_pagamento") else None,
             realizado_val,
             compartilhar, parcelas_total=1,
@@ -905,7 +905,21 @@ def editar_lancamento(id: int):
             forn_novo = request.form.get("cliente_fornecedor")
             meio_novo = request.form.get("meio_pagamento")
             data_comp_nova = data_comp_nova_raw  # BUG-EDIT-001 FIX: reutiliza valor já validado
-            venc_novo = _safe_ymd(request.form.get("vencimento")) if request.form.get("vencimento") else None
+            # Fix vencimento na edição: para cartão deriva do ciclo real; para conta/dinheiro aceita o form
+            if _cartao_id_from_meio(meio_novo) and ano_mes_fatura:
+                try:
+                    from common import _card_cycle_info
+                    _c_edit = conn.execute("SELECT dia_fechamento, dia_vencimento FROM cartoes WHERE id = ? AND usuario_id = ?", (_cartao_id_from_meio(meio_novo), uid)).fetchone()
+                    if _c_edit:
+                        _cyc = _card_cycle_info(ano_mes_fatura, int(_c_edit["dia_fechamento"] or 1), int(_c_edit["dia_vencimento"] or 10))
+                        venc_novo = _cyc["data_vencimento"]
+                    else:
+                        venc_novo = _safe_ymd(request.form.get("vencimento")) if request.form.get("vencimento") else None
+                except Exception as _ev:
+                    _log.warning("[lancamentos] vencimento edição cartão fallback: %s", _ev)
+                    venc_novo = _safe_ymd(request.form.get("vencimento")) if request.form.get("vencimento") else None
+            else:
+                venc_novo = _safe_ymd(request.form.get("vencimento")) if request.form.get("vencimento") else None
             pag_novo = _safe_ymd(request.form.get("data_pagamento")) if request.form.get("data_pagamento") else None
             realizado_novo = request.form.get("realizado", "SIM")
             notas_nova = (request.form.get("notas") or "").strip() or None

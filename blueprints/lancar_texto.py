@@ -570,7 +570,7 @@ def api_salvar():
 
                 ultimo_lanc_id = _inserir_lancamento(
                     conn, uid, valor_parcela, desc_parcela, None, int(id_cat) if id_cat else None, sub_id,
-                    meio_pagamento, dt, dt, None, "NAO", 0, grupo_parcelas=grupo, parcela_atual=i, parcelas_total=parcelas
+                    meio_pagamento, dt, None, None, "NAO", 0, grupo_parcelas=grupo, parcela_atual=i, parcelas_total=parcelas
                 )
             mensagem = f"'{descricao}' salvo em {parcelas}x com sucesso!"
         else:

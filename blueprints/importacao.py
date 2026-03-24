@@ -349,7 +349,7 @@ def _confirmar_importacao(conn: sqlite3.Connection, uid: int, import_id: int, ca
         except Exception as _e_feedback_oper:
             _log.debug('[importacao] sugestao operacional confirmar item=%s: %s', it['id'], _e_feedback_oper)
         
-        lanc_id = _inserir_lancamento(conn, uid, int(val), desc, forn, cat_id, sub_id, meio, dt, dt, data_pg, realizado)
+        lanc_id = _inserir_lancamento(conn, uid, int(val), desc, forn, cat_id, sub_id, meio, dt, None if is_card else dt, data_pg, realizado)
         try: conn.execute("UPDATE lancamentos SET fingerprint = ? WHERE id = ?", (_fingerprint(uid, meio, dt, int(val), desc), lanc_id))
         except Exception as _e: _log.warning("[importacao] fingerprint update lanc_id=%s: %s", lanc_id, _e)
         conn.execute("UPDATE extrato_itens SET aplicado = 1, lancamento_id = ? WHERE id = ? AND usuario_id = ?", (lanc_id, int(it["id"]), uid))

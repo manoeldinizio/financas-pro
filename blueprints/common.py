@@ -337,6 +337,13 @@ def _inserir_lancamento(conn, usuario_id, valor_centavos, descricao, cliente_for
                 dcomp = _safe_ymd(data_competencia)
                 ano_mes_fatura = _calcular_ano_mes_fatura(dcomp, int(c["dia_fechamento"] or 1), int(c["dia_vencimento"] or 10))
                 ano_mes_ciclo = _calcular_ano_mes_ciclo(dcomp, int(c["dia_fechamento"] or 1))
+                # Fix vencimento: sempre deriva do dia_vencimento do cartão,
+                # ignorando qualquer valor passado pelo chamador
+                try:
+                    _cycle = _card_cycle_info(ano_mes_fatura, int(c["dia_fechamento"] or 1), int(c["dia_vencimento"] or 10))
+                    vencimento = _cycle["data_vencimento"]
+                except Exception as _ev:
+                    _log.warning("[common] vencimento cartão fallback: %s", _ev)
         except Exception as _e:
             _log.warning("[common] ciclo fatura fallback: %s", _e)
             ano_mes_fatura = _ym_from_date(data_competencia)
@@ -472,7 +479,7 @@ def gerar_recorrentes_do_mes(conn: sqlite3.Connection, usuario_id: int, ano_mes:
             conn=conn, usuario_id=usuario_id, valor_centavos=valor, descricao=f"[REC] {r['descricao']}",
             cliente_fornecedor=None,
             id_categoria=r["id_categoria"], id_subcategoria=r["id_subcategoria"], meio_pagamento=meio,
-            data_competencia=data_comp, vencimento=data_comp, data_pagamento=data_pag,
+            data_competencia=data_comp, vencimento=None, data_pagamento=data_pag,
             realizado=realizado, compartilhada=0, parcelas_total=1
         )
         try:

@@ -195,7 +195,10 @@ def parse_entrada_rapida(conn, uid: int, texto: str, *, default_mes: Optional[st
     vencimento = None
     if any(k in raw.lower() for k in _PENDING_HINTS):
         realizado = "NAO"
-        vencimento = dt
+        # Para cartão, vencimento é calculado pelo sistema no momento do insert;
+        # para outros meios, usa a data do lançamento como vencimento pendente
+        if not meio.startswith("cartao_"):
+            vencimento = dt
 
     cat_id = None
     sub_id = None
