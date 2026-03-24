@@ -423,6 +423,14 @@ def lancar_texto():
         shared_text = (request.form.get("text") or request.form.get("title") or request.form.get("url") or "").strip()
     else:
         shared_text = (request.args.get("texto") or "").strip()
+
+    wants_legacy = str(request.args.get("legacy") or "").strip().lower() in {"1", "true", "yes", "sim"}
+    if not wants_legacy:
+        params = {"aba": "assistente", "modo": "lancar", "legacy": "lancar-texto"}
+        if shared_text:
+            params["texto"] = shared_text
+        return redirect(url_for('lancamentos.lancar_rapido', **params))
+
     with get_db_connection() as conn:
         ensure_defensive_schema_compatibility(conn)
         historico = [dict(r) for r in conn.execute(

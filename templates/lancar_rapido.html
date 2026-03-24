@@ -3,13 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <script>try{const _t=localStorage.getItem('fp-theme')||localStorage.getItem('tema-preferido')||(window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',_t==='dark'?'dark':'light');}catch(_){}</script>
   <meta name="theme-color" content="{{ brand_color|default('#FF385C') }}">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="⚡ Lançar">
   <title>Lançar Agora ⚡</title>
-  <link rel="manifest" href="/static/manifest-quick.json" crossorigin="use-credentials">
+  <link rel="manifest" href="/static/manifest-quick.json?v=assistente-v7" crossorigin="use-credentials">
   <link rel="apple-touch-icon" href="/static/icons/icon-180.png">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -455,6 +456,26 @@
     #btn-pwa-install { background: var(--brand); color: #fff; border: none; border-radius: 8px; padding: 5px 14px; font-size: .78rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
     .pwa-close { background: none; border: none; color: rgba(255,255,255,.4); cursor: pointer; font-size: 1rem; padding: 0; flex-shrink: 0; }
 
+    .runtime-banner {
+      display:none; align-items:flex-start; gap:12px; padding:12px 16px; flex-shrink:0;
+      background:var(--sheet); border-bottom:1px solid var(--border); color:var(--text-1);
+    }
+    .runtime-banner.show { display:flex; }
+    .runtime-banner.warning { background:#FFF7ED; color:#9A3412; border-bottom-color:#FED7AA; }
+    .runtime-banner.error { background:#FEF2F2; color:#991B1B; border-bottom-color:#FECACA; }
+    .runtime-banner.info { background:#EEF2FF; color:#3730A3; border-bottom-color:#C7D2FE; }
+    .runtime-banner-icon {
+      width:34px; height:34px; border-radius:12px; display:flex; align-items:center; justify-content:center;
+      background:rgba(15,23,42,.08); flex-shrink:0; font-size:1rem;
+    }
+    .runtime-banner-body { flex:1; min-width:0; }
+    .runtime-banner-text { font-size:.78rem; line-height:1.45; font-weight:700; }
+    .runtime-banner-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+    .runtime-banner-btn {
+      border:none; border-radius:999px; padding:8px 12px; font:800 .72rem/1 'Plus Jakarta Sans', -apple-system, sans-serif; cursor:pointer;
+      background:rgba(15,23,42,.09); color:inherit;
+    }
+
     /* ══════════════════════════════════════════
        DRAWER LATERAL
     ══════════════════════════════════════════ */
@@ -498,9 +519,177 @@
     .fp-pwa-action-row {
       display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; margin-top: 14px;
     }
+    .offline-queue-bar {
+      display:none;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      padding:10px 16px;
+      background:#EFF6FF;
+      border-bottom:1px solid #BFDBFE;
+      color:#1D4ED8;
+      position:sticky;
+      top:0;
+      z-index:25;
+    }
+    .offline-queue-bar.show { display:flex; }
+    .offline-queue-pill {
+      display:flex;
+      align-items:center;
+      gap:10px;
+      min-width:0;
+      font-size:.78rem;
+      font-weight:800;
+      line-height:1.35;
+    }
+    .offline-queue-pill i { font-size:1rem; }
+    .offline-queue-actions {
+      display:flex;
+      align-items:center;
+      gap:8px;
+      flex-shrink:0;
+    }
+    .offline-queue-btn {
+      border:none;
+      border-radius:999px;
+      padding:8px 12px;
+      font-size:.72rem;
+      font-weight:800;
+      background:#1D4ED8;
+      color:#fff;
+    }
+    .offline-queue-btn.secondary {
+      background:#DBEAFE;
+      color:#1D4ED8;
+    }
+    .offline-queue-btn[disabled] { opacity:.55; }
     .fp-pwa-bottom-nav { box-shadow: 0 -8px 28px rgba(15,23,42,.12); }
     @media (max-width: 360px) {
       .fp-pwa-action-row { grid-template-columns: 1fr; }
+    }
+
+  
+
+    /* ── Assistente ───────────────────────────────────────────────────────── */
+    .assist-shell { display:flex; flex-direction:column; gap:12px; padding-top:12px; }
+    .assist-card {
+      background: linear-gradient(180deg, rgba(var(--brand-rgb),.06), rgba(var(--brand-rgb),.02));
+      border:1px solid var(--border); border-radius:var(--r-xl); padding:14px;
+      box-shadow: 0 10px 24px rgba(15,23,42,.05);
+    }
+    .assist-top { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+    .assist-title { font-size:1rem; font-weight:900; color:var(--text-1); display:flex; align-items:center; gap:8px; }
+    .assist-sub { font-size:.78rem; color:var(--text-2); line-height:1.45; margin-top:6px; }
+    .assist-badge { display:inline-flex; align-items:center; gap:6px; border-radius:999px; padding:5px 10px; font-size:.68rem; font-weight:800; background:var(--sheet); border:1px solid var(--border); color:var(--brand); }
+    .assist-onboarding {
+      display:flex; flex-direction:column; gap:10px; background:linear-gradient(180deg, rgba(15,23,42,.04), rgba(15,23,42,.02));
+      border:1px dashed var(--brand-border); border-radius:18px; padding:12px 14px;
+    }
+    .assist-onboarding[hidden] { display:none !important; }
+    .assist-onboarding-top { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+    .assist-onboarding-title { font-size:.84rem; font-weight:900; color:var(--text-1); display:flex; gap:8px; align-items:center; }
+    .assist-onboarding-text { font-size:.75rem; color:var(--text-2); line-height:1.45; }
+    .assist-steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+    .assist-step { border-radius:14px; background:var(--sheet); border:1px solid var(--border); padding:10px; }
+    .assist-step strong { display:block; font-size:.7rem; text-transform:uppercase; letter-spacing:.06em; color:var(--brand); margin-bottom:4px; }
+    .assist-step span { font-size:.73rem; color:var(--text-2); line-height:1.35; display:block; }
+    .assist-mode-row, .assist-actions-row, .assist-suggestion-row { display:flex; gap:8px; overflow:auto; scrollbar-width:none; }
+    .assist-mode-row::-webkit-scrollbar, .assist-actions-row::-webkit-scrollbar, .assist-suggestion-row::-webkit-scrollbar { display:none; }
+    .assist-mode-chip, .assist-chip, .assist-suggestion {
+      flex-shrink:0; border:1px solid var(--border); background:var(--sheet); color:var(--text-2);
+      border-radius:999px; padding:9px 12px; font-size:.76rem; font-weight:800; cursor:pointer;
+      display:inline-flex; align-items:center; gap:7px;
+    }
+    .assist-mode-chip.active { background:var(--brand-lt); color:var(--brand); border-color:var(--brand-border); }
+    .assist-composer { display:flex; flex-direction:column; gap:10px; }
+    .assist-input {
+      width:100%; min-height:112px; resize:vertical; border:1px solid var(--border); border-radius:18px; background:var(--sheet);
+      color:var(--text-1); padding:14px 16px; font:600 .92rem/1.45 'Plus Jakarta Sans', -apple-system, sans-serif;
+      outline:none;
+    }
+    .assist-input::placeholder { color:var(--text-3); }
+    .assist-footer { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+    .assist-helper { font-size:.7rem; color:var(--text-3); display:flex; align-items:center; gap:6px; }
+    .assist-btn-row { display:flex; gap:8px; flex-wrap:wrap; }
+    .assist-history { display:flex; flex-direction:column; gap:10px; }
+    .assist-msg {
+      border-radius:18px; padding:12px 14px; border:1px solid var(--border); background:var(--sheet-2);
+    }
+    .assist-msg.user { background:rgba(var(--brand-rgb),.08); border-color:var(--brand-border); }
+    .assist-msg-role { font-size:.62rem; font-weight:900; letter-spacing:.08em; text-transform:uppercase; color:var(--text-3); margin-bottom:6px; }
+    .assist-msg-body { font-size:.84rem; line-height:1.5; color:var(--text-1); white-space:pre-wrap; }
+    .assist-msg-body strong { color:var(--brand); }
+    .assist-preview {
+      border-radius:20px; border:1px solid var(--border); background:var(--sheet); padding:14px; display:none; gap:12px; flex-direction:column;
+      box-shadow: 0 12px 32px rgba(15,23,42,.06);
+    }
+    .assist-preview.show { display:flex; }
+    .assist-preview-top { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+    .assist-preview-kind { font-size:.7rem; font-weight:900; text-transform:uppercase; letter-spacing:.08em; color:var(--brand); }
+    .assist-preview-title { font-size:1rem; font-weight:900; color:var(--text-1); }
+    .assist-preview-meta { color:var(--text-2); font-size:.78rem; line-height:1.45; }
+    .assist-preview-value { font-size:1.8rem; font-weight:900; letter-spacing:-.03em; color:var(--text-1); }
+    .assist-preview-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+    .assist-mini {
+      border-radius:16px; background:var(--sheet-2); border:1px solid var(--border); padding:10px 12px;
+    }
+    .assist-mini-lbl { font-size:.62rem; font-weight:900; text-transform:uppercase; letter-spacing:.08em; color:var(--text-3); margin-bottom:4px; }
+    .assist-mini-val { font-size:.82rem; font-weight:700; color:var(--text-1); line-height:1.35; }
+    .assist-actions { display:flex; gap:8px; flex-wrap:wrap; }
+    .assist-editor-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+    .assist-editor-field { display:flex; flex-direction:column; gap:6px; }
+    .assist-editor-span-2 { grid-column:1 / -1; }
+    .assist-editor-label { font-size:.62rem; font-weight:900; text-transform:uppercase; letter-spacing:.08em; color:var(--text-3); }
+    .assist-editor-input { width:100%; min-height:44px; border:1px solid var(--border); border-radius:14px; background:var(--sheet); color:var(--text-1); padding:10px 12px; font:700 .84rem/1.3 'Plus Jakarta Sans', -apple-system, sans-serif; outline:none; }
+    .assist-editor-input:disabled { opacity:.55; background:var(--sheet-2); }
+    .assist-toggle { display:flex; align-items:flex-start; gap:10px; border:1px dashed var(--border); border-radius:16px; padding:12px; font-size:.78rem; color:var(--text-2); background:var(--sheet-2); }
+    .assist-toggle input { margin-top:2px; accent-color:var(--brand); }
+    .assist-status-row { display:flex; gap:8px; flex-wrap:wrap; }
+    .assist-status-pill {
+      display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:999px;
+      font-size:.68rem; font-weight:800; border:1px solid var(--border); background:var(--sheet-2); color:var(--text-2);
+    }
+    .assist-status-pill.ready { background:rgba(16,185,129,.10); border-color:rgba(16,185,129,.20); color:#047857; }
+    .assist-status-pill.warn { background:rgba(245,158,11,.12); border-color:rgba(245,158,11,.25); color:#B45309; }
+    .assist-status-pill.error { background:rgba(239,68,68,.10); border-color:rgba(239,68,68,.22); color:#B91C1C; }
+    .assist-feedback { display:flex; flex-direction:column; gap:8px; }
+    .assist-feedback-item { border-radius:14px; padding:11px 12px; font-size:.76rem; line-height:1.45; display:flex; gap:9px; align-items:flex-start; }
+    .assist-feedback-item i { margin-top:1px; }
+    .assist-feedback-item.warn { background:rgba(245,158,11,.10); color:#B45309; border:1px solid rgba(245,158,11,.18); }
+    .assist-feedback-item.error { background:rgba(239,68,68,.08); color:#B91C1C; border:1px solid rgba(239,68,68,.15); }
+    .assist-feedback-item.info { background:rgba(var(--brand-rgb),.08); color:var(--brand); border:1px solid var(--brand-border); }
+    .assist-empty { border:1px dashed var(--border); border-radius:18px; padding:18px 14px; text-align:center; color:var(--text-3); font-size:.8rem; }
+    .assist-empty i { font-size:1.2rem; display:block; margin-bottom:8px; color:var(--brand); }
+    .assist-note { font-size:.72rem; color:var(--text-3); }
+    .pending-sync-wrap { margin-top: 12px; display:flex; flex-direction:column; gap:10px; }
+    .pending-sync-list { display:flex; flex-direction:column; gap:10px; }
+    .pending-sync-item {
+      background: var(--card); border:1px solid rgba(245,158,11,.16); border-radius:18px; padding:12px 14px;
+      display:flex; flex-direction:column; gap:10px; box-shadow: 0 6px 20px rgba(15,23,42,.04);
+    }
+    .pending-sync-top { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+    .pending-sync-main { min-width:0; }
+    .pending-sync-badge {
+      display:inline-flex; align-items:center; gap:6px; padding:5px 10px; border-radius:999px; font-size:.66rem; font-weight:800;
+      color:#B45309; background:rgba(245,158,11,.12); border:1px solid rgba(245,158,11,.18); text-transform:uppercase; letter-spacing:.02em;
+    }
+    .pending-sync-title { font-size:.86rem; font-weight:800; color:var(--text-1); margin-top:8px; }
+    .pending-sync-detail { font-size:.73rem; color:var(--text-3); margin-top:4px; line-height:1.45; }
+    .pending-sync-amount { font-size:.86rem; font-weight:900; color:var(--text-1); white-space:nowrap; }
+    .pending-sync-meta { display:flex; gap:10px; flex-wrap:wrap; font-size:.68rem; color:var(--text-3); }
+    .pending-sync-meta span { display:inline-flex; align-items:center; gap:5px; }
+    .pending-sync-actions { display:flex; gap:8px; flex-wrap:wrap; }
+    .pending-sync-btn {
+      border:none; border-radius:999px; padding:9px 12px; font-size:.72rem; font-weight:800; cursor:pointer;
+      display:inline-flex; align-items:center; gap:7px; background:var(--sheet-2); color:var(--text-2);
+    }
+    .pending-sync-btn.warn { background:rgba(245,158,11,.12); color:#B45309; }
+    .pending-sync-btn[disabled] { opacity:.55; cursor:not-allowed; }
+    @media (max-width: 420px) {
+      .assist-preview-grid, .assist-editor-grid, .assist-steps { grid-template-columns:1fr; }
+      .assist-footer { align-items:stretch; }
+      .assist-btn-row { width:100%; }
+      .assist-btn-row .fp-pwa-primary, .fp-pwa-secondary { flex:1; justify-content:center; }
     }
 
   </style>
@@ -514,6 +703,29 @@
     <span style="flex:1;font-size:.82rem;font-weight:600;">Instale na tela inicial</span>
     <button id="btn-pwa-install">Instalar</button>
     <button class="pwa-close" onclick="document.getElementById('pwa-bar').classList.remove('show');localStorage.setItem('pwa_dismissed','1');"><i class="bi bi-x-lg"></i></button>
+  </div>
+
+  <div id="runtime-banner" class="runtime-banner" hidden>
+    <div class="runtime-banner-icon"><i class="bi bi-wifi-off"></i></div>
+    <div class="runtime-banner-body">
+      <div id="runtime-banner-text" class="runtime-banner-text"></div>
+      <div class="runtime-banner-actions">
+        <button id="runtime-banner-primary" class="runtime-banner-btn" hidden></button>
+        <button id="runtime-banner-secondary" class="runtime-banner-btn" hidden></button>
+      </div>
+    </div>
+    <button class="pwa-close" aria-label="Fechar aviso" onclick="hideRuntimeBanner(true)"><i class="bi bi-x-lg"></i></button>
+  </div>
+
+  <div id="offline-queue-bar" class="offline-queue-bar" hidden>
+    <div class="offline-queue-pill">
+      <i class="bi bi-cloud-arrow-up"></i>
+      <span id="offline-queue-text">Ações pendentes aguardando sincronização.</span>
+    </div>
+    <div class="offline-queue-actions">
+      <button id="offline-queue-refresh" class="offline-queue-btn secondary" type="button" onclick="atualizarResumoPwa()" hidden>Atualizar resumo</button>
+      <button id="offline-queue-sync" class="offline-queue-btn" type="button" onclick="sincronizarFilaOffline()">Sincronizar</button>
+    </div>
   </div>
 
   <!-- ═══ FUNDO ESCURO ═══ -->
@@ -722,23 +934,105 @@
           </button>
         </div><!-- /form-transferencia -->
 
-        <!-- Links externos -->
+        <!-- Atalhos internos do assistente -->
         <div class="ext-links fp-pwa-action-row" id="ext-links-row">
-          <div class="ext-link fp-pwa-secondary" onclick="location.href='/lancar-texto'">
-            <i class="bi bi-chat-dots-fill" style="color:var(--brand);"></i>Texto (IA)
+          <div class="ext-link fp-pwa-secondary" onclick="abrirAssistentePeloFormulario()">
+            <i class="bi bi-stars" style="color:var(--brand);"></i>Abrir assistente
           </div>
-          <div class="ext-link fp-pwa-secondary" onclick="location.href='/ocr'">
-            <i class="bi bi-camera-fill" style="color:#8B5CF6;"></i>Foto do recibo
+          <div class="ext-link fp-pwa-secondary" onclick="abrirAssistenteComFoto()">
+            <i class="bi bi-camera-fill" style="color:#8B5CF6;"></i>Ler recibo aqui
           </div>
         </div>
 
       </div><!-- /aba-lancar -->
+
+      <!-- ─── ABA ASSISTENTE ─── -->
+      <div id="aba-assistente" class="aba">
+        <div class="assist-shell">
+          <div class="assist-card">
+            <div class="assist-top">
+              <div>
+                <div class="assist-title"><i class="bi bi-stars"></i>Assistente</div>
+                <div class="assist-sub">Use IA, texto livre e foto de recibo sem sair do PWA. O assistente interpreta, mostra a prévia e só salva após sua confirmação.</div>
+              </div>
+              <div class="assist-badge"><i class="bi bi-shield-check"></i>Confirma antes de salvar</div>
+            </div>
+          </div>
+
+          <div id="assist-onboarding" class="assist-card assist-onboarding" hidden>
+            <div class="assist-onboarding-top">
+              <div>
+                <div class="assist-onboarding-title"><i class="bi bi-stars"></i>Como usar o Assistente no PWA</div>
+                <div class="assist-onboarding-text">Use linguagem natural, revise a prévia e só depois confirme. O fluxo serve tanto para texto livre quanto para foto de recibo.</div>
+              </div>
+              <button type="button" class="pwa-close" onclick="dismissAssistOnboarding()"><i class="bi bi-x-lg"></i></button>
+            </div>
+            <div class="assist-steps">
+              <div class="assist-step"><strong>1. Escreva</strong><span>Ex.: “Mercado 156 no crédito hoje” ou faça uma pergunta sobre o mês.</span></div>
+              <div class="assist-step"><strong>2. Revise</strong><span>Ajuste categoria, origem, data, parcelas ou recorrência direto na prévia.</span></div>
+              <div class="assist-step"><strong>3. Confirme</strong><span>Salve no Assistente ou mande para o formulário manual se quiser finalizar por lá.</span></div>
+            </div>
+            <div class="assist-actions-row">
+              <button type="button" class="assist-chip" onclick="usarSugestaoAssistente('Mercado 156 no crédito hoje', 'lancar')"><i class="bi bi-receipt-cutoff"></i>Testar lançamento</button>
+              <button type="button" class="assist-chip" onclick="usarSugestaoAssistente('Resuma meu mês e aponte excessos', 'perguntar')"><i class="bi bi-robot"></i>Testar análise</button>
+              <button type="button" class="assist-chip" onclick="abrirAssistenteComFoto()"><i class="bi bi-camera-fill"></i>Testar OCR</button>
+            </div>
+          </div>
+
+          <div class="assist-card assist-composer">
+            <div class="assist-mode-row">
+              <button type="button" class="assist-mode-chip active" id="assist-mode-lancar" onclick="setAssistMode('lancar')"><i class="bi bi-receipt-cutoff"></i>Lançar por texto</button>
+              <button type="button" class="assist-mode-chip" id="assist-mode-perguntar" onclick="setAssistMode('perguntar')"><i class="bi bi-robot"></i>Perguntar à IA</button>
+            </div>
+
+            <textarea id="assist-input" class="assist-input" placeholder="Ex.: Mercado 156 no crédito hoje
+Ex.: Resuma meu mês e diga onde mais gastei"></textarea>
+
+            <div class="assist-suggestion-row">
+              <button type="button" class="assist-suggestion" onclick="usarSugestaoAssistente('Mercado 156 no crédito hoje', 'lancar')">Mercado 156 no crédito hoje</button>
+              <button type="button" class="assist-suggestion" onclick="usarSugestaoAssistente('Posto 89 no débito ontem', 'lancar')">Posto 89 no débito ontem</button>
+              <button type="button" class="assist-suggestion" onclick="usarSugestaoAssistente('Resuma meu mês e aponte excessos', 'perguntar')">Resumo do mês</button>
+              <button type="button" class="assist-suggestion" onclick="usarSugestaoAssistente('Como está minha reserva de emergência?', 'perguntar')">Reserva de emergência</button>
+            </div>
+
+            <div class="assist-actions-row">
+              <button type="button" class="assist-chip" onclick="analisarAssistente()"><i class="bi bi-send-fill"></i>Processar</button>
+              <button type="button" class="assist-chip" onclick="abrirAssistenteComFoto()"><i class="bi bi-camera-fill"></i>Foto do recibo</button>
+              <button type="button" class="assist-chip" onclick="document.getElementById('assist-input').value=''; setAssistMode('lancar');"><i class="bi bi-arrow-repeat"></i>Novo lançamento</button>
+              <button type="button" class="assist-chip" onclick="limparAssistente()"><i class="bi bi-eraser"></i>Limpar</button>
+            </div>
+
+            <div class="assist-footer">
+              <div class="assist-helper"><i class="bi bi-lightbulb"></i><span id="assist-helper-text">Digite um lançamento em linguagem natural para gerar uma prévia estruturada.</span></div>
+              <div class="assist-btn-row">
+                <button type="button" class="fp-pwa-secondary" id="assist-btn-processar" onclick="analisarAssistente()"><i class="bi bi-stars"></i>Processar</button>
+              </div>
+            </div>
+            <div id="assist-status" class="assist-status-row"></div>
+
+            <input id="assist-file" type="file" accept="image/*" capture="environment" hidden>
+          </div>
+
+          <div id="assist-preview" class="assist-preview"></div>
+
+          <div class="assist-card">
+            <div class="sec-label" style="margin:0 0 10px;">Histórico do assistente</div>
+            <div id="assist-history" class="assist-history">
+              <div class="assist-empty"><i class="bi bi-stars"></i>Nenhuma interação ainda. Use texto livre, peça uma análise ou envie a foto de um recibo.</div>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <!-- ─── ABA HOJE ─── -->
       <div id="aba-hoje" class="aba">
         <div class="kpi-2col" style="margin-top:12px;">
           <div class="kpi-mini"><div class="kpi-mini-label">Entradas hoje</div><div class="kpi-mini-val pos" id="hoje-ent">—</div></div>
           <div class="kpi-mini"><div class="kpi-mini-label">Saídas hoje</div><div class="kpi-mini-val neg" id="hoje-sai">—</div></div>
+        </div>
+        <div id="hoje-pendentes-wrap" class="pending-sync-wrap" hidden>
+          <div class="sec-label" style="margin-top:14px;">Pendentes de sincronização</div>
+          <div id="hoje-pendentes-lista" class="pending-sync-list"></div>
         </div>
         <div class="sec-label">Lançamentos de hoje</div>
         <div class="lanc-list" id="hoje-lista">
@@ -782,6 +1076,9 @@
     <button class="nav-tab-lr active" id="tab-lancar" onclick="mudarAba('lancar')">
       <i class="bi bi-lightning-charge-fill"></i>Lançar
     </button>
+    <button class="nav-tab-lr" id="tab-assistente" onclick="mudarAba('assistente')">
+      <i class="bi bi-stars"></i>Assistente
+    </button>
     <button class="nav-tab-lr" id="tab-hoje" onclick="mudarAba('hoje')">
       <i class="bi bi-calendar-check"></i>Hoje
     </button>
@@ -817,6 +1114,8 @@
 <script>
 // ── CSRF ──────────────────────────────────────────────────────────────────────
 const CSRF = '{{ csrf_token }}';
+const APP_VERSION = {{ app_version|tojson }};
+const SHARED_TEXT = {{ (shared_text or '')|tojson }};
 
 // ── Dados do servidor ─────────────────────────────────────────────────────────
 const CATS_RAW = [
@@ -840,6 +1139,6 @@ const CARTOES = [
   {% endfor %}
 ];
 </script>
-<script src="{{ url_for('static', filename='js/pages/lancar_rapido.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/pages/lancar_rapido.js', v='assistente-v7-' ~ app_version) }}" defer></script>
 </body>
 </html>

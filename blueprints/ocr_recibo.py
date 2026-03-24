@@ -1,7 +1,7 @@
 from __future__ import annotations
 import base64, re
 from datetime import date
-from flask import Blueprint, jsonify, request, render_template
+from flask import Blueprint, jsonify, request, render_template, redirect, url_for
 from flask_login import current_user, login_required
 from database import get_db_connection
 from common import _fetch_categorias_visiveis
@@ -137,6 +137,10 @@ def _extrair_dados_recibo(img_bytes: bytes, conn=None, uid: int=0) -> dict:
 @bp.route("/ocr-recibo", methods=["GET"])
 @login_required
 def analisar():
+    wants_legacy = str(request.args.get("legacy") or "").strip().lower() in {"1", "true", "yes", "sim"}
+    if not wants_legacy:
+        return redirect(url_for('lancamentos.lancar_rapido', aba='assistente', modo='lancar', acao='foto', legacy='ocr'))
+
     uid = int(current_user.id)
     with get_db_connection() as conn:
         cats = _fetch_categorias_visiveis(conn, uid)

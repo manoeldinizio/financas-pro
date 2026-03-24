@@ -1459,11 +1459,20 @@ def api_ia_categorizar_lote_salvar():
 # MINI-APP LANÇAR RÁPIDO (Etapa 5)
 # =============================================================================
 
-@bp.route("/lancar-rapido", methods=["GET"])
+@bp.route("/lancar-rapido", methods=["GET", "POST"])
 @login_required
 def lancar_rapido():
     """Serve o mini-app PWA de lançamento rápido."""
     uid = int(current_user.id)
+    if request.method == "POST":
+        parts = [
+            (request.form.get("title") or "").strip(),
+            (request.form.get("text") or "").strip(),
+            (request.form.get("url") or "").strip(),
+        ]
+        shared_text = "\n".join([p for p in parts if p]).strip()
+    else:
+        shared_text = (request.args.get("texto") or "").strip()
     with get_db_connection() as conn:
         categorias = _fetch_categorias_visiveis(conn, uid)
         contas = [dict(r) for r in conn.execute(
@@ -1492,7 +1501,30 @@ def lancar_rapido():
         cartoes=cartoes,
         subcategorias_map=subcategorias_map,
         app_version=APP_VERSION,
+        shared_text=shared_text,
     )
+
+
+@bp.route("/assistente-pwa", methods=["GET"])
+@login_required
+def assistente_pwa():
+    params = {"aba": "assistente"}
+    modo = (request.args.get("modo") or "").strip().lower()
+    if modo in {"lancar", "perguntar"}:
+        params["modo"] = modo
+    texto = (request.args.get("texto") or "").strip()
+    if texto:
+        params["texto"] = texto
+    acao = (request.args.get("acao") or "").strip().lower()
+    if acao == "foto":
+        params["acao"] = "foto"
+    source = (request.args.get("source") or "").strip()
+    if source:
+        params["source"] = source
+    legacy = (request.args.get("legacy") or "").strip()
+    if legacy:
+        params["legacy"] = legacy
+    return redirect(url_for('.lancar_rapido', **params))
 
 
 @bp.route("/api/quick/snapshot", methods=["GET"])

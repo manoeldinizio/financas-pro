@@ -1,11 +1,14 @@
 {
-  "name": "Lançar Rápido — FinançasPro",
+  "name": "FinançasPro — Lançar e Assistente",
   "short_name": "Lançar ⚡",
-  "description": "Mini-app para registrar gastos e receitas rapidamente, direto da tela inicial.",
+  "description": "Mini-app para lançar, revisar com o Assistente e acompanhar o dia sem sair da shell rápida.",
   "start_url": "/lancar-rapido?source=pwa-quick",
   "scope": "/lancar-rapido",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui"],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "orientation": "portrait-primary",
   "background_color": "#FF385C",
   "theme_color": "#FF385C",
@@ -14,9 +17,97 @@
   "id": "/lancar-rapido",
   "prefer_related_applications": false,
   "icons": [
-    { "src": "/static/icons/icon-192.png",          "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/static/icons/icon-192-maskable.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
-    { "src": "/static/icons/icon-512.png",          "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/static/icons/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
-  ]
+    {
+      "src": "/static/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/static/icons/icon-192-maskable.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/static/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/static/icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Lançar",
+      "short_name": "Lançar",
+      "description": "Abrir o formulário manual rápido",
+      "url": "/lancar-rapido?source=quick-shortcut&aba=lancar",
+      "icons": [
+        {
+          "src": "/static/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Assistente",
+      "short_name": "Assistente",
+      "description": "Abrir o Assistente com IA dentro do PWA",
+      "url": "/lancar-rapido?source=quick-shortcut&aba=assistente",
+      "icons": [
+        {
+          "src": "/static/icons/icon-192-maskable.png",
+          "sizes": "192x192",
+          "type": "image/png",
+          "purpose": "maskable"
+        }
+      ]
+    },
+    {
+      "name": "Hoje",
+      "short_name": "Hoje",
+      "description": "Ver os lançamentos do dia",
+      "url": "/lancar-rapido?source=quick-shortcut&aba=hoje",
+      "icons": [
+        {
+          "src": "/static/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Mês",
+      "short_name": "Mês",
+      "description": "Ver o resumo do mês",
+      "url": "/lancar-rapido?source=quick-shortcut&aba=mes",
+      "icons": [
+        {
+          "src": "/static/icons/icon-512.png",
+          "sizes": "512x512",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "share_target": {
+    "action": "/lancar-rapido?aba=assistente&share=1",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  },
+  "launch_handler": {
+    "client_mode": "navigate-existing"
+  }
 }

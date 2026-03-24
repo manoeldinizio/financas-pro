@@ -6,7 +6,7 @@ import logging
 _log = logging.getLogger(__name__)
 from datetime import datetime
 
-from flask import Blueprint, jsonify, render_template, request
+from flask import Blueprint, jsonify, render_template, request, redirect, url_for
 from flask_login import current_user, login_required
 
 from database import get_db_connection, _ensure_user_config, ensure_defensive_schema_compatibility
@@ -30,6 +30,13 @@ def assistente():
     uid = int(current_user.id)
     mes = (request.args.get("mes") or datetime.now().strftime("%Y-%m")).strip()
     q = (request.args.get("q") or "").strip()
+    legacy = request.args.get("legacy") == "1"
+
+    if not legacy:
+        params = {"aba": "assistente", "modo": "perguntar"}
+        if q:
+            params["texto"] = q
+        return redirect(url_for("lancamentos.lancar_rapido", **params))
 
     with get_db_connection() as conn:
         ensure_defensive_schema_compatibility(conn)

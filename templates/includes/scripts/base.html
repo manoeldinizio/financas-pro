@@ -300,9 +300,9 @@ function abrirModalLancamentoRapido(){
     // No PWA standalone, vai direto para o mini-app
     var isStandalone = window.matchMedia('(display-mode: standalone)').matches
         || window.navigator.standalone === true;
-    if (isStandalone) { window.location.href = '/lancar-rapido'; return; }
+    if (isStandalone) { window.location.href = '{{ url_for('lancamentos.assistente_pwa', modo='lancar') }}'; return; }
     var modalEl = document.getElementById('modalLancamentoRapido');
-    if(!modalEl) { window.location.href = '/lancar-texto'; return; }
+    if(!modalEl) { window.location.href = '{{ url_for('lancamentos.assistente_pwa', modo='lancar') }}'; return; }
     quickLaunchReturnFocusEl = document.activeElement || null;
     if (!modalEl.dataset.fpFocusBound) {
       modalEl.dataset.fpFocusBound = '1';
