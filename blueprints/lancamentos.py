@@ -86,7 +86,7 @@ def _store_undo(action: str, label: str, payload: dict) -> None:
         "action": action,
         "label": label,
         "payload": payload or {},
-        "created_at": datetime.utcnow().isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat(),
     }
     session.modified = True
 

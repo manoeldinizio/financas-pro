@@ -49,7 +49,7 @@ from settings import TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, APP_BASE_URL, 
 bp = Blueprint("telegram_bot", __name__)
 
 # TG-009: rate limiting em memória {chat_id: [timestamps]}
-_rate_limit: dict = {}
+_tg_rate_limit: dict = {}
 _RATE_LIMIT_MAX = 20  # mensagens por minuto
 
 
@@ -57,12 +57,12 @@ def _verificar_rate_limit(chat_id: str) -> bool:
     """Retorna False se o chat_id excedeu o limite de mensagens."""
     import time
     agora = time.time()
-    janela = [t for t in _rate_limit.get(chat_id, []) if agora - t < 60]
+    janela = [t for t in _tg_rate_limit.get(chat_id, []) if agora - t < 60]
     
     if len(janela) >= _RATE_LIMIT_MAX:
         return False
         
-    _rate_limit[chat_id] = janela + [agora]
+    _tg_rate_limit[chat_id] = janela + [agora]
     return True
 
 
@@ -154,8 +154,6 @@ def _registrar_comandos_bot() -> None:
     try:
         _api("setMyCommands", commands=comandos)
     except Exception as e:
-        _log.warning('[telegram_bot] Erro em _api(setMyCommands, commands=comandos): %s', e)
-        import logging as _log
         _log.warning("[Telegram] Falha ao registrar comandos: %s", e)
 
 

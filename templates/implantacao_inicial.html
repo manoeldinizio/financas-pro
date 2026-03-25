@@ -593,6 +593,14 @@
                   {% endfor %}
                 </select>
               </div>
+              <div class="col-12 col-md-6">
+                <label class="form-label fw-bold">Situação da parcela neste mês-base</label>
+                <select name="status_mes_financiamento" id="implant-financiamento-status-mes" class="form-select">
+                  <option value="pendente">Ainda pendente neste mês</option>
+                  <option value="pago">Já pago na data-base</option>
+                </select>
+                <div class="form-text">Use esta opção para a implantação não duplicar uma parcela que já foi quitada antes do cadastro.</div>
+              </div>
               <div class="col-12 d-flex justify-content-end gap-2">
                 <button type="button" id="implant-financiamento-cancelar" class="btn btn-outline-secondary rounded-pill fw-semibold d-none">Cancelar edição</button>
                 <button type="submit" id="implant-financiamento-submit" class="btn btn-brand fw-bold rounded-pill px-4"><i class="bi bi-save2 me-2"></i>Sincronizar financiamento</button>
@@ -674,6 +682,14 @@
                   {% endfor %}
                 </select>
               </div>
+              <div class="col-12 col-md-6">
+                <label class="form-label fw-bold">Situação da parcela neste mês-base</label>
+                <select name="status_mes_consorcio" id="implant-consorcio-status-mes" class="form-select">
+                  <option value="pendente">Ainda pendente neste mês</option>
+                  <option value="pago">Já pago na data-base</option>
+                </select>
+                <div class="form-text">Quando o consórcio já foi quitado no mês-base, marque aqui para evitar pendência artificial.</div>
+              </div>
               <div class="col-12 d-flex justify-content-end gap-2">
                 <button type="button" id="implant-consorcio-cancelar" class="btn btn-outline-secondary rounded-pill fw-semibold d-none">Cancelar edição</button>
                 <button type="submit" id="implant-consorcio-submit" class="btn btn-brand fw-bold rounded-pill px-4"><i class="bi bi-save2 me-2"></i>Sincronizar consórcio</button>
@@ -718,6 +734,14 @@
                   <option value="PAUSADO">Pausado</option>
                   <option value="QUITADO">Quitado</option>
                 </select>
+              </div>
+              <div class="col-12 col-md-6">
+                <label class="form-label fw-bold">Situação da parcela neste mês-base</label>
+                <select name="status_mes_divida" id="implant-divida-status-mes" class="form-select">
+                  <option value="pendente">Ainda pendente neste mês</option>
+                  <option value="pago">Já pago na data-base</option>
+                </select>
+                <div class="form-text">Se a parcela de referência já foi quitada antes do cadastro, marque aqui para não gerar cobrança duplicada.</div>
               </div>
               <div class="col-12 d-flex justify-content-end align-items-center gap-2">
                 <button type="button" id="implant-divida-cancelar" class="btn btn-outline-secondary rounded-pill fw-semibold d-none">Cancelar edição</button>
@@ -788,8 +812,8 @@
                   <div class="fw-bold text-dark">{{ item.descricao }}</div>
                   <div class="small text-muted">{{ item.instituicao or 'Sem credor informado' }}</div>
                 </td>
-                <td><span class="badge rounded-pill text-bg-light border">{{ item.status_label }}</span></td>
-                <td class="text-end valor-negativo">{{ item.saldo_devedor | brl }}</td>
+                <td><span class="badge rounded-pill text-bg-light border">{{ item.status_label }}</span><div class="small mt-1 text-muted">{{ item.reflexo_label }}</div></td>
+                <td class="text-end valor-negativo">{{ item.saldo_devedor | brl }}{% if item.delta_saldo and item.delta_saldo != 0 %}<div class="small {% if item.delta_saldo > 0 %}text-success{% else %}text-danger{% endif %}">Δ {{ item.delta_saldo | brl }}</div>{% endif %}</td>
                 <td class="text-end"><div class="d-inline-flex gap-2"><button type="button" class="btn btn-sm btn-outline-secondary rounded-pill js-editar-implant" data-kind="divida" data-id="{{ item.patrimonio_id }}">Editar</button><form method="POST" class="d-inline form-loading"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="acao" value="remover_implantacao_item"><input type="hidden" name="item_tipo" value="divida"><input type="hidden" name="item_id" value="{{ item.patrimonio_id }}"><input type="hidden" name="data_base" value="{{ resumo.data_base }}"><button type="submit" class="btn btn-sm btn-outline-danger rounded-pill">Remover</button></form></div></td>
               </tr>
               {% else %}

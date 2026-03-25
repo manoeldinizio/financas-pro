@@ -206,7 +206,7 @@ def revogar_sessao(uid: int):
     return redirect(url_for("admin.index"))
 
 
-@bp.route("/banco-de-dados/download", methods=["GET"])
+@bp.route("/banco-de-dados/download", methods=["POST"])
 @login_required
 @admin_required
 def download_db():
@@ -299,7 +299,7 @@ def logs():
     )
 
 
-@bp.route("/logs/download")
+@bp.route("/logs/download", methods=["POST"])
 @login_required
 @admin_required
 def logs_download():

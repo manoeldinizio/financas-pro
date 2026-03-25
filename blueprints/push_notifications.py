@@ -64,6 +64,7 @@ def _send_push(subscription_info: dict, payload: dict) -> bool:
 
 
 @bp.route("/api/push/vapid-key", methods=["GET"])
+@login_required
 def vapid_key():
     _, pub_key, _ = _get_vapid_keys()
     return jsonify({"publicKey": pub_key or ""})

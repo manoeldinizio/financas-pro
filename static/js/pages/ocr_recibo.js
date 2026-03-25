@@ -132,6 +132,11 @@ document.getElementById('form-salvar').addEventListener('submit', function(e) {
             showToast(data.mensagem, 'success');
             setTimeout(() => window.location.href = '/lancamentos', 1500);
         }
+    })
+    .catch(() => {
+        showToast('Falha na comunicação com o servidor. Verifique sua conexão.', 'danger');
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-hdd-fill me-2"></i> Confirmar e Salvar Registro';
     });
 });
 

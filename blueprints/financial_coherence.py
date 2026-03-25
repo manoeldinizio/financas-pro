@@ -162,7 +162,6 @@ def auditar_contratos_implantados(
 ) -> List[Dict[str, Any]]:
     itens: List[Dict[str, Any]] = []
     try:
-        _, lanc_expr = _lancamentos_sql_ctx(conn, f'{contexto}:lancamentos')
         mes_base_default = mes_base_implantacao(conn, uid, contexto=contexto) or str(mes_padrao or '')[:7]
         fin_rows = fetch_snapshot_rows(
             conn, uid, 'implantacao_financiamentos_snapshot',
@@ -173,6 +172,11 @@ def auditar_contratos_implantados(
             conn, uid, 'implantacao_consorcios_snapshot',
             order_candidates=[('nome', 'nome COLLATE NOCASE'), ('consorcio_id', 'consorcio_id')],
             contexto=f'{contexto}:consorcios',
+        )
+        div_rows = fetch_snapshot_rows(
+            conn, uid, 'implantacao_dividas_snapshot',
+            order_candidates=[('descricao', 'descricao COLLATE NOCASE'), ('patrimonio_id', 'patrimonio_id')],
+            contexto=f'{contexto}:dividas',
         )
         if enrich_financiamento is None:
             try:
@@ -187,6 +191,59 @@ def auditar_contratos_implantados(
             "SELECT id, nome, COALESCE(status,'EM_ANDAMENTO') AS status, ativo FROM consorcios WHERE usuario_id = ?",
             (uid,),
         ).fetchall()}
+        patr_cols = table_cols(conn, 'patrimonio', contexto=contexto)
+        ativo_expr = 'COALESCE(ativo,1) AS ativo' if 'ativo' in patr_cols else '1 AS ativo'
+        div_oper = {int(row['id'] or 0): dict(row) for row in conn.execute(
+            f"SELECT id, descricao, {ativo_expr} FROM patrimonio WHERE usuario_id = ? AND lower(tipo)='divida'",
+            (uid,),
+        ).fetchall()}
+
+        def _status_obrig(tipo_tag: str, item_id: int, mes_base: str) -> str:
+            tag = f'implantacao-{tipo_tag}:{item_id}:{mes_base}'
+            row = conn.execute(
+                "SELECT COALESCE(realizado,'NAO') AS realizado FROM lancamentos WHERE usuario_id = ? AND tags LIKE ? AND substr(COALESCE(ano_mes_ciclo, ano_mes_fatura, data_competencia),1,7) = ? ORDER BY id DESC LIMIT 1",
+                (uid, f'%{tag}%', mes_base),
+            ).fetchone()
+            if not row:
+                return 'sem_obrigacao'
+            return 'paga' if str(row['realizado'] or 'NAO').upper() == 'SIM' else 'pendente'
+
+        def _avaliar_item(*, tipo_label: str, tipo_key: str, contrato_id: int, nome: str, mes_base: str, existe: bool, status_atual: str, ativo: bool) -> None:
+            obrig_status = _status_obrig(tipo_key, contrato_id, mes_base)
+            if not existe:
+                reflexo = 'Contrato não encontrado no módulo operacional'
+                ok = False
+            elif status_atual in {'PAUSADO', 'QUITADO'} or not ativo:
+                if obrig_status == 'pendente':
+                    reflexo = 'Contrato pausado/quitado, mas ainda com obrigação pendente no mês'
+                    ok = False
+                elif obrig_status == 'paga':
+                    reflexo = 'Contrato pausado/quitado já conciliado no mês'
+                    ok = True
+                else:
+                    reflexo = 'Contrato pausado/quitado sem obrigação do mês'
+                    ok = True
+            else:
+                if obrig_status == 'sem_obrigacao':
+                    reflexo = 'Contrato ativo sem obrigação do mês refletida'
+                    ok = False
+                elif obrig_status == 'paga':
+                    reflexo = 'Contrato ativo com obrigação do mês já baixada'
+                    ok = True
+                else:
+                    reflexo = 'Contrato ativo com obrigação do mês pendente'
+                    ok = True
+            itens.append({
+                'tipo': tipo_label,
+                'tipo_key': tipo_key,
+                'contrato_id': contrato_id,
+                'nome': nome,
+                'mes_base': mes_base,
+                'status': status_atual,
+                'reflexo': reflexo,
+                'ok': ok,
+            })
+
         for row in fin_rows:
             financiamento_id = int(row.get('financiamento_id') or 0)
             mes_base = str(row.get('data_base') or mes_base_default or '')[:7]
@@ -200,29 +257,8 @@ def auditar_contratos_implantados(
             status_atual = str((atual.get('status') if atual else row.get('status')) or 'EM_ANDAMENTO').upper()
             ativo = bool(atual and int(atual.get('ativo') or 0) == 1)
             nome = str(row.get('nome') or atual.get('nome') or f'Financiamento #{financiamento_id}')
-            obrig = conn.execute(
-                f"SELECT COUNT(*) AS c FROM lancamentos WHERE usuario_id = ? AND ({lanc_expr['ciclo_ref']} = ? OR substr(COALESCE(data_competencia,''),1,7) = ?) AND descricao LIKE ?",
-                (uid, mes_base, mes_base, f'%{nome}%'),
-            ).fetchone()
-            tem_obrig = int((obrig or {'c': 0})['c'] or 0) > 0
-            if not existe:
-                reflexo = 'Contrato não encontrado no módulo operacional'
-                ok = False
-            elif status_atual in {'PAUSADO', 'QUITADO'} or not ativo:
-                reflexo = 'Contrato pausado/quitado sem obrigação do mês' if not tem_obrig else 'Contrato pausado/quitado com obrigação do mês'
-                ok = not tem_obrig
-            else:
-                reflexo = 'Contrato ativo com obrigação do mês refletida' if tem_obrig else 'Contrato ativo sem obrigação do mês'
-                ok = tem_obrig
-            itens.append({
-                'tipo': 'Financiamento',
-                'contrato_id': financiamento_id,
-                'nome': nome,
-                'mes_base': mes_base,
-                'status': status_atual,
-                'reflexo': reflexo,
-                'ok': ok,
-            })
+            _avaliar_item(tipo_label='Financiamento', tipo_key='financiamento', contrato_id=financiamento_id, nome=nome, mes_base=mes_base, existe=existe, status_atual=status_atual, ativo=ativo)
+
         for row in con_rows:
             consorcio_id = int(row.get('consorcio_id') or 0)
             mes_base = str(row.get('data_base') or mes_base_default or '')[:7]
@@ -231,29 +267,17 @@ def auditar_contratos_implantados(
             status_atual = str((atual.get('status') if atual else row.get('status')) or 'EM_ANDAMENTO').upper()
             ativo = bool(atual and int(atual.get('ativo') or 0) == 1)
             nome = str(row.get('nome') or atual.get('nome') or f'Consórcio #{consorcio_id}')
-            obrig = conn.execute(
-                f"SELECT COUNT(*) AS c FROM lancamentos WHERE usuario_id = ? AND ({lanc_expr['ciclo_ref']} = ? OR substr(COALESCE(data_competencia,''),1,7) = ?) AND descricao LIKE ?",
-                (uid, mes_base, mes_base, f'%{nome}%'),
-            ).fetchone()
-            tem_obrig = int((obrig or {'c': 0})['c'] or 0) > 0
-            if not existe:
-                reflexo = 'Contrato não encontrado no módulo operacional'
-                ok = False
-            elif status_atual in {'PAUSADO', 'QUITADO'} or not ativo:
-                reflexo = 'Contrato pausado/quitado sem obrigação do mês' if not tem_obrig else 'Contrato pausado/quitado com obrigação do mês'
-                ok = not tem_obrig
-            else:
-                reflexo = 'Contrato ativo com obrigação do mês refletida' if tem_obrig else 'Contrato ativo sem obrigação do mês'
-                ok = tem_obrig
-            itens.append({
-                'tipo': 'Consórcio',
-                'contrato_id': consorcio_id,
-                'nome': nome,
-                'mes_base': mes_base,
-                'status': status_atual,
-                'reflexo': reflexo,
-                'ok': ok,
-            })
+            _avaliar_item(tipo_label='Consórcio', tipo_key='consorcio', contrato_id=consorcio_id, nome=nome, mes_base=mes_base, existe=existe, status_atual=status_atual, ativo=ativo)
+
+        for row in div_rows:
+            patrimonio_id = int(row.get('patrimonio_id') or 0)
+            mes_base = str(row.get('data_base') or mes_base_default or '')[:7]
+            atual = dict(div_oper.get(patrimonio_id) or {})
+            existe = bool(atual)
+            status_atual = str((row.get('status') if row else 'EM_ANDAMENTO') or 'EM_ANDAMENTO').upper()
+            ativo = bool(not atual or int(atual.get('ativo') or 0) == 1)
+            nome = str(row.get('descricao') or atual.get('descricao') or f'Dívida #{patrimonio_id}')
+            _avaliar_item(tipo_label='Dívida', tipo_key='divida', contrato_id=patrimonio_id, nome=nome, mes_base=mes_base, existe=existe, status_atual=status_atual, ativo=ativo)
     except Exception as e:
         _log.warning('[auditoria] contratos implantação uid=%s: %s', uid, e)
     return itens

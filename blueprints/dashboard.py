@@ -855,7 +855,7 @@ def auditoria_implantacao_ajustar_contrato():
     tipo = (request.form.get("tipo") or "").strip().lower()
     contrato_id = int((request.form.get("contrato_id") or "0").strip() or 0)
     mes = (request.form.get("mes") or "").strip()[:7]
-    if tipo not in {"financiamento", "consorcio"} or contrato_id <= 0:
+    if tipo not in {"financiamento", "consorcio", "divida"} or contrato_id <= 0:
         flash("Contrato inválido para ajuste.", "warning")
         return redirect(url_for("dashboard.auditoria", mes=mes or None))
     with get_db_connection() as conn:
@@ -880,7 +880,7 @@ def auditoria_implantacao_ajustar_contrato():
                 id_categoria = int(row["id_categoria"]) if ("id_categoria" in row.keys() and row["id_categoria"]) else None
                 _garantir_lancamento_contrato_mes(conn, uid, tipo="financiamento", contrato_id=contrato_id, competencia=competencia, descricao=f"Parcela financiamento: {desc_nome}", valor_centavos=valor_cent, data_base=str(snap["data_base"] or date.today().isoformat()), meio=meio, id_categoria=id_categoria)
                 msg = "Obrigação do financiamento recalculada no mês-base."
-        else:
+        elif tipo == "consorcio":
             snap = conn.execute("SELECT * FROM implantacao_consorcios_snapshot WHERE usuario_id=? AND consorcio_id=?", (uid, contrato_id)).fetchone()
             row = conn.execute("SELECT * FROM consorcios WHERE id=? AND usuario_id=?", (contrato_id, uid)).fetchone()
             if not snap or not row:
@@ -902,6 +902,23 @@ def auditoria_implantacao_ajustar_contrato():
                 id_categoria = int(row["id_categoria"]) if ("id_categoria" in row.keys() and row["id_categoria"]) else None
                 _garantir_lancamento_contrato_mes(conn, uid, tipo="consorcio", contrato_id=contrato_id, competencia=competencia, descricao=f"Parcela consórcio: {desc_nome}", valor_centavos=valor_cent, data_base=str(snap["data_base"] or date.today().isoformat()), meio=meio, id_categoria=id_categoria)
                 msg = "Obrigação do consórcio recalculada no mês-base."
+        else:
+            snap = conn.execute("SELECT * FROM implantacao_dividas_snapshot WHERE usuario_id=? AND patrimonio_id=?", (uid, contrato_id)).fetchone()
+            row = conn.execute("SELECT * FROM patrimonio WHERE id=? AND usuario_id=? AND lower(tipo)='divida'", (contrato_id, uid)).fetchone()
+            if not snap or not row:
+                flash("Dívida não encontrada para ajuste.", "warning")
+                return redirect(url_for("dashboard.auditoria", mes=mes or None))
+            competencia = mes if len(mes) == 7 else str(snap["data_base"] or date.today().isoformat())[:7]
+            status = str(snap["status"] or "EM_ANDAMENTO").upper()
+            ativo = int(row["ativo"] or 0) == 1 if "ativo" in row.keys() else True
+            valor_cent = int(row["valor"] or 0)
+            if status in {"PAUSADO", "QUITADO"} or not ativo or valor_cent <= 0:
+                _remover_lancamento_contrato_mes(conn, uid, tipo="divida", contrato_id=contrato_id, competencia=competencia)
+                msg = "Obrigação da dívida removida do mês-base."
+            else:
+                desc_nome = str(snap["descricao"] or row["descricao"] or "Dívida")
+                _garantir_lancamento_contrato_mes(conn, uid, tipo="divida", contrato_id=contrato_id, competencia=competencia, descricao=f"Parcela dívida: {desc_nome}", valor_centavos=valor_cent, data_base=str(snap["data_base"] or date.today().isoformat()), meio="dinheiro", id_categoria=None)
+                msg = "Obrigação da dívida recalculada no mês-base."
         conn.commit()
     flash(msg, "success")
     return redirect(url_for("dashboard.auditoria", mes=competencia))

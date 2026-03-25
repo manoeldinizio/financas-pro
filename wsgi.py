@@ -25,8 +25,9 @@ except ImportError:
     pass
 
 # ── Variáveis padrão de infraestrutura (seguro manter no código) ──────────────
-if 'PRODUCTION' not in os.environ:
-    os.environ['PRODUCTION'] = 'true'
+# BUG-029 FIX: Não forçar PRODUCTION=true. Deixar o deploy configurar explicitamente.
+# Sem esta variável, settings.py gera uma SECRET_KEY local segura para dev.
+# Em produção, defina PRODUCTION=true E SECRET_KEY nas variáveis de ambiente.
 
 if 'SESSION_COOKIE_SAMESITE' not in os.environ:
     os.environ['SESSION_COOKIE_SAMESITE'] = 'Lax'

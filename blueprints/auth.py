@@ -106,7 +106,8 @@ def login():
                 return redirect(url_for("auth.login_2fa"))
             user = User(u["id"], u["nome"], u["email"],
                         is_admin=bool(int(u["is_admin"] if u["is_admin"] is not None else 0)),
-                        ativo=True)
+                        ativo=True,
+                        casa_id=u["casa_id"] if "casa_id" in u.keys() else None)
             login_user(user, remember=bool(request.form.get("lembrar")))
             registrar_auditoria(conn, u["id"], "login", request=request)
             conn.commit()
@@ -135,7 +136,8 @@ def login_2fa():
                 return redirect(url_for("auth.login"))
             user = User(u["id"], u["nome"], u["email"],
                         is_admin=bool(int(u["is_admin"] if u["is_admin"] is not None else 0)),
-                        ativo=True)
+                        ativo=True,
+                        casa_id=u["casa_id"] if "casa_id" in u.keys() else None)
             login_user(user)
             registrar_auditoria(conn, uid, "login_2fa", request=request)
             conn.commit()

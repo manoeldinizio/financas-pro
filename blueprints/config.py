@@ -331,6 +331,11 @@ def _ensure_implantacao_schema(conn) -> None:
         for col, col_sql in cols.items():
             if col not in existing:
                 try:
+                    # BUG-021 FIX: validar identificadores antes de ALTER TABLE
+                    from database import _validar_identificador
+                    if not (_validar_identificador(table) and _validar_identificador(col)):
+                        _log.warning("[config] Identificador inválido rejeitado: %s.%s", table, col)
+                        continue
                     conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {col_sql}")
                 except Exception as e:
                     _log.warning("[config] migrate %s.%s: %s", table, col, e)
@@ -422,7 +427,7 @@ def _garantir_lancamento_contrato_mes(conn, uid: int, *, tipo: str, contrato_id:
     ).fetchone()
     if row:
         conn.execute(
-            "UPDATE lancamentos SET valor = ?, descricao = ?, id_categoria = ?, meio_pagamento = ?, data_competencia = ?, vencimento = ?, ano_mes_ciclo = ?, ano_mes_fatura = ?, tags = ? WHERE id = ? AND usuario_id = ? AND COALESCE(realizado,'NAO') = 'NAO'",
+            "UPDATE lancamentos SET valor = ?, descricao = ?, id_categoria = ?, meio_pagamento = ?, data_competencia = ?, vencimento = ?, ano_mes_ciclo = ?, ano_mes_fatura = ?, tags = ? WHERE id = ? AND usuario_id = ?",
             (-valor_centavos, descricao, id_categoria, meio, data_comp, vencimento, competencia, ano_mes_fatura_cartao, tag, int(row['id']), uid),
         )
         return
@@ -435,7 +440,21 @@ def _garantir_lancamento_contrato_mes(conn, uid: int, *, tipo: str, contrato_id:
 def _remover_lancamento_contrato_mes(conn, uid: int, *, tipo: str, contrato_id: int, competencia: str) -> None:
     tag = f'implantacao-{tipo}:{contrato_id}:{competencia}'
     conn.execute(
-        "DELETE FROM lancamentos WHERE usuario_id = ? AND tags LIKE ? AND substr(COALESCE(ano_mes_ciclo, ano_mes_fatura, data_competencia),1,7) = ? AND COALESCE(realizado,'NAO') = 'NAO'",
+        "DELETE FROM lancamentos WHERE usuario_id = ? AND tags LIKE ? AND substr(COALESCE(ano_mes_ciclo, ano_mes_fatura, data_competencia),1,7) = ?",
+        (uid, f'%{tag}%', competencia),
+    )
+
+
+def _definir_pagamento_lancamento_implantacao(conn, uid: int, *, tipo: str, contrato_id: int, competencia: str, pago: bool) -> None:
+    tag = f'implantacao-{tipo}:{contrato_id}:{competencia}'
+    if pago:
+        conn.execute(
+            "UPDATE lancamentos SET realizado='SIM', data_pagamento=COALESCE(data_pagamento, COALESCE(vencimento, data_competencia)) WHERE usuario_id = ? AND tags LIKE ? AND substr(COALESCE(ano_mes_ciclo, ano_mes_fatura, data_competencia),1,7) = ?",
+            (uid, f'%{tag}%', competencia),
+        )
+        return
+    conn.execute(
+        "UPDATE lancamentos SET realizado='NAO', data_pagamento=NULL WHERE usuario_id = ? AND tags LIKE ? AND substr(COALESCE(ano_mes_ciclo, ano_mes_fatura, data_competencia),1,7) = ?",
         (uid, f'%{tag}%', competencia),
     )
 
@@ -756,6 +775,9 @@ def implantacao_inicial():
                 data_inicio = _safe_ymd(request.form.get('data_inicio_financiamento') or data_base) or data_base
                 id_conta = _safe_int(request.form.get('id_conta_financiamento') or 0, 0)
                 id_categoria = _safe_int(request.form.get('id_categoria_financiamento') or 0, 0) or None
+                status_mes_fin = (request.form.get('status_mes_financiamento') or 'pendente').strip().lower()
+                if status_mes_fin not in {'pendente', 'pago'}:
+                    status_mes_fin = 'pendente'
                 pv = max(0, valor_total - valor_entrada) or saldo_devedor
                 if financiamento_id > 0:
                     row = conn.execute("SELECT id, nome, id_patrimonio_bem, id_patrimonio_divida FROM financiamentos WHERE id=? AND usuario_id=?", (financiamento_id, uid)).fetchone()
@@ -786,6 +808,7 @@ def implantacao_inicial():
                         _remover_lancamento_contrato_mes(conn, uid, tipo='financiamento', contrato_id=financiamento_id, competencia=competencia)
                     else:
                         _garantir_lancamento_contrato_mes(conn, uid, tipo='financiamento', contrato_id=financiamento_id, competencia=competencia, descricao=f"Parcela financiamento — {nome}", valor_centavos=prest_cent, data_base=data_base, meio=meio_fin, id_categoria=id_categoria)
+                        _definir_pagamento_lancamento_implantacao(conn, uid, tipo='financiamento', contrato_id=financiamento_id, competencia=competencia, pago=(status_mes_fin == 'pago'))
                 except Exception as e:
                     _log.warning('[implantacao] obrigacao financiamento %s/%s: %s', uid, financiamento_id, e)
                 conn.execute("UPDATE implantacao_inicial SET etapa_contratos_concluida=1, updated_at=datetime('now') WHERE usuario_id=?", (uid,))
@@ -806,6 +829,9 @@ def implantacao_inicial():
                 data_inicio = _safe_ymd(request.form.get('data_inicio_consorcio') or data_base) or data_base
                 id_conta = _safe_int(request.form.get('id_conta_consorcio') or 0, 0) or None
                 id_categoria = _safe_int(request.form.get('id_categoria_consorcio') or 0, 0) or None
+                status_mes_cons = (request.form.get('status_mes_consorcio') or 'pendente').strip().lower()
+                if status_mes_cons not in {'pendente', 'pago'}:
+                    status_mes_cons = 'pendente'
                 acumulado = parcela_atual * parcela_valor
                 if consorcio_id > 0:
                     row = conn.execute("SELECT id, nome, id_patrimonio_projeto, id_patrimonio_bem FROM consorcios WHERE id=? AND usuario_id=?", (consorcio_id, uid)).fetchone()
@@ -833,6 +859,7 @@ def implantacao_inicial():
                         _remover_lancamento_contrato_mes(conn, uid, tipo='consorcio', contrato_id=consorcio_id, competencia=competencia)
                     else:
                         _garantir_lancamento_contrato_mes(conn, uid, tipo='consorcio', contrato_id=consorcio_id, competencia=competencia, descricao=f"Parcela consórcio — {nome}", valor_centavos=parcela_valor, data_base=data_base, meio=meio_con, id_categoria=id_categoria)
+                        _definir_pagamento_lancamento_implantacao(conn, uid, tipo='consorcio', contrato_id=consorcio_id, competencia=competencia, pago=(status_mes_cons == 'pago'))
                 except Exception as e:
                     _log.warning('[implantacao] obrigacao consorcio %s/%s: %s', uid, consorcio_id, e)
                 conn.execute("UPDATE implantacao_inicial SET etapa_contratos_concluida=1, updated_at=datetime('now') WHERE usuario_id=?", (uid,))
@@ -847,6 +874,9 @@ def implantacao_inicial():
                 saldo_devedor = max(0, _parse_centavos(request.form.get('saldo_devedor_divida')))
                 parcela_ref = max(0, _parse_centavos(request.form.get('parcela_referencia_divida')))
                 status = (request.form.get('status_divida') or 'EM_ANDAMENTO').strip().upper()
+                status_mes_div = (request.form.get('status_mes_divida') or 'pendente').strip().lower()
+                if status_mes_div not in {'pendente', 'pago'}:
+                    status_mes_div = 'pendente'
                 ativo_divida = 0 if status == 'PAUSADO' else 1
                 if patrimonio_id > 0:
                     row = conn.execute("SELECT id, descricao FROM patrimonio WHERE id=? AND usuario_id=?", (patrimonio_id, uid)).fetchone()
@@ -868,6 +898,14 @@ def implantacao_inicial():
                     "ON CONFLICT(usuario_id, patrimonio_id) DO UPDATE SET descricao=excluded.descricao, instituicao=excluded.instituicao, saldo_devedor=excluded.saldo_devedor, status=excluded.status, data_base=excluded.data_base, created_at=datetime('now')",
                     (uid, patrimonio_id, descricao, credor, saldo_devedor, status, data_base),
                 )
+                try:
+                    if status in {'PAUSADO', 'QUITADO'} or parcela_ref <= 0:
+                        _remover_lancamento_contrato_mes(conn, uid, tipo='divida', contrato_id=patrimonio_id, competencia=competencia)
+                    else:
+                        _garantir_lancamento_contrato_mes(conn, uid, tipo='divida', contrato_id=patrimonio_id, competencia=competencia, descricao=f"Parcela dívida — {descricao or credor or f'Dívida #{patrimonio_id}'}", valor_centavos=parcela_ref, data_base=data_base, meio='dinheiro', id_categoria=None)
+                        _definir_pagamento_lancamento_implantacao(conn, uid, tipo='divida', contrato_id=patrimonio_id, competencia=competencia, pago=(status_mes_div == 'pago'))
+                except Exception as e:
+                    _log.warning('[implantacao] obrigacao divida %s/%s: %s', uid, patrimonio_id, e)
                 conn.execute("UPDATE implantacao_inicial SET etapa_contratos_concluida=1, updated_at=datetime('now') WHERE usuario_id=?", (uid,))
                 flash('Dívida sincronizada na implantação.', 'success')
             elif acao == 'marcar_sem_contratos':
@@ -933,6 +971,7 @@ def implantacao_inicial():
                     conn.execute("DELETE FROM consorcios WHERE id=? AND usuario_id=?", (item_id, uid))
                 elif item_tipo == 'divida':
                     conn.execute("DELETE FROM implantacao_dividas_snapshot WHERE usuario_id=? AND patrimonio_id=?", (uid, item_id))
+                    _remover_lancamento_contrato_mes(conn, uid, tipo='divida', contrato_id=item_id, competencia=competencia)
                     conn.execute("DELETE FROM patrimonio WHERE id=? AND usuario_id=? AND lower(tipo)='divida'", (item_id, uid))
                 elif item_tipo == 'patrimonio':
                     conn.execute("DELETE FROM implantacao_patrimonio_snapshot WHERE usuario_id=? AND patrimonio_id=?", (uid, item_id))
@@ -1091,10 +1130,13 @@ def implantacao_inicial():
             saldo_devedor_total_c += saldo_cent
             atual = conn.execute("SELECT saldo_devedor, valor FROM patrimonio WHERE id = ? AND usuario_id = ?", (int(r.get('patrimonio_id') or 0), uid)).fetchone()
             saldo_atual = int((atual['saldo_devedor'] if atual else 0) or 0)
+            reflexo_key, reflexo_label = _status_obrigacao_contrato_mes(conn, uid, tipo='divida', contrato_id=int(r.get('patrimonio_id') or 0), competencia=competencia_implantacao)
             r['saldo_devedor'] = _centavos_to_reais(saldo_cent, 0.0)
             r['saldo_atual'] = _centavos_to_reais(saldo_atual, 0.0)
             r['delta_saldo'] = _centavos_to_reais(saldo_cent - saldo_atual, 0.0)
             r['status_label'] = _label_status_financiamento(r.get('status') or 'EM_ANDAMENTO')
+            r['reflexo_key'] = reflexo_key
+            r['reflexo_label'] = reflexo_label
         patrimonio_rows = [dict(r) for r in conn.execute("SELECT id, tipo, descricao, instituicao, valor, acumulado, ano_alvo FROM patrimonio WHERE usuario_id=? AND lower(tipo) IN ('bem','investimento','reserva','projeto') ORDER BY descricao", (uid,)).fetchall()]
         patrimonio_existentes = []
         for d in patrimonio_rows:
@@ -1160,6 +1202,22 @@ def implantacao_inicial():
             except Exception:
                 return '0,00'
 
+        fin_status_mes_map = {
+            int(r.get('financiamento_id') or 0): ('pago' if _status_obrigacao_contrato_mes(conn, uid, tipo='financiamento', contrato_id=int(r.get('financiamento_id') or 0), competencia=competencia_implantacao)[0] == 'obrigacao_paga' else 'pendente')
+            for r in financiamento_snapshots
+            if int(r.get('financiamento_id') or 0) > 0
+        }
+        cons_status_mes_map = {
+            int(r.get('consorcio_id') or 0): ('pago' if _status_obrigacao_contrato_mes(conn, uid, tipo='consorcio', contrato_id=int(r.get('consorcio_id') or 0), competencia=competencia_implantacao)[0] == 'obrigacao_paga' else 'pendente')
+            for r in consorcio_snapshots
+            if int(r.get('consorcio_id') or 0) > 0
+        }
+        div_status_mes_map = {
+            int(r.get('patrimonio_id') or 0): ('pago' if _status_obrigacao_contrato_mes(conn, uid, tipo='divida', contrato_id=int(r.get('patrimonio_id') or 0), competencia=competencia_implantacao)[0] == 'obrigacao_paga' else 'pendente')
+            for r in divida_snapshots
+            if int(r.get('patrimonio_id') or 0) > 0
+        }
+
         financiamentos_existing_full = []
         for raw in conn.execute("SELECT * FROM financiamentos WHERE usuario_id=? ORDER BY nome", (uid,)).fetchall():
             base = dict(raw)
@@ -1178,6 +1236,7 @@ def implantacao_inicial():
                 'data_inicio': base.get('data_inicio') or '',
                 'id_conta': int(base.get('id_conta') or 0) or '',
                 'id_categoria': int(base.get('id_categoria') or 0) or '',
+                'status_mes': fin_status_mes_map.get(int(base.get('id') or 0), 'pendente'),
             })
 
         consorcios_existing_full = []
@@ -1196,6 +1255,7 @@ def implantacao_inicial():
                 'data_inicio': base.get('data_inicio') or '',
                 'id_conta': int(base.get('id_conta') or 0) or '',
                 'id_categoria': int(base.get('id_categoria') or 0) or '',
+                'status_mes': cons_status_mes_map.get(int(base.get('id') or 0), 'pendente'),
             })
 
         patrimonio_existing_full = []
@@ -1230,16 +1290,18 @@ def implantacao_inicial():
                 'saldo_devedor': _fmt_money_cent(base.get('saldo_devedor') or 0),
                 'parcela_referencia': _fmt_money_cent(base.get('valor') or 0),
                 'status': status_divida,
+                'status_mes': div_status_mes_map.get(int(base.get('id') or 0), 'pendente'),
             })
 
         # Build existing data for contas, cartoes, recorrentes (used by Editar buttons in etapas 2-4)
         contas_existing_full = []
-        for r in conn.execute("SELECT conta_id, conta_nome, saldo_inicial FROM implantacao_contas_snapshot WHERE usuario_id=? ORDER BY conta_nome", (uid,)).fetchall():
+        for r in conn.execute("SELECT conta_id, conta_nome, saldo_inicial, COALESCE(is_principal,0) AS is_principal FROM implantacao_contas_snapshot WHERE usuario_id=? ORDER BY conta_nome", (uid,)).fetchall():
             base = dict(r)
             contas_existing_full.append({
                 'id': int(base.get('conta_id') or 0),
                 'nome': base.get('conta_nome') or '',
                 'saldo': _fmt_money_cent(base.get('saldo_inicial') or 0),
+                'principal': 1 if int(base.get('is_principal') or 0) == 1 else 0,
             })
 
         cartoes_existing_full = []

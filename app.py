@@ -211,6 +211,12 @@ def _csrf_protect():
         # BUG-CSRF-001 FIX: Caminhos sem CSRF (protegidos por autenticação ou mecanismo próprio)
         _CSRF_EXEMPT_PATHS = {"/telegram/webhook", "/lancar-texto", "/lancar-rapido"}
         if request.path in _CSRF_EXEMPT_PATHS:
+            # BUG-011 FIX: Verificar Origin para paths sem CSRF (exceto webhook do Telegram)
+            if request.path != "/telegram/webhook":
+                origin = request.headers.get("Origin", "")
+                host = request.host_url.rstrip("/")
+                if origin and origin != host:
+                    abort(403, description="Origin não autorizado.")
             return
             
         import hmac as _hmac
@@ -233,13 +239,19 @@ def inject_tema_cor():
         from flask_login import current_user
         if current_user and current_user.is_authenticated:
             cache_key = f"tema_cor_{current_user.id}"
+            cache_ts_key = f"tema_cor_ts_{current_user.id}"
             tema = _session.get(cache_key)
+            # BUG-018 FIX: TTL de 5 minutos para cache de tema
+            import time as _time
+            if tema and _session.get(cache_ts_key, 0) < _time.time() - 300:
+                tema = None  # expirado
             if not tema:
                 with get_db_connection() as conn:
                     row = conn.execute("SELECT tema_cor FROM configuracoes WHERE usuario_id=?", (int(current_user.id),)).fetchone()
                     if row and row["tema_cor"]: 
                         tema = row["tema_cor"]
                 _session[cache_key] = tema
+                _session[cache_ts_key] = _time.time()
     except Exception as _e:
         _log.warning('[app] Erro em _session[cache_key] = tema: %s', _e)
         import logging as _lg
@@ -606,7 +618,7 @@ if os.environ.get("DISABLE_SCHEDULER", "0") != "1":
             from blueprints.backup_scheduler import init_scheduler  # import único
             init_scheduler(app)
         except Exception as _e:
-            logging.getLogger(__name__).warning("[v33] Scheduler não iniciado: %s", _e)
+            logging.getLogger(__name__).warning("[v53-stable] Scheduler não iniciado: %s", _e)
 
 from settings import APP_VERSION as _APP_VERSION
 

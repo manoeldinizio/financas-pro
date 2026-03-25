@@ -69,6 +69,10 @@ def _ensure_table(conn) -> None:
         try:
             cols = table_cols(conn, 'consorcios', contexto='consorcio:ensure_table')
             if col not in cols:
+                # BUG-021 FIX: validar identificador
+                from database import _validar_identificador
+                if not _validar_identificador(col):
+                    continue
                 conn.execute(f"ALTER TABLE consorcios ADD COLUMN {col} {typedef}")
         except Exception:
             pass

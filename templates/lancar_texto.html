@@ -135,6 +135,7 @@
             <span class="badge rounded-pill shadow-sm" style="background:var(--surface);border:1px solid var(--border);color:var(--text-1);font-size:0.8rem;padding:6px 12px;"><i class="bi bi-calendar3 me-2 text-muted"></i><span id="previewData">—</span></span>
             <span class="badge rounded-pill shadow-sm" style="background:var(--brand-lt);color:var(--brand);font-size:0.8rem;padding:6px 12px;" id="previewCat">—</span>
             <span class="badge rounded-pill shadow-sm" style="background:var(--surface);border:1px solid var(--border);color:var(--text-1);font-size:0.8rem;padding:6px 12px;" id="previewMeio">—</span>
+            <span class="badge rounded-pill shadow-sm" style="background:var(--surface);border:1px solid var(--border);color:var(--text-1);font-size:0.8rem;padding:6px 12px;" id="previewFonte">—</span>
           </div>
           
           <div class="mt-4 pt-3 border-top" style="border-style:dashed!important;">
@@ -178,6 +179,13 @@
                       <option value="{{ cat.id }}" data-tipo="{{ cat.tipo }}">{{ cat.tipo|upper }}: {{ cat.nome }}</option>
                       {% endfor %}
                     </select>
+                  </div>
+                  <div class="col-12">
+                    <label class="form-label fw-bold small text-muted mb-1">Subcategoria</label>
+                    <select id="confSub" class="form-select fw-bold">
+                      <option value="">Sem subcategoria</option>
+                    </select>
+                    <div id="confSugestaoIa" class="form-text small text-muted mt-1">A IA pode sugerir categoria e subcategoria com base no seu histórico.</div>
                   </div>
                   <div class="col-12">
                     <label class="form-label fw-bold small text-muted mb-1">Origem / recebimento</label>

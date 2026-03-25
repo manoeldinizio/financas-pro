@@ -637,7 +637,7 @@ def api_salvar():
             "action": "create_lancamentos",
             "label": "Inclusão concluída. Você pode desfazer esta criação.",
             "payload": {"ids": [int(ultimo_lanc_id)] if ultimo_lanc_id else []},
-            "created_at": datetime.utcnow().isoformat(),
+            "created_at": datetime.now(timezone.utc).isoformat(),
         }
         session.modified = True
         registrar_auditoria(conn, uid, "lancamento_texto_criado", "lancamentos", int(ultimo_lanc_id) if ultimo_lanc_id else None, descricao[:120], request=request)
