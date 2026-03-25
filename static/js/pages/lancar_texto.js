@@ -1,6 +1,8 @@
 /* Extraído de templates/lancar_texto.html */
 
-const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
+// PATCH: Usar getCsrfToken() global (definida em includes/scripts/base.html)
+// Evita SyntaxError 'Identifier csrfToken has already been declared' quando SW cacheia script duplicado
+const _ltCsrf = () => (typeof getCsrfToken === 'function') ? getCsrfToken() : (document.querySelector('meta[name="csrf-token"]')?.content || '');
 const subcategoriasMap = window.subcategoriasMap || {};
 let dadosExtraidos = {};
 
@@ -87,7 +89,7 @@ async function analisarTexto() {
     try {
         const resp = await fetch('/api/lancar-texto/analisar', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': _ltCsrf() },
             body: JSON.stringify({ texto }),
         });
 
@@ -222,7 +224,7 @@ document.getElementById('btnSalvar').addEventListener('click', async () => {
     try {
         const resp = await fetch('/api/lancar-texto/salvar', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': _ltCsrf() },
             body: JSON.stringify({
                 descricao: desc,
                 valor: valorCentavos,
