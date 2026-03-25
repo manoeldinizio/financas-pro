@@ -78,6 +78,11 @@
     setVal('implant-cartao-limite', item.limite_total || '');
     setVal('implant-cartao-utilizado', item.limite_utilizado || '');
     setVal('implant-cartao-fatura', item.fatura_aberta || '');
+    // Dispara input event nos campos money para que moneyMask formate corretamente
+    ['implant-cartao-limite', 'implant-cartao-utilizado', 'implant-cartao-fatura'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.dispatchEvent(new Event('input'));
+    });
     show(document.getElementById('implant-cartao-cancelar'), true);
     setButtonText('implant-cartao-submit', '<i class="bi bi-save2 me-2"></i>Salvar alterações');
   }
@@ -239,7 +244,8 @@
       const kind = btn.dataset.kind;
       const id = Number(btn.dataset.id || 0);
       if (!kind || !id) return;
-      const key = kind + 's';
+      const keyAliases = { cartao: 'cartoes', consorcio: 'consorcios' };
+      const key = keyAliases[kind] || kind + 's';
       const item = (existingData[key] || existingData[kind] || []).find(x => Number(x.id) === id);
       if (!item) return;
       if (kind === 'conta') {
