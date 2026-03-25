@@ -803,6 +803,8 @@ def implantacao_inicial():
                 competencia = (request.form.get('competencia_ym') or data_base[:7]).strip()[:7]
                 # PATCH: Definir competencia para o bloco de financiamento (UnboundLocalError em produção)
                 competencia = (request.form.get('competencia_ym') or data_base[:7]).strip()[:7]
+                # PATCH-v3: Definir competencia (UnboundLocalError em produção)
+                competencia = (request.form.get('competencia_ym') or data_base[:7]).strip()[:7]
                 try:
                     fin_row = conn.execute("SELECT * FROM financiamentos WHERE id=? AND usuario_id=?", (financiamento_id, uid)).fetchone()
                     fin_info = _enrich_financiamento(fin_row) if fin_row else {}
@@ -860,6 +862,8 @@ def implantacao_inicial():
                 # BUG-FIX: Definir competencia para o bloco de consórcio (variável não era inicializada aqui)
                 competencia = (request.form.get('competencia_ym') or data_base[:7]).strip()[:7]
                 # PATCH: Definir competencia para o bloco de consórcio (UnboundLocalError em produção)
+                competencia = (request.form.get('competencia_ym') or data_base[:7]).strip()[:7]
+                # PATCH-v3: Definir competencia (UnboundLocalError em produção)
                 competencia = (request.form.get('competencia_ym') or data_base[:7]).strip()[:7]
                 try:
                     meio_con = f"conta_{id_conta}" if id_conta else 'pix'
@@ -971,25 +975,41 @@ def implantacao_inicial():
                         _log.warning('[implantacao] reset execucoes recorrente %s/%s: %s', uid, item_id, e)
                 elif item_tipo == 'financiamento':
                     conn.execute("DELETE FROM implantacao_financiamentos_snapshot WHERE usuario_id=? AND financiamento_id=?", (uid, item_id))
-                    _remover_lancamento_contrato_mes(conn, uid, tipo='financiamento', contrato_id=item_id, competencia=competencia)
-                    # PATCH: Limpar patrimônio vinculado para evitar entradas órfãs
-                    fin_row = conn.execute("SELECT id_patrimonio_bem, id_patrimonio_divida FROM financiamentos WHERE id=? AND usuario_id=?", (item_id, uid)).fetchone()
-                    if fin_row:
-                        if fin_row['id_patrimonio_bem']:
-                            conn.execute("DELETE FROM patrimonio WHERE id=? AND usuario_id=?", (fin_row['id_patrimonio_bem'], uid))
-                        if fin_row['id_patrimonio_divida']:
-                            conn.execute("DELETE FROM patrimonio WHERE id=? AND usuario_id=?", (fin_row['id_patrimonio_divida'], uid))
+                    try:
+                        _remover_lancamento_contrato_mes(conn, uid, tipo='financiamento', contrato_id=item_id, competencia=competencia)
+                    except Exception as _e:
+                        _log.warning('[implantacao] remover lancamento financiamento %s: %s', item_id, _e)
+                    # PATCH-v3: Limpar patrimônio vinculado + proteção contra crash
+                    try:
+                        fin_row = conn.execute("SELECT id_patrimonio_bem, id_patrimonio_divida FROM financiamentos WHERE id=? AND usuario_id=?", (item_id, uid)).fetchone()
+                        if fin_row:
+                            bem_id = fin_row['id_patrimonio_bem'] if 'id_patrimonio_bem' in fin_row.keys() else None
+                            div_id = fin_row['id_patrimonio_divida'] if 'id_patrimonio_divida' in fin_row.keys() else None
+                            if bem_id:
+                                conn.execute("DELETE FROM patrimonio WHERE id=? AND usuario_id=?", (bem_id, uid))
+                            if div_id:
+                                conn.execute("DELETE FROM patrimonio WHERE id=? AND usuario_id=?", (div_id, uid))
+                    except Exception as _e:
+                        _log.warning('[implantacao] cleanup patrimonio financiamento %s: %s', item_id, _e)
                     conn.execute("DELETE FROM financiamentos WHERE id=? AND usuario_id=?", (item_id, uid))
                 elif item_tipo == 'consorcio':
                     conn.execute("DELETE FROM implantacao_consorcios_snapshot WHERE usuario_id=? AND consorcio_id=?", (uid, item_id))
-                    _remover_lancamento_contrato_mes(conn, uid, tipo='consorcio', contrato_id=item_id, competencia=competencia)
-                    # PATCH: Limpar patrimônio vinculado para evitar entradas órfãs
-                    con_row = conn.execute("SELECT id_patrimonio_projeto, id_patrimonio_bem FROM consorcios WHERE id=? AND usuario_id=?", (item_id, uid)).fetchone()
-                    if con_row:
-                        if con_row.get('id_patrimonio_projeto'):
-                            conn.execute("DELETE FROM patrimonio WHERE id=? AND usuario_id=?", (con_row['id_patrimonio_projeto'], uid))
-                        if con_row.get('id_patrimonio_bem'):
-                            conn.execute("DELETE FROM patrimonio WHERE id=? AND usuario_id=?", (con_row['id_patrimonio_bem'], uid))
+                    try:
+                        _remover_lancamento_contrato_mes(conn, uid, tipo='consorcio', contrato_id=item_id, competencia=competencia)
+                    except Exception as _e:
+                        _log.warning('[implantacao] remover lancamento consorcio %s: %s', item_id, _e)
+                    # PATCH-v3 FIX: sqlite3.Row não tem .get() → usar bracket access com .keys()
+                    try:
+                        con_row = conn.execute("SELECT id_patrimonio_projeto, id_patrimonio_bem FROM consorcios WHERE id=? AND usuario_id=?", (item_id, uid)).fetchone()
+                        if con_row:
+                            proj_id = con_row['id_patrimonio_projeto'] if 'id_patrimonio_projeto' in con_row.keys() else None
+                            bem_id = con_row['id_patrimonio_bem'] if 'id_patrimonio_bem' in con_row.keys() else None
+                            if proj_id:
+                                conn.execute("DELETE FROM patrimonio WHERE id=? AND usuario_id=?", (proj_id, uid))
+                            if bem_id:
+                                conn.execute("DELETE FROM patrimonio WHERE id=? AND usuario_id=?", (bem_id, uid))
+                    except Exception as _e:
+                        _log.warning('[implantacao] cleanup patrimonio consorcio %s: %s', item_id, _e)
                     conn.execute("DELETE FROM consorcios WHERE id=? AND usuario_id=?", (item_id, uid))
                 elif item_tipo == 'divida':
                     conn.execute("DELETE FROM implantacao_dividas_snapshot WHERE usuario_id=? AND patrimonio_id=?", (uid, item_id))
