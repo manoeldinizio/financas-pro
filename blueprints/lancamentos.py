@@ -130,7 +130,8 @@ def _estornar_efeito_exclusao(conn, uid: int, lanc) -> None:
     elif meio.startswith("cartao_"):
         try:
             cartao_id = int(meio.split("_")[1])
-            ano_mes_expr = _expr_lanc("", lanc_cols, "ano_mes_ciclo", _expr_lanc("", lanc_cols, "ano_mes_fatura", "strftime('%Y-%m', data_competencia)"))
+            # PATCH-v5: _expr_lanc com alias vazio gerava '.col' (syntax error SQL)
+            ano_mes_expr = ("ano_mes_ciclo" if "ano_mes_ciclo" in lanc_cols else ("ano_mes_fatura" if "ano_mes_fatura" in lanc_cols else "strftime('%Y-%m', data_competencia)"))
             ano_mes_lanc = conn.execute(
                 f"SELECT COALESCE({ano_mes_expr}, strftime('%Y-%m', data_competencia)) AS ym FROM lancamentos WHERE id = ? AND usuario_id = ?",
                 (int(lanc["id"]), uid),

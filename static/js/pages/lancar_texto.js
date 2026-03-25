@@ -1,8 +1,7 @@
-/* Extraído de templates/lancar_texto.html */
+/* lancar_texto.js — FinançasPro v53-stable */
+;(function(){
+'use strict';
 
-// PATCH: Usar getCsrfToken() global (definida em includes/scripts/base.html)
-// Evita SyntaxError 'Identifier csrfToken has already been declared' quando SW cacheia script duplicado
-const _ltCsrf = () => (typeof getCsrfToken === 'function') ? getCsrfToken() : (document.querySelector('meta[name="csrf-token"]')?.content || '');
 const subcategoriasMap = window.subcategoriasMap || {};
 let dadosExtraidos = {};
 
@@ -89,7 +88,7 @@ async function analisarTexto() {
     try {
         const resp = await fetch('/api/lancar-texto/analisar', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': _ltCsrf() },
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
             body: JSON.stringify({ texto }),
         });
 
@@ -224,7 +223,7 @@ document.getElementById('btnSalvar').addEventListener('click', async () => {
     try {
         const resp = await fetch('/api/lancar-texto/salvar', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': _ltCsrf() },
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
             body: JSON.stringify({
                 descricao: desc,
                 valor: valorCentavos,
@@ -266,3 +265,5 @@ document.getElementById('confCat')?.addEventListener('change', (e) => {
 document.getElementById('inputTexto').addEventListener('keypress', (e) => { if (e.key === 'Enter') analisarTexto(); });
 if ((document.getElementById('inputTexto')?.value || '').trim()) { setTimeout(() => analisarTexto(), 300); }
 document.getElementById('btnAnalisar').addEventListener('click', analisarTexto);
+
+})();
