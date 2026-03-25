@@ -188,7 +188,8 @@ def registrar():
             conn.commit()
             u = conn.execute("SELECT * FROM usuarios WHERE LOWER(email)=?", (email,)).fetchone()
             user = User(u["id"], u["nome"], u["email"],
-                        is_admin=bool(novo_is_admin), ativo=True)
+                        is_admin=bool(novo_is_admin), ativo=True,
+                        casa_id=u["casa_id"] if "casa_id" in u.keys() else None)
             login_user(user)
             registrar_auditoria(conn, u["id"], "registro", request=request)
             conn.commit()

@@ -1,5 +1,5 @@
 /* ================================================================
-   SERVICE WORKER — FinançasPro v60-assistente-sync
+   SERVICE WORKER — FinançasPro v53-stable
    Estratégia Híbrida: 
      - Estáticos (CSS/JS/Imagens): Cache-First
      - Navegação (HTML/APIs): Network-First

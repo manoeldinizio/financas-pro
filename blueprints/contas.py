@@ -605,7 +605,7 @@ def editar_cartao(id: int):
     return redirect(url_for("config.index_contas"))
 
 
-@bp.route("/exportar_relatorio")
+@bp.route("/exportar_relatorio", methods=["POST"])
 @login_required
 def exportar_relatorio():
     uid = int(current_user.id)

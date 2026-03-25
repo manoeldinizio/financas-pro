@@ -799,6 +799,8 @@ def implantacao_inicial():
                     "ON CONFLICT(usuario_id, financiamento_id) DO UPDATE SET nome=excluded.nome, data_base=excluded.data_base, parcela_atual=excluded.parcela_atual, parcelas_total=excluded.parcelas_total, saldo_devedor_snapshot=excluded.saldo_devedor_snapshot, status=excluded.status, created_at=datetime('now')",
                     (uid, financiamento_id, nome, data_base, parcelas_pagas, prazo, saldo_devedor, status),
                 )
+                # BUG-FIX: Definir competencia para o bloco de financiamento (variável não era inicializada aqui)
+                competencia = (request.form.get('competencia_ym') or data_base[:7]).strip()[:7]
                 try:
                     fin_row = conn.execute("SELECT * FROM financiamentos WHERE id=? AND usuario_id=?", (financiamento_id, uid)).fetchone()
                     fin_info = _enrich_financiamento(fin_row) if fin_row else {}
@@ -853,6 +855,8 @@ def implantacao_inicial():
                     "ON CONFLICT(usuario_id, consorcio_id) DO UPDATE SET nome=excluded.nome, data_base=excluded.data_base, parcela_atual=excluded.parcela_atual, total_parcelas=excluded.total_parcelas, valor_credito=excluded.valor_credito, contemplado=excluded.contemplado, status=excluded.status, created_at=datetime('now')",
                     (uid, consorcio_id, nome, data_base, parcela_atual, total_parcelas, valor_credito, contemplado, status),
                 )
+                # BUG-FIX: Definir competencia para o bloco de consórcio (variável não era inicializada aqui)
+                competencia = (request.form.get('competencia_ym') or data_base[:7]).strip()[:7]
                 try:
                     meio_con = f"conta_{id_conta}" if id_conta else 'pix'
                     if status in {'PAUSADO', 'QUITADO'} or parcela_atual >= total_parcelas:

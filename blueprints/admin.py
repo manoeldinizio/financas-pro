@@ -319,7 +319,7 @@ def logs_download():
     )
 
 
-@bp.route("/logs/download/<nome_arquivo>")
+@bp.route("/logs/download/<nome_arquivo>", methods=["POST"])
 @login_required
 @admin_required
 def logs_download_arquivo(nome_arquivo: str):
