@@ -7,7 +7,7 @@ from urllib.parse import urlencode
 
 _log = logging.getLogger(__name__)
 
-from datetime import datetime, date, timedelta
+from datetime import datetime, date, timedelta, timezone
 
 from flask import Blueprint, flash, jsonify, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required
@@ -906,10 +906,19 @@ def editar_lancamento(id: int):
             meio_novo = request.form.get("meio_pagamento")
             data_comp_nova = data_comp_nova_raw  # BUG-EDIT-001 FIX: reutiliza valor já validado
             # Fix vencimento na edição: para cartão deriva do ciclo real; para conta/dinheiro aceita o form
-            if _cartao_id_from_meio(meio_novo) and ano_mes_fatura:
+            # PATCH-v4: Inicializar ano_mes_fatura ANTES do uso (UnboundLocalError L.909)
+            ano_mes_fatura = None
+            _cartao_edit_id = _cartao_id_from_meio(meio_novo)
+            if _cartao_edit_id:
+                _c_pre = conn.execute("SELECT dia_fechamento, dia_vencimento FROM cartoes WHERE id = ? AND usuario_id = ?", (_cartao_edit_id, uid)).fetchone()
+                if _c_pre:
+                    _dcomp_pre = _safe_ymd(data_comp_nova)
+                    if _dcomp_pre:
+                        ano_mes_fatura = _calcular_ano_mes_fatura(_dcomp_pre, int(_c_pre["dia_fechamento"] or 1), int(_c_pre["dia_vencimento"] or 10))
+            if _cartao_edit_id and ano_mes_fatura:
                 try:
                     from common import _card_cycle_info
-                    _c_edit = conn.execute("SELECT dia_fechamento, dia_vencimento FROM cartoes WHERE id = ? AND usuario_id = ?", (_cartao_id_from_meio(meio_novo), uid)).fetchone()
+                    _c_edit = conn.execute("SELECT dia_fechamento, dia_vencimento FROM cartoes WHERE id = ? AND usuario_id = ?", (_cartao_edit_id, uid)).fetchone()
                     if _c_edit:
                         _cyc = _card_cycle_info(ano_mes_fatura, int(_c_edit["dia_fechamento"] or 1), int(_c_edit["dia_vencimento"] or 10))
                         venc_novo = _cyc["data_vencimento"]
