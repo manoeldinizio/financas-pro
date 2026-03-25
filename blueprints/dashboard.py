@@ -641,6 +641,7 @@ def auditoria():
         sem_cat = [dict(r) for r in conn.execute(
             f"SELECT id, data_competencia, {lanc_exprs['vencimento']} AS vencimento, descricao, {lanc_exprs['cliente_fornecedor']} AS cliente_fornecedor, valor, meio_pagamento, {lanc_exprs['realizado']} AS realizado "
             f"FROM lancamentos l WHERE {where_visao} AND id_categoria IS NULL AND date(data_competencia) >= date('now','-60 day') "
+            f"AND COALESCE(l.tags,'') NOT LIKE 'implantacao-%' "
             f"ORDER BY date(data_competencia) DESC LIMIT 200",
             params_visao
         ).fetchall()]
@@ -663,6 +664,7 @@ def auditoria():
             f"FROM lancamentos l WHERE {where_visao} AND COALESCE({lanc_exprs['realizado']},'SIM') = 'NAO' "
             f"AND COALESCE(l.meio_pagamento,'') NOT LIKE 'cartao_%' "
             f"AND COALESCE(l.valor,0) < 0 "
+            f"AND COALESCE(l.tags,'') NOT LIKE 'implantacao-%' "
             f"AND date(COALESCE({lanc_exprs['vencimento']}, l.data_competencia)) < date('now') "
             f"ORDER BY date(COALESCE({lanc_exprs['vencimento']}, l.data_competencia)) DESC LIMIT 200",
             params_visao
@@ -690,9 +692,13 @@ def auditoria():
             cid = int(c["id"])
             meio = f"cartao_{cid}"
             ciclo_expr = f"COALESCE({lanc_exprs_plain['ano_mes_ciclo']}, ano_mes_fatura, strftime('%Y-%m', data_competencia))"
+            # BUG-03 FIX: total_fatura considera apenas lançamentos ainda pendentes (realizado='NAO' ou NULL).
+            # Lançamentos marcados como realizado='SIM' individualmente (ex: implantação com "já pago")
+            # são excluídos para não criar falso débito na conferência.
             total_fatura = abs(_centavos_to_reais(conn.execute(
                 f"SELECT COALESCE(SUM(valor),0) AS total FROM lancamentos "
-                f"WHERE usuario_id = ? AND meio_pagamento = ? AND {ciclo_expr} = ?",
+                f"WHERE usuario_id = ? AND meio_pagamento = ? AND {ciclo_expr} = ? "
+                f"AND COALESCE(realizado,'NAO') = 'NAO'",
                 (uid, meio, mes_chk),
             ).fetchone()["total"], 0.0))
             

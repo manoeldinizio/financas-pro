@@ -436,6 +436,60 @@ def _card_cycle_info(ano_mes_fatura: str, dia_fechamento: int, dia_vencimento: i
         "data_vencimento": dt_venc.strftime("%Y-%m-%d"),
     }
 
+def reconciliar_debitos_automaticos(conn: sqlite3.Connection, usuario_id: int) -> int:
+    """
+    BUG-004 FIX: Reconcilia lançamentos recorrentes com débito automático que foram gerados
+    para datas futuras e ainda não foram marcados como realizados, mas cujas datas de competência
+    já passaram ou chegaram hoje.
+
+    Lógica:
+      - Busca lançamentos com realizado='NAO', recorrente=1, meio != cartao_*, data_competencia <= hoje
+        cujo recorrente-pai tem debito_automatico=1.
+      - Para cada um: marca realizado='SIM', data_pagamento=data_competencia e ajusta saldo da conta.
+
+    Retorna o número de lançamentos reconciliados.
+    """
+    import logging as _logging
+    _log = _logging.getLogger(__name__)
+    hoje_str = date.today().strftime("%Y-%m-%d")
+    reconciliados = 0
+    try:
+        pendentes = conn.execute(
+            "SELECT l.id, l.valor, l.meio_pagamento, l.data_competencia "
+            "FROM lancamentos l "
+            "JOIN recorrentes r ON r.usuario_id = l.usuario_id "
+            "  AND l.tags LIKE '%débito automático%' "
+            "WHERE l.usuario_id = ? "
+            "  AND COALESCE(l.realizado,'NAO') = 'NAO' "
+            "  AND COALESCE(l.recorrente, 0) = 1 "
+            "  AND COALESCE(l.meio_pagamento,'') NOT LIKE 'cartao_%' "
+            "  AND date(l.data_competencia) <= date(?) "
+            "  AND COALESCE(r.debito_automatico, 0) = 1 "
+            "  AND r.ativo = 1 "
+            "GROUP BY l.id",
+            (usuario_id, hoje_str),
+        ).fetchall()
+        for lanc in pendentes:
+            try:
+                meio = str(lanc["meio_pagamento"] or "")
+                data_pag = str(lanc["data_competencia"] or hoje_str)[:10]
+                if meio.startswith("conta_"):
+                    from services import _conta_id_from_meio, _ajustar_saldo_conta
+                    cid = _conta_id_from_meio(meio)
+                    if cid:
+                        _ajustar_saldo_conta(conn, cid, int(lanc["valor"] or 0), usuario_id)
+                conn.execute(
+                    "UPDATE lancamentos SET realizado='SIM', data_pagamento=? WHERE id=? AND usuario_id=?",
+                    (data_pag, int(lanc["id"]), usuario_id),
+                )
+                reconciliados += 1
+            except Exception as _ex:
+                _log.warning("[reconciliar_debitos] Falha no lancamento id=%s: %s", lanc["id"], _ex)
+    except Exception as _e:
+        _log.warning("[reconciliar_debitos] Erro geral uid=%s: %s", usuario_id, _e)
+    return reconciliados
+
+
 def gerar_recorrentes_do_mes(conn: sqlite3.Connection, usuario_id: int, ano_mes: str) -> int:
     _ensure_runtime_schema_common(conn, "common:gerar_recorrentes:lancamentos", table="lancamentos", required=["realizado", "data_pagamento", "recorrente", "periodicidade", "tags"])
     _ensure_runtime_schema_common(conn, "common:gerar_recorrentes:recorrentes", table="recorrentes", required=["ativo", "debito_automatico", "frequencia", "dia_semana", "mes_vencimento"])
@@ -450,6 +504,14 @@ def gerar_recorrentes_do_mes(conn: sqlite3.Connection, usuario_id: int, ano_mes:
     """
     import logging as _logging
     _log = _logging.getLogger(__name__)
+
+    # BUG-004 FIX: reconcilia debitos automaticos cujas datas ja chegaram
+    try:
+        _rec = reconciliar_debitos_automaticos(conn, usuario_id)
+        if _rec:
+            _log.info("[gerar_recorrentes] %d debito(s) automatico(s) reconciliado(s) uid=%s", _rec, usuario_id)
+    except Exception as _re:
+        _log.warning("[gerar_recorrentes] reconciliar_debitos falhou uid=%s: %s", usuario_id, _re)
 
     recs = conn.execute("SELECT * FROM recorrentes WHERE usuario_id = ? AND ativo = 1", (usuario_id,)).fetchall()
     criados = 0
