@@ -384,7 +384,7 @@ def _resetar_execucoes_recorrente_mes(conn, uid: int, recorrente_id: int, compet
         conn.execute("DELETE FROM lancamentos WHERE id = ? AND usuario_id = ?", (int(row['lanc_id']), uid))
 
 
-def _garantir_lancamento_contrato_mes(conn, uid: int, *, tipo: str, contrato_id: int, competencia: str, descricao: str, valor_centavos: int, data_base: str, meio: str, id_categoria: int | None) -> None:
+def _garantir_lancamento_contrato_mes(conn, uid: int, *, tipo: str, contrato_id: int, competencia: str, descricao: str, valor_centavos: int, data_base: str, meio: str, id_categoria: int | None, ja_pago: bool = False) -> None:
     valor_centavos = abs(int(valor_centavos or 0))
     if valor_centavos <= 0:
         return
@@ -405,11 +405,24 @@ def _garantir_lancamento_contrato_mes(conn, uid: int, *, tipo: str, contrato_id:
             "UPDATE lancamentos SET valor = ?, descricao = ?, id_categoria = ?, meio_pagamento = ?, data_competencia = ?, vencimento = ?, ano_mes_ciclo = ?, tags = ? WHERE id = ? AND usuario_id = ? AND COALESCE(realizado,'NAO') = 'NAO'",
             (-valor_centavos, descricao, id_categoria, meio, data_comp, data_comp, competencia, tag, int(row['id']), uid),
         )
-        return
-    conn.execute(
-        "INSERT INTO lancamentos (valor, descricao, data_competencia, vencimento, id_categoria, meio_pagamento, ano_mes_ciclo, usuario_id, realizado, tags) VALUES (?,?,?,?,?,?,?,?,?,?)",
-        (-valor_centavos, descricao, data_comp, data_comp, id_categoria, meio, competencia, uid, 'NAO', tag),
-    )
+    else:
+        conn.execute(
+            "INSERT INTO lancamentos (valor, descricao, data_competencia, vencimento, id_categoria, meio_pagamento, ano_mes_ciclo, usuario_id, realizado, tags) VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (-valor_centavos, descricao, data_comp, data_comp, id_categoria, meio, competencia, uid, 'NAO', tag),
+        )
+    if ja_pago:
+        paid_row = conn.execute(
+            "SELECT id, valor, meio_pagamento FROM lancamentos WHERE usuario_id = ? AND tags LIKE ? AND substr(COALESCE(ano_mes_ciclo, ano_mes_fatura, data_competencia),1,7) = ? AND COALESCE(realizado,'NAO') = 'NAO' ORDER BY id DESC LIMIT 1",
+            (uid, f'%{tag}%', competencia),
+        ).fetchone()
+        if paid_row:
+            conn.execute(
+                "UPDATE lancamentos SET realizado='SIM', data_pagamento=? WHERE id=? AND usuario_id=?",
+                (data_comp, int(paid_row['id']), uid),
+            )
+            conta_id = _conta_id_from_meio(paid_row['meio_pagamento'] or '')
+            if conta_id:
+                _ajustar_saldo_conta(conn, conta_id, int(paid_row['valor'] or 0), uid)
 
 
 def _remover_lancamento_contrato_mes(conn, uid: int, *, tipo: str, contrato_id: int, competencia: str) -> None:
@@ -688,14 +701,20 @@ def implantacao_inicial():
                     _log.warning('[implantacao] gerar recorrentes %s/%s: %s', uid, recorrente_id, e)
                 if status_mes == 'pago':
                     lancs = conn.execute(
-                        "SELECT l.id FROM lancamentos l JOIN recorrentes_execucoes e ON e.lancamento_id=l.id WHERE e.recorrente_id=? AND e.usuario_id=? AND (e.ano_mes=? OR e.ano_mes LIKE ?) ORDER BY l.id DESC",
+                        "SELECT DISTINCT l.id, l.valor, l.meio_pagamento FROM lancamentos l JOIN recorrentes_execucoes e ON e.lancamento_id=l.id WHERE e.recorrente_id=? AND e.usuario_id=? AND (e.ano_mes=? OR e.ano_mes LIKE ?) AND COALESCE(l.realizado,'NAO')='NAO'",
                         (recorrente_id, uid, competencia, f'{competencia}%'),
                     ).fetchall()
                     for l in lancs:
                         conn.execute("UPDATE lancamentos SET realizado='SIM', data_pagamento=COALESCE(data_pagamento, COALESCE(vencimento, data_competencia)) WHERE id=? AND usuario_id=?", (int(l['id']), uid))
+                        conta_id = _conta_id_from_meio(l['meio_pagamento'] or '')
+                        if conta_id:
+                            try:
+                                _ajustar_saldo_conta(conn, conta_id, int(l['valor'] or 0), uid)
+                            except Exception as e_saldo:
+                                _log.warning('[implantacao] ajuste saldo recorrente %s/%s lanc=%s: %s', uid, recorrente_id, l['id'], e_saldo)
                 elif status_mes == 'pausado':
                     lancs = conn.execute(
-                        "SELECT l.id, e.id AS exec_id FROM lancamentos l JOIN recorrentes_execucoes e ON e.lancamento_id=l.id WHERE e.recorrente_id=? AND e.usuario_id=? AND (e.ano_mes=? OR e.ano_mes LIKE ?)",
+                        "SELECT DISTINCT l.id, e.id AS exec_id FROM lancamentos l JOIN recorrentes_execucoes e ON e.lancamento_id=l.id WHERE e.recorrente_id=? AND e.usuario_id=? AND (e.ano_mes=? OR e.ano_mes LIKE ?)",
                         (recorrente_id, uid, competencia, f'{competencia}%'),
                     ).fetchall()
                     for l in lancs:
@@ -757,6 +776,7 @@ def implantacao_inicial():
                     "ON CONFLICT(usuario_id, financiamento_id) DO UPDATE SET nome=excluded.nome, data_base=excluded.data_base, parcela_atual=excluded.parcela_atual, parcelas_total=excluded.parcelas_total, saldo_devedor_snapshot=excluded.saldo_devedor_snapshot, status=excluded.status, created_at=datetime('now')",
                     (uid, financiamento_id, nome, data_base, parcelas_pagas, prazo, saldo_devedor, status),
                 )
+                parcela_fin_paga = bool(request.form.get('parcela_mes_paga_financiamento'))
                 try:
                     fin_row = conn.execute("SELECT * FROM financiamentos WHERE id=? AND usuario_id=?", (financiamento_id, uid)).fetchone()
                     fin_info = _enrich_financiamento(fin_row) if fin_row else {}
@@ -765,7 +785,7 @@ def implantacao_inicial():
                     if status in {'PAUSADO', 'QUITADO'}:
                         _remover_lancamento_contrato_mes(conn, uid, tipo='financiamento', contrato_id=financiamento_id, competencia=competencia)
                     else:
-                        _garantir_lancamento_contrato_mes(conn, uid, tipo='financiamento', contrato_id=financiamento_id, competencia=competencia, descricao=f"Parcela financiamento — {nome}", valor_centavos=prest_cent, data_base=data_base, meio=meio_fin, id_categoria=id_categoria)
+                        _garantir_lancamento_contrato_mes(conn, uid, tipo='financiamento', contrato_id=financiamento_id, competencia=competencia, descricao=f"Parcela financiamento — {nome}", valor_centavos=prest_cent, data_base=data_base, meio=meio_fin, id_categoria=id_categoria, ja_pago=parcela_fin_paga)
                 except Exception as e:
                     _log.warning('[implantacao] obrigacao financiamento %s/%s: %s', uid, financiamento_id, e)
                 conn.execute("UPDATE implantacao_inicial SET etapa_contratos_concluida=1, updated_at=datetime('now') WHERE usuario_id=?", (uid,))
@@ -807,12 +827,13 @@ def implantacao_inicial():
                     "ON CONFLICT(usuario_id, consorcio_id) DO UPDATE SET nome=excluded.nome, data_base=excluded.data_base, parcela_atual=excluded.parcela_atual, total_parcelas=excluded.total_parcelas, valor_credito=excluded.valor_credito, contemplado=excluded.contemplado, status=excluded.status, created_at=datetime('now')",
                     (uid, consorcio_id, nome, data_base, parcela_atual, total_parcelas, valor_credito, contemplado, status),
                 )
+                parcela_con_paga = bool(request.form.get('parcela_mes_paga_consorcio'))
                 try:
                     meio_con = f"conta_{id_conta}" if id_conta else 'pix'
                     if status in {'PAUSADO', 'QUITADO'} or parcela_atual >= total_parcelas:
                         _remover_lancamento_contrato_mes(conn, uid, tipo='consorcio', contrato_id=consorcio_id, competencia=competencia)
                     else:
-                        _garantir_lancamento_contrato_mes(conn, uid, tipo='consorcio', contrato_id=consorcio_id, competencia=competencia, descricao=f"Parcela consórcio — {nome}", valor_centavos=parcela_valor, data_base=data_base, meio=meio_con, id_categoria=id_categoria)
+                        _garantir_lancamento_contrato_mes(conn, uid, tipo='consorcio', contrato_id=consorcio_id, competencia=competencia, descricao=f"Parcela consórcio — {nome}", valor_centavos=parcela_valor, data_base=data_base, meio=meio_con, id_categoria=id_categoria, ja_pago=parcela_con_paga)
                 except Exception as e:
                     _log.warning('[implantacao] obrigacao consorcio %s/%s: %s', uid, consorcio_id, e)
                 conn.execute("UPDATE implantacao_inicial SET etapa_contratos_concluida=1, updated_at=datetime('now') WHERE usuario_id=?", (uid,))
