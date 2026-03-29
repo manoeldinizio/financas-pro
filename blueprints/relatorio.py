@@ -33,7 +33,7 @@ def _pdf_relatorio_mensal(mes: str, total_receitas: float, total_despesas: float
         try:
             s = f"{abs(float(v)):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
             return ("-" if float(v) < 0 else "") + "R$ " + s
-        except Exception:
+        except (ValueError, TypeError):
             _log.warning('[relatorio] Erro silencioso em: return (- if float(v) < 0 else ) + R$  + s')
             return "R$ 0,00"
 

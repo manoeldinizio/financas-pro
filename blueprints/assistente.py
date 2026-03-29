@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import sqlite3
 _log = logging.getLogger(__name__)
 from datetime import datetime
 
@@ -44,7 +45,7 @@ def assistente():
         try:
             _, _, modo_casa, casa_id = _visao_where(conn, uid)
             snapshot = build_ai_snapshot(conn, uid, mes, cfg, casa_id if modo_casa else None)
-        except Exception:
+        except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError):
             _log.warning('[assistente] snapshot falhou')
             snapshot = {"mes": mes, "kpis": {}}
 

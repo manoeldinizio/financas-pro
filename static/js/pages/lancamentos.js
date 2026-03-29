@@ -71,7 +71,7 @@ async function carregarSubcategorias(selectEl) {
     }
     
     try {
-        const subs = await (await fetch(`/api/subcategorias/${idCat}`)).json();
+        const subs = await (await fpFetchJSON(`/api/subcategorias/${idCat}`));
         sel.innerHTML = '<option value="">Geral</option>';
         const escHTML = s => String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
         (subs || []).forEach(s => { sel.innerHTML += `<option value="${s.id}">${escHTML(s.nome)}</option>`; });
@@ -112,7 +112,7 @@ async function pedirSugestaoIA() {
     
     try {
         const tipoAtualIA = document.getElementById('t_receita')?.checked ? 'receita' : 'gasto';
-        const req = await fetch(`/api/sugerir_categoria?descricao=${encodeURIComponent(desc)}&fornecedor=${encodeURIComponent(forn)}&tipo_lancamento=${encodeURIComponent(tipoAtualIA)}`);
+        const req = await fpFetchJSON(`/api/sugerir_categoria?descricao=${encodeURIComponent(desc)}&fornecedor=${encodeURIComponent(forn)}&tipo_lancamento=${encodeURIComponent(tipoAtualIA)}`);
         const res = await req.json();
         
         if (!res?.id_categoria) { 
@@ -170,7 +170,7 @@ async function verificarCambio() {
     hint.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Verificando PTAX / BCB...';
     
     try {
-        const r = await fetch(`/api/moedas/cotacao/${ms.value}`);
+        const r = await fpFetchJSON(`/api/moedas/cotacao/${ms.value}`);
         const d = await r.json();
         if(d.taxa) {
             hint.innerHTML = `<i class="bi bi-globe-americas me-1"></i>Conversão comercial: 1 ${ms.value} = R$ ${d.taxa.toFixed(2)}`;
@@ -219,7 +219,7 @@ async function verificarCambio() {
         bulkSub.disabled = true;
         if(!cat) return;
         try {
-            const resp = await fetch(`/api/subcategorias/${cat}`);
+            const resp = await fpFetchJSON(`/api/subcategorias/${cat}`);
             const data = await resp.json();
             (data || []).forEach(s => {
                 const opt = document.createElement('option');
@@ -315,7 +315,7 @@ document.getElementById('btn-parse-texto')?.addEventListener('click', async func
   document.getElementById('btn-parse-icon').innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
   try {
     // 1) Analisa o texto
-    const rAnalise = await fetch('/api/lancar-texto/analisar', {
+    const rAnalise = await fpFetchJSON('/api/lancar-texto/analisar', {
       method: 'POST',
       headers: {'Content-Type': 'application/json', 'X-CSRFToken': (document.querySelector('input[name="csrf_token"]')?.value || document.querySelector('meta[name="csrf-token"]')?.content || '')  /* BUG-024 FIX */},
       body: JSON.stringify({texto})
@@ -326,7 +326,7 @@ document.getElementById('btn-parse-texto')?.addEventListener('click', async func
       return;
     }
     // 2) Salva o lançamento analisado
-    const rSalvar = await fetch('/api/lancar-texto/salvar', {
+    const rSalvar = await fpFetchJSON('/api/lancar-texto/salvar', {
       method: 'POST',
       headers: {'Content-Type': 'application/json', 'X-CSRFToken': (document.querySelector('input[name="csrf_token"]')?.value || document.querySelector('meta[name="csrf-token"]')?.content || '')  /* BUG-024 FIX */},
       body: JSON.stringify({
@@ -373,7 +373,7 @@ window.abrirCategorizarIA = async function() {
   info.textContent = '';
   btnSalv.style.display = 'none';
   try {
-    const resp = await fetch('/api/ia/categorizar-lote', {
+    const resp = await fpFetchJSON('/api/ia/categorizar-lote', {
       method: 'POST',
       headers: {'Content-Type':'application/json', 'X-CSRFToken': getCsrfToken()},
       credentials: 'same-origin',
@@ -428,7 +428,7 @@ window.salvarCategorizacao = async function() {
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Salvando...';
   try {
-    const resp = await fetch('/api/ia/categorizar-lote/salvar', {
+    const resp = await fpFetchJSON('/api/ia/categorizar-lote/salvar', {
       method: 'POST',
       headers: {'Content-Type':'application/json', 'X-CSRFToken': getCsrfToken()},
       credentials: 'same-origin',

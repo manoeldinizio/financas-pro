@@ -14,6 +14,7 @@ from flask_login import current_user, login_required
 from database import get_db_connection
 from services import _parse_centavos, _centavos_to_reais, _safe_ymd, _normalizar_valor_por_categoria
 from common import _inserir_lancamento, _fetch_categorias_visiveis
+import sqlite3
 
 _log = logging.getLogger(__name__)
 from settings import APP_VERSION
@@ -246,7 +247,7 @@ def adicionar_despesa():
         try:
             eu_row = conn.execute("SELECT id FROM split_membros WHERE usuario_id=? AND is_usuario_principal=1", (uid,)).fetchone()
             meu_membro_id = int(eu_row["id"]) if eu_row else None
-        except Exception:
+        except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError):
             _log.warning('[split] Erro silencioso em: meu_membro_id = int(eu_row[id]) if eu_row else Non')
             meu_membro_id = None
 

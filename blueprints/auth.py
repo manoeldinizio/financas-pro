@@ -2,6 +2,7 @@ from __future__ import annotations
 
 
 import logging
+import requests
 _log = logging.getLogger(__name__)
 import smtplib
 import ssl
@@ -37,7 +38,7 @@ def _init_limiter(app) -> None:
         _redis_url = _os.environ.get("REDIS_URL", "").strip()
         _storage_uri = _redis_url if _redis_url else "memory://"
         _limiter = Limiter(app=app, key_func=get_remote_address, default_limits=[], storage_uri=_storage_uri)
-    except Exception:
+    except (requests.exceptions.RequestException, ConnectionError, TimeoutError):
         _log.warning('[auth] Erro silencioso em: _limiter = Limiter(app=app, key_func=get_remote_ad')
         _limiter = None
 
@@ -188,8 +189,7 @@ def registrar():
             conn.commit()
             u = conn.execute("SELECT * FROM usuarios WHERE LOWER(email)=?", (email,)).fetchone()
             user = User(u["id"], u["nome"], u["email"],
-                        is_admin=bool(novo_is_admin), ativo=True,
-                        casa_id=u["casa_id"] if "casa_id" in u.keys() else None)
+                        is_admin=bool(novo_is_admin), ativo=True)
             login_user(user)
             registrar_auditoria(conn, u["id"], "registro", request=request)
             conn.commit()

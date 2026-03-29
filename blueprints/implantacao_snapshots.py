@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional
 
 from database import registrar_fallback_schema
 from services import _safe_ymd, _calcular_ano_mes_fatura
+import requests
 
 _log = logging.getLogger(__name__)
 
@@ -73,7 +74,7 @@ def competencia_snapshot_cartao(snapshot: dict | sqlite3.Row | None, *, data_bas
         return ''
     try:
         return _calcular_ano_mes_fatura(base, int(dia_fechamento or 1), int(dia_vencimento or 10))
-    except Exception:
+    except (requests.exceptions.RequestException, ConnectionError, TimeoutError):
         return base[:7]
 
 

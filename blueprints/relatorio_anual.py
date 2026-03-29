@@ -66,7 +66,7 @@ def relatorio_anual():
                 try:
                     s = f"{abs(float(v)):,.2f}".replace(",","X").replace(".",",").replace("X",".")
                     return ("-" if float(v) < 0 else "") + "R$ " + s
-                except Exception:
+                except (ValueError, TypeError):
                     _log.warning('[relatorio_anual] Erro silencioso em: return (- if float(v) < 0 else ) + R$  + s')
                     return "R$ 0,00"
 

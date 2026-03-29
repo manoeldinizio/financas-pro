@@ -1,5 +1,6 @@
 
 import logging
+import json
 _log = logging.getLogger(__name__)
 import os
 import re
@@ -75,11 +76,11 @@ def _resolve_db_path() -> str:
             test.write_text("ok", encoding="utf-8")
             try:
                 test.unlink()
-            except Exception:
+            except Exception:  # TODO: narrow exception type
                 _log.warning('[database] Erro silencioso em: test.unlink()')
                 pass
             return str(directory / "controle_financeiro.db")
-        except Exception:
+        except Exception:  # TODO: narrow exception type
             _log.warning('[database] Erro silencioso em: return str(directory / controle_financeiro.db)')
             continue
 
@@ -121,7 +122,7 @@ def _get_schema_version(conn: sqlite3.Connection) -> int:
         row = conn.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
         if row and row[0] is not None:
             return int(str(row[0]))
-    except Exception:
+    except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError, ValueError, TypeError):
         _log.warning('[database] Erro silencioso em: return int(str(row[0]))')
         pass
     return 0
@@ -141,7 +142,7 @@ def _needs_centavos_migration(conn: sqlite3.Connection) -> bool:
             if c["name"] == "saldo_inicial":
                 t = str(c["type"] or "").upper()
                 return ("REAL" in t) or ("NUMERIC" in t) or (t.strip() == "")
-    except Exception:
+    except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError):
         _log.warning('[database] Erro silencioso em: return (REAL in t) or (NUMERIC in t) or (t.strip()')
         pass
     return False
@@ -154,7 +155,7 @@ def _backup_db_file() -> Optional[str]:
         backup = f"{DB_PATH}.bak_{ts}"
         shutil.copy2(DB_PATH, backup)
         return backup
-    except Exception:
+    except (IOError, OSError, FileNotFoundError):
         _log.warning('[database] Erro silencioso em: return backup')
         return None
 
@@ -460,7 +461,7 @@ def maybe_migrar_para_centavos() -> None:
                             _set_schema_version(conn, 2)
                             conn.commit()
                         break
-            except Exception:
+            except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError):
                 _log.warning('[database] Erro silencioso em: break')
                 pass
             return
@@ -482,7 +483,7 @@ def get_db_connection():
         conn.execute("PRAGMA journal_mode = WAL;")
         conn.execute("PRAGMA synchronous = NORMAL;")
         conn.execute("PRAGMA busy_timeout = 5000;")
-    except Exception:
+    except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError):
         _log.warning('[database] Erro silencioso em: conn.execute(PRAGMA busy_timeout = 5000;)')
         pass
     try:
@@ -491,15 +492,15 @@ def get_db_connection():
         _log.exception('[database] Falha de banco durante uso da conexão: %s', e)
         try:
             conn.rollback()
-        except Exception:
+        except Exception:  # TODO: narrow exception type
             _log.warning('[database] Erro silencioso em: conn.rollback()')
             pass
         raise
-    except Exception:
+    except Exception:  # TODO: narrow exception type
         # Não rotular erro de template/rota como erro de banco. Ainda assim, faz rollback defensivo.
         try:
             conn.rollback()
-        except Exception:
+        except Exception:  # TODO: narrow exception type
             _log.warning('[database] Erro silencioso em: conn.rollback()')
             pass
         raise
@@ -515,7 +516,7 @@ def _load_seed_catalog() -> Dict[str, Dict[str, List[str]]]:
                 data = f.read()
             import json as _json
             return refine_seed_catalog(_json.loads(data))
-    except Exception:
+    except (json.JSONDecodeError, ValueError, TypeError, IOError, OSError, FileNotFoundError):
         _log.warning('[database] Erro silencioso em: return _json.loads(data)')
         pass
     return {"Receita": {}, "Despesa": {}}
@@ -745,7 +746,7 @@ def _ensure_user_config(conn: sqlite3.Connection, usuario_id: int) -> Dict[str, 
         try:
             if row and row[key] is not None:
                 return int(row[key])
-        except Exception:
+        except (ValueError, TypeError):
             _log.warning('[database] Erro silencioso em: return int(row[key])')
             pass
         return int(default)
@@ -754,7 +755,7 @@ def _ensure_user_config(conn: sqlite3.Connection, usuario_id: int) -> Dict[str, 
         try:
             if row and row[key] is not None:
                 return str(row[key])
-        except Exception:
+        except Exception:  # TODO: narrow exception type
             _log.warning('[database] Erro silencioso em: return str(row[key])')
             pass
         return str(default)
@@ -801,7 +802,7 @@ def _backfill_added_column(conn: sqlite3.Connection, table: str, col: str, defin
     if "datetime('now')" in normalized and col in {'created_at', 'updated_at'}:
         try:
             conn.execute(f"UPDATE {table} SET {col} = datetime('now') WHERE {col} IS NULL OR CAST({col} AS TEXT) = ''")
-        except Exception as e:
+        except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError) as e:
             _logger_db.warning('[schema-legacy] Erro ao preencher coluna %s.%s após migração: %s', table, col, e)
 
 
@@ -1231,38 +1232,38 @@ def ensure_defensive_schema_compatibility(conn: sqlite3.Connection) -> None:
 
     try:
         conn.execute("UPDATE categorias SET ativo = 1 WHERE ativo IS NULL")
-    except Exception:
+    except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError):
         pass
     try:
         conn.execute("UPDATE subcategorias SET ativo = 1 WHERE ativo IS NULL")
-    except Exception:
+    except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError):
         pass
     try:
         conn.execute("UPDATE cartoes SET ativo = 1 WHERE ativo IS NULL")
-    except Exception:
+    except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError):
         pass
     try:
         conn.execute("UPDATE lancamentos SET compartilhada = 0 WHERE compartilhada IS NULL")
         conn.execute("UPDATE lancamentos SET parcelas = 1 WHERE parcelas IS NULL OR parcelas <= 0")
         conn.execute("UPDATE lancamentos SET realizado = 'SIM' WHERE realizado IS NULL OR TRIM(realizado) = ''")
         conn.execute("UPDATE lancamentos SET recorrente = 0 WHERE recorrente IS NULL")
-    except Exception:
+    except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError):
         pass
     try:
         conn.execute("UPDATE recorrentes SET ativo = 1 WHERE ativo IS NULL")
         conn.execute("UPDATE recorrentes SET debito_automatico = 0 WHERE debito_automatico IS NULL")
         conn.execute("UPDATE recorrentes SET frequencia = 'mensal' WHERE frequencia IS NULL OR TRIM(frequencia) = ''")
-    except Exception:
+    except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError):
         pass
     try:
         conn.execute("UPDATE financiamentos SET status='EM_ANDAMENTO' WHERE status IS NULL OR TRIM(status)=''")
         conn.execute("UPDATE financiamentos SET ativo=1 WHERE ativo IS NULL")
-    except Exception:
+    except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError):
         pass
     try:
         conn.execute("UPDATE consorcios SET status='EM_ANDAMENTO' WHERE status IS NULL OR TRIM(status)=''")
         conn.execute("UPDATE consorcios SET ativo=1 WHERE ativo IS NULL")
-    except Exception:
+    except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError):
         pass
 
     idx_sqls = [
@@ -1407,7 +1408,7 @@ def iniciar_banco_automatico() -> None:
                 "UPDATE lancamentos SET casa_id = (SELECT casa_id FROM usuarios u WHERE u.id = lancamentos.usuario_id) "
                 "WHERE compartilhada = 1 AND (casa_id IS NULL OR casa_id = '')"
             )
-        except Exception:
+        except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError):
             _log.warning('[database] Erro silencioso em: )')
             pass
 
@@ -1430,7 +1431,7 @@ def iniciar_banco_automatico() -> None:
                 dcomp = str(r["data_competencia"] or "")
                 ym = _calcular_ano_mes_ciclo(dcomp, cartoes_cfg[cid])
                 conn.execute("UPDATE lancamentos SET ano_mes_ciclo = ? WHERE id = ?", (ym, int(r["id"])))
-        except Exception:
+        except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError, ValueError, TypeError, IOError, OSError, FileNotFoundError):
             _log.warning('[database] Erro silencioso em: conn.execute(UPDATE lancamentos SET ano_mes_ciclo ')
             pass
 
@@ -1450,7 +1451,7 @@ def iniciar_banco_automatico() -> None:
             conn.execute("UPDATE subcategorias SET ativo = 1 WHERE ativo IS NULL;")
             _seed_catalog_if_needed(conn)
             _dedupe_categorias_subcategorias(conn)
-        except Exception as e:
+        except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError) as e:
             _logger_db.warning('[schema-legacy] Erro ao consolidar categorias/subcategorias: %s', e)
 
         conn.execute("""
@@ -1480,7 +1481,7 @@ def iniciar_banco_automatico() -> None:
         """)
         try:
             conn.execute("ALTER TABLE split_membros ADD COLUMN is_usuario_principal INTEGER DEFAULT 0;")
-        except Exception as _e:
+        except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError) as _e:
             _log.debug("[database] migration split_membros skip: %s", _e)
 
         conn.execute("""
@@ -1630,7 +1631,7 @@ def iniciar_banco_automatico() -> None:
         ]
         for _sql in _v26_cols:
             try: conn.execute(_sql)
-            except Exception as _e: _log.debug("[database] migration sql skip: %s", _e)
+            except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError) as _e: _log.debug("[database] migration sql skip: %s", _e)
 
         # ── v26: Tabela de metas e aportes ────────────────────────
         conn.execute("""
@@ -1735,7 +1736,7 @@ def iniciar_banco_automatico() -> None:
         for _sql in _v34_cols:
             try:
                 conn.execute(_sql)
-            except Exception as _e:
+            except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError) as _e:
                 _log.debug("[database] migration v34 skip: %s", _e)
 
         try:
@@ -1744,7 +1745,7 @@ def iniciar_banco_automatico() -> None:
                 primeiro = conn.execute("SELECT id FROM usuarios ORDER BY id ASC LIMIT 1").fetchone()
                 if primeiro:
                     conn.execute("UPDATE usuarios SET is_admin = 1 WHERE id = ?", (primeiro["id"],))
-        except Exception as _e:
+        except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError) as _e:
             _log.debug("[database] migration admin set skip: %s", _e)
 
         conn.commit()
@@ -1762,7 +1763,7 @@ def iniciar_banco_automatico() -> None:
                 "'gemini-1.5-pro', 'gemini-pro', 'gemini-2.0-flash-lite', 'gemini-2.0-flash-lite-001', 'gemini-2.0-flash', 'gemini-2.5-flash-lite')) "
                 "AND ai_provider = 'gemini'"
             )
-        except Exception as _e:
+        except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError) as _e:
             _log.warning("[database] migration gemini model: %s", _e)
 
         try:
@@ -1772,7 +1773,7 @@ def iniciar_banco_automatico() -> None:
                 "'claude-3-sonnet-20240229', 'claude-3-opus-20240229') "
                 "AND ai_provider = 'anthropic'"
             )
-        except Exception as _e:
+        except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError) as _e:
             _log.warning("[database] migration claude model: %s", _e)
 
         _v42_cols = [
@@ -1781,7 +1782,7 @@ def iniciar_banco_automatico() -> None:
         ]
         for _sql in _v42_cols:
             try: conn.execute(_sql)
-            except Exception as _e: _log.debug("[database] v42 col skip: %s", _e)
+            except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError) as _e: _log.debug("[database] v42 col skip: %s", _e)
 
         # NOVO-RECORR-001 (v50): Suporte a recorrências semanal e anual
         _v50_cols = [
@@ -1791,7 +1792,7 @@ def iniciar_banco_automatico() -> None:
         ]
         for _sql in _v50_cols:
             try: conn.execute(_sql)
-            except Exception as _e: _log.debug("[database] v50 recorrentes col skip: %s", _e)
+            except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError) as _e: _log.debug("[database] v50 recorrentes col skip: %s", _e)
 
         conn.commit()
 
@@ -2048,11 +2049,11 @@ def _ensure_telegram_schema():
                     try:
                         conn.execute(f"ALTER TABLE {_tbl} ADD COLUMN {_col} {_ctype};")
                         _logger_db.info("[v37-patch] Coluna adicionada: %s.%s", _tbl, _col)
-                    except Exception as _e:
+                    except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError) as _e:
                         _log.warning('[database] Erro em _logger_db.info([v37-patch] Coluna adicionada: %s.: %s', _e)
                         if "duplicate column name" not in str(_e).lower():
                             _logger_db.warning("[v37-patch] Erro em %s.%s: %s", _tbl, _col, _e)
             conn.commit()
-    except Exception as _e:
+    except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError) as _e:
         _log.warning('[database] Erro em conn.commit(): %s', _e)
         _logger_db.error("[v37-patch] Erro ao garantir schema telegram: %s", _e)

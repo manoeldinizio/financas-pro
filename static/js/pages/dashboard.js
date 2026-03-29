@@ -96,7 +96,7 @@ async function _drillDownCategoria(catNome, mes) {
     
     try {
         const url = '/lancamentos?mes=' + encodeURIComponent(mes) + '&cat_nome=' + encodeURIComponent(catNome);
-        const resp = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+        const resp = await fpFetchJSON(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
         
         const data = await resp.json();
@@ -188,7 +188,7 @@ async function _drillDownCategoria(catNome, mes) {
     out.innerHTML = "<div class=\"spinner-border spinner-border-sm text-success me-2\"></div><span class=\"text-muted\">A processar simulação via IA...</span>";
     
     try {
-      const resp = await fetch(window.FP_DATA_DASHBOARD.urlCabeNoBolso, {
+      const resp = await fpFetchJSON(window.FP_DATA_DASHBOARD.urlCabeNoBolso, {
         method: "POST",
         headers: {"Content-Type":"application/json", "X-CSRFToken": csrf},
         body: JSON.stringify({valor, parcelas, mes: window.FP_DATA_DASHBOARD.mes})
@@ -388,7 +388,7 @@ function fpExplicarRitmoDastas(btn) {
   }
 
   function fetchInsight() {
-    fetch('/api/ia/insight-dashboard', {
+    fpFetchJSON('/api/ia/insight-dashboard', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.FP_DATA_DASHBOARD.csrf },
       credentials: 'same-origin'

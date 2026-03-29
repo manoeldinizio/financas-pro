@@ -9,7 +9,7 @@ async function marcarLida(id, el) {
   if (badge) badge.remove();
 
   try {
-      await fetch('/api/notificacoes/marcar-lida', {
+      await fpFetchJSON('/api/notificacoes/marcar-lida', {
         method:'POST', 
         headers:{'Content-Type':'application/json','X-CSRFToken':_csrf},
         body: JSON.stringify({id})
@@ -21,7 +21,7 @@ document.getElementById('btn-marcar-todas')?.addEventListener('click', async (e)
   const btn = e.target;
   btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
   try {
-      await fetch('/api/notificacoes/marcar-lida', {
+      await fpFetchJSON('/api/notificacoes/marcar-lida', {
           method:'POST', 
           headers:{'Content-Type':'application/json','X-CSRFToken':_csrf}, 
           body:'{}'
@@ -34,7 +34,7 @@ document.getElementById('btn-limpar')?.addEventListener('click', async (e) => {
   const btn = e.target;
   btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
   try {
-      await fetch('/api/notificacoes/limpar', {
+      await fpFetchJSON('/api/notificacoes/limpar', {
           method:'POST', 
           headers:{'Content-Type':'application/json','X-CSRFToken':_csrf}
       });

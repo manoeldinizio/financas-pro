@@ -9,6 +9,8 @@ import re as _re
 import hashlib as _hashlib
 import logging
 from collections import defaultdict
+import sqlite3
+import requests
 _log = logging.getLogger(__name__)
 import calendar as _cal
 import urllib.request
@@ -294,7 +296,7 @@ def _tokens_operacionais(texto: str) -> set[str]:
 def _nome_conta_por_id(conn, conta_id: Any) -> Optional[str]:
     try:
         cid = int(conta_id or 0)
-    except Exception:
+    except (ValueError, TypeError):
         return None
     if cid <= 0:
         return None
@@ -340,7 +342,7 @@ def _rotulo_meio_pagamento(conn, meio: str) -> str:
             cid = int(meio.split('_', 1)[1])
             row = conn.execute('SELECT nome FROM cartoes WHERE id=?', (cid,)).fetchone()
             return f"Cartão: {row['nome']}" if row else 'Cartão'
-    except Exception:
+    except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError):
         pass
     mapa = {'pix': 'Pix', 'dinheiro': 'Dinheiro', 'boleto': 'Boleto'}
     return mapa.get(meio, meio.replace('_', ' ').title())
@@ -426,7 +428,7 @@ def registrar_feedback_operacional(
     )
     try:
         confianca = float(confianca_sugestao if confianca_sugestao is not None else (sugestao.get('confianca_operacional') or 0.0))
-    except Exception:
+    except (requests.exceptions.RequestException, ConnectionError, TimeoutError):
         confianca = None
 
     descricao_hash = _hash_texto_feedback(texto_norm)
@@ -881,7 +883,7 @@ def registrar_feedback_categorizacao(
     descricao_hash = _hash_texto_feedback(texto_norm)
     try:
         confianca = float(confianca_sugestao) if confianca_sugestao is not None else None
-    except Exception:
+    except (ValueError, TypeError):
         confianca = None
 
     conn.execute(
@@ -1153,7 +1155,7 @@ def sugerir_operacao_financeira(conn, uid: int, descricao: str, *, fornecedor: s
 def _percentual_explicavel(valor: Any) -> int:
     try:
         return max(0, min(100, int(round(float(valor or 0.0) * 100))))
-    except Exception:
+    except (requests.exceptions.RequestException, ConnectionError, TimeoutError):
         return 0
 
 

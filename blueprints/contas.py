@@ -326,7 +326,7 @@ def faturas():
                             )
                     conn.commit()
                     flash("Fatura paga com sucesso! Saldo da conta atualizado.", "success")
-                except Exception:
+                except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError):
                     conn.rollback()
                     log.exception("Erro ao registrar pagamento")
                     flash("Erro ao registrar pagamento. Tente novamente.", "danger")
@@ -605,7 +605,7 @@ def editar_cartao(id: int):
     return redirect(url_for("config.index_contas"))
 
 
-@bp.route("/exportar_relatorio", methods=["POST"])
+@bp.route("/exportar_relatorio")
 @login_required
 def exportar_relatorio():
     uid = int(current_user.id)

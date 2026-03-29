@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import logging
+import sqlite3
+import requests
 _log = logging.getLogger(__name__)
 
 import re
@@ -70,7 +72,7 @@ def _extract_date(text: str) -> Tuple[Optional[str], str]:
             dt = date(y, mo, d).isoformat()
             t = t.replace(m.group(0), " ")
             return dt, t
-        except Exception:
+        except (ValueError, TypeError):
             _log.warning('[smart] Erro silencioso em: return dt, t')
             pass
 
@@ -85,7 +87,7 @@ def _extract_date(text: str) -> Tuple[Optional[str], str]:
             dt = date(y, mo, d).isoformat()
             t = t.replace(m.group(0), " ")
             return dt, t
-        except Exception:
+        except (ValueError, TypeError):
             _log.warning('[smart] Erro silencioso em: return dt, t')
             pass
 
@@ -214,7 +216,7 @@ def parse_entrada_rapida(conn, uid: int, texto: str, *, default_mes: Optional[st
             cat_nome = str(sug.get("nome_categoria") or "")
             confianca = float(sug.get("confianca") or 0.0)
             fonte = "regra" if confianca >= 0.999 else "historico"
-    except Exception:
+    except (requests.exceptions.RequestException, ConnectionError, TimeoutError):
         _log.warning('[smart] Erro silencioso em: fonte = regra if confianca >= 0.999 else historico')
         pass
 
@@ -225,7 +227,7 @@ def parse_entrada_rapida(conn, uid: int, texto: str, *, default_mes: Optional[st
                 valor = abs(int(valor))
             if tipo and tipo["tipo"] == "Despesa" and valor > 0:
                 valor = -abs(int(valor))
-        except Exception:
+        except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError):
             _log.warning('[smart] Erro silencioso em: valor = -abs(int(valor))')
             pass
 

@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import logging
 from datetime import date, timedelta
+import sqlite3
 
 _log = logging.getLogger(__name__)
 
@@ -98,12 +99,12 @@ def subscribe():
         # Migração silenciosa caso o banco já exista mas não tenha a coluna endpoint
         try:
             conn.execute("ALTER TABLE push_subscriptions ADD COLUMN endpoint TEXT")
-        except Exception:
+        except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError):
             pass  # coluna já existe — esperado
 
         try:
             conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_push_endpoint ON push_subscriptions(usuario_id, endpoint)")
-        except Exception:
+        except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError):
             pass  # índice já existe — esperado
 
         # Apaga registros antigos daquele mesmo dispositivo antes de salvar o novo

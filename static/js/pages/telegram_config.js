@@ -10,7 +10,7 @@ function _getHeaders() {
 async function carregarStatus() {
   const bdg = document.getElementById('bot-status-badge');
   try {
-    const r = await fetch('/telegram/status', { method: 'GET', headers: _getHeaders() });
+    const r = await fpFetchJSON('/telegram/status', { method: 'GET', headers: _getHeaders() });
     const d = await r.json();
     
     // Atualiza a Badge Principal
@@ -109,7 +109,7 @@ async function gerarCodigo() {
     btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Processando Criptografia...';
 
     try {
-        const r = await fetch('/api/telegram/gerar-codigo', { method: 'POST', headers: _getHeaders() });
+        const r = await fpFetchJSON('/api/telegram/gerar-codigo', { method: 'POST', headers: _getHeaders() });
         const d = await r.json();
         if (d.ok) {
             document.getElementById('token-display').textContent = d.codigo;
@@ -135,7 +135,7 @@ async function desvincular(chat_id) {
     if (!confirm('Esta ação revogará o acesso deste aparelho ao seu banco de dados financeiro. Deseja prosseguir?')) return;
     
     try {
-        const r = await fetch('/api/telegram/desvincular', {
+        const r = await fpFetchJSON('/api/telegram/desvincular', {
             method: 'POST',
             headers: _getHeaders(),
             body: JSON.stringify({ chat_id: chat_id })
@@ -159,7 +159,7 @@ async function salvarNotificacoes(chat_id, formEl) {
         notif_lancamento: formEl.querySelector('[name="notif_lancamento"]').checked
     };
     try {
-        const r = await fetch('/api/telegram/notificacoes', {
+        const r = await fpFetchJSON('/api/telegram/notificacoes', {
             method: 'POST',
             headers: _getHeaders(),
             body: JSON.stringify(data)
@@ -182,7 +182,7 @@ async function registrarWebhook(event) {
   btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2 text-info"></span>Injetando Webhook...';
   
   try {
-      const r = await fetch('/telegram/registrar-webhook', { method: 'POST', headers: _getHeaders() });
+      const r = await fpFetchJSON('/telegram/registrar-webhook', { method: 'POST', headers: _getHeaders() });
       const d = await r.json();
       const res = document.getElementById('webhook-result');
       res.classList.remove('d-none');
@@ -205,7 +205,7 @@ async function registrarComandos(event) {
   btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2 text-warning"></span>Sincronizando Comandos...';
   
   try {
-      const r = await fetch('/telegram/registrar-comandos', { method: 'POST', headers: _getHeaders() });
+      const r = await fpFetchJSON('/telegram/registrar-comandos', { method: 'POST', headers: _getHeaders() });
       const d = await r.json();
       const res = document.getElementById('webhook-result');
       res.classList.remove('d-none');

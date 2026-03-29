@@ -161,7 +161,7 @@ def recorrentes():
                     max_day = __import__('calendar').monthrange(ano, mes)[1]
                     prox = date(ano, mes, min(dia_venc, max_day))
             return prox.isoformat(), prox.strftime("%d/%m/%Y")
-        except Exception:
+        except Exception:  # TODO(v54): narrow exception type:
             return "", "—"
 
     with get_db_connection() as conn:

@@ -16,7 +16,7 @@ function prepSave(id){
     if(!catId) return;
 
     try{
-      const res = await fetch('/api/subcategorias/' + catId);
+      const res = await fpFetchJSON('/api/subcategorias/' + catId);
       const data = await res.json();
       const escHTML = s => String(s||'').replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
       for(const s of data){

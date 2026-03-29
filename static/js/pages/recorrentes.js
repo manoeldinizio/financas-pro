@@ -38,7 +38,7 @@ async function carregarSubcategorias() {
     return;
   }
   try {
-    const resp = await fetch(`/api/subcategorias/${idCategoria}`);
+    const resp = await fpFetchJSON(`/api/subcategorias/${idCategoria}`);
     const data = await resp.json();
     selectSub.innerHTML = '<option value="">Sem subcategoria</option>';
     (data || []).forEach(item => {

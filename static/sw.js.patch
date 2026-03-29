@@ -1,0 +1,10 @@
+# PATCH for static/sw.js — NOVO-003
+# Atualizar header comment de v60-assistente-sync para v53-stable
+#
+# LOCALIZAÇÃO: Linha 2
+#
+# FROM:  SERVICE WORKER — FinançasPro v60-assistente-sync
+# TO:    SERVICE WORKER — FinançasPro v53-stable
+#
+# COMANDO AUTOMÁTICO:
+#   sed -i 's/v60-assistente-sync/v53-stable/' static/sw.js

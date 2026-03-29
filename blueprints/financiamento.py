@@ -8,6 +8,7 @@ Controle de financiamentos SAC/Price — integração completa:
 from __future__ import annotations
 
 import logging
+import sqlite3
 _log = logging.getLogger(__name__)
 
 from datetime import date, datetime
@@ -73,11 +74,11 @@ def _ensure_table(conn) -> None:
                 if not _validar_identificador(col):
                     continue
                 conn.execute(f"ALTER TABLE financiamentos ADD COLUMN {col} {typedef}")
-        except Exception:
+        except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError):
             pass
     try:
         conn.execute("UPDATE financiamentos SET status='EM_ANDAMENTO' WHERE status IS NULL OR TRIM(status)=''")
-    except Exception:
+    except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError):
         pass
     conn.commit()
 
@@ -115,7 +116,7 @@ def _parcelas_decorridas(data_inicio: str) -> int:
         inicio = datetime.strptime(data_inicio[:10], "%Y-%m-%d").date()
         hoje   = date.today()
         return max(0, (hoje.year - inicio.year)*12 + (hoje.month - inicio.month))
-    except Exception:
+    except Exception:  # TODO(v54): narrow exception type:
         return 0
 
 
@@ -131,8 +132,7 @@ def _enrich(row: Any) -> Dict:
     tabela = _tabela_price(pv, taxa, prazo) if sistema == "PRICE" else _tabela_sac(pv, taxa, prazo)
 
     # Usa parcelas_pagas (registradas pelo usuário) ou calcula pela data
-    # PATCH: Respeitar parcelas_pagas do usuário. Somente usar cálculo temporal se pagas==0.
-    parcela_atual  = pagas if pagas > 0 else min(_parcelas_decorridas(data_i), prazo)
+    parcela_atual  = max(pagas, min(_parcelas_decorridas(data_i), prazo))
     total_pago     = sum(r["prestacao"] for r in tabela)
     total_juros    = sum(r["juros"]     for r in tabela)
     saldo_devedor  = tabela[parcela_atual]["saldo"]      if parcela_atual < len(tabela) else 0.0

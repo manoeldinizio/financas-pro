@@ -15,7 +15,7 @@ const CSRF = getCsrfToken();
       this.innerHTML = '<span class="spinner-border spinner-border-sm" style="color:var(--brand);"></span>';
 
       try {
-        const resp = await fetch(`/api/orcamento/sugestao_preditiva?cat_id=${catId}&mes=${mes}`, { headers: { 'X-CSRFToken': CSRF } });
+        const resp = await fpFetchJSON(`/api/orcamento/sugestao_preditiva?cat_id=${catId}&mes=${mes}`, { headers: { 'X-CSRFToken': CSRF } });
         const data = await resp.json();
         
         if (data.ok && data.valor_reais > 0) {
@@ -51,7 +51,7 @@ async function abrirPreviewIA(mes) {
   modal.show();
   const container = document.getElementById('previewIAConteudo');
   try {
-    const resp = await fetch(`/api/orcamento/preview_ia?mes=${mes}`, { headers: {'X-CSRFToken': CSRF} });
+    const resp = await fpFetchJSON(`/api/orcamento/preview_ia?mes=${mes}`, { headers: {'X-CSRFToken': CSRF} });
     const data = await resp.json();
     if (!data.ok || !data.sugestoes.length) {
       container.innerHTML = '<div class="alert alert-warning">Histórico insuficiente para projeção.</div>';
@@ -89,7 +89,7 @@ async function abrirPreviewIA(mes) {
     const conteudo = document.getElementById('previewIAConteudo');
     conteudo.innerHTML = '<div class="text-center py-4"><div class="spinner-border" style="color:var(--brand);"></div><div class="text-muted small mt-2">Analisando histórico dos últimos 3 meses...</div></div>';
     try {
-      const resp = await fetch(`/api/orcamento/preview_ia?mes=${mes}`, { headers: {'X-CSRFToken': CSRF} });
+      const resp = await fpFetchJSON(`/api/orcamento/preview_ia?mes=${mes}`, { headers: {'X-CSRFToken': CSRF} });
       const data = await resp.json();
       if (!data.ok || !data.sugestoes || !data.sugestoes.length) {
         conteudo.innerHTML = '<div class="alert alert-info"><i class="bi bi-info-circle me-2"></i>Histórico insuficiente. Registre pelo menos 1 mês de dados para gerar projeções.</div>';
@@ -231,7 +231,7 @@ async function abrirPreviewIA(mes) {
     btnUsar.style.display = 'none';
 
     try {
-      const resp = await fetch('/api/ia/sugerir-orcamento', {
+      const resp = await fpFetchJSON('/api/ia/sugerir-orcamento', {
         method: 'POST',
         headers: {'Content-Type':'application/json','X-CSRFToken': CSRF},
         body: JSON.stringify({mes: mes}),
@@ -336,7 +336,7 @@ async function abrirPreviewIA(mes) {
 
   window.aplicarProjecaoIA = async function(mes) {
     try {
-      const resp = await fetch('/api/orcamento/projetar-ia', {
+      const resp = await fpFetchJSON('/api/orcamento/projetar-ia', {
         method: 'POST',
         headers: {'Content-Type':'application/json','X-CSRFToken':CSRF},
         body: JSON.stringify({mes_alvo: mes})
@@ -402,7 +402,7 @@ async function abrirPreviewIA(mes) {
       }
       if (!catId) continue;
       try {
-        await fetch('/api/orcamento/definir', {
+        await fpFetchJSON('/api/orcamento/definir', {
           method: 'POST',
           headers: {'Content-Type':'application/json','X-CSRFToken':CSRF},
           body: JSON.stringify({mes: WZ.mes, id_categoria: catId, valor_centavos: c.valor})

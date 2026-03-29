@@ -33,7 +33,7 @@ def _resolve_backup_dir() -> str:
     try:
         from database import DB_PATH as _DB_PATH
         _data_dir = str(_Path(_DB_PATH).parent)
-    except Exception:
+    except (ValueError, TypeError):
         _log.warning('[backup_scheduler] Erro silencioso em: _data_dir = str(_Path(_DB_PATH).parent)')
         _data_dir = None
     candidates = [_data_dir, "/var/data/backups", "/data/backups"]
@@ -48,7 +48,7 @@ def _resolve_backup_dir() -> str:
             try: _test.unlink()
             except Exception as _te: _log.debug("[backup] Falha ao remover .write_test em %s: %s", _bdir, _te)
             return _bdir
-        except Exception:
+        except (ValueError, TypeError):
             _log.warning('[backup_scheduler] Erro silencioso em: return _bdir')
             continue
     return os.path.join(_tmp.gettempdir(), "financas_backups")
@@ -98,7 +98,7 @@ def _criar_backup_local() -> Optional[str]:
         _log.info("[Backup] Backup criado: %s (%.1f KB)", dest, os.path.getsize(dest) / 1024)
         return dest
 
-    except Exception:
+    except (IOError, OSError, FileNotFoundError):
         _log.warning('[backup_scheduler] Erro silencioso em: return dest')
         _log.exception("[Backup] Erro ao criar backup local")
         return None

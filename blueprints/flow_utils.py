@@ -6,6 +6,7 @@ from typing import Any, Optional, Tuple
 
 from common import _validar_categoria_subcategoria, _inserir_lancamento
 from services import _ym_from_date, _safe_ymd
+import sqlite3
 
 
 def normalizar_meio_pagamento(meio_pagamento: Optional[str]) -> str:
@@ -142,7 +143,7 @@ def criar_lancamento_simples(
             "UPDATE lancamentos SET recorrente=?, periodicidade=? WHERE id=? AND usuario_id=?",
             (int(bool(recorrente_flag)), periodicidade, lanc_id, uid),
         )
-    except Exception:
+    except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError):
         pass
     return int(lanc_id)
 

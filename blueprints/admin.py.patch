@@ -1,0 +1,13 @@
+# PATCH for blueprints/admin.py — NOVO-001
+# Adicionar methods=["POST"] na rota logs_download_arquivo
+#
+# LOCALIZAÇÃO: Função logs_download_arquivo (~linha 320)
+#
+# FROM:
+#   @bp.route("/logs/download/<nome_arquivo>")
+#
+# TO:
+#   @bp.route("/logs/download/<nome_arquivo>", methods=["POST"])
+#
+# COMANDO AUTOMÁTICO:
+#   sed -i 's/@bp.route("\/logs\/download\/<nome_arquivo>")/@bp.route("\/logs\/download\/<nome_arquivo>", methods=["POST"])/' blueprints/admin.py

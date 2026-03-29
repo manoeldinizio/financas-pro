@@ -13,6 +13,7 @@ from services_v21_additions import sugerir_categoria_alta_confianca, sugerir_con
 from ai_services import categorizar_lote
 
 import logging
+import requests
 _log = logging.getLogger(__name__)
 
 bp = Blueprint("ocr_recibo", __name__)
@@ -199,7 +200,7 @@ def api_processar():
         if "," in img_b64:
             img_b64 = img_b64.split(",", 1)[1]
         img_bytes = base64.b64decode(img_b64)
-    except Exception:
+    except (requests.exceptions.RequestException, ConnectionError, TimeoutError):
         _log.warning('[ocr_recibo] Erro silencioso em: img_bytes = base64.b64decode(img_b64)')
         return jsonify({"erro": "Imagem inválida."}), 400
         

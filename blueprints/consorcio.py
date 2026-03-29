@@ -9,6 +9,7 @@ Controle de consórcios — integração completa:
 from __future__ import annotations
 
 import logging
+import sqlite3
 _log = logging.getLogger(__name__)
 
 from datetime import date
@@ -74,11 +75,11 @@ def _ensure_table(conn) -> None:
                 if not _validar_identificador(col):
                     continue
                 conn.execute(f"ALTER TABLE consorcios ADD COLUMN {col} {typedef}")
-        except Exception:
+        except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError):
             pass
     try:
         conn.execute("UPDATE consorcios SET status='EM_ANDAMENTO' WHERE status IS NULL OR TRIM(status)=''")
-    except Exception:
+    except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError):
         pass
     conn.commit()
 
@@ -179,7 +180,7 @@ def consorcios():
                     if criar_rec:
                         try:
                             dia = int(data_inicio[8:10])
-                        except Exception:
+                        except (ValueError, TypeError):
                             dia = 10
                         cur = conn.execute(
                             "INSERT INTO recorrentes (descricao,valor,dia_vencimento,meio_pagamento,id_categoria,usuario_id,ativo) VALUES (?,?,?,?,?,?,1)",

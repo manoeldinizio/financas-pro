@@ -7,6 +7,7 @@ from typing import Any, Dict, Iterable, List, Optional
 from database import registrar_fallback_schema
 from implantacao_snapshots import table_cols
 from services import _centavos_to_reais
+import requests
 
 _log = logging.getLogger(__name__)
 
@@ -179,7 +180,7 @@ def _normalize_snapshot_row(row: dict | sqlite3.Row, cols: set[str], *, contexto
     else:
         try:
             pct_variavel = round(float(pct_variavel), 1)
-        except Exception:
+        except (requests.exceptions.RequestException, ConnectionError, TimeoutError):
             pct_variavel = 0.0
 
     data['patrimonio_liquido_cent'] = patrimonio_liquido_cent

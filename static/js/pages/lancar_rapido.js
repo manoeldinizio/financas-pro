@@ -735,7 +735,7 @@ async function sugerirIA(desc) {
   try {
     // 1ª cascata: regras manuais + histórico (rápido, sem IA)
     const params = new URLSearchParams({descricao: desc, valor: valor.toFixed(2), tipo_lancamento: tipoAtual});
-    const r1 = await fetch('/api/sugerir_categoria?' + params, {credentials:'same-origin'});
+    const r1 = await fpFetchJSON('/api/sugerir_categoria?' + params, {credentials:'same-origin'});
     if(r1.ok) {
       const d1 = await getJsonOrThrow(r1, 'Falha ao sugerir categoria.');
       if(d1.id_categoria && d1.nome_categoria) {
@@ -749,7 +749,7 @@ async function sugerirIA(desc) {
 
   try {
     // 2ª cascata: IA Gemini (só se habilitada no servidor)
-    const r2 = await fetch('/api/ia/categorizar-lote', {
+    const r2 = await fpFetchJSON('/api/ia/categorizar-lote', {
       method:'POST',
       headers:{'Content-Type':'application/json','X-CSRFToken':CSRF},
       credentials:'same-origin',
@@ -1307,7 +1307,7 @@ async function analisarAssistente() {
   setAssistBusy(true);
   try {
     if (assistMode === 'perguntar') {
-      const r = await fetch('/api/assistente', {
+      const r = await fpFetchJSON('/api/assistente', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
         credentials: 'same-origin',
@@ -1317,7 +1317,7 @@ async function analisarAssistente() {
       if (!r.ok) throw new Error(d.error || 'Falha ao consultar a IA.');
       appendAssistMessage('assistant', d.resposta || 'A IA não retornou conteúdo.', d.acao_executada ? 'A IA também executou uma ação no sistema.' : 'Resposta analítica');
     } else {
-      const r = await fetch('/api/lancar-texto/analisar', {
+      const r = await fpFetchJSON('/api/lancar-texto/analisar', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
         credentials: 'same-origin',
@@ -1394,7 +1394,7 @@ async function processarFotoAssistente(file) {
   setAssistBusy(true);
   try {
     const imagem = await fileToDataUrl(file);
-    const r = await fetch('/api/ocr/processar', {
+    const r = await fpFetchJSON('/api/ocr/processar', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
       credentials: 'same-origin',
@@ -1440,7 +1440,7 @@ async function confirmarAssistPreview() {
       debito_automatico: Boolean(assistDraft.debito_automatico),
       ai_feedback: raw.ai_feedback || null,
     };
-    const r = await fetch('/api/lancar-texto/salvar', {
+    const r = await fpFetchJSON('/api/lancar-texto/salvar', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
       credentials: 'same-origin',
@@ -1647,7 +1647,7 @@ async function salvar() {
 
   btn.disabled=true; btn.innerHTML='<span class="spin"></span>';
   try {
-    const r = await fetch('/api/quick/lancar',{
+    const r = await fpFetchJSON('/api/quick/lancar',{
       method:'POST',
       headers:{'Content-Type':'application/json','X-CSRFToken':CSRF},
       credentials:'same-origin',
@@ -1696,7 +1696,7 @@ async function salvarTransferencia() {
   btn.disabled=true; btn.innerHTML='<span class="spin"></span>';
   try {
     const body = new URLSearchParams({csrf_token:CSRF,conta_origem:origem,conta_destino:dest,valor: String(parseMoneyInput(valor)).replace('.',','),descricao:desc,data});
-    const r = await fetch('/transferencias',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-CSRFToken':CSRF},credentials:'same-origin',redirect:'follow',body:body.toString()});
+    const r = await fpFetchJSON('/transferencias',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-CSRFToken':CSRF},credentials:'same-origin',redirect:'follow',body:body.toString()});
     const payload = await readResponsePayload(r, 'Erro ao transferir.');
     if(payload.kind === 'json' && payload.data && payload.data.queued) {
       showToast(payload.data.message || 'Transferência guardada na fila offline.','success');
@@ -1760,7 +1760,7 @@ function mudarAba(aba) {
 // ── Snapshot ──────────────────────────────────────────────────────────────────
 async function carregarSnapshot(aba) {
   try {
-    const r = await fetch('/api/quick/snapshot',{credentials:'same-origin'});
+    const r = await fpFetchJSON('/api/quick/snapshot',{credentials:'same-origin'});
     const d = await getJsonOrThrow(r, 'Não foi possível atualizar o resumo do PWA.');
     if(d && d.offline) {
       showToast('Offline — dados do último acesso.','warning');
@@ -1907,7 +1907,7 @@ async function salvarEdit(id){
   const val=parseFloat(document.getElementById('ei-val-'+id).value||0);
   if(!desc||!val){ showToast('Preencha os campos.','danger'); return; }
   try {
-    const r=await fetch(`/api/lancamento/${id}/editar`,{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':CSRF},credentials:'same-origin',body:JSON.stringify({descricao:desc,valor_reais:val})});
+    const r=await fpFetchJSON(`/api/lancamento/${id}/editar`,{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':CSRF},credentials:'same-origin',body:JSON.stringify({descricao:desc,valor_reais:val})});
     const d=await getJsonOrThrow(r, 'Erro ao atualizar lançamento.');
     if(d.ok){
       if (d.queued) {
@@ -1927,7 +1927,7 @@ async function excluirLanc(id){
   const si=document.getElementById('si-'+id); if(si) si.style.transform='';
   if(!confirm('Excluir este lançamento?')) return;
   try {
-    const r=await fetch(`/deletar_lancamento/${id}`,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-CSRFToken':CSRF},credentials:'same-origin',redirect:'follow',body:`csrf_token=${encodeURIComponent(CSRF)}`});
+    const r=await fpFetchJSON(`/deletar_lancamento/${id}`,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-CSRFToken':CSRF},credentials:'same-origin',redirect:'follow',body:`csrf_token=${encodeURIComponent(CSRF)}`});
     const payload = await readResponsePayload(r, 'Erro ao excluir lançamento.');
     if(payload.kind === 'json' && payload.data && payload.data.queued){
       showToast(payload.data.message || 'Exclusão guardada na fila offline.','success');

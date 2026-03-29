@@ -37,7 +37,7 @@ def _parse_centavos(value: Any, default: int = 0) -> int:
         try:
             d = Decimal(str(value)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
             return int((d * 100).to_integral_value(rounding=ROUND_HALF_UP))
-        except Exception:
+        except (ValueError, TypeError):
             _log.warning('[services] Erro silencioso em: return int((d * 100).to_integral_value(rounding=RO')
             return int(default)
 
@@ -78,7 +78,7 @@ def _centavos_to_reais(centavos: Any, default: float = 0.0) -> float:
         if centavos is None:
             return float(default)
         return float(int(centavos)) / 100.0
-    except Exception:
+    except (ValueError, TypeError):
         _log.warning('[services] Erro silencioso em: return float(int(centavos)) / 100.0')
         return float(default)
 
@@ -86,7 +86,7 @@ def _centavos_to_reais(centavos: Any, default: float = 0.0) -> float:
 def _centavos_to_str(centavos: Any, default: str = "0.00") -> str:
     try:
         return f"{_centavos_to_reais(centavos, 0.0):.2f}"
-    except Exception:
+    except Exception:  # TODO: narrow exception type
         _log.warning('[services] Erro silencioso em: return f{_centavos_to_reais(centavos, 0.0):.2f}')
         return default
 
@@ -94,7 +94,7 @@ def _parse_float(value: Any, default: float = 0.0) -> float:
     """Compatibilidade: retorna float para usos não persistidos."""
     try:
         return _centavos_to_reais(_parse_centavos(value, int(round(float(default) * 100))), float(default))
-    except Exception:
+    except (ValueError, TypeError):
         _log.warning('[services] Erro silencioso em: return _centavos_to_reais(_parse_centavos(value, i')
         return float(default)
 
@@ -116,7 +116,7 @@ def _parse_decimal(value: Any, default: float = 0.0, *, max_decimals: int = 6) -
     if isinstance(value, (int, float)):
         try:
             return float(value)
-        except Exception:
+        except (ValueError, TypeError):
             return float(default)
 
     s = str(value).strip()
@@ -186,13 +186,14 @@ def _safe_ymd(value: Any) -> Optional[str]:
         return None
     try:
         return datetime.strptime(str(value).strip(), "%Y-%m-%d").strftime("%Y-%m-%d")
-    except Exception:
+    except Exception:  # TODO: narrow exception type
         _log.warning('[services] Erro silencioso em: return datetime.strptime(str(value).strip(), %Y-%m')
         return None
 
 def _ym_from_date(value: str) -> str:
     try: return datetime.strptime(value, "%Y-%m-%d").strftime("%Y-%m")
-    except Exception: return value[:7]
+    except Exception:  # TODO: narrow exception type
+        return value[:7]
 
 def _month_last_day(year: int, month: int) -> int:
     return calendar.monthrange(year, month)[1]
@@ -222,7 +223,7 @@ def _calcular_ano_mes_fatura(data_competencia_ymd: str, dia_fechamento: int, dia
     """Retorna o **mês de vencimento** (YYYY-MM) da compra (fatura)."""
     try:
         compra = datetime.strptime(data_competencia_ymd, "%Y-%m-%d").date()
-    except Exception:
+    except Exception:  # TODO: narrow exception type
         _log.warning('[services] Erro silencioso em: compra = datetime.strptime(data_competencia_ymd, %')
         return _ym_from_date(data_competencia_ymd)
 
@@ -241,7 +242,7 @@ def _calcular_ano_mes_ciclo(data_competencia_ymd: str, dia_fechamento: int) -> s
     """Retorna o **mês do ciclo** (YYYY-MM) em que a compra entra."""
     try:
         compra = datetime.strptime(data_competencia_ymd, "%Y-%m-%d").date()
-    except Exception:
+    except Exception:  # TODO: narrow exception type
         _log.warning('[services] Erro silencioso em: compra = datetime.strptime(data_competencia_ymd, %')
         return _ym_from_date(data_competencia_ymd)
 
@@ -256,7 +257,8 @@ def _calcular_ano_mes_ciclo(data_competencia_ymd: str, dia_fechamento: int) -> s
 
 def _norm_text(s: Any) -> str:
     try: s = str(s or "")
-    except Exception: return ""
+    except Exception:  # TODO: narrow exception type
+        return ""
     s = s.strip().lower()
     for ch in ["\n", "\r", "\t"]: s = s.replace(ch, " ")
     while "  " in s: s = s.replace("  ", " ")
@@ -301,7 +303,8 @@ def _apply_regras(conn: sqlite3.Connection, usuario_id: int, descricao: str, cli
                     _log.warning('[services] Erro silencioso em: ok = bool(regex.search(_pat, alvo, flags=regex.IGN')
                     ok = False
 
-        except Exception: ok = False
+        except Exception:  # TODO: narrow exception type
+            ok = False
         
         if ok: return int(r["id"]), (int(r["id_categoria"]) if r["id_categoria"] is not None else None), (int(r["id_subcategoria"]) if r["id_subcategoria"] is not None else None)
     return None, None, None
@@ -366,7 +369,7 @@ def _sugerir_categoria_por_historico(conn, uid: int, descricao: str, valor_centa
                 'nome_categoria': melhor_nome,
                 'confianca': round(melhor_score, 2)
             }
-    except Exception as _e:
+    except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError) as _e:
         _log.debug("[services] _sugerir_categoria_por_historico uid=%s: %s", uid, _e)
     return {}
 
@@ -405,7 +408,7 @@ def _detectar_recorrentes_suspeitos(conn, uid: int, meses: int = 3) -> list:
                     'meses_detectados': row['meses_distintos'],
                 })
         return suspeitos
-    except Exception as _e:
+    except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError) as _e:
         _log.warning("[services] _detectar_recorrentes_suspeitos uid=%s: %s", uid, _e)
         return []
 
@@ -575,7 +578,7 @@ def prever_fechamento_mes(conn, uid: int, mes_ym: str, casa_id=None) -> dict:
             "rec_projetada": round(rec_projetada, 2),
             "saldo_projetado": round(saldo_projetado, 2),
         }
-    except Exception as _e:
+    except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError, ValueError, TypeError) as _e:
         _log.warning("[services] prever_fechamento_mes uid=%s mes=%s: %s", uid, mes_ym, _e)
         return {}
 
@@ -622,7 +625,7 @@ def calcular_fluxo_caixa_90dias(conn, uid: int) -> list:
                                 entradas += v
                             else:
                                 saidas += abs(v)
-                except Exception as _e:
+                except (ValueError, TypeError) as _e:
                     _log.warning("[services] calcular_fluxo_caixa_90dias rec=%s semana=%s: %s", dict(rec), w, _e)
                     
             saldo_corrente = saldo_corrente + entradas - saidas
@@ -634,7 +637,7 @@ def calcular_fluxo_caixa_90dias(conn, uid: int) -> list:
                 "saidas": round(saidas, 2),
                 "saldo_projetado": round(saldo_corrente, 2),
             })
-    except Exception as e:
+    except (ValueError, TypeError) as e:
         import logging
         logging.getLogger(__name__).error(f"Erro no fluxo de caixa 90d: {e}")
         pass
@@ -653,7 +656,7 @@ def salvar_score_historico(conn, uid: int, mes_ym: str,
                receitas=excluded.receitas, despesas=excluded.despesas""",
             (uid, mes_ym, score, nivel, int(receitas * 100), int(despesas * 100))
         )
-    except Exception as _e:
+    except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError, ValueError, TypeError) as _e:
         _log.warning("[services] salvar_score_historico uid=%s mes=%s: %s", uid, mes_ym, _e)
 
 
@@ -666,6 +669,6 @@ def get_score_historico(conn, uid: int, meses: int = 12) -> list:
             (uid, meses)
         ).fetchall()
         return [dict(r) for r in reversed(rows)]
-    except Exception as _e:
+    except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError) as _e:
         _log.warning("[services] get_score_historico uid=%s: %s", uid, _e)
         return []

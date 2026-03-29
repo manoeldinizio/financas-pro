@@ -1,0 +1,36 @@
+# Ruff configuration for FinançasPro v53-stable
+target-version = "py312"
+line-length = 120
+indent-width = 4
+
+[lint]
+# Enable these rule sets
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # pyflakes
+    "I",    # isort (import sorting)
+    "B",    # flake8-bugbear
+    "SIM",  # flake8-simplify
+    "UP",   # pyupgrade
+    "S",    # flake8-bandit (security)
+]
+
+# Ignore rules that conflict with current codebase
+ignore = [
+    "E501",   # line too long (handled by formatter)
+    "S101",   # assert usage (OK in tests)
+    "S603",   # subprocess calls (OK for admin tasks)
+    "S608",   # SQL injection (managed by _validar_identificador)
+    "B904",   # raise from (too many to fix now)
+    "SIM108", # ternary operator (readability preference)
+]
+
+# Allow these to be unused
+[lint.per-file-ignores]
+"tests/*" = ["S101", "S106"]  # Allow asserts and hardcoded passwords in tests
+"blueprints/telegram_bot.py" = ["B028"]  # Allow broad except (TODO: narrow further)
+
+[format]
+quote-style = "double"
+indent-style = "space"

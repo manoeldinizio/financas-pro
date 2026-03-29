@@ -25,7 +25,7 @@ if(formAuto) {
       e.preventDefault();
       const fd = new FormData(this);
       try {
-          const r = await fetch('/api/metas/aporte-auto', {
+          const r = await fpFetchJSON('/api/metas/aporte-auto', {
             method: 'POST',
             headers: {'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('meta[name="csrf-token"]')?.content || ''},
             body: JSON.stringify(Object.fromEntries(fd))

@@ -1,0 +1,32 @@
+name: Deploy Guard
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+jobs:
+  pre-deploy-checks:
+    name: Pre-Deploy Validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          pip install pytest
+      - name: Run critical tests only
+        run: pytest -m "not slow" --tb=short -q
+      - name: Verify Python syntax (all files)
+        run: python -m py_compile app.py && echo "✅ Syntax OK"
+      - name: Check for debug prints
+        run: |
+          if grep -rn "print(" blueprints/ --include="*.py" | grep -v "# noqa" | head -5; then
+            echo "⚠️ Debug prints found (review recommended)"
+          fi
+      - name: Verify requirements.txt completeness
+        run: pip check

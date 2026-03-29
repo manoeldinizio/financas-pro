@@ -11,7 +11,7 @@ _log = logging.getLogger(__name__)
 
 try:
     import requests  # type: ignore
-except Exception:  # pragma: no cover
+except Exception:  # TODO(v54): narrow exception type:
     requests = None  # type: ignore
 
 from common import _visao_where, _lancamentos_sql_ctx, _fetch_categorias_visiveis

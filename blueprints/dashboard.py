@@ -388,14 +388,26 @@ def dashboard():
                 alertas.append({"tipo": "danger", "msg": f"Planejamento consumido em {orc_pct:.0f}% (alerta configurado para ≥ {pct_lim:.0f}%).", "url": url_for('orcamento.orcamento', mes=mes_atual), "acao": "Ajustar planejamento"})
 
             pct_lim_cart = float(cfg.get("alerta_limite_cartao_pct", 85))
-            for c in conn.execute("SELECT id, nome, limite FROM cartoes WHERE usuario_id = ?", (uid,)).fetchall():
+            # OPT-N+1: Batch pre-fetch card usage totals to avoid N queries
+            cartoes_list = conn.execute("SELECT id, nome, limite FROM cartoes WHERE usuario_id = ?", (uid,)).fetchall()
+            if cartoes_list:
+                # Single query with GROUP BY to get all card totals at once
+                card_totals_rows = conn.execute(
+                    "SELECT SUBSTR(meio_pagamento, 8) AS cartao_id, COALESCE(SUM(valor),0) AS total "
+                    "FROM lancamentos WHERE usuario_id = ? AND meio_pagamento LIKE 'cartao_%' "
+                    "AND COALESCE(ano_mes_fatura, strftime('%Y-%m', data_competencia)) = ? AND valor < 0 "
+                    "GROUP BY meio_pagamento",
+                    (uid, mes_atual)
+                ).fetchall()
+                card_totals = {str(r["cartao_id"]): r["total"] for r in card_totals_rows}
+            else:
+                card_totals = {}
+
+            for c in cartoes_list:
                 limite = _centavos_to_reais(c["limite"], 0.0)
                 if limite > 0:
-                    usado = abs(_centavos_to_reais(conn.execute(
-                        "SELECT COALESCE(SUM(valor),0) AS total FROM lancamentos WHERE usuario_id = ? AND meio_pagamento = ? "
-                        "AND COALESCE(ano_mes_fatura, strftime('%Y-%m', data_competencia)) = ? AND valor < 0",
-                        (uid, f"cartao_{c['id']}", mes_atual)
-                    ).fetchone()["total"], 0.0))
+                    total_centavos = card_totals.get(str(c['id']), 0)
+                    usado = abs(_centavos_to_reais(total_centavos, 0.0))
                     pct_cart = (usado / limite * 100.0)
                     if pct_cart >= pct_lim_cart:
                         alertas.append({"tipo": "warning", "msg": f"Cartão {c['nome']}: {pct_cart:.0f}% do limite consumido na fatura {mes_atual}.", "url": url_for('contas.conta_cartao'), "acao": "Ver cartões"})
@@ -830,18 +842,25 @@ def auditoria_implantacao_reaplicar_recorrencia():
                 "SELECT l.id FROM lancamentos l JOIN recorrentes_execucoes e ON e.lancamento_id=l.id WHERE e.recorrente_id=? AND e.usuario_id=? AND (e.ano_mes=? OR e.ano_mes LIKE ?) ORDER BY l.id DESC",
                 (recorrente_id, uid, competencia, f"{competencia}%"),
             ).fetchall()
-            for l in lancs:
+            # OPT-N+1: Batch UPDATE using IN clause instead of loop
+            if lancs:
+                lanc_ids = [int(l["id"]) for l in lancs]
+                placeholders = ','.join('?' * len(lanc_ids))
                 conn.execute(
-                    "UPDATE lancamentos SET realizado='SIM', data_pagamento=COALESCE(data_pagamento, COALESCE(vencimento, data_competencia)) WHERE id=? AND usuario_id=?",
-                    (int(l["id"]), uid),
+                    f"UPDATE lancamentos SET realizado='SIM', data_pagamento=COALESCE(data_pagamento, COALESCE(vencimento, data_competencia)) "
+                    f"WHERE id IN ({placeholders}) AND usuario_id = ?",
+                    lanc_ids + [uid]
                 )
         elif status_mes == "pausado":
             lancs = conn.execute(
                 "SELECT l.id, e.id AS exec_id FROM lancamentos l JOIN recorrentes_execucoes e ON e.lancamento_id=l.id WHERE e.recorrente_id=? AND e.usuario_id=? AND (e.ano_mes=? OR e.ano_mes LIKE ?)",
                 (recorrente_id, uid, competencia, f"{competencia}%"),
             ).fetchall()
-            for l in lancs:
-                conn.execute("DELETE FROM recorrentes_execucoes WHERE id=?", (int(l["exec_id"]),))
+            # OPT-N+1: Batch DELETE using IN clause
+            if lancs:
+                exec_ids = [int(l["exec_id"]) for l in lancs]
+                placeholders = ','.join('?' * len(exec_ids))
+                conn.execute(f"DELETE FROM recorrentes_execucoes WHERE id IN ({placeholders})", exec_ids)
                 conn.execute("DELETE FROM lancamentos WHERE id=? AND usuario_id=?", (int(l["id"]), uid))
         conn.commit()
     flash("Reflexo da recorrência reaplicado para o mês-base.", "success")

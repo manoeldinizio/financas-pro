@@ -27,6 +27,7 @@ from typing import Optional
 from flask import Flask, g, jsonify, request
 from flask.signals import got_request_exception
 from werkzeug.exceptions import HTTPException
+import json
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Configurações
@@ -158,7 +159,7 @@ def init_logging(app: Flask) -> None:
             from flask_login import current_user
             if current_user and current_user.is_authenticated:
                 g._log_uid = str(current_user.id)
-        except Exception:
+        except (ValueError, TypeError):
             pass
 
         elapsed_ms = int((time.perf_counter() - getattr(g, "_log_start", time.perf_counter())) * 1000)
@@ -188,7 +189,7 @@ def init_logging(app: Flask) -> None:
         from flask import render_template as _rt
         try:
             return _rt("404.html"), 404
-        except Exception:
+        except Exception:  # TODO(v54): narrow exception type:
             return jsonify({"erro": "Página não encontrada."}), 404
 
     @app.errorhandler(500)
@@ -197,7 +198,7 @@ def init_logging(app: Flask) -> None:
         from flask import render_template as _rt
         try:
             return _rt("500.html"), 500
-        except Exception:
+        except (json.JSONDecodeError, ValueError, TypeError):
             return jsonify({"erro": "Erro interno. Verifique os logs."}), 500
 
     @app.errorhandler(403)
@@ -206,7 +207,7 @@ def init_logging(app: Flask) -> None:
         from flask import render_template as _rt
         try:
             return _rt("403.html"), 403
-        except Exception:
+        except (json.JSONDecodeError, ValueError, TypeError):
             return jsonify({"erro": "Acesso negado."}), 403
             
     @app.errorhandler(429)
@@ -215,7 +216,7 @@ def init_logging(app: Flask) -> None:
         from flask import render_template as _rt
         try:
             return _rt("429.html"), 429
-        except Exception:
+        except (json.JSONDecodeError, ValueError, TypeError):
             return jsonify({"erro": "Muitas requisições. Tente mais tarde."}), 429
 
     @app.errorhandler(Exception)
@@ -226,7 +227,7 @@ def init_logging(app: Flask) -> None:
         from flask import render_template as _rt
         try:
             return _rt("500.html"), 500
-        except Exception:
+        except (json.JSONDecodeError, ValueError, TypeError):
             return jsonify({"erro": "Erro interno. Verifique os logs."}), 500
 
     app.logger.info("[Logger] Sistema de logs iniciado → %s (nível: %s)", _cfg["log_file"], _LOG_LEVEL_STR)
@@ -235,11 +236,11 @@ def init_logging(app: Flask) -> None:
 def _garantir_pasta_logs() -> None:
     try:
         Path(_cfg["log_dir"]).mkdir(parents=True, exist_ok=True)
-    except Exception:
+    except (json.JSONDecodeError, ValueError, TypeError):
         fallback_dir = os.path.join(tempfile.gettempdir(), "financas_logs")
         try:
             Path(fallback_dir).mkdir(parents=True, exist_ok=True)
-        except Exception:
+        except (IOError, OSError, FileNotFoundError):
             pass
         _cfg["log_dir"]  = fallback_dir
         _cfg["log_file"] = os.path.join(fallback_dir, "financas.log")
@@ -267,7 +268,7 @@ def listar_arquivos_log() -> list:
                 "tamanho_kb":    round(stat.st_size / 1024, 1),
                 "modificado_em": _dt.fromtimestamp(stat.st_mtime).strftime("%d/%m/%Y %H:%M"),
             })
-        except Exception:
+        except (IOError, OSError, FileNotFoundError):
             pass
     return arquivos
 

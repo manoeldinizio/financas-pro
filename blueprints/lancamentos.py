@@ -4,10 +4,11 @@ import logging
 import re
 import uuid
 from urllib.parse import urlencode
+import sqlite3
 
 _log = logging.getLogger(__name__)
 
-from datetime import datetime, date, timedelta, timezone
+from datetime import datetime, date, timedelta
 
 from flask import Blueprint, flash, jsonify, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required
@@ -130,8 +131,7 @@ def _estornar_efeito_exclusao(conn, uid: int, lanc) -> None:
     elif meio.startswith("cartao_"):
         try:
             cartao_id = int(meio.split("_")[1])
-            # PATCH-v5: _expr_lanc com alias vazio gerava '.col' (syntax error SQL)
-            ano_mes_expr = ("ano_mes_ciclo" if "ano_mes_ciclo" in lanc_cols else ("ano_mes_fatura" if "ano_mes_fatura" in lanc_cols else "strftime('%Y-%m', data_competencia)"))
+            ano_mes_expr = _expr_lanc("", lanc_cols, "ano_mes_ciclo", _expr_lanc("", lanc_cols, "ano_mes_fatura", "strftime('%Y-%m', data_competencia)"))
             ano_mes_lanc = conn.execute(
                 f"SELECT COALESCE({ano_mes_expr}, strftime('%Y-%m', data_competencia)) AS ym FROM lancamentos WHERE id = ? AND usuario_id = ?",
                 (int(lanc["id"]), uid),
@@ -187,7 +187,7 @@ def _restaurar_lancamento(conn, uid: int, data: dict) -> int | None:
             f"INSERT INTO lancamentos ({','.join(cols)}) VALUES ({placeholders})",
             [dados[c] for c in cols],
         )
-    except Exception:
+    except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError):
         if "id" in dados:
             cols = [c for c in cols if c != "id"]
             placeholders = ",".join(["?"] * len(cols))
@@ -486,7 +486,7 @@ def lancamentos():
                 if busca_cent:
                     busca_clauses.append("ABS(COALESCE(l.valor,0)) = ?")
                     busca_params.append(abs(int(busca_cent)))
-            except Exception:
+            except (ValueError, TypeError):
                 pass
             query += " AND (" + " OR ".join(busca_clauses) + ")"
             params.extend(busca_params)
@@ -596,7 +596,7 @@ def lancamentos():
                     "SELECT id, nome FROM subcategorias WHERE id_categoria = ? AND (usuario_id = ? OR usuario_id IS NULL) AND COALESCE(ativo,1)=1 ORDER BY nome",
                     (int(cat_filtro_id), uid),
                 ).fetchall()]
-            except Exception:
+            except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError):
                 _log.warning('[lancamentos] Erro silencioso em: ).fetchall()]')
                 subs_filtro = []
 
@@ -675,7 +675,7 @@ def lancamentos():
                 d["meio_nome"] = cartoes_map.get(mp, "Cartão")
                 try:
                     d["mes_fatura"] = d.get("ano_mes_ciclo") or d.get("ano_mes_fatura") or _ym_from_date(d.get("data_competencia") or "")
-                except Exception:
+                except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError):
                     _log.warning('[lancamentos] Erro silencioso em: d[mes_fatura] = d.get(ano_mes_ciclo) or d.get(ano_')
                     d["mes_fatura"] = None
             elif mp.startswith("pix_"):
@@ -907,19 +907,10 @@ def editar_lancamento(id: int):
             meio_novo = request.form.get("meio_pagamento")
             data_comp_nova = data_comp_nova_raw  # BUG-EDIT-001 FIX: reutiliza valor já validado
             # Fix vencimento na edição: para cartão deriva do ciclo real; para conta/dinheiro aceita o form
-            # PATCH-v4: Inicializar ano_mes_fatura ANTES do uso (UnboundLocalError L.909)
-            ano_mes_fatura = None
-            _cartao_edit_id = _cartao_id_from_meio(meio_novo)
-            if _cartao_edit_id:
-                _c_pre = conn.execute("SELECT dia_fechamento, dia_vencimento FROM cartoes WHERE id = ? AND usuario_id = ?", (_cartao_edit_id, uid)).fetchone()
-                if _c_pre:
-                    _dcomp_pre = _safe_ymd(data_comp_nova)
-                    if _dcomp_pre:
-                        ano_mes_fatura = _calcular_ano_mes_fatura(_dcomp_pre, int(_c_pre["dia_fechamento"] or 1), int(_c_pre["dia_vencimento"] or 10))
-            if _cartao_edit_id and ano_mes_fatura:
+            if _cartao_id_from_meio(meio_novo) and ano_mes_fatura:
                 try:
                     from common import _card_cycle_info
-                    _c_edit = conn.execute("SELECT dia_fechamento, dia_vencimento FROM cartoes WHERE id = ? AND usuario_id = ?", (_cartao_edit_id, uid)).fetchone()
+                    _c_edit = conn.execute("SELECT dia_fechamento, dia_vencimento FROM cartoes WHERE id = ? AND usuario_id = ?", (_cartao_id_from_meio(meio_novo), uid)).fetchone()
                     if _c_edit:
                         _cyc = _card_cycle_info(ano_mes_fatura, int(_c_edit["dia_fechamento"] or 1), int(_c_edit["dia_vencimento"] or 10))
                         venc_novo = _cyc["data_vencimento"]
