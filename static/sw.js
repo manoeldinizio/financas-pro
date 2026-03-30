@@ -162,6 +162,12 @@ async function syncOfflineQueue() {
       const contentType = headers.get('Content-Type') || 'application/json';
       if (job.bodyMode === 'form') {
         body = typeof job.rawBody === 'string' ? job.rawBody : new URLSearchParams(job.data || {}).toString();
+        // FIX: Update csrf_token in form body with fresh token when replaying
+        if (csrfToUse && body) {
+          const params = new URLSearchParams(body);
+          params.set('csrf_token', csrfToUse);
+          body = params.toString();
+        }
       } else if (job.bodyMode === 'text') {
         body = typeof job.rawBody === 'string' ? job.rawBody : '';
       } else {
