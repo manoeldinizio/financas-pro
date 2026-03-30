@@ -1672,6 +1672,7 @@ def api_quick_lancar():
     realizado  = "SIM" if data.get("realizado", True) else "NAO"
     notas      = str(data.get("notas") or "")[:500] or None
     tipo       = str(data.get("tipo") or "gasto").strip().lower()
+    periodicidade_recorrencia = str(data.get("periodicidade_recorrencia") or data.get("periodicidade") or "").strip().lower()
     try:
         parcelas = max(1, min(int(data.get("parcelas") or 1), 360))
     except (TypeError, ValueError):
@@ -1742,7 +1743,7 @@ def api_quick_lancar():
                 lid = _inserir_lancamento(conn, uid, val_p, desc_p, None, id_cat, id_sub_int, meio, dt, None, None, "NAO", 0, grupo_parcelas=grupo, parcela_atual=i, parcelas_total=parcelas, notas=notas)
                 created_ids.append(int(lid))
             lanc_id = created_ids[0]
-        elif tipo == "assinatura":
+        elif tipo == "assinatura" or (periodicidade_recorrencia in ("mensal", "semanal", "anual") and parcelas == 1):
             lanc_id = _inserir_lancamento(conn, uid, valor_cents, descricao, None, id_cat, id_sub_int, meio, data_lanc, None, data_lanc if realizado == "SIM" else None, realizado, 0, parcelas_total=1, notas=notas)
             created_ids.append(int(lanc_id))
             try:
