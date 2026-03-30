@@ -470,7 +470,21 @@ const parseMoneyInput = (raw) => {
 const formatMoneyDigits = (digits) => {
   const nums = String(digits || '').replace(/\D/g, '');
   const cents = nums ? parseInt(nums, 10) : 0;
-  return (cents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const value = cents / 100;
+
+  // Try toLocaleString first, fallback to manual formatting
+  try {
+    const formatted = value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    if (formatted && formatted.length > 0) return formatted;
+  } catch (e) {
+    console.warn('toLocaleString failed, using fallback');
+  }
+
+  // Fallback: manual formatting
+  const intPart = Math.floor(value);
+  const decPart = Math.round((value - intPart) * 100).toString().padStart(2, '0');
+  const intFormatted = intPart.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return intFormatted + ',' + decPart;
 };
 function bindMoneyMask(id) {
   const el = document.getElementById(id);
