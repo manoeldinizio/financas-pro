@@ -10,6 +10,7 @@ _log = logging.getLogger(__name__)
 
 from datetime import datetime, date, timedelta
 from database import get_db_connection
+from implantacao_snapshots import snapshot_cols
 
 
 def _safe_int(value, default: int, *, min_value: int | None = None, max_value: int | None = None) -> int:

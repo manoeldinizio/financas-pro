@@ -209,6 +209,9 @@ def _csrf_protect():
         
     if request.method == "POST":
         # BUG-CSRF-001 FIX: Caminhos sem CSRF (protegidos por autenticação ou mecanismo próprio)
+        # /telegram/webhook: protegido por secret do Telegram
+        # /lancar-texto e /lancar-rapido: são share_target do PWA (apenas leitura de texto,
+        #   não fazem escrita no banco). A operação financeira real vai por API com X-CSRFToken.
         _CSRF_EXEMPT_PATHS = {"/telegram/webhook", "/lancar-texto", "/lancar-rapido"}
         if request.path in _CSRF_EXEMPT_PATHS:
             # BUG-011 FIX: Verificar Origin para paths sem CSRF (exceto webhook do Telegram)

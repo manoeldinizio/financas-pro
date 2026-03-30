@@ -500,17 +500,52 @@ def desfazer_transferencia():
 @bp.route("/deletar_conta/<int:id>", methods=["POST"])
 @login_required
 def deletar_conta(id: int):
+    uid = int(current_user.id)
     with get_db_connection() as conn:
+        # FIX BUG-DELCONTA-001: Verificação proativa antes do DELETE
+        conta = conn.execute("SELECT id, nome FROM contas WHERE id = ? AND usuario_id = ?", (id, uid)).fetchone()
+        if not conta:
+            flash("Conta não encontrada.", "warning")
+            return redirect(url_for("config.index_contas"))
+
+        # Verificar lançamentos vinculados
+        qtd_lanc = int((conn.execute(
+            "SELECT COUNT(*) AS c FROM lancamentos WHERE usuario_id = ? AND meio_pagamento = ?",
+            (uid, f"conta_{id}"),
+        ).fetchone() or {"c": 0})["c"] or 0)
+        if qtd_lanc > 0:
+            flash(f"Não é possível remover a conta '{conta['nome']}': há {qtd_lanc} lançamento(s) vinculado(s). Reatribua-os primeiro.", "warning")
+            return redirect(url_for("config.index_contas"))
+
+        # Verificar cartões vinculados
+        qtd_cart = int((conn.execute(
+            "SELECT COUNT(*) AS c FROM cartoes WHERE id_conta = ? AND usuario_id = ?",
+            (id, uid),
+        ).fetchone() or {"c": 0})["c"] or 0)
+        if qtd_cart > 0:
+            flash(f"Não é possível remover a conta '{conta['nome']}': há {qtd_cart} cartão(ões) vinculado(s). Reatribua-os primeiro.", "warning")
+            return redirect(url_for("config.index_contas"))
+
+        # Verificar transferências vinculadas
+        qtd_trf = int((conn.execute(
+            "SELECT COUNT(*) AS c FROM transferencias WHERE usuario_id = ? AND (conta_origem = ? OR conta_destino = ?)",
+            (uid, id, id),
+        ).fetchone() or {"c": 0})["c"] or 0)
+        if qtd_trf > 0:
+            flash(f"Não é possível remover a conta '{conta['nome']}': há {qtd_trf} transferência(s) vinculada(s).", "warning")
+            return redirect(url_for("config.index_contas"))
+
         try:
-            conn.execute("DELETE FROM contas WHERE id = ? AND usuario_id = ?", (id, int(current_user.id)))
+            conn.execute("DELETE FROM implantacao_contas_snapshot WHERE usuario_id = ? AND conta_id = ?", (uid, id))
+            conn.execute("DELETE FROM contas WHERE id = ? AND usuario_id = ?", (id, uid))
             conn.commit()
             flash("Conta removida com sucesso.", "success")
         except sqlite3.IntegrityError:
-            _log.warning('[contas] Erro silencioso em: flash(Conta removida com sucesso., success)')
-            flash("Não é possível remover: esta conta está em uso por lançamentos ou faturas.", "warning")
+            conn.rollback()
+            flash("Não é possível remover: esta conta ainda está em uso por outros registros.", "warning")
         except Exception as _e:
-            _log.warning('[contas] Erro em flash(Não é possível remover: esta conta está em u: %s', _e)
-            log.error("[contas] Erro ao deletar conta id=%s: %s", id, _e)
+            conn.rollback()
+            _log.error("[contas] Erro ao deletar conta id=%s uid=%s: %s", id, uid, _e)
             flash("Erro inesperado ao remover conta. Tente novamente.", "danger")
     return redirect(url_for("config.index_contas"))
 
@@ -554,17 +589,43 @@ def editar_conta(id: int):
 @bp.route("/deletar_cartao/<int:id>", methods=["POST"])
 @login_required
 def deletar_cartao(id: int):
+    uid = int(current_user.id)
     with get_db_connection() as conn:
+        # FIX BUG-DELCARTAO-001: Verificação proativa antes do DELETE
+        cartao = conn.execute("SELECT id, nome FROM cartoes WHERE id = ? AND usuario_id = ?", (id, uid)).fetchone()
+        if not cartao:
+            flash("Cartão não encontrado.", "warning")
+            return redirect(url_for("config.index_contas"))
+
+        # Verificar lançamentos vinculados
+        qtd_lanc = int((conn.execute(
+            "SELECT COUNT(*) AS c FROM lancamentos WHERE usuario_id = ? AND meio_pagamento = ?",
+            (uid, f"cartao_{id}"),
+        ).fetchone() or {"c": 0})["c"] or 0)
+        if qtd_lanc > 0:
+            flash(f"Não é possível remover o cartão '{cartao['nome']}': há {qtd_lanc} lançamento(s) vinculado(s). Reatribua-os primeiro.", "warning")
+            return redirect(url_for("config.index_contas"))
+
+        # Verificar faturas pagas vinculadas
+        qtd_fat = int((conn.execute(
+            "SELECT COUNT(*) AS c FROM pagamentos_fatura WHERE cartao_id = ? AND usuario_id = ?",
+            (id, uid),
+        ).fetchone() or {"c": 0})["c"] or 0)
+        if qtd_fat > 0:
+            flash(f"Não é possível remover o cartão '{cartao['nome']}': há {qtd_fat} pagamento(s) de fatura vinculado(s).", "warning")
+            return redirect(url_for("config.index_contas"))
+
         try:
-            conn.execute("DELETE FROM cartoes WHERE id = ? AND usuario_id = ?", (id, int(current_user.id)))
+            conn.execute("DELETE FROM implantacao_cartoes_snapshot WHERE usuario_id = ? AND cartao_id = ?", (uid, id))
+            conn.execute("DELETE FROM cartoes WHERE id = ? AND usuario_id = ?", (id, uid))
             conn.commit()
             flash("Cartão removido com sucesso.", "success")
         except sqlite3.IntegrityError:
-            _log.warning('[contas] Erro silencioso em: flash(Cartão removido com sucesso., success)')
-            flash("Não é possível remover: este cartão possui lançamentos ou faturas vinculadas.", "warning")
+            conn.rollback()
+            flash("Não é possível remover: este cartão ainda está em uso por outros registros.", "warning")
         except Exception as _e:
-            _log.warning('[contas] Erro em flash(Não é possível remover: este cartão possui l: %s', _e)
-            log.error("[contas] Erro ao deletar cartão id=%s: %s", id, _e)
+            conn.rollback()
+            _log.error("[contas] Erro ao deletar cartão id=%s uid=%s: %s", id, uid, _e)
             flash("Erro inesperado ao remover cartão. Tente novamente.", "danger")
     return redirect(url_for("config.index_contas"))
 

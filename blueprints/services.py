@@ -646,7 +646,14 @@ def calcular_fluxo_caixa_90dias(conn, uid: int) -> list:
 
 def salvar_score_historico(conn, uid: int, mes_ym: str,
                            score: int, nivel: str,
-                           receitas: float = 0, despesas: float = 0) -> None:
+                           receitas_centavos: int = 0, despesas_centavos: int = 0) -> None:
+    """Persiste score de saúde financeira no histórico.
+
+    IMPORTANTE: receitas_centavos e despesas_centavos já devem estar em centavos (int).
+    FIX BUG-SCORE-001: Corrigida conversão dupla — o chamador (dashboard.py) já
+    convertia reais→centavos e esta função multiplicava por 100 novamente,
+    resultando em valores 100× maiores que o real.
+    """
     try:
         conn.execute(
             """INSERT INTO score_historico (usuario_id, ano_mes, score, nivel, receitas, despesas)
@@ -654,7 +661,7 @@ def salvar_score_historico(conn, uid: int, mes_ym: str,
                ON CONFLICT(usuario_id, ano_mes) DO UPDATE SET
                score=excluded.score, nivel=excluded.nivel,
                receitas=excluded.receitas, despesas=excluded.despesas""",
-            (uid, mes_ym, score, nivel, int(receitas * 100), int(despesas * 100))
+            (uid, mes_ym, score, nivel, int(receitas_centavos), int(despesas_centavos))
         )
     except (sqlite3.OperationalError, sqlite3.IntegrityError, sqlite3.DatabaseError, ValueError, TypeError) as _e:
         _log.warning("[services] salvar_score_historico uid=%s mes=%s: %s", uid, mes_ym, _e)

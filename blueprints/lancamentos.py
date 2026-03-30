@@ -906,21 +906,6 @@ def editar_lancamento(id: int):
             forn_novo = request.form.get("cliente_fornecedor")
             meio_novo = request.form.get("meio_pagamento")
             data_comp_nova = data_comp_nova_raw  # BUG-EDIT-001 FIX: reutiliza valor já validado
-            # Fix vencimento na edição: para cartão deriva do ciclo real; para conta/dinheiro aceita o form
-            if _cartao_id_from_meio(meio_novo) and ano_mes_fatura:
-                try:
-                    from common import _card_cycle_info
-                    _c_edit = conn.execute("SELECT dia_fechamento, dia_vencimento FROM cartoes WHERE id = ? AND usuario_id = ?", (_cartao_id_from_meio(meio_novo), uid)).fetchone()
-                    if _c_edit:
-                        _cyc = _card_cycle_info(ano_mes_fatura, int(_c_edit["dia_fechamento"] or 1), int(_c_edit["dia_vencimento"] or 10))
-                        venc_novo = _cyc["data_vencimento"]
-                    else:
-                        venc_novo = _safe_ymd(request.form.get("vencimento")) if request.form.get("vencimento") else None
-                except Exception as _ev:
-                    _log.warning("[lancamentos] vencimento edição cartão fallback: %s", _ev)
-                    venc_novo = _safe_ymd(request.form.get("vencimento")) if request.form.get("vencimento") else None
-            else:
-                venc_novo = _safe_ymd(request.form.get("vencimento")) if request.form.get("vencimento") else None
             pag_novo = _safe_ymd(request.form.get("data_pagamento")) if request.form.get("data_pagamento") else None
             realizado_novo = request.form.get("realizado", "SIM")
             notas_nova = (request.form.get("notas") or "").strip() or None
@@ -934,6 +919,7 @@ def editar_lancamento(id: int):
                 casa_id_nova = None
                 flash("Para marcar como 'Compartilhada', primeiro crie/entre em uma Casa em Preferências.", "warning")
 
+            # BUG-CRITICAL-001 FIX: ano_mes_fatura DEVE ser calculado ANTES de ser usado no vencimento
             ano_mes_fatura = None
             ano_mes_ciclo = None
             cartao_id = _cartao_id_from_meio(meio_novo)
@@ -949,6 +935,22 @@ def editar_lancamento(id: int):
                 else:
                     ano_mes_fatura = _ym_from_date(data_comp_nova)
                     ano_mes_ciclo = _ym_from_date(data_comp_nova)
+
+            # BUG-CRITICAL-001 FIX: calcular vencimento DEPOIS de ter ano_mes_fatura definido
+            if cartao_id and ano_mes_fatura:
+                try:
+                    from common import _card_cycle_info
+                    _c_edit = conn.execute("SELECT dia_fechamento, dia_vencimento FROM cartoes WHERE id = ? AND usuario_id = ?", (cartao_id, uid)).fetchone()
+                    if _c_edit:
+                        _cyc = _card_cycle_info(ano_mes_fatura, int(_c_edit["dia_fechamento"] or 1), int(_c_edit["dia_vencimento"] or 10))
+                        venc_novo = _cyc["data_vencimento"]
+                    else:
+                        venc_novo = _safe_ymd(request.form.get("vencimento")) if request.form.get("vencimento") else None
+                except Exception as _ev:
+                    _log.warning("[lancamentos] vencimento edição cartão fallback: %s", _ev)
+                    venc_novo = _safe_ymd(request.form.get("vencimento")) if request.form.get("vencimento") else None
+            else:
+                venc_novo = _safe_ymd(request.form.get("vencimento")) if request.form.get("vencimento") else None
 
             _ajustar_saldo_por_edicao_lancamento(conn, uid, lanc, meio_novo, int(valor_novo), realizado_novo)
 

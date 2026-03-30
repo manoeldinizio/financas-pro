@@ -2,7 +2,6 @@ from __future__ import annotations
 
 
 import logging
-import requests
 _log = logging.getLogger(__name__)
 import smtplib
 import ssl
@@ -38,8 +37,8 @@ def _init_limiter(app) -> None:
         _redis_url = _os.environ.get("REDIS_URL", "").strip()
         _storage_uri = _redis_url if _redis_url else "memory://"
         _limiter = Limiter(app=app, key_func=get_remote_address, default_limits=[], storage_uri=_storage_uri)
-    except (requests.exceptions.RequestException, ConnectionError, TimeoutError):
-        _log.warning('[auth] Erro silencioso em: _limiter = Limiter(app=app, key_func=get_remote_ad')
+    except Exception as _e:
+        _log.warning('[auth] Rate limiter não iniciado: %s', _e)
         _limiter = None
 
 def _rate_limit(limit_str: str):

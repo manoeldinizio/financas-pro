@@ -479,7 +479,8 @@ def dashboard():
 
         # v26: Persistir score no histórico
         try:
-            # FIX BUG-01: Usar as variáveis reais do mês convertidas para centavos.
+            # FIX BUG-SCORE-001: Passar valores já em centavos (int).
+            # salvar_score_historico agora espera centavos diretamente.
             salvar_score_historico(
                 conn, uid, mes_atual,
                 saude.get('score', 0), saude.get('nivel', ''),
@@ -858,10 +859,13 @@ def auditoria_implantacao_reaplicar_recorrencia():
             ).fetchall()
             # OPT-N+1: Batch DELETE using IN clause
             if lancs:
-                exec_ids = [int(l["exec_id"]) for l in lancs]
+                exec_ids = [int(row_l["exec_id"]) for row_l in lancs]
+                lanc_ids = [int(row_l["id"]) for row_l in lancs]
                 placeholders = ','.join('?' * len(exec_ids))
                 conn.execute(f"DELETE FROM recorrentes_execucoes WHERE id IN ({placeholders})", exec_ids)
-                conn.execute("DELETE FROM lancamentos WHERE id=? AND usuario_id=?", (int(l["id"]), uid))
+                # BUG-CRITICAL-002 FIX: deletar TODOS os lançamentos associados (não apenas o último)
+                placeholders_lancs = ','.join('?' * len(lanc_ids))
+                conn.execute(f"DELETE FROM lancamentos WHERE id IN ({placeholders_lancs}) AND usuario_id=?", lanc_ids + [uid])
         conn.commit()
     flash("Reflexo da recorrência reaplicado para o mês-base.", "success")
     return redirect(url_for("dashboard.auditoria", mes=competencia))

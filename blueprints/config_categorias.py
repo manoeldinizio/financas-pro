@@ -21,8 +21,8 @@ from flask_login import current_user, login_required
 
 from database import get_db_connection, _ensure_user_config
 from common import _visao_where, _fetch_categorias_com_subs, _fetch_categorias_visiveis, _fetch_subcategorias_visiveis, _validar_categoria_subcategoria
-from services import _parse_centavos, _centavos_to_reais, _sugerir_categoria_por_historico, _normalizar_valor_por_categoria
-from services_v21_additions import sugerir_categoria_alta_confianca
+from services import _parse_centavos, _centavos_to_reais, _sugerir_categoria_por_historico, _normalizar_valor_por_categoria, _apply_regras
+from services_v21_additions import sugerir_categoria_alta_confianca, sugerir_operacao_financeira, construir_meta_sugestao
 from ai_services import categorizar_lote
 from taxonomy import category_match_key, canonicalize_category_name, canonicalize_subcategory_name, subcategory_match_key
 

@@ -32,6 +32,7 @@ from flow_utils import criar_recorrencia, dia_referencia_para_recorrencia, resum
 from financiamento import _ensure_table as _ensure_financiamentos_table, _upsert_patrimonio_financiamento, _label_status as _label_status_financiamento, _enrich as _enrich_financiamento
 from consorcio import _ensure_table as _ensure_consorcios_table, _upsert_patrimonio_consorcio, _label_status as _label_status_consorcio, _enrich as _enrich_consorcio
 from implantacao_snapshots import competencia_snapshot_cartao, fetch_snapshot_rows, snapshot_cols
+from config_helpers import _safe_int, _table_cols, _compute_db_perf
 from taxonomy import category_match_key, canonicalize_category_name, canonicalize_subcategory_name, subcategory_match_key
 
 bp = Blueprint("config_implantacao", __name__, url_prefix="/config")
