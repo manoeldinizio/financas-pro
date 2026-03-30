@@ -44,7 +44,7 @@ bp = Blueprint("lancamentos", __name__)
 
 
 def _expr_lanc(alias: str, cols: set[str], col: str, fallback: str) -> str:
-    return f"{alias}.{col}" if col in cols else fallback
+    return f"{alias}.{col}" if (alias and col in cols) else (col if col in cols else fallback)
 
 
 def _ensure_lancamentos_runtime(conn, contexto: str) -> set[str]:

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 
 import logging
-import requests
 _log = logging.getLogger(__name__)
 import os
 import sys
@@ -76,7 +75,7 @@ def _fmt_brl(value):
         if value is None: 
             return "R$ 0,00"
         v = float(value)
-    except (ValueError, TypeError):
+    except Exception: 
         _log.warning('[app] Erro silencioso em: v = float(value)')
         return "R$ 0,00"
         
@@ -89,7 +88,7 @@ def _fmt_num(value, dec=2):
         if value is None: 
             return "0"
         v = float(value)
-    except (ValueError, TypeError):
+    except Exception: 
         _log.warning('[app] Erro silencioso em: v = float(value)')
         return "0"
     return f"{v:,.{int(dec)}f}".replace(",", "X").replace(".", ",").replace("X", ".")
@@ -100,7 +99,7 @@ def _fmt_pct(value, dec=1):
         if value is None: 
             return "—"
         v = float(value)
-    except (ValueError, TypeError):
+    except Exception: 
         _log.warning('[app] Erro silencioso em: v = float(value)')
         return "—"
     return _fmt_num(v, dec) + "%"
@@ -118,7 +117,7 @@ def _fmt_data_br(value):
     try:
         from datetime import datetime as _dt
         return _dt.strptime(s, "%Y-%m-%d").strftime("%d/%m/%Y")
-    except (ValueError, TypeError):
+    except Exception:
         return s
 
 def _fmt_mes_br(value):
@@ -130,7 +129,7 @@ def _fmt_mes_br(value):
     try:
         parts = str(value).strip()[:7].split("-")
         return f"{_MESES[int(parts[1])-1]}/{parts[0]}"
-    except (ValueError, TypeError):
+    except Exception:
         return str(value)
 
 app.jinja_env.filters["dataBR"] = _fmt_data_br
@@ -141,7 +140,7 @@ app.jinja_env.filters["icone"] = _icone_cat
 
 try: 
     max_mb = int(os.environ.get("MAX_UPLOAD_MB", "8"))
-except (requests.exceptions.RequestException, ConnectionError, TimeoutError):
+except Exception: 
     _log.warning('[app] Erro silencioso em: max_mb = int(os.environ.get(MAX_UPLOAD_MB, 8))')
     max_mb = 8
 
@@ -498,7 +497,7 @@ def manifest():
         if current_user and current_user.is_authenticated:
             cache_key = f"tema_cor_{current_user.id}"
             tema = _sess.get(cache_key, "coral") or "coral"
-    except (requests.exceptions.RequestException, ConnectionError, TimeoutError):
+    except Exception:
         pass
     brand_color, bg_color = _TEMAS_MANIFEST.get(tema, _TEMAS_MANIFEST["coral"])
 
