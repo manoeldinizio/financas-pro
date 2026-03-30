@@ -1,5 +1,5 @@
 # ── FinançasPro — .gitignore ──────────────────────────────────────────────
-# Gerado automaticamente — v37-patch
+# Gerado automaticamente — v53-stable
 
 # ── Segredos e ambiente ───────────────────────────────────────────────────
 .env
@@ -48,11 +48,7 @@ backups/
 uploads/
 tmp/
 
-# ── Testes ────────────────────────────────────────────────────────────────
-tests/
-test_*.py
-*_test.py
-pytest.ini
+# ── Testes (artefatos, não os arquivos de teste) ──────────────────────────
 .pytest_cache/
 coverage.xml
 .coverage

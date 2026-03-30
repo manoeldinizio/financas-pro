@@ -50,6 +50,15 @@ gunicorn>=21.2.0,<23.0.0
 # Necessário para envio real de push (sem isso fica em graceful degradation)
 pywebpush>=2.0.0
 
+# ── Variáveis de ambiente (.env) ──────────────────────────────────────────────
+# Obrigatório para carregamento local de .env (wsgi.py e dev)
+python-dotenv>=1.0.0
+
+# ── Monitoramento e Observabilidade (Produção) ────────────────────────────────
+# Sentry para captura de erros em produção. Descomente para ativar.
+# Configure via variável de ambiente SENTRY_DSN.
+sentry-sdk[flask]>=2.0.0
+
 # ── Backup no Google Drive (Fase 4 — opcional) ───────────────────────────────
 # Descomente para habilitar envio ao GDrive:
 # google-api-python-client>=2.100.0
@@ -73,5 +82,3 @@ pywebpush>=2.0.0
 # ── v26: Open Finance (Pluggy) ─────────────────────────────────────────────
 # Descomente para habilitar importação via Open Finance:
 # requests>=2.31.0  # já incluído
-
-

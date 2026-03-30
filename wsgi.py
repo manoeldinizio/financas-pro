@@ -16,13 +16,11 @@ if project_home not in sys.path:
 # ── Carregamento de .env (desenvolvimento local) ──────────────────────────────
 # Em produção (Railway, Render), use as variáveis de ambiente do painel.
 # Em desenvolvimento local, coloque as variáveis num arquivo .env na raiz.
-try:
-    from dotenv import load_dotenv
-    env_path = os.path.join(project_home, '.env')
-    if os.path.exists(env_path):
-        load_dotenv(env_path)
-except ImportError:
-    pass
+# python-dotenv é dependência obrigatória (requirements.txt).
+from dotenv import load_dotenv
+env_path = os.path.join(project_home, '.env')
+if os.path.exists(env_path):
+    load_dotenv(env_path)
 
 # ── Variáveis padrão de infraestrutura (seguro manter no código) ──────────────
 # BUG-029 FIX: Não forçar PRODUCTION=true. Deixar o deploy configurar explicitamente.

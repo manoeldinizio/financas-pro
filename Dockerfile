@@ -1,4 +1,4 @@
-FROM python:3.11-slim
+FROM python:3.13-slim
 
 # Evita que o Python grave arquivos .pyc no disco e força a exibição imediata dos logs no terminal
 ENV PYTHONDONTWRITEBYTECODE=1

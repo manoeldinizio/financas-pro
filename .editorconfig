@@ -1,0 +1,51 @@
+# .editorconfig — FinançasPro v53-stable
+# Padroniza formatação e line endings em todos os editores/IDEs.
+# Mais info: https://editorconfig.org
+
+root = true
+
+# ── Padrão global ─────────────────────────────────────────────────────────
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+# ── Python ────────────────────────────────────────────────────────────────
+[*.py]
+indent_size = 4
+max_line_length = 120
+
+# ── JavaScript / CSS ─────────────────────────────────────────────────────
+[*.{js,css}]
+indent_size = 2
+
+# ── HTML / Jinja2 Templates ──────────────────────────────────────────────
+[*.html]
+indent_size = 2
+
+# ── JSON / YAML / TOML ──────────────────────────────────────────────────
+[*.{json,yml,yaml,toml}]
+indent_size = 2
+
+# ── Markdown ─────────────────────────────────────────────────────────────
+[*.md]
+trim_trailing_whitespace = false
+
+# ── Makefile (requer tabs) ───────────────────────────────────────────────
+[Makefile]
+indent_style = tab
+
+# ── Dockerfile ───────────────────────────────────────────────────────────
+[Dockerfile]
+indent_size = 2
+
+# ── Shell scripts ────────────────────────────────────────────────────────
+[*.sh]
+indent_size = 2
+
+# ── Git config ───────────────────────────────────────────────────────────
+[.gitignore]
+end_of_line = lf

@@ -1,14 +1,16 @@
 """
-blueprints/app_logger.py — FinançasPro v38
+blueprints/app_logger.py — FinançasPro v53-stable
 Sistema centralizado de logging estruturado.
 
 Funcionalidades:
   - Arquivo de log rotativo diário (30 dias de retenção)
   - Formato legível: timestamp | nível | módulo | IP | user_id | método + rota | mensagem
+  - Formato JSON estruturado em produção (LOG_FORMAT=json)
   - Middleware de tempo de resposta por request (slow request ≥ 500 ms)
   - Error handlers globais (404 / 500 / 403 / 429) com log detalhado
   - Mascaramento de dados sensíveis (Senhas/Tokens) na URL
   - Leitura assíncrona O(N) para poupança de memória
+  - Integração com Sentry (se SENTRY_DSN configurado)
 """
 from __future__ import annotations
 
@@ -36,6 +38,8 @@ import json
 _LOG_LEVEL_STR = os.environ.get("LOG_LEVEL", "").strip().upper() or "INFO"
 _LOG_MAX_DAYS  = int(os.environ.get("LOG_MAX_DAYS", "30"))
 _LOG_TO_CONSOLE = os.environ.get("LOG_TO_CONSOLE", "true").strip().lower() not in ("0", "false", "no")
+# LOG_FORMAT: "text" (padrão, legível) ou "json" (estruturado, recomendado para produção)
+_LOG_FORMAT = os.environ.get("LOG_FORMAT", "text").strip().lower()
 
 _DEFAULT_LOG_DIR = os.environ.get("LOG_DIR") or os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "logs"
@@ -63,17 +67,90 @@ class _FinancasFormatter(logging.Formatter):
             record.uid    = "—"
             record.method = "—"
             record.path   = "—"
-            
+
         record.name = record.name.replace("blueprints.", "")[:20]
         self._style._fmt = self._FMT
         return super().format(record)
+
+
+class _JsonFormatter(logging.Formatter):
+    """Formatter JSON estruturado para produção.
+
+    Cada linha de log é um objeto JSON com campos padronizados,
+    compatível com ferramentas como ELK, Datadog, CloudWatch, etc.
+    """
+
+    def format(self, record: logging.LogRecord) -> str:
+        try:
+            ip     = getattr(g, "_log_ip", "—")
+            uid    = getattr(g, "_log_uid", "—")
+            method = getattr(g, "_log_method", "—")
+            path   = getattr(g, "_log_path", "—")
+        except RuntimeError:
+            ip = uid = method = path = "—"
+
+        log_entry = {
+            "timestamp": self.formatTime(record, self.datefmt),
+            "level": record.levelname,
+            "logger": record.name.replace("blueprints.", "")[:40],
+            "message": record.getMessage(),
+            "ip": ip,
+            "uid": uid,
+            "method": method,
+            "path": path,
+            "module": record.module,
+            "funcName": record.funcName,
+            "lineno": record.lineno,
+        }
+
+        if record.exc_info and record.exc_info[0] is not None:
+            log_entry["exception"] = self.formatException(record.exc_info)
+
+        if hasattr(record, "elapsed_ms"):
+            log_entry["elapsed_ms"] = record.elapsed_ms
+
+        return json.dumps(log_entry, ensure_ascii=False, default=str)
+
+
+def _init_sentry(app: Flask) -> None:
+    """Inicializa Sentry se SENTRY_DSN estiver configurado."""
+    sentry_dsn = os.environ.get("SENTRY_DSN", "").strip()
+    if not sentry_dsn:
+        return
+    try:
+        import sentry_sdk
+        from sentry_sdk.integrations.flask import FlaskIntegration
+        from sentry_sdk.integrations.logging import LoggingIntegration
+
+        sentry_logging = LoggingIntegration(
+            level=logging.INFO,
+            event_level=logging.ERROR,
+        )
+        sentry_sdk.init(
+            dsn=sentry_dsn,
+            integrations=[FlaskIntegration(), sentry_logging],
+            traces_sample_rate=float(os.environ.get("SENTRY_TRACES_RATE", "0.1")),
+            environment=os.environ.get("SENTRY_ENVIRONMENT", "production"),
+            release=os.environ.get("SENTRY_RELEASE", ""),
+            send_default_pii=False,
+        )
+        app.logger.info("[Sentry] Monitoramento ativado (DSN configurado)")
+    except ImportError:
+        app.logger.warning("[Sentry] sentry-sdk não instalado. Instale com: pip install sentry-sdk[flask]")
+    except Exception as e:
+        app.logger.warning("[Sentry] Falha ao inicializar: %s", e)
 
 
 def init_logging(app: Flask) -> None:
     _garantir_pasta_logs()
 
     nivel = getattr(logging, _LOG_LEVEL_STR, logging.INFO)
-    formatter = _FinancasFormatter(style="{")
+
+    # Seleciona formatter baseado na configuração
+    if _LOG_FORMAT == "json":
+        formatter = _JsonFormatter()
+    else:
+        formatter = _FinancasFormatter(style="{")
 
     file_handler = TimedRotatingFileHandler(
         _cfg["log_file"],
@@ -95,7 +172,7 @@ def init_logging(app: Flask) -> None:
 
     root = logging.getLogger()
     root.setLevel(nivel)
-    
+
     for h in root.handlers[:]:
         root.removeHandler(h)
     for h in handlers:
@@ -134,11 +211,11 @@ def init_logging(app: Flask) -> None:
         g._log_start   = time.perf_counter()
         g._log_ip      = (request.environ.get("HTTP_X_FORWARDED_FOR", request.remote_addr) or "—").split(",")[0].strip()
         g._log_method  = request.method
-        
+
         # Mascaramento de Segredos na URL
         safe_path = request.full_path if request.query_string else request.path
         safe_path = re.sub(r'(senha|password|token|key|codigo)=([^&]+)', r'\1=***', safe_path, flags=re.IGNORECASE)
-        
+
         g._log_path    = safe_path.rstrip("?")
         g._log_uid     = "—"
 
@@ -189,7 +266,7 @@ def init_logging(app: Flask) -> None:
         from flask import render_template as _rt
         try:
             return _rt("404.html"), 404
-        except Exception:  # TODO(v54): narrow exception type:
+        except Exception:
             return jsonify({"erro": "Página não encontrada."}), 404
 
     @app.errorhandler(500)
@@ -198,7 +275,7 @@ def init_logging(app: Flask) -> None:
         from flask import render_template as _rt
         try:
             return _rt("500.html"), 500
-        except (json.JSONDecodeError, ValueError, TypeError):
+        except Exception:
             return jsonify({"erro": "Erro interno. Verifique os logs."}), 500
 
     @app.errorhandler(403)
@@ -207,16 +284,16 @@ def init_logging(app: Flask) -> None:
         from flask import render_template as _rt
         try:
             return _rt("403.html"), 403
-        except (json.JSONDecodeError, ValueError, TypeError):
+        except Exception:
             return jsonify({"erro": "Acesso negado."}), 403
-            
+
     @app.errorhandler(429)
     def _handle_429(e):
         logging.getLogger("http").warning("429 — %s %s", request.method, request.path)
         from flask import render_template as _rt
         try:
             return _rt("429.html"), 429
-        except (json.JSONDecodeError, ValueError, TypeError):
+        except Exception:
             return jsonify({"erro": "Muitas requisições. Tente mais tarde."}), 429
 
     @app.errorhandler(Exception)
@@ -227,20 +304,23 @@ def init_logging(app: Flask) -> None:
         from flask import render_template as _rt
         try:
             return _rt("500.html"), 500
-        except (json.JSONDecodeError, ValueError, TypeError):
+        except Exception:
             return jsonify({"erro": "Erro interno. Verifique os logs."}), 500
 
-    app.logger.info("[Logger] Sistema de logs iniciado → %s (nível: %s)", _cfg["log_file"], _LOG_LEVEL_STR)
+    # Inicializa Sentry (se configurado)
+    _init_sentry(app)
+
+    app.logger.info("[Logger] Sistema de logs iniciado → %s (nível: %s, formato: %s)", _cfg["log_file"], _LOG_LEVEL_STR, _LOG_FORMAT)
 
 
 def _garantir_pasta_logs() -> None:
     try:
         Path(_cfg["log_dir"]).mkdir(parents=True, exist_ok=True)
-    except (json.JSONDecodeError, ValueError, TypeError):
+    except (IOError, OSError, PermissionError):
         fallback_dir = os.path.join(tempfile.gettempdir(), "financas_logs")
         try:
             Path(fallback_dir).mkdir(parents=True, exist_ok=True)
-        except (IOError, OSError, FileNotFoundError):
+        except (IOError, OSError, PermissionError):
             pass
         _cfg["log_dir"]  = fallback_dir
         _cfg["log_file"] = os.path.join(fallback_dir, "financas.log")

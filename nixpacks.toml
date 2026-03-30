@@ -1,8 +1,8 @@
 [phases.setup]
-nixPkgs = ["python311", "python311Packages.pip", "gcc", "libffi", "openssl"]
+nixPkgs = ["python313", "python313Packages.pip", "gcc", "libffi", "openssl"]
 
 [phases.install]
-cmds = ["python3.11 -m pip install --upgrade pip", "python3.11 -m pip install -r requirements.txt"]
+cmds = ["python3.13 -m pip install --upgrade pip", "python3.13 -m pip install -r requirements.txt"]
 
 [phases.build]
 # Garante que o diretório /data (volume Railway) existe antes de iniciar
