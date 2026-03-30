@@ -8,7 +8,7 @@ import sqlite3
 
 _log = logging.getLogger(__name__)
 
-from datetime import datetime, date, timedelta
+from datetime import datetime, date, timedelta, timezone
 
 from flask import Blueprint, flash, jsonify, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required
