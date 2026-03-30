@@ -156,7 +156,7 @@
                     <div class="text-muted small mb-3 lh-sm">Força todos os usuários que ainda tenham modelos obsoletos nas configurações a usar o motor mais rápido atual.</div>
                     <form method="post" action="{{ url_for('admin.resetar_gemini') }}" class="form-loading" onsubmit="return confirm('Alterar os bancos de dados de todos os usuários?');">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                        <button class="btn btn-warning fp-stage-submit text-dark w-100">Injetar Upgrade IA</button>
+                        <button class="btn btn-warning fp-stage-submit w-100" style="color:#212529;">Injetar Upgrade IA</button>
                     </form>
                 </div>
             </div>

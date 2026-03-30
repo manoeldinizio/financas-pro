@@ -1354,3 +1354,198 @@ html[data-theme="dark"] .pwa-install-banner {
     background: var(--surface-2) !important;
     border-color: var(--border) !important;
 }
+
+
+/* ==========================================================================
+   FIX-REVIEW-2026-R3: Correções UX — Auditoria Completa (Rodada 3)
+   ========================================================================== */
+
+/* FIX-CLASS-01: .fw-black não existe no Bootstrap < 5.3.3 — definição manual */
+.fw-black { font-weight: 900 !important; }
+
+/* FIX-CLASS-02: .text-purple não estava definida */
+.text-purple { color: var(--purple) !important; }
+html[data-theme="dark"] .text-purple { color: #A78BFA !important; }
+
+/* FIX-DM-13: text-dark genérico — catch-all para todos os elementos restantes
+   NOTA: Os templates foram migrados para usar style="color:var(--text-1)"
+   ou style="color:#212529" (em badges bg-warning). Este catch-all permanece
+   como safety net para eventuais text-dark remanescentes. */
+html[data-theme="dark"] .text-dark:not(.bg-warning .text-dark):not(.btn-warning.text-dark),
+html[data-theme="dark"] .fw-bold.text-dark,
+html[data-theme="dark"] .fw-black.text-dark,
+html[data-theme="dark"] td.text-dark,
+html[data-theme="dark"] div.text-dark,
+html[data-theme="dark"] span.text-dark,
+html[data-theme="dark"] h5.text-dark,
+html[data-theme="dark"] h6.text-dark {
+    color: var(--text-1) !important;
+}
+
+/* FIX-DM-14: bg-white catch-all — converte para surface no dark mode */
+html[data-theme="dark"] .bg-white,
+html[data-theme="dark"] div.bg-white,
+html[data-theme="dark"] td.bg-white,
+html[data-theme="dark"] code.bg-white,
+html[data-theme="dark"] a.bg-white {
+    background-color: var(--surface) !important;
+    color: var(--text-1) !important;
+}
+
+/* FIX-DM-15: bg-light catch-all — converte para surface-2 */
+html[data-theme="dark"] .bg-light,
+html[data-theme="dark"] .card-body.bg-light,
+html[data-theme="dark"] div.bg-light {
+    background-color: var(--surface-2) !important;
+    color: var(--text-1) !important;
+}
+
+/* FIX-DM-16: .active-filter-chip — background branco hardcoded */
+html[data-theme="dark"] .active-filter-chip {
+    background: var(--surface) !important;
+    color: var(--text-2) !important;
+    border-color: var(--border) !important;
+}
+html[data-theme="dark"] .active-filter-chip strong {
+    color: var(--text-1) !important;
+}
+
+/* FIX-DM-17: .rec-chip — cores hardcoded que ficam ilegíveis no escuro */
+html[data-theme="dark"] .rec-chip {
+    background: rgba(13, 202, 240, .12) !important;
+    color: #67E8F9 !important;
+    border-color: rgba(13, 202, 240, .24) !important;
+}
+
+/* FIX-DM-18: .trend-neutral hardcoded #484848 no dark */
+html[data-theme="dark"] .trend-neutral {
+    background: rgba(156, 163, 175, .12) !important;
+    color: #9CA3AF !important;
+}
+
+/* FIX-DM-19: .kpi-saldo hardcoded #484848 — corrigir no dark */
+html[data-theme="dark"] .kpi-saldo {
+    --kpi-accent: #9CA3AF;
+    --kpi-icon-bg: rgba(156, 163, 175, .12);
+}
+
+/* FIX-DM-20: skeleton shimmer no dark — o branco fica gritante */
+html[data-theme="dark"] .kpi-skeleton::before {
+    background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.06) 50%, transparent 100%) !important;
+    background-size: 200% 100%;
+}
+html[data-theme="dark"] .kpi-skeleton-line {
+    background: rgba(255,255,255,.08) !important;
+}
+
+/* FIX-DM-21: PWA banner dark — manter gradiente mas com cores escuras */
+html[data-theme="dark"] .pwa-install-banner {
+    background: linear-gradient(135deg, var(--brand), var(--brand-dk)) !important;
+    color: #fff !important;
+    border: none !important;
+}
+
+/* FIX-DM-22: Notificação dropdown dark mode text */
+html[data-theme="dark"] #notif-dropdown span,
+html[data-theme="dark"] #notif-dropdown div {
+    color: var(--text-1);
+}
+html[data-theme="dark"] #notif-dropdown a {
+    color: var(--text-2);
+}
+
+/* FIX-DM-23: form-select text-dark em temas escuros */
+html[data-theme="dark"] select.form-select.text-dark,
+html[data-theme="dark"] select.form-select.fw-bold.text-dark {
+    color: var(--text-1) !important;
+    background-color: var(--surface) !important;
+    border-color: var(--border) !important;
+}
+
+/* FIX-DM-24: .border-theme para hr em dark mode */
+html[data-theme="dark"] .border-theme,
+html[data-theme="dark"] hr.border-theme {
+    border-color: var(--border) !important;
+}
+
+/* FIX-DM-25: badge.bg-dark no dark mode */
+html[data-theme="dark"] .badge.bg-dark {
+    background-color: var(--surface-3) !important;
+    color: var(--text-1) !important;
+}
+
+/* FIX-DM-26: text-primary no dark mode - forçar legibilidade */
+html[data-theme="dark"] .text-primary {
+    color: #60A5FA !important;
+}
+
+/* FIX-DM-27: text-success, text-danger no dark mode — ajustar brilho */
+html[data-theme="dark"] .text-success { color: #34D399 !important; }
+html[data-theme="dark"] .text-danger { color: #F87171 !important; }
+html[data-theme="dark"] .text-warning { color: #FBBF24 !important; }
+html[data-theme="dark"] .text-info { color: #22D3EE !important; }
+
+/* FIX-DM-28: .form-check-label legibilidade */
+html[data-theme="dark"] .form-check-label {
+    color: var(--text-1);
+}
+
+/* FIX-DM-29: alert cores no dark mode */
+html[data-theme="dark"] .alert-success { background: rgba(16, 185, 129, .12); color: #34D399; border-color: rgba(16, 185, 129, .24); }
+html[data-theme="dark"] .alert-danger { background: rgba(248, 113, 113, .12); color: #F87171; border-color: rgba(248, 113, 113, .24); }
+html[data-theme="dark"] .alert-warning { background: rgba(251, 191, 36, .12); color: #FBBF24; border-color: rgba(251, 191, 36, .24); }
+html[data-theme="dark"] .alert-info { background: rgba(34, 211, 238, .12); color: #22D3EE; border-color: rgba(34, 211, 238, .24); }
+
+/* FIX-DM-30: .table hover e zebra no dark mode */
+html[data-theme="dark"] .table-hover tbody tr:hover {
+    background-color: var(--surface-2) !important;
+    color: var(--text-1) !important;
+}
+html[data-theme="dark"] .table > :not(caption) > * > * {
+    color: var(--text-1);
+    background-color: transparent;
+    border-bottom-color: var(--border);
+}
+html[data-theme="dark"] .table thead th {
+    background-color: var(--surface-2) !important;
+    color: var(--text-2) !important;
+    border-bottom-color: var(--border) !important;
+}
+
+/* FIX-DM-31: progress-bar background no dark */
+html[data-theme="dark"] .progress {
+    background-color: var(--surface-3) !important;
+}
+
+/* FIX-DM-32: .border no dark mode */
+html[data-theme="dark"] .border {
+    border-color: var(--border) !important;
+}
+html[data-theme="dark"] .border-bottom {
+    border-bottom-color: var(--border) !important;
+}
+html[data-theme="dark"] .border-top {
+    border-top-color: var(--border) !important;
+}
+
+/* FIX-LAYOUT-01: form-control-lg consistência com layout-harmony */
+.form-control-lg, .form-select-lg {
+    min-height: var(--fp-control-h-lg, 52px);
+}
+
+/* FIX-LAYOUT-02: Overflow de textos longos em badges */
+.badge {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* FIX-LAYOUT-03: Tabelas responsivas — prevenir overflow horizontal */
+.table-responsive {
+    border-radius: inherit;
+}
+
+/* FIX-A11Y-03: Melhorar contraste de text-muted no dark mode */
+html[data-theme="dark"] .text-muted {
+    color: #9CA3AF !important;
+}

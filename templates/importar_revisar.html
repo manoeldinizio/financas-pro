@@ -30,7 +30,7 @@
           <i class="bi bi-clock mx-1"></i>{{ importacao['created_at'] }}
       </div>
     </div>
-    <span class="badge rounded-pill fs-6 px-3 shadow-sm {% if importacao['status']=='done' %}bg-success{% else %}bg-warning text-dark{% endif %}">
+    <span class="badge rounded-pill fs-6 px-3 shadow-sm {% if importacao['status']=='done' %}bg-success{% else %}bg-warning" style="color:#212529;{% endif %}">
         {% if importacao['status']=='done' %}<i class="bi bi-check-all me-1"></i>CONSOLIDADO{% else %}<i class="bi bi-pencil-square me-1"></i>PENDENTE DE REVISÃO{% endif %}
     </span>
   </div>

@@ -92,7 +92,7 @@
           <div class="mb-3 p-3 rounded-4" style="background:var(--surface-2);border:1px solid var(--border);">
             <div class="d-flex justify-content-between align-items-center mb-2">
               <span class="text-muted small fw-bold"><i class="bi bi-bullseye me-1"></i>Evolução</span>
-              <span class="fw-black {% if env.pct_gasto >= 100 %}text-success{% elif env.pct_gasto >= 80 %}text-warning{% else %}text-dark{% endif %}" style="font-size:1.1rem;">
+              <span class="fw-black {% if env.pct_gasto >= 100 %}text-success{% elif env.pct_gasto >= 80 %}text-warning{% else %}{% endif %}" style="color:var(--text-1)" style="font-size:1.1rem;">
                 {{ env.pct_gasto }}%
               </span>
             </div>
@@ -176,7 +176,7 @@
           {% for l in lancamentos_livres %}
           <tr>
             <td class="ps-4">
-                <div class="fw-bold" style="font-size:0.95rem;">{% if l.descricao.startswith('[REC]') %}<span class="badge me-1" style="background:#e0f7ff;color:#0077aa;border:1px solid #b3e5fc;font-size:.6rem;font-weight:800;vertical-align:middle;">🔁 REC</span>{{ l.descricao[5:].strip() }}{% else %}{{ l.descricao }}{% endif %}</div>
+                <div class="fw-bold" style="font-size:0.95rem;">{% if l.descricao.startswith('[REC]') %}<span class="badge me-1" class="rec-chip" style="font-size:.6rem;font-weight:800;vertical-align:middle;">🔁 REC</span>{{ l.descricao[5:].strip() }}{% else %}{{ l.descricao }}{% endif %}</div>
                 <div class="text-muted small"><i class="bi bi-calendar3 me-1"></i>{{ l.data_competencia | dataBR }}</div>
             </td>
             <td class="text-end fw-bold text-danger fs-6">{{ l.valor | brl }}</td>

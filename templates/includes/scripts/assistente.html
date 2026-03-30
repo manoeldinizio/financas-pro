@@ -113,7 +113,7 @@
               <div class="p-3 rounded-3 d-flex align-items-center gap-3 flex-wrap" style="background:${isEntrada ? "var(--receita-bg)" : "var(--surface-2)"};border:1px solid var(--border);">
                 <span style="font-size:2rem;">${isEntrada ? "📈" : "📉"}</span>
                 <div class="flex-grow-1">
-                  <div class="fw-bold text-dark" style="font-size:.9rem;">${p.descricao}</div>
+                  <div class="fw-bold" style="font-size:.9rem;color:var(--text-1);">${p.descricao}</div>
                   <div class="text-muted small">${dataFmt}</div>
                 </div>
                 <div class="fw-black" style="font-size:1.3rem;color:${isEntrada ? "var(--receita)" : "var(--despesa)"};">${valorFmt}</div>
@@ -127,7 +127,7 @@
                   <i class="bi ${meta.icon}"></i>
                 </div>
                 <div class="flex-grow-1">
-                  <div class="fw-bold text-dark" style="font-size:.9rem;">${meta.title}</div>
+                  <div class="fw-bold" style="font-size:.9rem;color:var(--text-1);">${meta.title}</div>
                   <div class="small" style="color:var(--text-2);">${acao.mensagem}</div>
                 </div>
                 ${url ? `<a href="${url}" class="btn btn-sm fw-bold" style="background:${meta.color};color:#fff;white-space:nowrap;border-radius:8px;">Abrir →</a>` : ""}
@@ -353,7 +353,7 @@ async function calcQualCartao() {
         <td class="ps-3 py-2">
           <div class="d-flex align-items-center gap-2">
             ${i===0 ? '<i class="bi bi-trophy-fill text-warning"></i>' : '<i class="bi bi-credit-card text-muted"></i>'}
-            <span class="fw-bold ${i===0 ? 'text-success' : 'text-dark'}">${c.nome}</span>
+            <span class="fw-bold ${i===0 ? 'text-success' : '" style="color:var(--text-1);"'}">${c.nome}</span>
           </div>
         </td>
         <td class="text-center py-2">Fecha dia <strong>${c.dia_fechamento}</strong></td>

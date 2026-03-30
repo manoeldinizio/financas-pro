@@ -80,3 +80,10 @@
     --status-tone: #F59E0B;
     --status-code: #111827;
 }
+
+
+/* FIX-DM-STATUS: Dark mode for error pages */
+html[data-theme="dark"] .status-page {
+    background: var(--surface);
+    color: var(--text-1);
+}

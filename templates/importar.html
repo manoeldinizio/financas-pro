@@ -82,12 +82,12 @@
     <div class="card shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);border-top:5px solid var(--warning)!important;overflow:hidden;">
       <div class="card-header fp-surface p-4 border-bottom d-flex justify-content-between align-items-center">
         <div>
-          <h5 class="fw-bold text-dark mb-1"><span class="badge bg-warning text-dark rounded-circle me-2">2</span> Lote de Importação</h5>
+          <h5 class="fw-bold mb-1" style="color:var(--text-1);"><span class="badge bg-warning rounded-circle me-2" style="color:#212529;">2</span> Lote de Importação</h5>
           <div class="text-muted small">
             <i class="bi bi-file-earmark-text me-1"></i>{{ importacao['nome_arquivo'] }} • {{ importacao['tipo_arquivo']|upper }} • {{ importacao.get('meio_nome') or importacao['meio_pagamento'] }}
           </div>
         </div>
-        <span class="badge fs-6 rounded-pill px-3 shadow-sm {% if importacao['status']=='done' %}bg-success{% else %}bg-warning text-dark{% endif %}">
+        <span class="badge fs-6 rounded-pill px-3 shadow-sm {% if importacao['status']=='done' %}bg-success{% else %}bg-warning" style="color:#212529;{% endif %}">
           {% if importacao['status']=='done' %}<i class="bi bi-check-circle-fill me-1"></i>Concluído{% else %}<i class="bi bi-hourglass-split me-1"></i>Em Análise{% endif %}
         </span>
       </div>
@@ -168,7 +168,7 @@
               <td class="text-end fw-black {% if it['valor']>=0 %}text-success{% else %}text-danger{% endif %}">{{ "%.2f"|format(it['valor'])|brl }}</td>
               <td class="pe-4 text-center">
                   {% if it['duplicado'] %}
-                      <span class="badge bg-warning text-dark"><i class="bi bi-files me-1"></i>DUPLICADO</span>
+                      <span class="badge bg-warning" style="color:#212529;"><i class="bi bi-files me-1"></i>DUPLICADO</span>
                   {% else %}
                       <span class="badge bg-success"><i class="bi bi-check-lg me-1"></i>VÁLIDO</span>
                   {% endif %}
@@ -204,7 +204,7 @@
                 </div>
               </div>
               <div class="text-end">
-                <span class="badge rounded-pill {% if h['status']=='done' %}bg-success{% else %}bg-warning text-dark{% endif %} mb-2 shadow-sm">
+                <span class="badge rounded-pill {% if h['status']=='done' %}bg-success{% else %}bg-warning" style="color:#212529;{% endif %} mb-2 shadow-sm">
                     {{ h['status']|upper }}
                 </span>
                 <div class="fw-black" style="font-size:0.85rem;" title="Registros Integrados / Total Lidos">{{ h['itens_importados'] }} <span class="text-muted fw-normal">/ {{ h['itens_novos'] }}</span></div>

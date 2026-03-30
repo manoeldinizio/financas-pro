@@ -67,7 +67,7 @@
       const cabeBadge = r.cabe ? '<span class="badge bg-success-subtle text-success border">Cabe no limite</span>' : '<span class="badge bg-danger-subtle text-danger border">Não cabe</span>';
       html += '<div class="col-12 col-md-6 col-xl-4">'
         + '<div class="p-3 rounded-4 h-100" style="background:' + bg + ';border:1.5px solid ' + bd + ';">'
-        + '<div class="fw-bold text-dark mb-1">' + r.nome + badge + '</div>'
+        + '<div class="fw-bold mb-1" style="color:var(--text-1);">' + r.nome + badge + '</div>'
         + '<div class="text-muted small">Fechamento: <strong>' + fmtDate(r.fechamento) + '</strong> (dia ' + r.diaFech + ')</div>'
         + '<div class="text-muted small">Vencimento: <strong>' + fmtDate(r.vencimento) + '</strong> (dia ' + r.diaVenc + ')</div>'
         + '<div class="mt-2 fw-black" style="font-size:1.15rem;color:' + (isBest ? 'var(--purple)' : 'var(--text-1)') + ';">' + r.prazo + ' dias de prazo</div>'

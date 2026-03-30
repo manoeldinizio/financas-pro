@@ -131,9 +131,9 @@
               {% if m.dias_restantes < 0 %}
                 <span class="badge bg-danger rounded-pill shadow-sm">Vencida ({{ m.dias_restantes|abs }}d)</span>
               {% elif m.dias_restantes == 0 %}
-                <span class="badge bg-warning text-dark rounded-pill shadow-sm">Encerra Hoje!</span>
+                <span class="badge bg-warning rounded-pill shadow-sm" style="color:#212529;">Encerra Hoje!</span>
               {% elif m.dias_restantes <= 30 %}
-                <span class="badge bg-warning text-dark rounded-pill shadow-sm">{{ m.dias_restantes }} dias restantes</span>
+                <span class="badge bg-warning rounded-pill shadow-sm" style="color:#212529;">{{ m.dias_restantes }} dias restantes</span>
               {% else %}
                 <span class="badge bg-light border rounded-pill">{{ m.dias_restantes }} dias restantes</span>
               {% endif %}

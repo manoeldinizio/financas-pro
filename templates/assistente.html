@@ -53,7 +53,7 @@
       <div class="fp-surface p-3 border-bottom d-flex align-items-center gap-3">
           <div class="bot-avatar" style="width:44px;height:44px;font-size:1.4rem;background:linear-gradient(135deg, var(--brand), var(--purple));color:white;"><i class="bi bi-stars"></i></div>
           <div>
-              <div class="fw-bold fs-5 text-dark lh-1">Assistente operacional</div>
+              <div class="fw-bold fs-5 lh-1" style="color:var(--text-1)">Assistente operacional</div>
               <div class="text-success small fw-bold mt-1" style="font-size:0.7rem;"><i class="bi bi-circle-fill me-1" style="font-size:0.4rem;"></i>Analisando competência: {{ mes | mesBR }}</div>
           </div>
       </div>
@@ -62,7 +62,7 @@
         <div class="msg bot">
           <div class="bot-avatar"><i class="bi bi-robot"></i></div>
           <div class="bubble">
-            <p class="fw-bold mb-2 text-dark">Olá! Já carreguei o contexto financeiro de {{ mes | mesBR }}.</p>
+            <p class="fw-bold mb-2" style="color:var(--text-1);">Olá! Já carreguei o contexto financeiro de {{ mes | mesBR }}.</p>
             Posso resumir o mês, apontar excessos, sugerir cortes, ajudar no planejamento e até registrar ações no sistema.
             <div class="mt-3 text-muted" style="font-size:0.8rem;border-top:1px solid var(--border);padding-top:10px;">
               <i class="bi bi-lightbulb-fill text-warning me-1"></i><strong>Dica:</strong> Precisa decidir uma compra? Use os simuladores ao lado para testar se cabe no bolso e qual cartão dá mais prazo.
@@ -98,7 +98,7 @@
     <div class="card shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);overflow:hidden;">
       <div class="card-header fp-surface p-4 border-bottom d-flex justify-content-between align-items-center">
         <div>
-          <div class="fw-bold text-dark"><i class="bi bi-clipboard-data-fill me-2 text-primary"></i>Contexto financeiro</div>
+          <div class="fw-bold" style="color:var(--text-1);"><i class="bi bi-clipboard-data-fill me-2 text-primary"></i>Contexto financeiro</div>
           <div class="text-muted small">Base usada pela IA para responder e sugerir ações</div>
         </div>
         {% if snapshot.saude_financeira and snapshot.saude_financeira.score is not none %}
@@ -121,7 +121,7 @@
             </div>
             <div class="kpi-mini">
               <span class="lbl">Resultado do Exercício</span>
-              <span class="val text-dark fw-black">{{ snapshot.kpis.saldo_mes|brl }}</span>
+              <span class="val fw-black" style="color:var(--text-1)">{{ snapshot.kpis.saldo_mes|brl }}</span>
             </div>
             <div class="kpi-mini">
               <span class="lbl">Liquidez Imediata (Caixa)</span>
@@ -133,7 +133,7 @@
             </div>
             <div class="kpi-mini">
               <span class="lbl">Margem de Retenção (Poupança)</span>
-              <span class="val badge {% if snapshot.kpis.taxa_poupanca_pct >= 20 %}bg-success{% elif snapshot.kpis.taxa_poupanca_pct >= 0 %}bg-warning text-dark{% else %}bg-danger{% endif %} fs-6">{{ snapshot.kpis.taxa_poupanca_pct|pct(1) }}</span>
+              <span class="val badge {% if snapshot.kpis.taxa_poupanca_pct >= 20 %}bg-success{% elif snapshot.kpis.taxa_poupanca_pct >= 0 %}bg-warning" style="color:#212529;{% else %}bg-danger{% endif %} fs-6">{{ snapshot.kpis.taxa_poupanca_pct|pct(1) }}</span>
             </div>
         </div>
       </div>

@@ -128,7 +128,7 @@
     <div class="card p-3 h-100 shadow-sm" style="background:linear-gradient(135deg, var(--surface), var(--surface-2));border:1px solid var(--border);">
       <div class="d-flex justify-content-between align-items-center mb-2">
         <span class="fw-bold"><i class="bi bi-lightning-charge-fill text-warning me-2"></i>Automações do Mês</span>
-        <span class="badge bg-warning text-dark shadow-sm" style="font-size:0.6rem;letter-spacing:1px;">PRO</span>
+        <span class="badge bg-warning shadow-sm" style="color:#212529;" style="font-size:0.6rem;letter-spacing:1px;">PRO</span>
       </div>
       <p class="text-muted small mb-3">Gere seu orçamento instantaneamente baseando-se no histórico ou projeções neurais.</p>
       
@@ -247,7 +247,7 @@
               
               <div class="col-4 col-md-2 text-center border-start">
                 <div class="text-uppercase text-muted fw-bold" style="font-size:0.65rem;letter-spacing:1px;">REALIZADO</div>
-                <div class="fw-bold fs-6 {% if real_cat > meta_cat and meta_cat > 0 %}text-danger{% else %}text-dark{% endif %}">{{ real_cat|brl }}</div>
+                <div class="fw-bold fs-6 {% if real_cat > meta_cat and meta_cat > 0 %}text-danger{% else %}{% endif %}" style="color:var(--text-1);">{{ real_cat|brl }}</div>
               </div>
               
               <div class="col-4 col-md-3 text-center border-start">

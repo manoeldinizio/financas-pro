@@ -396,7 +396,7 @@
     {% if filtros_ativos %}
     <div class="active-filter-bar">
       <div>
-        <div class="fw-bold small text-dark mb-2"><i class="bi bi-funnel-fill me-2" style="color:var(--brand);"></i>Filtros ativos</div>
+        <div class="fw-bold small mb-2" style="color:var(--text-1);"><i class="bi bi-funnel-fill me-2" style="color:var(--brand);"></i>Filtros ativos</div>
         <div class="active-filter-chips">
           {% if busca_filtro %}<span class="active-filter-chip"><i class="bi bi-search"></i><strong>Busca:</strong> {{ busca_filtro }}</span>{% endif %}
           {% if meio_filtro %}<span class="active-filter-chip"><i class="bi bi-wallet2"></i><strong>Origem:</strong> {% if meio_filtro == 'conta' %}Contas{% elif meio_filtro == 'cartao' %}Cartões{% elif meio_filtro == 'pix' %}Pix{% elif meio_filtro == 'dinheiro' %}Dinheiro{% elif meio_filtro.startswith('conta_') %}Conta específica{% elif meio_filtro.startswith('cartao_') %}Cartão específico{% elif meio_filtro.startswith('pix_') %}Pix por conta{% else %}{{ meio_filtro }}{% endif %}</span>{% endif %}
@@ -504,7 +504,7 @@
                         </span>
                     </td>
                     <td>
-                        <div class="fw-bold text-dark">{{ item.data_competencia | dataBR }}</div>
+                        <div class="fw-bold" style="color:var(--text-1);">{{ item.data_competencia | dataBR }}</div>
                         {% if item.vencimento and item.vencimento != item.data_competencia %}
                             <div style="font-size:0.7rem;color:var(--pendente);font-weight:600;" title="Prazo fatal para liquidação"><i class="bi bi-clock-history me-1"></i>{{ item.vencimento | dataBR }}</div>
                         {% endif %}
@@ -600,7 +600,7 @@
                     <td colspan="9" class="py-0">
                         <div class="empty-state">
                             <i class="bi bi-inbox"></i>
-                            <h6 class="fw-bold mb-1 text-dark">Nenhum lançamento encontrado</h6>
+                            <h6 class="fw-bold mb-1" style="color:var(--text-1);">Nenhum lançamento encontrado</h6>
                             <div class="text-muted small mb-4">Ajuste os filtros ou limpe a busca para visualizar novamente o período.</div>
                             <div class="d-flex flex-wrap justify-content-center gap-2">
                               <a href="{{ url_for('lancamentos.lancamentos') }}" class="btn btn-sm btn-outline-secondary fw-bold px-4">Limpar filtros</a>

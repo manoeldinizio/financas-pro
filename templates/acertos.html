@@ -97,7 +97,7 @@
                 <div>
                   <div class="fw-bold" style="font-size:0.95rem;">
                       {{ m.nome }}
-                      {% if m.is_usuario_principal %}<span class="badge bg-warning text-dark ms-1" style="font-size:0.6rem;"><i class="bi bi-star-fill me-1"></i>EU</span>{% endif %}
+                      {% if m.is_usuario_principal %}<span class="badge bg-warning ms-1" style="font-size:0.6rem;color:#212529;"><i class="bi bi-star-fill me-1"></i>EU</span>{% endif %}
                   </div>
                   {% if m.email %}<div class="text-muted small">{{ m.email }}</div>{% endif %}
                 </div>
@@ -310,7 +310,7 @@
                         <input type="checkbox" class="form-check-input membro-check" name="membros_div" value="{{ m.id }}" id="membro_{{ m.id }}" checked style="width:20px;height:20px;">
                       </div>
                       <label class="form-check-label fw-bold flex-fill mb-0" for="membro_{{ m.id }}" style="font-size:0.95rem;">
-                          {{ m.nome }} {% if m.is_usuario_principal %}<span class="badge bg-warning text-dark ms-1" style="font-size:0.6rem;">EU</span>{% endif %}
+                          {{ m.nome }} {% if m.is_usuario_principal %}<span class="badge bg-warning ms-1" style="font-size:0.6rem;color:#212529;">EU</span>{% endif %}
                       </label>
                       
                       <div class="split-input-pct" style="width:100px;">
