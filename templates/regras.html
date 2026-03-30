@@ -29,7 +29,7 @@
 
     <div class="col-12 col-md-3">
       <label class="form-label text-muted small fw-bold">Onde procurar?</label>
-      <select class="form-select form-select-lg fw-bold text-dark" name="campo">
+      <select class="form-select form-select-lg fw-bold" name="campo">
         <option value="descricao">📝 Descrição / Detalhe</option>
         <option value="cliente_fornecedor">🏪 Fornecedor / Payee</option>
       </select>
@@ -50,7 +50,7 @@
     </div>
 
     <div class="col-12 mt-3 pt-3 border-top border-theme">
-        <label class="form-label text-dark fw-bold mb-3"><i class="bi bi-arrow-return-right me-2 text-muted"></i>Então o sistema fará a seguinte Ação Automática:</label>
+        <label class="form-label fw-bold mb-3"><i class="bi bi-arrow-return-right me-2 text-muted"></i>Então o sistema fará a seguinte Ação Automática:</label>
         <div class="row g-3">
             <div class="col-12 col-md-5">
               <select class="form-select fw-bold" name="id_categoria" id="reg_cat" onchange="carregarSubRegra()">
@@ -80,13 +80,13 @@
 </div>
 
 <div class="card p-0 border-0 shadow-sm mb-5" style="border-radius:var(--r-xl);overflow:hidden;">
-  <div class="card-header bg-white p-4 border-bottom d-flex justify-content-between align-items-center">
-      <h6 class="fw-bold text-dark mb-0"><i class="bi bi-list-ol me-2 text-muted"></i>Ordem de Execução (Arraste para Mudar)</h6>
-      <span class="badge bg-light text-dark border">{{ regras|length }} Regras Ativas</span>
+  <div class="card-header fp-surface p-4 border-bottom d-flex justify-content-between align-items-center">
+      <h6 class="fw-bold mb-0"><i class="bi bi-list-ol me-2 text-muted"></i>Ordem de Execução (Arraste para Mudar)</h6>
+      <span class="badge bg-light border">{{ regras|length }} Regras Ativas</span>
   </div>
   
   <div class="table-responsive bg-light">
-    <table class="table table-hover align-middle mb-0 bg-white" style="min-width:900px;">
+    <table class="table table-hover align-middle mb-0 fp-surface" style="min-width:900px;">
       <thead style="background:var(--surface-2);">
         <tr>
           <th class="ps-4 py-3 text-muted small fw-bold" style="width:100px;">ORDEM</th>
@@ -101,7 +101,7 @@
       <tbody id="regrasTableBody">
         {% for r in regras %}
         <tr class="regra-row" data-id="{{ r['id'] }}" draggable="true" style="cursor:grab; border-left:4px solid {% if r['ativo'] %}var(--success){% else %}var(--text-3){% endif %};">
-          <td class="ps-3 fw-bold text-dark">
+          <td class="ps-3 fw-bold">
             <span class="drag-handle me-2" style="opacity:.3;cursor:grab;"><i class="bi bi-three-dots-vertical"></i></span>
             <span class="regra-pri badge bg-dark">{{ r['prioridade'] }}</span>
           </td>
@@ -121,7 +121,7 @@
           <td class="fw-black text-primary font-monospace" style="font-size:0.95rem;">"{{ r['padrao'] }}"</td>
           <td>
             {% if r['id_categoria'] %}
-              <div class="fw-bold text-dark" style="font-size:0.85rem;"><i class="bi bi-arrow-return-right me-1 text-muted"></i>ID #{{ r['id_categoria'] }}</div>
+              <div class="fw-bold" style="font-size:0.85rem;"><i class="bi bi-arrow-return-right me-1 text-muted"></i>ID #{{ r['id_categoria'] }}</div>
               {% if r['id_subcategoria'] %}<div class="text-muted" style="font-size:0.75rem;">› Sub: #{{ r['id_subcategoria'] }}</div>{% endif %}
             {% else %}
               <span class="text-muted small fst-italic">Ignorar Lançamento</span>

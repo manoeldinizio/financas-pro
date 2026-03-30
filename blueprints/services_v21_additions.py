@@ -10,7 +10,6 @@ import hashlib as _hashlib
 import logging
 from collections import defaultdict
 import sqlite3
-import requests
 _log = logging.getLogger(__name__)
 import calendar as _cal
 import urllib.request
@@ -428,7 +427,7 @@ def registrar_feedback_operacional(
     )
     try:
         confianca = float(confianca_sugestao if confianca_sugestao is not None else (sugestao.get('confianca_operacional') or 0.0))
-    except (requests.exceptions.RequestException, ConnectionError, TimeoutError):
+    except (ValueError, TypeError, OverflowError):
         confianca = None
 
     descricao_hash = _hash_texto_feedback(texto_norm)
@@ -1155,7 +1154,7 @@ def sugerir_operacao_financeira(conn, uid: int, descricao: str, *, fornecedor: s
 def _percentual_explicavel(valor: Any) -> int:
     try:
         return max(0, min(100, int(round(float(valor or 0.0) * 100))))
-    except (requests.exceptions.RequestException, ConnectionError, TimeoutError):
+    except (ValueError, TypeError, OverflowError):
         return 0
 
 

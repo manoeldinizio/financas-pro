@@ -4,7 +4,7 @@
 
 {% block head %}
 {{ super() }}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/dashboard.css', v='20260320c') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/dashboard.css', v='20260330a') }}">
 {% endblock %}
 
 {% block content %}
@@ -51,9 +51,9 @@
   <div class="row g-3">
     {% for passo in onboarding.passos %}
     <div class="col-12 col-lg-6">
-      <div class="d-flex justify-content-between align-items-start gap-3 p-3 rounded-4 border bg-white h-100">
+      <div class="d-flex justify-content-between align-items-start gap-3 p-3 rounded-4 border h-100" style="background:var(--surface);">
         <div>
-          <div class="fw-bold text-dark">{{ passo.titulo }}</div>
+          <div class="fw-bold">{{ passo.titulo }}</div>
           <div class="small text-muted">{{ passo.descricao }}</div>
         </div>
         {% if passo.done %}

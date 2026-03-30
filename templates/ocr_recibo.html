@@ -19,7 +19,7 @@
         <div class="card shadow-sm mb-4 border-0" id="upload-card" style="border-radius:var(--r-xl);">
             <div class="card-body text-center p-5" id="drop-zone" style="border: 2px dashed var(--border); border-radius: 16px; cursor: pointer; transition: all 0.2s; background:var(--surface-2);">
                 <i class="bi bi-cloud-arrow-up-fill" style="font-size: 3.5rem; color: var(--purple);"></i>
-                <h5 class="fw-bold mt-3 text-dark">Envie o comprovante ou a nota fiscal</h5>
+                <h5 class="fw-bold mt-3">Envie o comprovante ou a nota fiscal</h5>
                 <p class="text-muted small">Envie JPG ou PNG, ou capture uma foto na hora.</p>
                 <input type="file" id="file-input" accept="image/*" capture="environment" class="d-none">
                 <button class="btn btn-brand mt-3 fw-bold" onclick="document.getElementById('file-input').click()" style="background:var(--purple);box-shadow: 0 4px 12px rgba(124,58,237,.35);">
@@ -30,13 +30,13 @@
 
         <div id="loading-zone" class="d-none text-center p-5 card shadow-sm mb-4 border-0" style="border-radius:var(--r-xl);">
             <div class="spinner-border mb-3" style="color: var(--purple); width: 3rem; height: 3rem;" role="status"></div>
-            <h5 class="fw-bold text-dark">A IA está analisando a imagem...</h5>
+            <h5 class="fw-bold">A IA está analisando a imagem...</h5>
             <p class="text-muted small">Esta operação de OCR pode levar alguns segundos.</p>
         </div>
 
         <div id="result-zone" class="d-none card shadow-sm mb-4 border-0" style="border-radius:var(--r-xl); border-top: 5px solid var(--purple)!important;">
             <div class="card-body p-4">
-                <h5 class="fw-bold mb-4 text-dark"><i class="bi bi-check2-circle text-success me-2"></i>Revise os dados extraídos</h5>
+                <h5 class="fw-bold mb-4"><i class="bi bi-check2-circle text-success me-2"></i>Revise os dados extraídos</h5>
                 <form id="form-salvar">
                     <div class="mb-3">
                         <label class="form-label fw-bold small text-muted">Descrição</label>

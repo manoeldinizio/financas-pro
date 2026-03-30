@@ -53,7 +53,7 @@
   </div>
 
   <div class="card p-4 shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);">
-    <h6 class="fw-bold mb-4 text-dark"><i class="bi bi-bar-chart-fill me-2 text-muted"></i>Fluxo de Caixa vs Tempo</h6>
+    <h6 class="fw-bold mb-4"><i class="bi bi-bar-chart-fill me-2 text-muted"></i>Fluxo de Caixa vs Tempo</h6>
     <div class="chart-container" style="position:relative; height:300px; width:100%;">
         <canvas id="chartAnual"></canvas>
     </div>
@@ -62,14 +62,14 @@
   <div class="row g-4 mb-5">
     <div class="col-12 col-xl-5">
       <div class="card p-4 shadow-sm border-0 h-100" style="border-radius:var(--r-xl);">
-        <h6 class="fw-bold mb-4 text-dark"><i class="bi bi-pie-chart-fill text-warning me-2"></i>Concentração de Saídas (Top 5)</h6>
+        <h6 class="fw-bold mb-4"><i class="bi bi-pie-chart-fill text-warning me-2"></i>Concentração de Saídas (Top 5)</h6>
         
         <div class="d-flex flex-column gap-3">
             {% set total_todas_cats = top_cats | sum(attribute='total') %}
             {% for c in top_cats %}
             <div>
               <div class="d-flex justify-content-between align-items-center mb-1">
-                <span class="fw-bold text-dark" style="font-size:0.9rem;">{{ c.cat or 'Sem Classificação' }}</span>
+                <span class="fw-bold" style="font-size:0.9rem;">{{ c.cat or 'Sem Classificação' }}</span>
                 <span class="fw-black text-danger">{{ (c.total / 100) | round(2) | brl }}</span>
               </div>
               <div class="progress" style="height:6px;border-radius:99px;background:var(--surface-2);">
@@ -85,10 +85,10 @@
     
     <div class="col-12 col-xl-7">
       <div class="card p-0 shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;">
-        <div class="card-header bg-white p-4 border-bottom">
-            <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-table text-info me-2"></i>Fechamento Mensal Consolidado</h6>
+        <div class="card-header fp-surface p-4 border-bottom">
+            <h6 class="fw-bold mb-0"><i class="bi bi-table text-info me-2"></i>Fechamento Mensal Consolidado</h6>
         </div>
-        <div class="table-responsive bg-white">
+        <div class="table-responsive fp-surface">
           <table class="table table-hover align-middle mb-0">
             <thead style="background:var(--surface-2);">
                 <tr>
@@ -101,7 +101,7 @@
             <tbody>
             {% for m in meses_data %}
             <tr style="border-left:4px solid {% if m.saldo >= 0 %}var(--receita){% else %}var(--despesa){% endif %};">
-              <td class="ps-4 fw-bold text-dark">{{ m.mes_nome|upper }}</td>
+              <td class="ps-4 fw-bold">{{ m.mes_nome|upper }}</td>
               <td class="text-end text-success fw-bold">{{ m.receitas | brl }}</td>
               <td class="text-end text-danger fw-bold">{{ m.despesas | brl }}</td>
               <td class="text-end pe-4 fw-black {% if m.saldo >= 0 %}text-primary{% else %}text-danger{% endif %} fs-6">{{ m.saldo | brl }}</td>

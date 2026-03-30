@@ -39,10 +39,10 @@
       </div>
 
       <div class="card shadow-sm border-0" style="border-radius:var(--r-xl);overflow:hidden;">
-        <div class="card-header bg-white p-4 border-bottom">
-            <h6 class="fw-bold text-dark mb-0"><i class="bi bi-people-fill me-2 text-muted"></i>Tabela de Identidades</h6>
+        <div class="card-header fp-surface p-4 border-bottom">
+            <h6 class="fw-bold mb-0"><i class="bi bi-people-fill me-2 text-muted"></i>Tabela de Identidades</h6>
         </div>
-        <div class="table-responsive bg-white">
+        <div class="table-responsive fp-surface">
           <table class="table table-hover align-middle mb-0" style="min-width:1000px;">
             <thead style="background:var(--surface-2);">
               <tr>
@@ -57,7 +57,7 @@
               {% for u in usuarios %}
               <tr class="{{ 'opacity-50' if not u.ativo }}" style="border-left:4px solid {% if u.is_admin %}#F5A623{% elif not u.ativo %}var(--despesa){% else %}var(--receita){% endif %};">
                 <td class="ps-4 py-3">
-                  <div class="fw-bold text-dark" style="font-size:1rem;">
+                  <div class="fw-bold" style="font-size:1rem;">
                       {{ u.nome }} {% if u.id == current_user.id %}<span class="badge bg-dark ms-1" style="font-size:0.6rem;">VOCÊ</span>{% endif %}
                   </div>
                   <div class="text-muted small">{{ u.email }} <span class="ms-2">#{{ u.id }}</span></div>
@@ -108,26 +108,26 @@
 
         <div class="col-12 col-xl-6">
           <div class="card shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;">
-            <div class="card-header bg-white p-4 border-bottom">
-                <h6 class="fw-bold text-dark mb-0"><i class="bi bi-hdd-network-fill me-2 text-primary"></i>Servidor</h6>
+            <div class="card-header fp-surface p-4 border-bottom">
+                <h6 class="fw-bold mb-0"><i class="bi bi-hdd-network-fill me-2 text-primary"></i>Servidor</h6>
             </div>
             <div class="card-body p-4 bg-light">
-                <div class="d-flex align-items-center justify-content-between p-4 bg-white border rounded-4 shadow-sm mb-4">
+                <div class="d-flex align-items-center justify-content-between p-4 fp-surface border rounded-4 shadow-sm mb-4">
                     <div>
                         <div class="text-muted fw-bold small text-uppercase" style="letter-spacing:1px;">Peso do Arquivo SQL</div>
-                        <div class="fw-black fs-2 text-dark">{{ stats.db_size_mb }} <span class="fs-5 text-muted">MB</span></div>
+                        <div class="fw-black fs-2">{{ stats.db_size_mb }} <span class="fs-5 text-muted">MB</span></div>
                     </div>
                     <a href="{{ download_db_url }}" class="btn btn-brand fp-stage-submit" onclick="return confirm('O Arquivo bruto .db contém todas as senhas criptografadas e dados de todos os usuários. Tem certeza de que quer baixar para a sua máquina local?');">
                         <i class="bi bi-cloud-arrow-down-fill me-2"></i>Extrair DB
                     </a>
                 </div>
 
-                <div class="bg-white border rounded-4 overflow-hidden">
+                <div class="fp-surface border rounded-4 overflow-hidden">
                   <table class="table table-hover mb-0">
                     <thead style="background:var(--surface-2);"><tr><th class="ps-3 py-2 small fw-bold text-muted">Variável (.env)</th><th class="pe-3 py-2 small fw-bold text-muted">Valor ativo</th></tr></thead>
                     <tbody>
                       {% for k, v in vars_sis.items() %}
-                      <tr><td class="ps-3 fw-bold text-dark" style="font-size:0.85rem;">{{ k }}</td><td class="pe-3 font-monospace text-muted small">{{ v }}</td></tr>
+                      <tr><td class="ps-3 fw-bold" style="font-size:0.85rem;">{{ k }}</td><td class="pe-3 font-monospace text-muted small">{{ v }}</td></tr>
                       {% endfor %}
                     </tbody>
                   </table>
@@ -138,12 +138,12 @@
 
         <div class="col-12 col-xl-6">
           <div class="card shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;border-top:5px solid var(--despesa)!important;">
-            <div class="card-header bg-white p-4 border-bottom">
-                <h6 class="fw-bold text-dark mb-0"><i class="bi bi-tools me-2 text-danger"></i>Ações críticas — irreversíveis</h6>
+            <div class="card-header fp-surface p-4 border-bottom">
+                <h6 class="fw-bold mb-0"><i class="bi bi-tools me-2 text-danger"></i>Ações críticas — irreversíveis</h6>
             </div>
             <div class="card-body p-4 bg-light d-flex flex-column gap-3">
-                <div class="p-4 bg-white border rounded-4 shadow-sm">
-                    <div class="fw-bold text-dark mb-1"><i class="bi bi-broadcast me-2 text-primary"></i>Forçar Atualização Telegram</div>
+                <div class="p-4 fp-surface border rounded-4 shadow-sm">
+                    <div class="fw-bold mb-1"><i class="bi bi-broadcast me-2 text-primary"></i>Forçar Atualização Telegram</div>
                     <div class="text-muted small mb-3 lh-sm">Ao mudar de domínio, o Telegram tem de ser re-avisado de onde está o código-fonte atual.</div>
                     <form method="post" action="{{ url_for('admin.admin_registrar_webhook') }}" class="form-loading">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -151,8 +151,8 @@
                     </form>
                 </div>
                 
-                <div class="p-4 bg-white border rounded-4 shadow-sm">
-                    <div class="fw-bold text-dark mb-1"><i class="bi bi-robot me-2 text-warning"></i>Mass-Update Gemini 2.0</div>
+                <div class="p-4 fp-surface border rounded-4 shadow-sm">
+                    <div class="fw-bold mb-1"><i class="bi bi-robot me-2 text-warning"></i>Mass-Update Gemini 2.0</div>
                     <div class="text-muted small mb-3 lh-sm">Força todos os usuários que ainda tenham modelos obsoletos nas configurações a usar o motor mais rápido atual.</div>
                     <form method="post" action="{{ url_for('admin.resetar_gemini') }}" class="form-loading" onsubmit="return confirm('Alterar os bancos de dados de todos os usuários?');">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -169,8 +169,8 @@
     {# ══════════════════════════ ABA APIs ══════════════════════════ #}
     <div class="tab-pane fade" id="tab-apis">
       <div class="card shadow-sm border-0" style="border-radius:var(--r-xl);overflow:hidden;">
-        <div class="card-header bg-white p-4 border-bottom">
-            <h6 class="fw-bold text-dark mb-0"><i class="bi bi-plug-fill me-2 text-success"></i>Conexões Externas</h6>
+        <div class="card-header fp-surface p-4 border-bottom">
+            <h6 class="fw-bold mb-0"><i class="bi bi-plug-fill me-2 text-success"></i>Conexões Externas</h6>
         </div>
         <div class="card-body p-4 bg-light">
           <div class="row g-3">
@@ -186,13 +186,13 @@
             ] %}
             {% for key, label, env_var, descricao in api_info %}
             <div class="col-12 col-md-6 col-xl-4">
-              <div class="p-4 rounded-4 border bg-white h-100 position-relative shadow-sm" style="{% if chaves[key] %}border-bottom:4px solid var(--success)!important;{% else %}border-bottom:4px solid var(--despesa)!important;{% endif %}">
+              <div class="p-4 rounded-4 border fp-surface h-100 position-relative shadow-sm" style="{% if chaves[key] %}border-bottom:4px solid var(--success)!important;{% else %}border-bottom:4px solid var(--despesa)!important;{% endif %}">
                 <div class="d-flex justify-content-between align-items-start mb-2">
-                    <div class="fw-black text-dark fs-6">{{ label }}</div>
+                    <div class="fw-black fs-6">{{ label }}</div>
                     {% if chaves[key] %}<i class="bi bi-check-circle-fill fs-5 text-success"></i>{% else %}<i class="bi bi-x-circle-fill fs-5 text-danger opacity-50"></i>{% endif %}
                 </div>
                 <div class="text-muted small mb-3 lh-sm">{{ descricao }}</div>
-                <code class="small fw-bold px-2 py-1 rounded bg-light border text-dark">{{ env_var }}</code>
+                <code class="small fw-bold px-2 py-1 rounded bg-light border">{{ env_var }}</code>
               </div>
             </div>
             {% endfor %}
@@ -204,10 +204,10 @@
     {# ══════════════════════════ ABA AUDITORIA ══════════════════════════ #}
     <div class="tab-pane fade" id="tab-auditoria">
       <div class="card shadow-sm border-0" style="border-radius:var(--r-xl);overflow:hidden;">
-        <div class="card-header bg-white p-4 border-bottom">
-            <h6 class="fw-bold text-dark mb-0"><i class="bi bi-fingerprint me-2 text-purple"></i>Rastro Forense dos Usuários</h6>
+        <div class="card-header fp-surface p-4 border-bottom">
+            <h6 class="fw-bold mb-0"><i class="bi bi-fingerprint me-2 text-purple"></i>Rastro Forense dos Usuários</h6>
         </div>
-        <div class="table-responsive bg-white">
+        <div class="table-responsive fp-surface">
           <table class="table table-hover align-middle mb-0" style="min-width:800px;">
             <thead style="background:var(--surface-2);">
               <tr>
@@ -220,8 +220,8 @@
             <tbody>
               {% for ev in stats.audit_recente %}
               <tr>
-                <td class="ps-4 fw-bold text-dark">{{ ev.nome or 'Sistema Interno' }}</td>
-                <td class="text-center"><span class="badge bg-light text-dark border shadow-sm px-3 py-2" style="font-family:monospace;font-size:0.7rem;">{{ ev.acao|upper }}</span></td>
+                <td class="ps-4 fw-bold">{{ ev.nome or 'Sistema Interno' }}</td>
+                <td class="text-center"><span class="badge bg-light border shadow-sm px-3 py-2" style="font-family:monospace;font-size:0.7rem;">{{ ev.acao|upper }}</span></td>
                 <td class="text-muted fw-bold small text-center"><i class="bi bi-calendar-event me-1"></i>{{ ev.criado_em | dataBR }}</td>
                 <td class="pe-4 text-muted small fw-bold font-monospace text-end">{{ ev.ip or 'localhost' }}</td>
               </tr>

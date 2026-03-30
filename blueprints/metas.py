@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-import requests
 _log = logging.getLogger(__name__)
 
 from datetime import datetime
@@ -108,7 +107,7 @@ def metas():
                 try:
                     prazo = datetime.strptime(d["data_prazo"], "%Y-%m-%d").date()
                     d["dias_restantes"] = (prazo - datetime.now().date()).days
-                except (requests.exceptions.RequestException, ConnectionError, TimeoutError):
+                except (ValueError, TypeError, OverflowError):
                     _log.warning('[metas] Erro silencioso em: d[dias_restantes] = (prazo - datetime.now().date()')
                     d["dias_restantes"] = None
             else:

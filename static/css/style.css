@@ -20,20 +20,20 @@
     --warning: #FFC107; --warning-bg: rgba(255,193,7,.10);
     
     /* Superfícies e Textos */
-    --surface: #FFFFFF; --surface-2: #F9FAFB; --surface-3: #F3F4F6;
-    --border: #E5E7EB; --border-dk: #D1D5DB;
+    --surface: #FFFFFF; --surface-2: #F8F9FB; --surface-3: #F1F3F7;
+    --border: #E8EAEE; --border-dk: #D4D8E0;
     --text-1: #111827; --text-2: #4B5563; --text-3: #9CA3AF;
     
     /* Sombras Premium */
-    --shadow-xs: 0 1px 2px rgba(0,0,0,.05);
-    --shadow-sm: 0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.06);
-    --shadow-md: 0 4px 6px rgba(0,0,0,.07), 0 2px 4px rgba(0,0,0,.06);
-    --shadow-lg: 0 10px 15px rgba(0,0,0,.08), 0 4px 6px rgba(0,0,0,.05);
-    --shadow-xl: 0 20px 25px rgba(0,0,0,.10), 0 10px 10px rgba(0,0,0,.04);
+    --shadow-xs: 0 1px 3px rgba(0,0,0,.04);
+    --shadow-sm: 0 2px 8px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
+    --shadow-md: 0 4px 16px rgba(0,0,0,.08), 0 2px 4px rgba(0,0,0,.04);
+    --shadow-lg: 0 8px 28px rgba(0,0,0,.09), 0 4px 8px rgba(0,0,0,.04);
+    --shadow-xl: 0 16px 40px rgba(0,0,0,.10), 0 6px 12px rgba(0,0,0,.04);
     
     /* Cantos Otimizados */
-    --r-sm: 6px; --r-md: 8px; --r-lg: 12px; --r-xl: 16px; --r-2xl: 20px; --r-full: 9999px;
-    --navbar-h: 64px; --botnav-h: 64px;
+    --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-xl: 20px; --r-2xl: 28px; --r-full: 9999px;
+    --navbar-h: 62px; --botnav-h: 64px;
 
     /* Escala Tipográfica Fintech (Padronização Global) */
     --text-xs: 0.75rem;    /* 12px - Badges, labels de tabelas, dicas */
@@ -49,10 +49,10 @@
 
 /* ── Tema Escuro (Variáveis Customizadas) ── */
 html[data-theme="dark"] {
-    --surface: #111827; 
-    --surface-2: #1F2937; 
-    --surface-3: #374151;
-    --border: #374151; 
+    --surface: #0F1117; 
+    --surface-2: #181C25; 
+    --surface-3: #222634;
+    --border: #2C3044; 
     --border-dk: #4B5563;
     --text-1: #F9FAFB; 
     --text-2: #9CA3AF; 
@@ -1068,7 +1068,6 @@ html[data-theme="dark"] .mobile-nav {
 
 
 /* ── Refinos de UX global — rodada final ── */
-.navbar-custom { height: 62px; }
 .nav-more-menu { min-width: 320px; max-width: 360px; }
 .nav-more-menu .dropdown-item { padding-top: .62rem; padding-bottom: .62rem; }
 .nav-more-menu .dropdown-header { padding-top: .7rem; padding-bottom: .35rem; }
@@ -1080,7 +1079,7 @@ html[data-theme="dark"] .mobile-nav {
 .quick-action-text { font-weight: 800; }
 .context-pill { font-size: .78rem; }
 .context-pill strong { font-weight: 800; }
-.menu-item, .nav-more-menu .dropdown-item { font-weight: 650; }
+.menu-item, .nav-more-menu .dropdown-item { font-weight: 700; }
 .mobile-nav .nav-tab { font-size: .66rem; }
 .mobile-nav .nav-tab-fab .fab-label { font-size: .66rem; }
 @media (max-width: 991.98px) {
@@ -1095,4 +1094,263 @@ html[data-theme="dark"] .mobile-nav {
   .quick-action-tile { min-height: 84px; padding: .82rem .78rem; }
   .quick-action-tile .quick-action-text, .quick-action-tile span:last-child { font-size: .86rem; }
   .header-search-shell { min-width: 100%; }
+}
+
+
+/* ==========================================================================
+   FIX-REVIEW-2026: Correções da revisão UX completa
+   ========================================================================== */
+
+/* FIX-DM-01: text-dark no modo escuro — força texto legível */
+html[data-theme="dark"] .text-dark {
+    color: var(--text-1) !important;
+}
+
+/* FIX-DM-02: bg-warning text-dark — garante legibilidade de badges */
+html[data-theme="dark"] .badge.bg-warning.text-dark {
+    color: #1a1a1a !important;
+}
+
+/* FIX-DM-03: input-group-text com bg-white em dark mode */
+html[data-theme="dark"] .input-group-text.bg-white {
+    background-color: var(--surface-2) !important;
+    color: var(--text-1) !important;
+    border-color: var(--border) !important;
+}
+
+/* FIX-DM-04: Onboarding step cards bg-white → var(--surface) */
+html[data-theme="dark"] .border.bg-white {
+    background-color: var(--surface) !important;
+    color: var(--text-1) !important;
+}
+
+/* FIX-TOAST-01: Toast position mobile — evita sobreposição com bottom nav */
+@media (max-width: 991.98px) {
+    #toast-container {
+        bottom: calc(var(--botnav-h) + 70px + env(safe-area-inset-bottom, 0px)) !important;
+        right: 12px !important;
+        left: 12px !important;
+    }
+}
+
+/* FIX-SEARCH-01: Mobile search bar animação suave */
+.mobile-header-search {
+    transition: opacity .2s ease, transform .2s ease;
+}
+.mobile-header-search[data-closing] {
+    opacity: 0;
+    transform: translateY(-4px);
+}
+
+/* FIX-BTN-01: Consistência de botões de formulário panel */
+.fp-form-panel {
+    border-top: 3px solid var(--brand) !important;
+}
+.fp-form-title {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    font-weight: 800;
+    margin-bottom: 1rem;
+    color: var(--text-1);
+}
+.fp-form-title i {
+    font-size: 1.1rem;
+}
+.text-brand { color: var(--brand) !important; }
+
+/* FIX-BTN-02: btn-brand em modais — garante padding consistente */
+.modal-footer .btn-brand,
+.fp-modal-footer .btn-brand {
+    min-height: var(--fp-control-h, 46px);
+}
+
+/* FIX-BTN-03: Botão soft-dark e soft-info que faltavam definição */
+.fp-btn-soft-dark {
+    background: var(--surface-3) !important;
+    color: var(--text-1) !important;
+    border: 1px solid var(--border) !important;
+}
+.fp-btn-soft-dark:hover {
+    background: var(--border) !important;
+}
+.fp-btn-soft-info {
+    background: var(--info-bg) !important;
+    color: var(--info) !important;
+    border: 1px solid rgba(13,202,240,.22) !important;
+}
+.fp-btn-soft-info:hover {
+    background: rgba(13,202,240,.18) !important;
+}
+
+/* FIX-KPI-DM: KPI cards variantes — cores no dark mode */
+html[data-theme="dark"] .kpi-card--neutro { --kpi-accent: var(--text-2); }
+html[data-theme="dark"] .kpi-card--positivo { --kpi-accent: #34D399; }
+html[data-theme="dark"] .kpi-card--negativo { --kpi-accent: #F87171; }
+html[data-theme="dark"] .kpi-card--info { --kpi-accent: #60A5FA; }
+html[data-theme="dark"] .kpi-card--brand { --kpi-accent: var(--brand); }
+
+.kpi-valor-neutro { color: var(--text-1) !important; }
+.kpi-valor-positivo { color: var(--receita) !important; }
+.kpi-valor-negativo { color: var(--despesa) !important; }
+.kpi-valor-info { color: #2563EB !important; }
+html[data-theme="dark"] .kpi-valor-info { color: #60A5FA !important; }
+.kpi-valor-brand { color: var(--brand) !important; }
+
+/* FIX-ACC-01: Melhoria de acessibilidade — focus visible global */
+:focus-visible {
+    outline: 2px solid var(--brand) !important;
+    outline-offset: 2px !important;
+}
+.btn:focus-visible,
+.form-control:focus-visible,
+.form-select:focus-visible {
+    outline: none !important;
+    box-shadow: 0 0 0 3px var(--brand-focus-ring) !important;
+}
+
+/* FIX-ANIM-01: Prefer reduced motion */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+/* FIX-DM-05: .fp-surface — substituto theme-aware para bg-white */
+.fp-surface {
+    background-color: var(--surface) !important;
+    color: var(--text-1) !important;
+}
+
+/* ==========================================================================
+   FIX-REVIEW-2026-R2: Correções UX — Revisão Completa (Rodada 2)
+   ========================================================================== */
+
+/* FIX-DM-06: bg-white genérico no dark mode — card-headers, table-responsive, etc. */
+html[data-theme="dark"] .card-header.bg-white,
+html[data-theme="dark"] .table-responsive.bg-white,
+html[data-theme="dark"] .table-section-card.bg-white,
+html[data-theme="dark"] .bg-white.p-2,
+html[data-theme="dark"] .bg-white.p-3,
+html[data-theme="dark"] .bg-white.p-4,
+html[data-theme="dark"] .bg-white.border,
+html[data-theme="dark"] code.bg-white,
+html[data-theme="dark"] .card-header.bg-white.p-4 {
+    background-color: var(--surface) !important;
+    color: var(--text-1) !important;
+}
+
+/* FIX-DM-07: input-group-text com bg-white (ex: transferências R$ prefix) */
+html[data-theme="dark"] .input-group-text.bg-white {
+    background-color: var(--surface-2) !important;
+    color: var(--text-1) !important;
+    border-color: var(--border) !important;
+}
+
+/* FIX-DM-08: bg-light em dark mode — badges e containers */
+html[data-theme="dark"] .badge.bg-light {
+    background-color: var(--surface-3) !important;
+    color: var(--text-1) !important;
+}
+html[data-theme="dark"] .badge.bg-light.text-dark {
+    color: var(--text-1) !important;
+}
+
+/* FIX-DM-09: .table-section-card no dark mode */
+html[data-theme="dark"] .table-section-card {
+    background-color: var(--surface) !important;
+    border-color: var(--border) !important;
+}
+html[data-theme="dark"] .table-section-card .card-header {
+    background-color: var(--surface) !important;
+    border-color: var(--border) !important;
+}
+
+/* FIX-DM-10: Botão btn-warning text-dark legibilidade */
+html[data-theme="dark"] .btn-warning.text-dark,
+html[data-theme="dark"] .btn-warning.fp-stage-submit.text-dark {
+    color: #1a1a1a !important;
+}
+
+/* FIX-DM-11: btn-outline-warning text-dark */
+html[data-theme="dark"] .btn-outline-warning.text-dark,
+html[data-theme="dark"] a.btn-outline-warning.text-dark {
+    color: #FFC107 !important;
+    border-color: #FFC107 !important;
+}
+html[data-theme="dark"] .btn-outline-warning.text-dark:hover {
+    background-color: rgba(255, 193, 7, .15) !important;
+    color: #FFC107 !important;
+}
+
+/* FIX-DM-12: form-select text-dark */
+html[data-theme="dark"] .form-select.text-dark,
+html[data-theme="dark"] .form-control.text-dark {
+    color: var(--text-1) !important;
+}
+
+/* FIX-A11Y-02: botão sino — melhoria visual consistente */
+.header-icon-btn .bi-bell-fill {
+    font-size: 1rem;
+}
+
+/* FIX-NOTIF-01: notificação dropdown sombra reforçada no dark */
+html[data-theme="dark"] #notif-dropdown {
+    background: var(--surface-2) !important;
+    border-color: var(--border) !important;
+    box-shadow: 0 20px 40px rgba(0,0,0,.4) !important;
+}
+
+/* FIX-TABLE-01: .table-section-card sem definição global — adicionada */
+.table-section-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r-xl);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+}
+.table-section-card .card-header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+}
+
+/* FIX-FORM-01: .form-section unificada — prioridade editar > lancamentos */
+.form-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r-xl);
+    box-shadow: var(--shadow-sm);
+    padding: clamp(1.25rem, 2vw, 2rem);
+    margin-bottom: 1.5rem;
+}
+.form-section-header {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 1.5rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--border);
+}
+
+/* FIX-MODAL-01: Garantir modal no dark mode */
+html[data-theme="dark"] .quick-launch-modal .modal-content {
+    background: var(--surface-2) !important;
+    border-color: var(--border) !important;
+}
+
+/* FIX-SPINNER-DM: Spinner dark mode */
+html[data-theme="dark"] #global-spinner {
+    background: rgba(15, 17, 23, .92) !important;
+}
+html[data-theme="dark"] #global-spinner > div:first-child {
+    border-color: var(--border) !important;
+    border-top-color: var(--brand) !important;
+}
+
+/* FIX-PWA-DM: PWA install banner dark mode */
+html[data-theme="dark"] .pwa-install-banner {
+    background: var(--surface-2) !important;
+    border-color: var(--border) !important;
 }

@@ -74,14 +74,14 @@
     <div id="simResultado" class="mt-4" style="display:none;"></div>
   </div>
 
-  <div class="table-section-card bg-white mt-4">
-    <div class="card-header p-4 bg-white border-bottom">
+  <div class="table-section-card fp-surface mt-4">
+    <div class="card-header p-4 fp-surface border-bottom">
       <div>
-        <h5 class="mb-1 fw-bold text-dark"><i class="bi bi-credit-card-2-front-fill me-2" style="color:var(--purple);"></i>Base atual dos cartões</h5>
+        <h5 class="mb-1 fw-bold"><i class="bi bi-credit-card-2-front-fill me-2" style="color:var(--purple);"></i>Base atual dos cartões</h5>
         <div class="small text-muted">Use esta tabela como referência rápida antes de simular.</div>
       </div>
     </div>
-    <div class="table-responsive bg-white">
+    <div class="table-responsive fp-surface">
       <table class="table table-hover align-middle mb-0" style="min-width:960px;">
         <thead style="background:var(--surface-2);">
           <tr>
@@ -96,10 +96,10 @@
           {% for c in cartoes %}
           <tr>
             <td class="ps-4 py-3">
-              <div class="fw-bold text-dark fp-brand-inline"><span class="fp-brand-icon" data-fp-brand="{{ c.nome }}"></span><span class="fp-brand-inline__text">{{ c.nome }}</span></div>
+              <div class="fw-bold fp-brand-inline"><span class="fp-brand-icon" data-fp-brand="{{ c.nome }}"></span><span class="fp-brand-inline__text">{{ c.nome }}</span></div>
               <div class="small text-muted mt-1">Fecha dia {{ c.fechamento }} · Vence dia {{ c.vencimento }}</div>
             </td>
-            <td class="text-end fw-bold text-dark">{{ c.limite|brl }}</td>
+            <td class="text-end fw-bold">{{ c.limite|brl }}</td>
             <td class="text-end fw-bold text-success">{{ c.disponivel|brl }}</td>
             <td class="text-end text-muted">{{ '%.0f'|format(c.pct_uso) }}%</td>
             <td class="pe-4 py-3"><span class="fp-brand-inline"><span class="fp-brand-icon" data-fp-brand="{{ c.conta_nome }}"></span><span class="fp-brand-inline__text">{{ c.conta_nome }}</span></span></td>
@@ -112,7 +112,7 @@
   {% else %}
   <div class="card p-5 text-center shadow-sm border-0">
     <i class="bi bi-credit-card-2-front fs-1 d-block mb-3 opacity-25"></i>
-    <h3 class="fw-black text-dark mb-2">Nenhum cartão disponível para simular</h3>
+    <h3 class="fw-black mb-2">Nenhum cartão disponível para simular</h3>
     <p class="text-muted mb-4">Cadastre ao menos um cartão para comparar prazo, limite e vencimento.</p>
     <a class="btn fp-btn-compact btn-brand" href="{{ url_for('config.index_contas') }}"><i class="bi bi-plus-circle"></i>Cadastrar cartão</a>
   </div>

@@ -62,9 +62,9 @@
       <div class="fatura-card">
         <div class="d-flex justify-content-between gap-3 align-items-start">
           <div>
-            <div class="fw-black text-dark fp-brand-inline" style="font-size:1.1rem;"><span class="fp-brand-icon" data-fp-brand="{{ fatura['nome'] }}"></span><span class="fp-brand-inline__text">{{ fatura['nome'] }}</span></div>
+            <div class="fw-black fp-brand-inline" style="font-size:1.1rem;"><span class="fp-brand-icon" data-fp-brand="{{ fatura['nome'] }}"></span><span class="fp-brand-inline__text">{{ fatura['nome'] }}</span></div>
             <div class="d-flex flex-wrap gap-2 mt-2">
-              <span class="badge text-dark bg-light border"><i class="bi bi-calendar2-range me-1"></i>{{ fatura['mes_fatura'] | mesBR }}</span>
+              <span class="badge bg-light border"><i class="bi bi-calendar2-range me-1"></i>{{ fatura['mes_fatura'] | mesBR }}</span>
               <span class="badge" style="background:var(--purple-bg);color:var(--purple);border:1px solid rgba(124,58,237,.15);">Fecha dia {{ fatura['dia_fechamento'] }}</span>
               <span class="badge" style="background:var(--brand-lt);color:var(--brand);border:1px solid var(--brand-border);">Vence dia {{ fatura['dia_vencimento'] }}</span>
             </div>
@@ -75,11 +75,11 @@
         </div>
 
         <div class="small text-muted d-flex flex-column gap-1">
-          <div><i class="bi bi-arrow-left-right me-2 text-primary"></i>Período do ciclo: <strong class="text-dark">{{ fatura['periodo_inicio'] }}</strong> a <strong class="text-dark">{{ fatura['periodo_fim'] }}</strong></div>
-          <div><i class="bi bi-bank me-2 text-brand"></i>Conta padrão: <strong class="text-dark fp-brand-inline"><span class="fp-brand-icon" data-fp-brand="{{ fatura['conta_nome'] }}"></span><span class="fp-brand-inline__text">{{ fatura['conta_nome'] }}</span></strong> <span class="text-muted">({{ fatura['saldo_conta_pagamento']|brl }})</span></div>
+          <div><i class="bi bi-arrow-left-right me-2 text-primary"></i>Período do ciclo: <strong >{{ fatura['periodo_inicio'] }}</strong> a <strong >{{ fatura['periodo_fim'] }}</strong></div>
+          <div><i class="bi bi-bank me-2 text-brand"></i>Conta padrão: <strong class="fp-brand-inline"><span class="fp-brand-icon" data-fp-brand="{{ fatura['conta_nome'] }}"></span><span class="fp-brand-inline__text">{{ fatura['conta_nome'] }}</span></strong> <span class="text-muted">({{ fatura['saldo_conta_pagamento']|brl }})</span></div>
           <div><i class="bi bi-receipt me-2 text-muted"></i>{{ fatura['qtd_pendentes'] }} item(ns) em aberto neste ciclo</div>
           {% if fatura.get('usa_snapshot_implantacao') %}<div><i class="bi bi-clipboard-data me-2 text-info"></i>Inclui saldo implantado de {{ fatura['implantada_fatura_aberta']|brl }}</div>{% endif %}
-          <div><i class="bi bi-calendar-x me-2 text-danger"></i>Data sugerida de pagamento: <strong class="text-dark">{{ fatura['data_vencimento'] | dataBR }}</strong></div>
+          <div><i class="bi bi-calendar-x me-2 text-danger"></i>Data sugerida de pagamento: <strong >{{ fatura['data_vencimento'] | dataBR }}</strong></div>
         </div>
 
         <div class="fatura-total text-center">
@@ -120,7 +120,7 @@
     <div class="col-12">
       <div class="card p-5 text-center shadow-sm border-0" style="border-radius:var(--r-xl);border-top:5px solid var(--receita)!important;">
         <i class="bi bi-emoji-sunglasses-fill" style="font-size:4rem;color:var(--receita);display:block;margin-bottom:1rem;"></i>
-        <h3 class="fw-black text-dark mb-2">Nenhuma fatura pendente</h3>
+        <h3 class="fw-black mb-2">Nenhuma fatura pendente</h3>
         <p class="text-muted mb-4 fs-6">Não há faturas em aberto para <strong>{{ mes | mesBR }}</strong>.</p>
         <div class="d-flex flex-wrap justify-content-center gap-2">
           <a href="{{ url_for('contas.conta_cartao', mes=mes) }}" class="btn fp-btn-compact fp-btn-soft-dark"><i class="bi bi-wallet2 me-1"></i>Ver contas e cartões</a>
@@ -133,9 +133,9 @@
 
   {% if pagamentos_recentes %}
   <div class="history-card p-0 overflow-hidden">
-    <div class="card-header bg-white border-bottom p-4 d-flex justify-content-between align-items-center">
+    <div class="card-header fp-surface border-bottom p-4 d-flex justify-content-between align-items-center">
       <div>
-        <div class="fw-bold text-dark"><i class="bi bi-clock-history me-2 text-muted"></i>Últimos pagamentos de fatura</div>
+        <div class="fw-bold"><i class="bi bi-clock-history me-2 text-muted"></i>Últimos pagamentos de fatura</div>
         <div class="small text-muted">Histórico recente para conferência rápida</div>
       </div>
     </div>
@@ -152,7 +152,7 @@
         <tbody>
           {% for pg in pagamentos_recentes %}
           <tr>
-            <td class="ps-4 fw-bold text-dark">{{ pg.data_pagamento | dataBR }}</td>
+            <td class="ps-4 fw-bold">{{ pg.data_pagamento | dataBR }}</td>
             <td>{{ pg.cartao_nome or 'Cartão' }} <span class="text-muted small">· {{ pg.ano_mes | mesBR }}</span></td>
             <td>{{ pg.conta_nome or 'Conta' }}</td>
             <td class="pe-4 text-end fw-bold text-danger">{{ pg.valor | brl }}</td>

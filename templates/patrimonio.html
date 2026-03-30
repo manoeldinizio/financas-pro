@@ -48,8 +48,8 @@
       <div class="kpi-label"><i class="bi bi-pie-chart-fill me-1"></i>Distribuição</div>
       <div class="kpi-value kpi-valor-brand mb-1">{{ "%.0f"|format(resumo.pct_variavel) }}% Var</div>
       <div class="kpi-sub mt-2">
-          Fixa: <span class="fw-bold text-dark">{{ resumo.fixa|brl }}</span><br>
-          Var:  <span class="fw-bold text-dark">{{ resumo.variavel|brl }}</span>
+          Fixa: <span class="fw-bold">{{ resumo.fixa|brl }}</span><br>
+          Var:  <span class="fw-bold">{{ resumo.variavel|brl }}</span>
       </div>
     </div>
   </div>
@@ -58,14 +58,14 @@
 <div class="row g-4 mb-4">
     <div class="col-12 col-xl-4">
         <div class="card p-4 shadow-sm border-0 h-100" style="border-radius:var(--r-xl);">
-          <h5 class="fw-bold text-dark mb-4"><i class="bi bi-plus-square-fill me-2 text-success"></i>Novo Ativo / Passivo</h5>
+          <h5 class="fw-bold mb-4"><i class="bi bi-plus-square-fill me-2 text-success"></i>Novo Ativo / Passivo</h5>
           <form method="POST" class="row g-3 form-loading">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <input type="hidden" name="acao" value="add">
 
             <div class="col-12">
               <label class="form-label text-muted small fw-bold">Classe Patrimonial</label>
-              <select class="form-select form-select-lg fw-bold text-dark" name="tipo" id="tipoPat" onchange="ajustarCamposPat()">
+              <select class="form-select form-select-lg fw-bold" name="tipo" id="tipoPat" onchange="ajustarCamposPat()">
                 <option value="reserva">🛡️ Reserva de Emergência</option>
                 <option value="investimento">📈 Investimento / Ação</option>
                 <option value="bem">🏠 Ativo Físico (Imóvel, Veículo)</option>
@@ -141,9 +141,9 @@
     
     <div class="col-12 col-xl-8">
         <div class="card p-0 shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;">
-          <div class="card-header p-4 bg-white border-bottom d-flex justify-content-between align-items-center">
-            <h5 class="mb-0 fw-bold text-dark"><i class="bi bi-list-columns-reverse me-2 text-muted"></i>Balanço Patrimonial</h5>
-            <span class="badge bg-light text-dark border shadow-sm">{{ itens|length }} Ativos / Passivos</span>
+          <div class="card-header p-4 fp-surface border-bottom d-flex justify-content-between align-items-center">
+            <h5 class="mb-0 fw-bold"><i class="bi bi-list-columns-reverse me-2 text-muted"></i>Balanço Patrimonial</h5>
+            <span class="badge bg-light border shadow-sm">{{ itens|length }} Ativos / Passivos</span>
           </div>
 
           <div class="table-responsive" style="height:calc(100% - 75px);overflow-y:auto;">
@@ -162,7 +162,7 @@
                 {% for p in itens %}
                 <tr style="border-left: 3px solid {% if p['tipo'] == 'divida' %}var(--despesa){% else %}var(--receita){% endif %};">
                   <td class="ps-4">
-                      <div class="fw-bold text-dark" style="font-size:0.95rem;">{{ p['descricao'] }}</div>
+                      <div class="fw-bold" style="font-size:0.95rem;">{{ p['descricao'] }}</div>
                       <div class="text-muted small">
                           <span class="badge bg-secondary me-1" style="font-size:0.6rem;">{{ p['tipo']|upper }}</span>
                           {% if p['prazo_projeto'] %}{{ p['prazo_projeto'] }}{% endif %}
@@ -170,7 +170,7 @@
                       </div>
                   </td>
                   <td>
-                      <div class="fw-semibold text-dark" style="font-size:0.85rem;">{{ p['instituicao'] or '—' }}</div>
+                      <div class="fw-semibold" style="font-size:0.85rem;">{{ p['instituicao'] or '—' }}</div>
                       <div class="text-muted small">{{ p['classe_investimento'] or '—' }}</div>
                   </td>
                   <td class="text-end fw-bold {% if p['tipo'] != 'divida' %}text-success{% else %}text-muted{% endif %}">
@@ -257,7 +257,7 @@
 <div class="row g-4 mb-5">
     <div class="col-12 col-lg-6">
         <div class="card p-4 shadow-sm border-0 h-100" style="border-radius:var(--r-xl);">
-          <h6 class="fw-bold mb-4 text-dark"><i class="bi bi-bar-chart-line-fill text-brand me-2"></i>Alocação do Portfólio</h6>
+          <h6 class="fw-bold mb-4"><i class="bi bi-bar-chart-line-fill text-brand me-2"></i>Alocação do Portfólio</h6>
           <div class="chart-container" style="height:250px;">
             <canvas id="chartAlocacaoPat"></canvas>
           </div>
@@ -267,11 +267,11 @@
     <div class="col-12 col-lg-6">
         <div class="card p-4 shadow-sm border-0 h-100" style="border-radius:var(--r-xl);">
           <div class="d-flex justify-content-between align-items-center mb-4">
-            <h6 class="mb-0 fw-bold text-dark"><i class="bi bi-camera-fill me-2" style="color:var(--purple);"></i>Histórico de Evolução</h6>
+            <h6 class="mb-0 fw-bold"><i class="bi bi-camera-fill me-2" style="color:var(--purple);"></i>Histórico de Evolução</h6>
             <span class="badge bg-light text-muted border shadow-sm">Últimos 12 meses</span>
           </div>
 
-          <div class="table-responsive bg-white rounded-3 border">
+          <div class="table-responsive fp-surface rounded-3 border">
             <table class="table table-hover align-middle mb-0">
               <thead style="background:var(--surface-2);">
                   <tr>
@@ -283,7 +283,7 @@
               <tbody>
                 {% for s in snaps %}
                 <tr>
-                  <td class="ps-3 fw-bold text-dark"><i class="bi bi-calendar-event me-2 text-muted"></i>{{ s['ano_mes'] | mesBR }}</td>
+                  <td class="ps-3 fw-bold"><i class="bi bi-calendar-event me-2 text-muted"></i>{{ s['ano_mes'] | mesBR }}</td>
                   <td class="text-end fw-black text-success">{{ s['patrimonio_liquido']|brl }}</td>
                   <td class="text-end pe-3">
                       <span class="badge rounded-pill" style="background:var(--purple-bg);color:var(--purple);">{{ "%.0f"|format(s['pct_variavel']) }}% Var</span>

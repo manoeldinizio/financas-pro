@@ -57,15 +57,15 @@
     </div>
   </div>
 
-  <div class="table-section-card mb-4 bg-white">
-    <div class="card-header p-4 bg-white border-bottom d-flex justify-content-between align-items-center">
+  <div class="table-section-card mb-4 fp-surface">
+    <div class="card-header p-4 fp-surface border-bottom d-flex justify-content-between align-items-center">
       <div>
-        <h5 class="mb-1 fw-bold text-dark"><i class="bi bi-bank me-2" style="color:var(--receita);"></i>Contas</h5>
+        <h5 class="mb-1 fw-bold"><i class="bi bi-bank me-2" style="color:var(--receita);"></i>Contas</h5>
         <div class="small text-muted">Saldo anterior, entradas, saídas e saldo consolidado do período.</div>
       </div>
       <a class="btn btn-sm btn-outline-secondary fw-bold fp-btn-compact" href="{{ url_for('config.index_contas') }}"><i class="bi bi-gear-fill me-1"></i>Gerenciar</a>
     </div>
-    <div class="table-responsive bg-white">
+    <div class="table-responsive fp-surface">
       <table class="table table-hover align-middle mb-0" style="min-width:860px;">
         <thead style="background:var(--surface-2);">
           <tr>
@@ -81,7 +81,7 @@
           {% for c in contas %}
           <tr id="conta_{{ c.id }}" class="{% if request.args.get('highlight') == ('conta_' ~ c.id) %}table-warning{% endif %}" style="border-left:4px solid var(--receita);">
             <td class="ps-4 py-3">
-              <div class="fw-bold text-dark fp-brand-inline"><span class="fp-brand-icon" data-fp-brand="{{ c.nome }}"></span><span class="fp-brand-inline__text">{{ c.nome }}</span></div>
+              <div class="fw-bold fp-brand-inline"><span class="fp-brand-icon" data-fp-brand="{{ c.nome }}"></span><span class="fp-brand-inline__text">{{ c.nome }}</span></div>
               {% if c.compartilhada %}
               <span class="badge mt-1" style="background:var(--purple-bg);color:var(--purple);border:1px solid rgba(124,58,237,.2);font-size:0.72rem;"><i class="bi bi-house-door-fill me-1"></i>Compartilhada</span>
               {% else %}
@@ -91,7 +91,7 @@
             <td class="text-end text-muted fw-medium">{{ c.saldo_ini|brl }}</td>
             <td class="text-end fw-bold text-success">{{ c.entradas|brl }}</td>
             <td class="text-end fw-bold text-danger">{{ c.saidas|brl }}</td>
-            <td class="text-end fw-bold text-dark">{{ c.saldo_fim|brl }}</td>
+            <td class="text-end fw-bold">{{ c.saldo_fim|brl }}</td>
             <td class="text-end pe-4 fw-black fs-5 {% if c.saldo_atual >= 0 %}text-success{% else %}text-danger{% endif %}">{{ c.saldo_atual|brl }}</td>
           </tr>
           {% else %}
@@ -102,10 +102,10 @@
     </div>
   </div>
 
-  <div class="table-section-card bg-white">
-    <div class="card-header p-4 bg-white border-bottom d-flex justify-content-between align-items-center">
+  <div class="table-section-card fp-surface">
+    <div class="card-header p-4 fp-surface border-bottom d-flex justify-content-between align-items-center">
       <div>
-        <h5 class="mb-1 fw-bold text-dark"><i class="bi bi-credit-card-2-front-fill me-2" style="color:var(--purple);"></i>Cartões</h5>
+        <h5 class="mb-1 fw-bold"><i class="bi bi-credit-card-2-front-fill me-2" style="color:var(--purple);"></i>Cartões</h5>
         <div class="small text-muted">Uso do limite, valor do ciclo, pendências e vínculo com a conta de pagamento.</div>
       </div>
       <div class="d-flex gap-2 flex-wrap">
@@ -113,7 +113,7 @@
         <a class="btn btn-sm btn-outline-secondary fw-bold px-3 shadow-sm" href="{{ url_for('contas.simular_cartao', mes=mes) }}"><i class="bi bi-calculator me-1"></i>Abrir simulador</a>
       </div>
     </div>
-    <div class="table-responsive bg-white">
+    <div class="table-responsive fp-surface">
       <table class="table table-hover align-middle mb-0" style="min-width:1080px;">
         <thead style="background:var(--surface-2);">
           <tr>
@@ -129,18 +129,18 @@
           {% for c in cartoes %}
           <tr id="cartao_{{ c.id }}" class="{% if request.args.get('highlight') == ('cartao_' ~ c.id) %}table-warning{% endif %}" style="border-left:4px solid {% if c.pct_uso >= 85 %}var(--despesa){% else %}var(--purple){% endif %};">
             <td class="ps-4 py-3">
-              <div class="fw-bold text-dark fp-brand-inline"><span class="fp-brand-icon" data-fp-brand="{{ c.nome }}"></span><span class="fp-brand-inline__text">{{ c.nome }}</span></div>
+              <div class="fw-bold fp-brand-inline"><span class="fp-brand-icon" data-fp-brand="{{ c.nome }}"></span><span class="fp-brand-inline__text">{{ c.nome }}</span></div>
               <div class="small text-muted mt-1">
-                <i class="bi bi-arrow-return-right me-1"></i>Conta de pagamento: <span class="fw-bold text-dark fp-brand-inline"><span class="fp-brand-icon" data-fp-brand="{{ c.conta_nome }}"></span><span class="fp-brand-inline__text">{{ c.conta_nome }}</span></span>
+                <i class="bi bi-arrow-return-right me-1"></i>Conta de pagamento: <span class="fw-bold fp-brand-inline"><span class="fp-brand-icon" data-fp-brand="{{ c.conta_nome }}"></span><span class="fp-brand-inline__text">{{ c.conta_nome }}</span></span>
               </div>
               <div class="d-flex flex-wrap gap-2 mt-2">
-                <span class="badge bg-light border text-dark">Fecha dia {{ c.fechamento }}</span>
+                <span class="badge bg-light border">Fecha dia {{ c.fechamento }}</span>
                 <span class="badge" style="background:var(--brand-lt);color:var(--brand);border:1px solid var(--brand-border);">Vence dia {{ c.vencimento }}</span>
                 <span class="badge bg-light border text-muted">{{ c.total_lancamentos }} lançamento(s)</span>
                 {% if c.usa_snapshot_implantacao %}<span class="badge bg-info-subtle text-info border">Implantação ativa</span>{% endif %}
               </div>
             </td>
-            <td class="text-end fw-bold text-dark">{{ c.limite|brl }}</td>
+            <td class="text-end fw-bold">{{ c.limite|brl }}</td>
             <td class="px-3">
               <div class="d-flex justify-content-between mb-1" style="font-size:.74rem;">
                 <span class="fw-bold {% if c.pct_uso >= 85 %}text-danger{% else %}text-muted{% endif %}">{{ '%.0f'|format(c.pct_uso) }}% utilizado</span>
@@ -150,7 +150,7 @@
                 <div class="progress-bar {% if c.pct_uso >= 85 %}bg-danger{% else %}bg-purple{% endif %}" style="width:{{ [c.pct_uso, 100]|min }}%;{% if c.pct_uso < 85 %}background-color:var(--purple);{% endif %}"></div>
               </div>
             </td>
-            <td class="text-end fw-black fs-5 text-dark">{{ c.total_ciclo|brl }}</td>
+            <td class="text-end fw-black fs-5">{{ c.total_ciclo|brl }}</td>
             <td class="text-end fw-bold {% if c.pendente > 0 %}text-warning{% else %}text-success{% endif %}">{{ c.pendente|brl }}</td>
             <td class="text-end pe-4">
               {% if c.fatura_paga %}

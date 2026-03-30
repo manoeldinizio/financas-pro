@@ -7,23 +7,7 @@
 .tr-receita td:first-child { padding-left: .65rem !important; }
 .tr-despesa td:first-child { padding-left: .65rem !important; }
 
-.form-section {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--r-lg);
-    box-shadow: var(--shadow-sm);
-    padding: 1.5rem;
-    margin-bottom: 1.5rem;
-}
-
-.form-section-header {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 1.2rem;
-    padding-bottom: .75rem;
-    border-bottom: 1px solid var(--border);
-}
+/* FIX-CSS-DEDUP-01: .form-section movida para style.css (FIX-FORM-01) */
 
 .tipo-toggle { display: flex; gap: 8px; margin-bottom: 0; }
 .tipo-toggle label {

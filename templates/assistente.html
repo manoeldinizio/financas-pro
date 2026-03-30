@@ -20,7 +20,7 @@
     <form method="GET" action="{{ url_for('assistente.assistente') }}" class="d-flex gap-2 form-loading">
       <input type="month" name="mes" value="{{ mes }}" class="form-control form-control-sm fw-bold shadow-sm" onchange="this.form.submit()" style="width:160px;cursor:pointer;">
     </form>
-    <a class="btn btn-sm btn-outline-secondary fw-bold rounded-pill bg-white shadow-sm" href="{{ url_for('config.config') }}">
+    <a class="btn btn-sm btn-outline-secondary fw-bold rounded-pill fp-surface shadow-sm" href="{{ url_for('config.config') }}">
       <i class="bi bi-sliders me-1"></i>Configurar IA
     </a>
   </div>
@@ -50,7 +50,7 @@
   <div class="col-12 col-xl-7">
     <div class="chat-wrap h-100">
         
-      <div class="bg-white p-3 border-bottom d-flex align-items-center gap-3">
+      <div class="fp-surface p-3 border-bottom d-flex align-items-center gap-3">
           <div class="bot-avatar" style="width:44px;height:44px;font-size:1.4rem;background:linear-gradient(135deg, var(--brand), var(--purple));color:white;"><i class="bi bi-stars"></i></div>
           <div>
               <div class="fw-bold fs-5 text-dark lh-1">Assistente operacional</div>
@@ -96,7 +96,7 @@
   <div class="col-12 col-xl-5">
     
     <div class="card shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);overflow:hidden;">
-      <div class="card-header bg-white p-4 border-bottom d-flex justify-content-between align-items-center">
+      <div class="card-header fp-surface p-4 border-bottom d-flex justify-content-between align-items-center">
         <div>
           <div class="fw-bold text-dark"><i class="bi bi-clipboard-data-fill me-2 text-primary"></i>Contexto financeiro</div>
           <div class="text-muted small">Base usada pela IA para responder e sugerir ações</div>
@@ -110,7 +110,7 @@
       </div>
 
       <div class="card-body p-4 bg-light">
-        <div class="p-3 bg-white border rounded-4 shadow-sm">
+        <div class="p-3 fp-surface border rounded-4 shadow-sm">
             <div class="kpi-mini">
               <span class="lbl">Volume de Entradas</span>
               <span class="val text-success">{{ snapshot.kpis.receitas_mes|brl }}</span>

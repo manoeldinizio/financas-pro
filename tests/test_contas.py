@@ -33,7 +33,7 @@ def test_criar_conta(auth_client, sample_user, db):
 @pytest.mark.integration
 def test_listar_contas(auth_client, sample_contas):
     """Test listing bank accounts."""
-    response = auth_client.get("/contas")
+    response = auth_client.get("/conta-cartao")
     assert response.status_code == 200
     assert b"Contas" in response.data
 
@@ -169,7 +169,7 @@ def test_conta_compartilhada(db, sample_user):
 @pytest.mark.integration
 def test_contas_requires_auth(client):
     """Test contas page requires authentication."""
-    response = client.get("/contas")
+    response = client.get("/conta-cartao")
     assert response.status_code == 302 or b"Login" in response.data
 
 

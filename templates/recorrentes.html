@@ -53,10 +53,10 @@
   <div class="row g-4">
     <div class="col-12 col-xl-4">
       <div class="card shadow-sm border-0 h-100 fp-form-panel">
-        <div class="card-header bg-white p-4 border-bottom">
+        <div class="card-header fp-surface p-4 border-bottom">
           <div class="fp-form-title">
             <div>
-              <h5 class="fw-bold text-dark mb-1"><i class="bi bi-plus-circle-fill me-2 text-brand"></i>Nova recorrência</h5>
+              <h5 class="fw-bold mb-1"><i class="bi bi-plus-circle-fill me-2 text-brand"></i>Nova recorrência</h5>
               <div class="small text-muted">Crie uma assinatura, cobrança fixa ou recebimento periódico.</div>
             </div>
           </div>
@@ -172,14 +172,14 @@
 
     <div class="col-12 col-xl-8">
       <div class="card shadow-sm border-0 h-100 fp-form-panel">
-        <div class="card-header bg-white p-4 border-bottom d-flex justify-content-between align-items-center">
+        <div class="card-header fp-surface p-4 border-bottom d-flex justify-content-between align-items-center">
           <div>
-            <h5 class="fw-bold text-dark mb-1"><i class="bi bi-list-columns-reverse me-2 text-muted"></i>Itens ativos</h5>
+            <h5 class="fw-bold mb-1"><i class="bi bi-list-columns-reverse me-2 text-muted"></i>Itens ativos</h5>
             <div class="small text-muted">Próxima execução, origem financeira, natureza e valor contratado.</div>
           </div>
-          <span class="badge bg-light text-dark border">{{ recorrentes|length }} ativo(s)</span>
+          <span class="badge bg-light border">{{ recorrentes|length }} ativo(s)</span>
         </div>
-        <div class="table-responsive bg-white" style="max-height:720px;overflow:auto;">
+        <div class="table-responsive fp-surface" style="max-height:720px;overflow:auto;">
           <table class="table table-hover align-middle mb-0" style="min-width:980px;">
             <thead style="background:var(--surface-2);position:sticky;top:0;z-index:2;">
               <tr>
@@ -194,7 +194,7 @@
               {% for rec in recorrentes %}
               <tr id="recorrente_{{ rec['id'] }}" class="{% if request.args.get('highlight') == ('' ~ rec['id']) %}table-warning{% endif %}" style="border-left:4px solid {% if rec['natureza'] == 'Entrada' %}var(--receita){% else %}var(--despesa){% endif %};">
                 <td class="ps-4 py-3">
-                  <div class="fw-bold text-dark">{{ rec['proxima_execucao'] }}</div>
+                  <div class="fw-bold">{{ rec['proxima_execucao'] }}</div>
                   <div class="mt-2 d-flex flex-wrap gap-2">
                     <span class="next-chip"><i class="bi bi-arrow-repeat me-1"></i>{{ rec['frequencia_label'] }}</span>
                     {% if rec.get('debito_automatico') %}
@@ -203,7 +203,7 @@
                   </div>
                 </td>
                 <td>
-                  <div class="fw-bold text-dark">{{ rec['descricao'] }}</div>
+                  <div class="fw-bold">{{ rec['descricao'] }}</div>
                   <div class="small text-muted mt-1">
                     {% if rec['meio_tipo'] == 'Conta' %}<i class="bi bi-bank me-1 text-primary"></i>{% elif rec['meio_tipo'] == 'Cartão' %}<i class="bi bi-credit-card-2-front me-1" style="color:var(--purple);"></i>{% elif rec['meio_tipo'] == 'Pix' %}<i class="bi bi-qr-code-scan me-1 text-info"></i>{% else %}<i class="bi bi-cash-stack me-1 text-muted"></i>{% endif %}
                     {{ rec['meio_tipo'] }} · <span class="fw-bold">{{ rec['meio_nome'] }}</span>

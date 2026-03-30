@@ -20,7 +20,7 @@
             <div style="width:64px;height:64px;border-radius:50%;background:rgba(13,202,240,0.15);color:var(--info);display:flex;align-items:center;justify-content:center;font-size:2rem;margin:0 auto 15px;">
                 <i class="bi bi-send-check-fill"></i>
             </div>
-            <h4 class="fw-bold text-dark mb-1">Nova Transferência</h4>
+            <h4 class="fw-bold mb-1">Nova Transferência</h4>
             <p class="text-muted small mb-0">Esta operação não altera o seu patrimônio líquido total.</p>
         </div>
 
@@ -60,8 +60,8 @@
           <div class="mb-3">
             <label class="form-label text-center w-100">Valor da Operação</label>
             <div class="input-group input-group-lg shadow-sm">
-              <span class="input-group-text bg-white border-end-0 fw-bold text-muted">R$</span>
-              <input type="text" class="form-control border-start-0 fw-black text-dark money-input" name="valor" value="{{ request.args.get('valor', '') }}" placeholder="0,00" required style="font-size:1.5rem;">
+              <span class="input-group-text fp-surface border-end-0 fw-bold text-muted">R$</span>
+              <input type="text" class="form-control border-start-0 fw-black money-input" name="valor" value="{{ request.args.get('valor', '') }}" placeholder="0,00" required style="font-size:1.5rem;">
             </div>
           </div>
 
@@ -80,8 +80,8 @@
 
     <div class="col-12 col-lg-7">
       <div class="card shadow-sm border-0 h-100" style="border-radius:var(--r-xl);">
-        <div class="card-header bg-white p-4 border-bottom">
-            <h5 class="fw-bold text-dark mb-0"><i class="bi bi-clock-history text-muted me-2"></i>Histórico Recente</h5>
+        <div class="card-header fp-surface p-4 border-bottom">
+            <h5 class="fw-bold mb-0"><i class="bi bi-clock-history text-muted me-2"></i>Histórico Recente</h5>
         </div>
         {% if historico %}
         <div class="table-responsive">
@@ -98,7 +98,7 @@
               <tr>
                 <td class="ps-4 text-muted small fw-bold">{{ h.data }}</td>
                 <td>
-                  <div class="fw-bold text-dark" style="font-size:1.05rem;">{{ (h.valor)|brl }}</div>
+                  <div class="fw-bold" style="font-size:1.05rem;">{{ (h.valor)|brl }}</div>
                   <div class="text-muted small mt-1">
                       <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill"><i class="bi bi-arrow-up-right me-1"></i>{{ h.nome_origem }}</span>
                       <i class="bi bi-arrow-right mx-1 text-muted"></i>

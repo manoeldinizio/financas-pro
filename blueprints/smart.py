@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import logging
 import sqlite3
-import requests
 _log = logging.getLogger(__name__)
 
 import re
@@ -216,7 +215,7 @@ def parse_entrada_rapida(conn, uid: int, texto: str, *, default_mes: Optional[st
             cat_nome = str(sug.get("nome_categoria") or "")
             confianca = float(sug.get("confianca") or 0.0)
             fonte = "regra" if confianca >= 0.999 else "historico"
-    except (requests.exceptions.RequestException, ConnectionError, TimeoutError):
+    except (ValueError, TypeError, OverflowError):
         _log.warning('[smart] Erro silencioso em: fonte = regra if confianca >= 0.999 else historico')
         pass
 

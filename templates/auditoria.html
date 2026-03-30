@@ -54,10 +54,10 @@
   {% if matriz_coerencia %}
   <div class="col-12">
     <div class="card p-0 shadow-sm border-0" style="border-radius:var(--r-xl);overflow:hidden;border-top:5px solid var(--primary)!important;">
-      <div class="card-header bg-white p-4 border-bottom">
+      <div class="card-header fp-surface p-4 border-bottom">
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
           <div>
-            <h5 class="fw-bold text-dark mb-0"><i class="bi bi-diagram-2-fill me-2 text-primary"></i>Matriz de coerência financeira</h5>
+            <h5 class="fw-bold mb-0"><i class="bi bi-diagram-2-fill me-2 text-primary"></i>Matriz de coerência financeira</h5>
             <div class="text-muted small mt-1">Resumo executivo do que foi checado. Leia a frase principal, valide os números e use a ação sugerida quando houver revisão.</div>
           </div>
           <div class="d-flex gap-2 flex-wrap">
@@ -82,7 +82,7 @@
             {% for item in matriz_coerencia %}
               <tr style="border-left:3px solid {% if item.status == 'OK' %}var(--receita){% else %}var(--warning){% endif %};">
                 <td class="ps-4">
-                  <div class="fw-bold text-dark">{{ item.area }}</div>
+                  <div class="fw-bold">{{ item.area }}</div>
                 </td>
                 <td>
                   {% if item.status == 'OK' %}
@@ -125,12 +125,12 @@
   
   <div class="col-12 col-xl-6">
     <div class="card p-0 shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;border-top:5px solid var(--warning)!important;">
-      <div class="card-header bg-white p-4 border-bottom d-flex justify-content-between align-items-center">
+      <div class="card-header fp-surface p-4 border-bottom d-flex justify-content-between align-items-center">
         <div>
-            <h5 class="fw-bold text-dark mb-0"><i class="bi bi-tag-fill me-2 text-warning"></i>Despesas Sem Categoria</h5>
+            <h5 class="fw-bold mb-0"><i class="bi bi-tag-fill me-2 text-warning"></i>Despesas Sem Categoria</h5>
             <div class="text-muted small mt-1">Lançamentos órfãos que distorcem os gráficos (Últimos 60 dias).</div>
         </div>
-        <a class="btn btn-sm btn-outline-warning fw-bold text-dark rounded-pill shadow-sm" href="{{ url_for('lancamentos.lancamentos', sem_categoria=1) }}">Corrigir no Extrato</a>
+        <a class="btn btn-sm btn-outline-warning fw-bold rounded-pill shadow-sm" href="{{ url_for('lancamentos.lancamentos', sem_categoria=1) }}">Corrigir no Extrato</a>
       </div>
 
       <div class="table-responsive bg-light h-100" style="max-height:400px;overflow-y:auto;">
@@ -148,7 +148,7 @@
               <tr style="border-left:3px solid transparent;">
                 <td class="ps-4 text-muted small"><i class="bi bi-calendar-event me-1"></i>{{ it.data_competencia | dataBR }}</td>
                 <td>
-                    <div class="fw-bold text-dark">{{ it.descricao }}</div>
+                    <div class="fw-bold">{{ it.descricao }}</div>
                     <div class="text-muted" style="font-size:0.75rem;">{{ it.meio_nome or it.meio_pagamento }}</div>
                 </td>
                 <td class="text-end fw-black {% if it.valor < 0 %}text-danger{% else %}text-success{% endif %}">{{ (it.valor|abs)|brl }}</td>
@@ -171,9 +171,9 @@
 
   <div class="col-12 col-xl-6">
     <div class="card p-0 shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;border-top:5px solid var(--despesa)!important;">
-      <div class="card-header bg-white p-4 border-bottom d-flex justify-content-between align-items-center">
+      <div class="card-header fp-surface p-4 border-bottom d-flex justify-content-between align-items-center">
         <div>
-            <h5 class="fw-bold text-dark mb-0"><i class="bi bi-alarm-fill me-2 text-danger"></i>Obrigações Diretas Vencidas</h5>
+            <h5 class="fw-bold mb-0"><i class="bi bi-alarm-fill me-2 text-danger"></i>Obrigações Diretas Vencidas</h5>
             <div class="text-muted small mt-1">{{ explicacao_vencidos }}</div>
         </div>
         <a class="btn btn-sm btn-outline-danger fw-bold rounded-pill shadow-sm" href="{{ url_for('lancamentos.lancamentos', pendentes_vencidos=1) }}">Pagar no Extrato</a>
@@ -193,7 +193,7 @@
               <tr style="border-left:3px solid var(--despesa);">
                 <td class="ps-4 text-danger fw-bold small"><i class="bi bi-exclamation-circle-fill me-1"></i>{{ (it.vencimento or it.data_competencia) | dataBR }}</td>
                 <td>
-                    <div class="fw-bold text-dark">{{ it.descricao }}</div>
+                    <div class="fw-bold">{{ it.descricao }}</div>
                     <div class="text-muted" style="font-size:0.75rem;">{{ it.meio_nome or it.meio_pagamento }}</div>
                 </td>
                 <td class="text-end pe-4 text-danger fw-black fs-6">{{ (it.valor|abs)|brl }}</td>
@@ -211,8 +211,8 @@
   {% if implantacao_contas or implantacao_cartoes %}
   <div class="col-12">
     <div class="card p-0 shadow-sm border-0" style="border-radius:var(--r-xl);overflow:hidden;border-top:5px solid var(--brand)!important;">
-      <div class="card-header bg-white p-4 border-bottom">
-        <h5 class="fw-bold text-dark mb-0"><i class="bi bi-clipboard-data-fill me-2" style="color:var(--brand);"></i>Conferência da implantação inicial</h5>
+      <div class="card-header fp-surface p-4 border-bottom">
+        <h5 class="fw-bold mb-0"><i class="bi bi-clipboard-data-fill me-2" style="color:var(--brand);"></i>Conferência da implantação inicial</h5>
         <div class="text-muted small mt-1">Confere o que foi fotografado na implantação contra a posição operacional atual.</div>
       </div>
       <div class="row g-0">
@@ -231,11 +231,11 @@
                 {% for c in implantacao_contas %}
                   <tr style="border-left:3px solid {% if c.ok %}var(--receita){% else %}var(--despesa){% endif %};">
                     <td class="ps-4">
-                      <div class="fw-bold text-dark">{{ c.conta }}</div>
+                      <div class="fw-bold">{{ c.conta }}</div>
                       {% if c.principal %}<div class="small text-muted">Conta principal da implantação</div>{% endif %}
                     </td>
                     <td class="text-end text-muted fw-bold">{{ c.saldo_implantado|brl }}</td>
-                    <td class="text-end fw-bold text-dark">{{ c.saldo_atual|brl }}</td>
+                    <td class="text-end fw-bold">{{ c.saldo_atual|brl }}</td>
                     <td class="pe-4 text-end fw-bold {% if c.delta >= 0 %}text-success{% else %}text-danger{% endif %}">{{ c.delta|brl }}</td>
                   </tr>
                 {% else %}
@@ -260,11 +260,11 @@
                 {% for c in implantacao_cartoes %}
                   <tr style="border-left:3px solid {% if c.ok %}var(--receita){% else %}var(--warning){% endif %};">
                     <td class="ps-4">
-                      <div class="fw-bold text-dark">{{ c.cartao }}</div>
+                      <div class="fw-bold">{{ c.cartao }}</div>
                       <div class="small text-muted">{{ c.ano_mes | mesBR }}</div>
                     </td>
                     <td class="text-end text-muted fw-bold">{{ c.fatura_implantada|brl }}</td>
-                    <td class="text-end fw-bold text-dark">{{ c.fatura_aberta_agora|brl }}</td>
+                    <td class="text-end fw-bold">{{ c.fatura_aberta_agora|brl }}</td>
                     <td class="pe-4 text-center">
                       {% if c.ok %}
                         <span class="badge" style="background:var(--receita-bg);color:var(--receita);">{{ c.status }}</span>
@@ -288,10 +288,10 @@
   {% if implantacao_recorrencias_aud or implantacao_contratos_aud %}
   <div class="col-12" id="coerencia-implantacao">
     <div class="card p-0 shadow-sm border-0" style="border-radius:var(--r-xl);overflow:hidden;border-top:5px solid var(--info)!important;">
-      <div class="card-header bg-white p-4 border-bottom">
+      <div class="card-header fp-surface p-4 border-bottom">
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
           <div>
-            <h5 class="fw-bold text-dark mb-0"><i class="bi bi-diagram-3-fill me-2 text-info"></i>Resumo cruzado da implantação</h5>
+            <h5 class="fw-bold mb-0"><i class="bi bi-diagram-3-fill me-2 text-info"></i>Resumo cruzado da implantação</h5>
             <div class="text-muted small mt-1">Compara o snapshot da implantação com o reflexo real no operacional do mês-base.</div>
           </div>
           <div class="d-flex gap-2 flex-wrap">
@@ -322,7 +322,7 @@
             <tbody>
               {% for item in implantacao_coerencia_extra %}
               <tr>
-                <td class="fw-bold text-dark">{{ item.area }}</td>
+                <td class="fw-bold">{{ item.area }}</td>
                 <td class="text-muted small">{{ item.reflexo }}</td>
                 <td class="text-muted small">{{ item.detalhe }}</td>
                 <td class="text-center">{% if item.ok %}<span class="badge" style="background:var(--receita-bg);color:var(--receita);">OK</span>{% else %}<span class="badge" style="background:var(--warning-bg);color:var(--warning);border:1px solid rgba(202,138,4,.18);">REVISAR</span>{% endif %}</td>
@@ -350,7 +350,7 @@
                 {% for r in implantacao_recorrencias_aud %}
                   <tr style="border-left:3px solid {% if r.ok %}var(--receita){% else %}var(--warning){% endif %};">
                     <td class="ps-4">
-                      <div class="fw-bold text-dark">{{ r.descricao }}</div>
+                      <div class="fw-bold">{{ r.descricao }}</div>
                       <div class="small text-muted">{{ r.meio_label }} · {{ r.valor|brl }} · {{ r.mes_base|mesBR }}</div>
                     </td>
                     <td><span class="badge rounded-pill" style="background:var(--surface-2);color:var(--text-1);border:1px solid var(--border);">{{ r.esperado }}</span></td>
@@ -381,7 +381,7 @@
                 {% for c in implantacao_contratos_aud %}
                   <tr style="border-left:3px solid {% if c.ok %}var(--receita){% else %}var(--warning){% endif %};">
                     <td class="ps-4">
-                      <div class="fw-bold text-dark">{{ c.nome }}</div>
+                      <div class="fw-bold">{{ c.nome }}</div>
                       <div class="small text-muted">{{ c.tipo }} · {{ c.mes_base|mesBR }}</div>
                     </td>
                     <td><span class="badge rounded-pill" style="background:var(--surface-2);color:var(--text-1);border:1px solid var(--border);">{{ c.status.replace('_',' ') }}</span></td>
@@ -403,8 +403,8 @@
 
   <div class="col-12 col-xl-7">
     <div class="card p-0 shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;border-top:5px solid var(--purple)!important;">
-      <div class="card-header bg-white p-4 border-bottom">
-        <h5 class="fw-bold text-dark mb-0"><i class="bi bi-credit-card-2-front-fill me-2 text-purple"></i>Conferência matemática dos cartões ({{ mes if mes|length==7 else 'Mês Atual' }})</h5>
+      <div class="card-header fp-surface p-4 border-bottom">
+        <h5 class="fw-bold mb-0"><i class="bi bi-credit-card-2-front-fill me-2 text-purple"></i>Conferência matemática dos cartões ({{ mes if mes|length==7 else 'Mês Atual' }})</h5>
         <div class="text-muted small mt-1">Confronto matemático entre os gastos totais e as faturas marcadas como pagas.</div>
       </div>
 
@@ -422,7 +422,7 @@
           <tbody>
             {% for c in check_cartoes %}
               <tr style="border-left:3px solid {% if c.ok %}var(--receita){% else %}var(--despesa){% endif %};">
-                <td class="ps-4 fw-bold text-dark">{{ c.cartao }}</td>
+                <td class="ps-4 fw-bold">{{ c.cartao }}</td>
                 <td class="text-end text-muted fw-bold">R$ {{ "%.2f"|format(c.total_fatura) }}</td>
                 <td class="text-end fw-black" style="color:var(--purple);">R$ {{ "%.2f"|format(c.pago) }}</td>
                 <td class="text-end fw-bold {% if c.ok %}text-success{% else %}text-danger{% endif %}">R$ {{ "%.2f"|format(c.diff) }}</td>
@@ -445,8 +445,8 @@
 
   <div class="col-12 col-xl-5">
     <div class="card p-0 shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;border-top:5px solid var(--info)!important;">
-      <div class="card-header bg-white p-4 border-bottom">
-        <h5 class="fw-bold text-dark mb-0"><i class="bi bi-files me-2 text-info"></i>Possíveis duplicidades</h5>
+      <div class="card-header fp-surface p-4 border-bottom">
+        <h5 class="fw-bold mb-0"><i class="bi bi-files me-2 text-info"></i>Possíveis duplicidades</h5>
         <div class="text-muted small mt-1">Agrupa lançamentos potencialmente repetidos com base em data, valor e descrição.</div>
       </div>
 

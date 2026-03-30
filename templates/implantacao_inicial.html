@@ -60,7 +60,7 @@
   <div class="step-progress-shell mb-4">
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
       <div>
-        <div class="fw-bold text-dark"><i class="bi bi-signpost-split me-2" style="color:var(--brand);"></i>Mapa da implantação</div>
+        <div class="fw-bold"><i class="bi bi-signpost-split me-2" style="color:var(--brand);"></i>Mapa da implantação</div>
         <div class="text-muted small">Use este mapa para entrar no sistema pelo ponto em que sua vida financeira está hoje.</div>
       </div>
       <span class="badge rounded-pill {% if etapas_concluidas == 7 %}text-bg-success{% else %}text-bg-light border{% endif %}">{{ etapas_concluidas }}/7 etapas concluídas</span>
@@ -80,7 +80,7 @@
     <div class="col-12 col-md-6 col-xl-3">
       <div class="panel-card p-4 h-100">
         <div class="text-muted small text-uppercase fw-bold mb-2">Data-base</div>
-        <div class="fw-black fs-3 text-dark mb-2">{{ resumo.data_base | dataBR }}</div>
+        <div class="fw-black fs-3 mb-2">{{ resumo.data_base | dataBR }}</div>
         <div class="text-muted small">A fotografia inicial usada para interpretar saldos, cartões e compromissos em andamento.</div>
       </div>
     </div>
@@ -94,7 +94,7 @@
     <div class="col-12 col-md-6 col-xl-3">
       <div class="panel-card p-4 h-100">
         <div class="text-muted small text-uppercase fw-bold mb-2">Passivos já em curso</div>
-        <div class="fw-black fs-3 text-dark mb-2">{{ resumo.saldo_devedor_total | brl }}</div>
+        <div class="fw-black fs-3 mb-2">{{ resumo.saldo_devedor_total | brl }}</div>
         <div class="text-muted small">Saldo devedor de contratos e dívidas trazidos na implantação.</div>
       </div>
     </div>
@@ -187,7 +187,7 @@
           {% for item in snapshots %}
           <tr>
             <td>
-              <div class="fw-bold text-dark">{{ item.conta_nome }}</div>
+              <div class="fw-bold">{{ item.conta_nome }}</div>
               {% if resumo.conta_principal_id and resumo.conta_principal_id == item.conta_id %}
               <div class="small text-muted">Conta principal da implantação</div>
               {% endif %}
@@ -301,7 +301,7 @@
               {% for item in cartao_snapshots %}
               <tr>
                 <td>
-                  <div class="fw-bold text-dark">{{ item.cartao_nome }}</div>
+                  <div class="fw-bold">{{ item.cartao_nome }}</div>
                   <div class="small text-muted">{{ item.mes_fatura_aberta or competencia_implantacao }}</div>
                 </td>
                 <td>{{ item.conta_nome or 'Sem conta vinculada' }}</td>
@@ -469,7 +469,7 @@
               {% for item in recorrente_snapshots %}
               <tr>
                 <td>
-                  <div class="fw-bold text-dark">{{ item.descricao }}</div>
+                  <div class="fw-bold">{{ item.descricao }}</div>
                   <div class="small text-muted">{{ item.frequencia_label }} • próxima execução {{ item.proxima_execucao | dataBR if item.proxima_execucao else '—' }}</div>
                 </td>
                 <td>
@@ -787,7 +787,7 @@
               {% for item in financiamento_snapshots %}
               <tr>
                 <td>
-                  <div class="fw-bold text-dark">{{ item.nome }}</div>
+                  <div class="fw-bold">{{ item.nome }}</div>
                   <div class="small text-muted">Financiamento • {{ item.parcela_atual }}/{{ item.parcelas_total }} parcelas</div>
                 </td>
                 <td><span class="badge rounded-pill text-bg-light border">{{ item.status_label }}</span><div class="small mt-1 {% if item.reflexo_key == 'evoluiu' %}text-success{% elif item.reflexo_key == 'divergente' %}text-danger{% else %}text-muted{% endif %}">{{ item.reflexo_label }}</div></td>
@@ -798,7 +798,7 @@
               {% for item in consorcio_snapshots %}
               <tr>
                 <td>
-                  <div class="fw-bold text-dark">{{ item.nome }}</div>
+                  <div class="fw-bold">{{ item.nome }}</div>
                   <div class="small text-muted">Consórcio • {{ item.parcela_atual }}/{{ item.total_parcelas }} parcelas{% if item.contemplado %} • contemplado{% endif %}</div>
                 </td>
                 <td><span class="badge rounded-pill text-bg-light border">{{ item.status_label }}</span><div class="small mt-1 {% if item.reflexo_key == 'evoluiu' %}text-success{% elif item.reflexo_key == 'divergente' %}text-danger{% else %}text-muted{% endif %}">{{ item.reflexo_label }}</div></td>
@@ -809,7 +809,7 @@
               {% for item in divida_snapshots %}
               <tr>
                 <td>
-                  <div class="fw-bold text-dark">{{ item.descricao }}</div>
+                  <div class="fw-bold">{{ item.descricao }}</div>
                   <div class="small text-muted">{{ item.instituicao or 'Sem credor informado' }}</div>
                 </td>
                 <td><span class="badge rounded-pill text-bg-light border">{{ item.status_label }}</span><div class="small mt-1 text-muted">{{ item.reflexo_label }}</div></td>
@@ -931,7 +931,7 @@
               {% for item in patrimonio_snapshots %}
               <tr>
                 <td>
-                  <div class="fw-bold text-dark">{{ item.descricao }}</div>
+                  <div class="fw-bold">{{ item.descricao }}</div>
                   <div class="small text-muted">{{ item.instituicao or 'Sem instituição informada' }}{% if item.ano_alvo %} • alvo {{ item.ano_alvo }}{% endif %}</div>
                 </td>
                 <td><span class="badge rounded-pill text-bg-light border">{{ item.tipo_label }}</span></td>
@@ -984,9 +984,9 @@
         <div class="border rounded-4 p-4 h-100 d-flex flex-column justify-content-between">
           <div>
             <div class="small text-muted text-uppercase fw-bold mb-2">Fotografia consolidada</div>
-            <div class="fw-semibold text-dark mb-2">Ativos iniciais: {{ resumo.ativos_iniciais | brl }}</div>
-            <div class="fw-semibold text-dark mb-2">Passivos em curso: {{ resumo.saldo_devedor_total | brl }}</div>
-            <div class="fw-semibold text-dark mb-2">Faturas abertas: {{ resumo.fatura_aberta_total | brl }}</div>
+            <div class="fw-semibold mb-2">Ativos iniciais: {{ resumo.ativos_iniciais | brl }}</div>
+            <div class="fw-semibold mb-2">Passivos em curso: {{ resumo.saldo_devedor_total | brl }}</div>
+            <div class="fw-semibold mb-2">Faturas abertas: {{ resumo.fatura_aberta_total | brl }}</div>
             <div class="fw-black fs-4 {% if resumo.patrimonio_liquido_inicial >= 0 %}valor-positivo{% else %}valor-negativo{% endif %}">{{ resumo.patrimonio_liquido_inicial | brl }}</div>
             <div class="text-muted small">Patrimônio líquido inicial da implantação.</div>
           </div>

@@ -8,16 +8,16 @@
     <h1 class="section-title mb-1"><i class="bi bi-puzzle-fill me-2" style="color:var(--brand);"></i>Mapear colunas</h1>
     <p class="section-subtitle mb-0">Indique qual coluna do seu arquivo corresponde a data, valor e descrição.</p>
   </div>
-  <a class="btn btn-outline-secondary fw-bold rounded-pill bg-white shadow-sm" href="{{ url_for('importacao.importar') }}">
+  <a class="btn btn-outline-secondary fw-bold rounded-pill fp-surface shadow-sm" href="{{ url_for('importacao.importar') }}">
       <i class="bi bi-arrow-left me-2"></i>Abortar
   </a>
 </div>
 
 <div class="card shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);overflow:hidden;">
-  <div class="card-header bg-white p-4 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+  <div class="card-header fp-surface p-4 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
     <div>
       <div class="text-muted small fw-bold">ARQUIVO EM PROCESSAMENTO</div>
-      <div class="fw-bold fs-5 text-dark"><i class="bi bi-file-earmark-spreadsheet-fill text-success me-2"></i>{{ filename }}</div>
+      <div class="fw-bold fs-5"><i class="bi bi-file-earmark-spreadsheet-fill text-success me-2"></i>{{ filename }}</div>
     </div>
     <span class="badge rounded-pill bg-success shadow-sm px-3 py-2 fw-bold" style="letter-spacing:1px;">FORMATO CSV</span>
   </div>
@@ -53,15 +53,15 @@
         </div>
 
         <div class="col-12 mt-4 pt-4 border-top">
-          <h6 class="fw-bold text-dark mb-3"><i class="bi bi-cash-stack text-success me-2"></i>Estrutura Contábil de Valores</h6>
-          <div class="d-flex flex-wrap gap-4 align-items-center mb-4 p-3 bg-white rounded-3 border">
+          <h6 class="fw-bold mb-3"><i class="bi bi-cash-stack text-success me-2"></i>Estrutura Contábil de Valores</h6>
+          <div class="d-flex flex-wrap gap-4 align-items-center mb-4 p-3 fp-surface rounded-3 border">
             <div class="form-check m-0">
               <input class="form-check-input mt-1" type="radio" name="modo_valor" id="modo_valor" value="valor" checked style="width:20px;height:20px;">
-              <label class="form-check-label text-dark fw-bold ms-2 mt-1" for="modo_valor">Coluna Única (Positivo e Negativo)</label>
+              <label class="form-check-label fw-bold ms-2 mt-1" for="modo_valor">Coluna Única (Positivo e Negativo)</label>
             </div>
             <div class="form-check m-0">
               <input class="form-check-input mt-1" type="radio" name="modo_valor" id="modo_creddeb" value="creddeb" style="width:20px;height:20px;">
-              <label class="form-check-label text-dark fw-bold ms-2 mt-1" for="modo_creddeb">Colunas Distintas (Crédito e Débito)</label>
+              <label class="form-check-label fw-bold ms-2 mt-1" for="modo_creddeb">Colunas Distintas (Crédito e Débito)</label>
             </div>
           </div>
         </div>
@@ -100,10 +100,10 @@
 </div>
 
 <div class="card shadow-sm border-0" style="border-radius:var(--r-xl);overflow:hidden;">
-  <div class="card-header bg-white p-4 border-bottom">
-      <h6 class="fw-bold text-dark mb-0"><i class="bi bi-eyeglasses text-info me-2"></i>Amostragem de Dados Brutos</h6>
+  <div class="card-header fp-surface p-4 border-bottom">
+      <h6 class="fw-bold mb-0"><i class="bi bi-eyeglasses text-info me-2"></i>Amostragem de Dados Brutos</h6>
   </div>
-  <div class="table-responsive bg-white" style="max-height:400px;overflow-y:auto;">
+  <div class="table-responsive fp-surface" style="max-height:400px;overflow-y:auto;">
     <table class="table table-hover align-middle mb-0" style="min-width: 900px;">
       <thead style="background:var(--surface-2);position:sticky;top:0;">
         <tr>
@@ -113,7 +113,7 @@
       <tbody>
         {% for r in preview_rows %}
           <tr>
-            {% for c in cols %}<td class="text-dark py-2" style="font-size:0.85rem;">{{ r[c] }}</td>{% endfor %}
+            {% for c in cols %}<td class="py-2" style="font-size:0.85rem;">{{ r[c] }}</td>{% endfor %}
           </tr>
         {% else %}
           <tr><td colspan="{{ cols|length }}" class="text-center text-muted py-5"><i class="bi bi-bug fs-3 d-block mb-2"></i>Falha na leitura do arquivo. Verifique a formatação exportada pelo seu banco.</td></tr>

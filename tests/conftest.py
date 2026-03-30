@@ -11,6 +11,10 @@ BUG FIXES (v53-stable):
 - senha_tokens: coluna 'expiracao' renomeada para 'expira_em' (consistência com auth.py)
 - configuracoes: adicionada coluna 'tema_cor' (consistência com app.py context_processor)
 - Adicionadas tabelas pagamentos_fatura, transferencias, implantacao_inicial para testes de integração
+- FIX: Adicionadas tabelas recorrentes_execucoes, orcamentos, patrimonio, patrimonio_snapshots,
+  envelopes, envelope_alocacoes, notificacoes, importacoes, extrato_itens, regras_categorizacao,
+  score_historico, push_subscriptions para completude do schema de testes
+- FIX: Fixture db agora limpa todas as tabelas corretamente
 """
 
 import pytest
@@ -142,7 +146,7 @@ def app():
 
     @auth_bp.route("/alterar_senha", methods=["POST"])
     def alterar_senha():
-        from flask_login import current_user, login_required
+        from flask_login import current_user
         if not current_user.is_authenticated:
             return redirect(url_for("auth.login"))
 
@@ -162,14 +166,14 @@ def app():
     dashboard_bp = Blueprint("dashboard", __name__)
     @dashboard_bp.route("/dashboard")
     def dashboard():
-        from flask_login import login_required, current_user
+        from flask_login import current_user
         if not current_user.is_authenticated:
             return redirect(url_for("auth.login"))
         return "<html><body><h1>Dashboard</h1></body></html>"
 
     lancamentos_bp = Blueprint("lancamentos", __name__)
     @lancamentos_bp.route("/lancamentos")
-    def listar():
+    def lancamentos():
         from flask_login import current_user
         if not current_user.is_authenticated:
             return redirect(url_for("auth.login"))
@@ -197,7 +201,7 @@ def app():
         )
         conn.commit()
         flash("Lançamento criado!", "success")
-        return redirect(url_for("lancamentos.listar"))
+        return redirect(url_for("lancamentos.lancamentos"))
 
     @lancamentos_bp.route("/lancamentos/<int:id>/editar", methods=["POST"])
     def editar(id):
@@ -214,7 +218,7 @@ def app():
             (descricao, valor, id, current_user.id)
         )
         conn.commit()
-        return redirect(url_for("lancamentos.listar"))
+        return redirect(url_for("lancamentos.lancamentos"))
 
     @lancamentos_bp.route("/lancamentos/<int:id>/deletar", methods=["POST"])
     def deletar(id):
@@ -225,11 +229,11 @@ def app():
         conn = get_test_db()
         conn.execute("DELETE FROM lancamentos WHERE id = ? AND usuario_id = ?", (id, current_user.id))
         conn.commit()
-        return redirect(url_for("lancamentos.listar"))
+        return redirect(url_for("lancamentos.lancamentos"))
 
     contas_bp = Blueprint("contas", __name__)
-    @contas_bp.route("/contas")
-    def listar_contas():
+    @contas_bp.route("/conta-cartao")
+    def conta_cartao():
         from flask_login import current_user
         if not current_user.is_authenticated:
             return redirect(url_for("auth.login"))
@@ -250,7 +254,7 @@ def app():
             (nome, saldo_inicial, saldo_inicial, current_user.id)
         )
         conn.commit()
-        return redirect(url_for("contas.listar_contas"))
+        return redirect(url_for("contas.conta_cartao"))
 
     @contas_bp.route("/cartoes/criar", methods=["POST"])
     def criar_cartao():
@@ -271,11 +275,11 @@ def app():
             (nome, limite, dia_fechamento, dia_vencimento, id_conta, current_user.id)
         )
         conn.commit()
-        return redirect(url_for("contas.listar_contas"))
+        return redirect(url_for("contas.conta_cartao"))
 
     config_bp = Blueprint("config", __name__)
     @config_bp.route("/config")
-    def configuracoes():
+    def config():
         from flask_login import current_user
         if not current_user.is_authenticated:
             return redirect(url_for("auth.login"))
@@ -297,7 +301,7 @@ def app():
             (current_user.id, tema, moeda)
         )
         conn.commit()
-        return redirect(url_for("config.configuracoes"))
+        return redirect(url_for("config.config"))
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(dashboard_bp)
@@ -327,6 +331,10 @@ def init_test_database(conn):
     - senha_tokens.expira_em (não 'expiracao')
     - configuracoes com tema_cor, notif_semanal, moeda_padrao, etc.
     - Tabelas pagamentos_fatura, transferencias, implantacao_inicial adicionadas
+    - FIX: Adicionadas tabelas recorrentes_execucoes, orcamentos, patrimonio,
+      patrimonio_snapshots, envelopes, envelope_alocacoes, notificacoes,
+      importacoes, extrato_itens, regras_categorizacao, score_historico,
+      push_subscriptions para completude do schema
     """
     # Core tables
     conn.execute("""
@@ -372,6 +380,7 @@ def init_test_database(conn):
             dia_vencimento INTEGER NOT NULL,
             id_conta INTEGER NOT NULL,
             usuario_id INTEGER NOT NULL,
+            ativo INTEGER DEFAULT 1,
             FOREIGN KEY (id_conta) REFERENCES contas(id) ON DELETE RESTRICT,
             FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
         )
@@ -442,8 +451,27 @@ def init_test_database(conn):
             id_subcategoria INTEGER,
             usuario_id INTEGER NOT NULL,
             ativo INTEGER DEFAULT 1,
+            debito_automatico INTEGER DEFAULT 0,
+            frequencia TEXT DEFAULT 'mensal',
+            mes_vencimento INTEGER,
+            dia_semana INTEGER,
             FOREIGN KEY (id_categoria) REFERENCES categorias(id) ON DELETE SET NULL,
             FOREIGN KEY (id_subcategoria) REFERENCES subcategorias(id) ON DELETE SET NULL,
+            FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+        )
+    """)
+
+    # FIX: Tabela recorrentes_execucoes — usada por common.py e dashboard.py
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS recorrentes_execucoes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            recorrente_id INTEGER NOT NULL,
+            ano_mes TEXT NOT NULL,
+            lancamento_id INTEGER NOT NULL,
+            usuario_id INTEGER NOT NULL,
+            UNIQUE(recorrente_id, ano_mes, usuario_id),
+            FOREIGN KEY (recorrente_id) REFERENCES recorrentes(id) ON DELETE CASCADE,
+            FOREIGN KEY (lancamento_id) REFERENCES lancamentos(id) ON DELETE CASCADE,
             FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
         )
     """)
@@ -601,6 +629,180 @@ def init_test_database(conn):
         )
     """)
 
+    # FIX: Tabelas adicionais que existem no banco real (database.py)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS orcamentos (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            usuario_id INTEGER NOT NULL,
+            ano_mes TEXT NOT NULL,
+            id_categoria INTEGER NOT NULL,
+            id_subcategoria INTEGER,
+            valor INTEGER NOT NULL DEFAULT 0,
+            UNIQUE(usuario_id, ano_mes, id_categoria, id_subcategoria),
+            FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+            FOREIGN KEY (id_categoria) REFERENCES categorias(id) ON DELETE CASCADE,
+            FOREIGN KEY (id_subcategoria) REFERENCES subcategorias(id) ON DELETE CASCADE
+        )
+    """)
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS patrimonio (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            tipo TEXT NOT NULL,
+            descricao TEXT NOT NULL,
+            instituicao TEXT,
+            valor INTEGER NOT NULL,
+            acumulado INTEGER DEFAULT 0,
+            classe_investimento TEXT,
+            saldo_devedor INTEGER DEFAULT 0,
+            ativo INTEGER NOT NULL DEFAULT 1,
+            data_atualizacao TEXT,
+            prazo_projeto TEXT,
+            ano_alvo INTEGER,
+            usuario_id INTEGER NOT NULL,
+            FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+        )
+    """)
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS patrimonio_snapshots (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            usuario_id INTEGER NOT NULL,
+            ano_mes TEXT NOT NULL,
+            total_ativos INTEGER NOT NULL,
+            total_passivos INTEGER NOT NULL,
+            patrimonio_liquido INTEGER NOT NULL,
+            total_fixa INTEGER NOT NULL,
+            total_variavel INTEGER NOT NULL,
+            pct_variavel REAL NOT NULL,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            UNIQUE(usuario_id, ano_mes),
+            FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+        )
+    """)
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS envelopes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            usuario_id INTEGER NOT NULL,
+            nome TEXT NOT NULL,
+            meta INTEGER NOT NULL DEFAULT 0,
+            saldo INTEGER NOT NULL DEFAULT 0,
+            cor TEXT DEFAULT '#FF385C',
+            ativo INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+        )
+    """)
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS envelope_alocacoes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            envelope_id INTEGER NOT NULL,
+            usuario_id INTEGER NOT NULL,
+            valor INTEGER NOT NULL,
+            descricao TEXT,
+            data TEXT NOT NULL DEFAULT (date('now')),
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            FOREIGN KEY (envelope_id) REFERENCES envelopes(id) ON DELETE CASCADE,
+            FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+        )
+    """)
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS notificacoes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            usuario_id INTEGER NOT NULL,
+            tipo TEXT NOT NULL DEFAULT 'info',
+            titulo TEXT NOT NULL,
+            mensagem TEXT NOT NULL,
+            lida INTEGER NOT NULL DEFAULT 0,
+            url TEXT,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+        )
+    """)
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS importacoes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            usuario_id INTEGER NOT NULL,
+            nome_arquivo TEXT NOT NULL,
+            tipo TEXT,
+            linhas_total INTEGER DEFAULT 0,
+            linhas_importadas INTEGER DEFAULT 0,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+        )
+    """)
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS extrato_itens (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            usuario_id INTEGER NOT NULL,
+            importacao_id INTEGER NOT NULL,
+            data TEXT NOT NULL,
+            descricao TEXT NOT NULL,
+            cliente_fornecedor TEXT,
+            valor INTEGER NOT NULL,
+            fingerprint TEXT NOT NULL,
+            duplicado INTEGER NOT NULL DEFAULT 0,
+            aplicado INTEGER NOT NULL DEFAULT 0,
+            ignorado INTEGER NOT NULL DEFAULT 0,
+            lancamento_id INTEGER,
+            id_categoria INTEGER,
+            id_subcategoria INTEGER,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            UNIQUE(usuario_id, fingerprint),
+            FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+            FOREIGN KEY (importacao_id) REFERENCES importacoes(id) ON DELETE CASCADE,
+            FOREIGN KEY (lancamento_id) REFERENCES lancamentos(id) ON DELETE SET NULL,
+            FOREIGN KEY (id_categoria) REFERENCES categorias(id) ON DELETE SET NULL,
+            FOREIGN KEY (id_subcategoria) REFERENCES subcategorias(id) ON DELETE SET NULL
+        )
+    """)
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS regras_categorizacao (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            usuario_id INTEGER NOT NULL,
+            padrao TEXT NOT NULL,
+            id_categoria INTEGER,
+            id_subcategoria INTEGER,
+            prioridade INTEGER DEFAULT 0,
+            ativo INTEGER DEFAULT 1,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+            FOREIGN KEY (id_categoria) REFERENCES categorias(id) ON DELETE SET NULL,
+            FOREIGN KEY (id_subcategoria) REFERENCES subcategorias(id) ON DELETE SET NULL
+        )
+    """)
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS score_historico (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            usuario_id INTEGER NOT NULL,
+            ano_mes TEXT NOT NULL,
+            score INTEGER NOT NULL DEFAULT 0,
+            nivel TEXT,
+            receitas_cent INTEGER DEFAULT 0,
+            despesas_cent INTEGER DEFAULT 0,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            UNIQUE(usuario_id, ano_mes),
+            FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+        )
+    """)
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS push_subscriptions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            usuario_id INTEGER NOT NULL,
+            subscription_json TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+        )
+    """)
+
     conn.commit()
 
 
@@ -615,11 +817,20 @@ def db():
     """Get database connection for tests."""
     conn = get_test_db()
     # Limpa dados entre testes para evitar UNIQUE constraint errors
+    # FIX: Incluindo TODAS as tabelas para limpeza completa
     for table in [
+        'envelope_alocacoes', 'envelopes',
+        'recorrentes_execucoes',
         'pagamentos_fatura', 'transferencias', 'lancamentos',
+        'extrato_itens', 'importacoes',
         'implantacao_cartoes_snapshot', 'implantacao_contas_snapshot', 'implantacao_inicial',
         'configuracoes', 'metas', 'audit_log', 'senha_tokens',
-        'usuario_2fa', 'subcategorias', 'categorias', 'cartoes', 'contas', 'usuarios',
+        'usuario_2fa', 'orcamentos',
+        'regras_categorizacao', 'score_historico', 'push_subscriptions',
+        'notificacoes',
+        'subcategorias', 'categorias', 'cartoes', 'contas',
+        'patrimonio_snapshots', 'patrimonio',
+        'usuarios',
     ]:
         try:
             conn.execute(f"DELETE FROM {table}")

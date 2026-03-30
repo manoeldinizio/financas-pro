@@ -13,7 +13,7 @@
 
   <form method="GET" action="{{ url_for('orcamento.orcamento') }}" class="d-flex gap-2 align-items-center form-loading">
     <div class="input-group shadow-sm" style="border-radius:var(--r-md);overflow:hidden;">
-        <span class="input-group-text bg-white border-end-0 fw-bold text-muted small"><i class="bi bi-calendar-event me-2"></i>COMPETÊNCIA</span>
+        <span class="input-group-text fp-surface border-end-0 fw-bold text-muted small"><i class="bi bi-calendar-event me-2"></i>COMPETÊNCIA</span>
         <input type="month" name="mes" value="{{ mes }}" class="form-control border-start-0 fw-bold" onchange="this.form.submit()" style="max-width:160px;cursor:pointer;">
     </div>
   </form>
@@ -109,7 +109,7 @@
       <div class="kpi-label"><i class="bi bi-arrow-up-right-circle-fill me-1"></i>Projeção de entradas</div>
       <div class="kpi-value kpi-valor-positivo mb-1">{{ total_orc_rec|brl }}</div>
       <div class="kpi-sub d-flex justify-content-between border-top pt-2 mt-2">
-          <span>Realizado:</span> <strong class="text-dark">{{ total_real_rec|brl }}</strong>
+          <span>Realizado:</span> <strong >{{ total_real_rec|brl }}</strong>
       </div>
     </div>
   </div>
@@ -119,7 +119,7 @@
       <div class="kpi-label"><i class="bi bi-arrow-down-right-circle-fill me-1"></i>Teto de saídas</div>
       <div class="kpi-value kpi-valor-negativo mb-1">{{ total_orc_desp|brl }}</div>
       <div class="kpi-sub d-flex justify-content-between border-top pt-2 mt-2">
-          <span>Consumido:</span> <strong class="text-dark">{{ total_real_desp|brl }}</strong>
+          <span>Consumido:</span> <strong >{{ total_real_desp|brl }}</strong>
       </div>
     </div>
   </div>
@@ -127,7 +127,7 @@
   <div class="col-12 col-md-4 col-lg-6">
     <div class="card p-3 h-100 shadow-sm" style="background:linear-gradient(135deg, var(--surface), var(--surface-2));border:1px solid var(--border);">
       <div class="d-flex justify-content-between align-items-center mb-2">
-        <span class="fw-bold text-dark"><i class="bi bi-lightning-charge-fill text-warning me-2"></i>Automações do Mês</span>
+        <span class="fw-bold"><i class="bi bi-lightning-charge-fill text-warning me-2"></i>Automações do Mês</span>
         <span class="badge bg-warning text-dark shadow-sm" style="font-size:0.6rem;letter-spacing:1px;">PRO</span>
       </div>
       <p class="text-muted small mb-3">Gere seu orçamento instantaneamente baseando-se no histórico ou projeções neurais.</p>
@@ -167,14 +167,14 @@
 
   <div class="card-header p-4 d-flex flex-wrap justify-content-between align-items-center gap-3" style="background:var(--surface);border-bottom:1px solid var(--border);">
     <div>
-        <h5 class="fw-bold text-dark mb-1">Centros de Custo (Categorias)</h5>
+        <h5 class="fw-bold mb-1">Centros de Custo (Categorias)</h5>
         <div class="text-muted small">Defina o teto de capital alocado para cada área da sua rotina.</div>
     </div>
     
     <div class="d-flex align-items-center gap-3 bg-light p-2 px-3 rounded-pill border">
       <div class="form-check form-switch m-0 d-flex align-items-center gap-2">
         <input class="form-check-input mt-0" type="checkbox" id="incluir_pendentes" name="incluir_pendentes" value="1" {% if incluir_pendentes %}checked{% endif %} style="cursor:pointer;">
-        <label class="form-check-label text-dark fw-semibold small" for="incluir_pendentes" style="cursor:pointer;">
+        <label class="form-check-label fw-semibold small" for="incluir_pendentes" style="cursor:pointer;">
           Computar <span class="text-warning fw-bold">Pendências</span> no uso?
         </label>
       </div>
@@ -192,7 +192,7 @@
             <div class="w-100 d-flex justify-content-between pe-3 align-items-center">
               <div class="d-flex align-items-center gap-2">
                 <div style="width:10px;height:10px;border-radius:50%;background:{% if c.tipo == 'Receita' %}var(--receita){% else %}var(--despesa){% endif %};"></div>
-                <span class="text-dark">{{ c.nome }}</span>
+                <span >{{ c.nome }}</span>
               </div>
               
               <div class="text-end d-flex align-items-center gap-3">
@@ -205,7 +205,7 @@
                 {% endif %}
                 {% set real_total_c = ns_real.v %}
                 
-                <span class="text-muted small fw-normal d-none d-sm-inline">Alocado: <strong class="text-dark">{{ orc_total_c|brl }}</strong></span>
+                <span class="text-muted small fw-normal d-none d-sm-inline">Alocado: <strong >{{ orc_total_c|brl }}</strong></span>
                 
                 {% if orc_total_c > 0 %}
                   {% set pct_header = ([((real_total_c / orc_total_c * 100) if orc_total_c > 0 else 0), 150]|min) %}
@@ -234,11 +234,11 @@
             {% set dif_cat = (meta_cat - real_cat) %}
             {% set pct_cat = ([((real_cat / meta_cat * 100) if meta_cat > 0 else 0), 150]|min) %}
 
-            <div class="row g-3 align-items-center p-3 rounded-4 bg-white border mb-3 shadow-sm">
+            <div class="row g-3 align-items-center p-3 rounded-4 fp-surface border mb-3 shadow-sm">
               <div class="col-12 col-md-4">
                 <label class="form-label text-muted small fw-bold mb-2"><i class="bi bi-wallet2 me-1"></i>TETO GLOBAL (R$)</label>
                 <div class="input-group">
-                  <input type="text" inputmode="numeric" class="form-control form-control-lg money-input fw-bold text-dark" name="orc_cat_{{ cid }}" value="{{ "%.2f"|format(meta_cat) if meta_cat else '' }}" placeholder="0,00" id="orc-cat-input-{{ cid }}" data-orc-cat="{{ cid }}">
+                  <input type="text" inputmode="numeric" class="form-control form-control-lg money-input fw-bold" name="orc_cat_{{ cid }}" value="{{ "%.2f"|format(meta_cat) if meta_cat else '' }}" placeholder="0,00" id="orc-cat-input-{{ cid }}" data-orc-cat="{{ cid }}">
                   <button type="button" class="btn btn-light border btn-sugestao-pred" data-cat-id="{{ cid }}" data-mes="{{ mes }}" data-target="orc-cat-input-{{ cid }}" title="Projetar teto sugerido com IA">
                     <i class="bi bi-magic" style="color:var(--brand);"></i>
                   </button>
@@ -275,8 +275,8 @@
 
             {% if c.subs %}
               <div class="mt-4">
-                <h6 class="fw-bold text-dark small mb-2"><i class="bi bi-diagram-3-fill text-muted me-2"></i>Detalhamento (Subcategorias)</h6>
-                <div class="table-responsive rounded-3 border bg-white">
+                <h6 class="fw-bold small mb-2"><i class="bi bi-diagram-3-fill text-muted me-2"></i>Detalhamento (Subcategorias)</h6>
+                <div class="table-responsive rounded-3 border fp-surface">
                   
 {# FIX: Guia de início rápido para novos usuários #}
 {% if not categorias_orcamento or categorias_orcamento|length == 0 %}
@@ -333,7 +333,7 @@
                         {% set real = real_map.get((cid, sid), 0.0) %}
                         {% set dif = (meta - real) %}
                         <tr>
-                          <td class="ps-3 fw-semibold text-dark" style="font-size:0.9rem;">{{ s.nome }}</td>
+                          <td class="ps-3 fw-semibold" style="font-size:0.9rem;">{{ s.nome }}</td>
                           <td>
                             <input type="text" inputmode="numeric" class="form-control form-control-sm money-input fw-bold" name="orc_sub_{{ sid }}" value="{{ "%.2f"|format(meta) if meta else '' }}" placeholder="0,00" style="background:var(--surface-2);">
                           </td>

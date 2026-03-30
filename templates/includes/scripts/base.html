@@ -188,9 +188,9 @@ function _menuIr(e, el) {
           localStorage.setItem('tema-preferido', next);
           document.documentElement.style.colorScheme = next;
           
-          var _bc2 = getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() || '{{ brand_color|default("#EA1D2C") }}';
+          var _bc2 = getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() || '{{ brand_color|default("#FF385C") }}';
           var m2 = document.getElementById('metaThemeColor');
-          if(m2) m2.setAttribute('content', next === 'dark' ? '#1F2937' : _bc2);
+          if(m2) m2.setAttribute('content', next === 'dark' ? '#0F1117' : _bc2);
           
           updateLabel();
       });
@@ -279,12 +279,38 @@ document.querySelectorAll('.money-input').forEach(function(inp){
 
 var btnS = document.getElementById('btnSearchMobile');
 var sBar = document.getElementById('searchBarMobile');
-if(btnS && sBar){
+var btnSClose = document.getElementById('btnSearchMobileClose');
+function _closeMobileSearch() {
+    if (sBar) { sBar.style.display = 'none'; }
+}
+function _openMobileSearch() {
+    if (sBar) {
+        sBar.style.display = 'block';
+        var inp = document.getElementById('inputSearchMobile');
+        if (inp) inp.focus();
+    }
+}
+if (btnS && sBar) {
     btnS.addEventListener('click', function() {
-        sBar.style.display = sBar.style.display === 'block' ? 'none' : 'block';
-        if(sBar.style.display === 'block'){ var inp = document.getElementById('inputSearchMobile'); if(inp) inp.focus(); }
+        if (sBar.style.display === 'block') { _closeMobileSearch(); }
+        else { _openMobileSearch(); }
     });
 }
+if (btnSClose) {
+    btnSClose.addEventListener('click', _closeMobileSearch);
+}
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' && sBar && sBar.style.display === 'block') {
+        _closeMobileSearch();
+    }
+});
+document.addEventListener('click', function(e) {
+    if (sBar && sBar.style.display === 'block' && btnS) {
+        if (!sBar.contains(e.target) && !btnS.contains(e.target)) {
+            _closeMobileSearch();
+        }
+    }
+});
 
 async function atualizarBadge(count){
     try {
@@ -364,7 +390,7 @@ async function processarLancamentoRapido(){
       showToast(e.message || 'Erro ao processar transação.', 'danger');
     } finally {
       btn.disabled = false;
-      btn.innerHTML = 'Processar';
+      btn.innerHTML = '<i class="bi bi-lightning-charge-fill me-2"></i>Registrar lançamento';
     }
 }
 
@@ -445,10 +471,10 @@ async function carregarNotificacoes(){
         }
         
         list.innerHTML = d.notificacoes.map(function(n){
-            return '<div style="padding:12px 16px;border-bottom:1px solid var(--border);'+(n.lida?'':'background:var(--brand-lt);')+'cursor:pointer;transition:background .15s;" onclick="marcarLida('+n.id+',\''+(n.url||'')+'\')">' +
-                   '<div style="font-weight:'+(n.lida?'500':'700')+';font-size:.875rem;margin-bottom:2px;">'+n.titulo+'</div>' +
-                   '<div style="font-size:.8rem;color:var(--text-2);line-height:1.4;">'+n.mensagem+'</div>' +
-                   '<div style="font-size:.7rem;color:var(--text-3);margin-top:4px;">'+(n.criado_em||'')+'</div></div>';
+            return '<div style="padding:12px 16px;border-bottom:1px solid var(--border);'+(n.lida?'':'background:var(--brand-lt);')+'cursor:pointer;transition:background .15s;" onclick="marcarLida('+n.id+',\''+fpEscHtml(n.url||'')+'\')">' +
+                   '<div style="font-weight:'+(n.lida?'500':'700')+';font-size:.875rem;margin-bottom:2px;">'+fpEscHtml(n.titulo)+'</div>' +
+                   '<div style="font-size:.8rem;color:var(--text-2);line-height:1.4;">'+fpEscHtml(n.mensagem)+'</div>' +
+                   '<div style="font-size:.7rem;color:var(--text-3);margin-top:4px;">'+fpEscHtml(n.criado_em||'')+'</div></div>';
         }).join('');
     } catch(e) {}
 }

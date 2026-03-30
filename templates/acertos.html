@@ -55,8 +55,8 @@
     <div class="col-12 col-lg-4">
 
       <div class="card mb-4 shadow-sm border-0" style="border-radius:var(--r-xl);overflow:hidden;">
-        <div class="card-header bg-white p-3 border-bottom d-flex justify-content-between align-items-center">
-          <span class="fw-bold text-dark"><i class="bi bi-arrow-left-right me-2" style="color:var(--brand);"></i>Quem paga quem</span>
+        <div class="card-header fp-surface p-3 border-bottom d-flex justify-content-between align-items-center">
+          <span class="fw-bold"><i class="bi bi-arrow-left-right me-2" style="color:var(--brand);"></i>Quem paga quem</span>
         </div>
         {% if acertos_list %}
         <ul class="list-group list-group-flush">
@@ -67,7 +67,7 @@
               <i class="bi bi-arrow-right text-muted small"></i>
               <span class="badge rounded-pill" style="background:var(--receita-bg);color:var(--receita);">{{ acerto.para }}</span>
             </div>
-            <div class="text-center fw-black fs-5 mt-1 text-dark">{{ acerto.valor | brl }}</div>
+            <div class="text-center fw-black fs-5 mt-1">{{ acerto.valor | brl }}</div>
           </li>
           {% endfor %}
         </ul>
@@ -80,8 +80,8 @@
       </div>
       
       <div class="card shadow-sm border-0" style="border-radius:var(--r-xl);overflow:hidden;">
-        <div class="card-header bg-white p-3 border-bottom d-flex justify-content-between align-items-center">
-          <span class="fw-bold text-dark"><i class="bi bi-people-fill me-2 text-muted"></i>Participantes do Grupo</span>
+        <div class="card-header fp-surface p-3 border-bottom d-flex justify-content-between align-items-center">
+          <span class="fw-bold"><i class="bi bi-people-fill me-2 text-muted"></i>Participantes do Grupo</span>
           <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalNovaMembro" style="border-radius:99px;padding:2px 8px;">
             <i class="bi bi-plus-lg"></i>
           </button>
@@ -112,7 +112,7 @@
         {% else %}
         <div class="card-body text-muted text-center py-5 bg-light">
           <i class="bi bi-person-bounding-box fs-1 d-block mb-3 opacity-25"></i>
-          <span class="fw-bold text-dark">Nenhum participante</span><br>
+          <span class="fw-bold">Nenhum participante</span><br>
           <button class="btn btn-sm btn-outline-secondary mt-3 fw-bold rounded-pill" data-bs-toggle="modal" data-bs-target="#modalNovaMembro">Adicionar Participante</button>
         </div>
         {% endif %}
@@ -122,8 +122,8 @@
 
     <div class="col-12 col-lg-8">
       <div class="card shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;">
-        <div class="card-header bg-white p-3 border-bottom d-flex justify-content-between align-items-center">
-          <span class="fw-bold text-dark"><i class="bi bi-receipt-cutoff me-2 text-muted"></i>Histórico de Transações</span>
+        <div class="card-header fp-surface p-3 border-bottom d-flex justify-content-between align-items-center">
+          <span class="fw-bold"><i class="bi bi-receipt-cutoff me-2 text-muted"></i>Histórico de Transações</span>
           <button class="btn btn-sm btn-brand fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#modalNovaDespesa">
             <i class="bi bi-plus-lg me-1"></i>Registrar Nova
           </button>
@@ -134,11 +134,11 @@
           <div class="list-group-item p-4">
             <div class="d-flex justify-content-between align-items-start mb-3">
               <div>
-                <div class="fw-bold text-dark fs-6">{{ d.descricao }}</div>
+                <div class="fw-bold fs-6">{{ d.descricao }}</div>
                 <div class="text-muted small mt-1">
-                  <span class="badge bg-light border text-dark me-1"><i class="bi bi-calendar-event me-1"></i>{{ d.data_competencia | dataBR }}</span>
+                  <span class="badge bg-light border me-1"><i class="bi bi-calendar-event me-1"></i>{{ d.data_competencia | dataBR }}</span>
                   {% if d.cat_nome %}<span class="badge" style="background:var(--brand-lt);color:var(--brand);">{{ d.cat_nome }}</span>{% endif %}
-                  <div class="mt-2"><i class="bi bi-person-check-fill me-1 text-success"></i>Pago por: <strong class="text-dark">{{ d.pago_por_nome }}</strong></div>
+                  <div class="mt-2"><i class="bi bi-person-check-fill me-1 text-success"></i>Pago por: <strong >{{ d.pago_por_nome }}</strong></div>
                 </div>
               </div>
               <div class="text-end">
@@ -185,7 +185,7 @@
         {% else %}
         <div class="card-body text-center text-muted py-5 bg-light h-100 d-flex flex-column align-items-center justify-content-center">
           <i class="bi bi-receipt fs-1 d-block mb-3 opacity-25"></i>
-          <span class="fw-bold text-dark fs-5 mb-2">Nenhuma Pendência</span>
+          <span class="fw-bold fs-5 mb-2">Nenhuma Pendência</span>
           <p class="small mb-4">Nenhuma despesa compartilhada foi registrada na competência de {{ mes | mesBR }}.</p>
           <button class="btn btn-brand fp-stage-submit" data-bs-toggle="modal" data-bs-target="#modalNovaDespesa"><i class="bi bi-plus-lg me-2"></i>Ratear Nova Despesa</button>
         </div>
@@ -257,7 +257,7 @@
             <div class="col-12 col-md-4">
               <label class="form-label text-muted small fw-bold">Valor Total (R$) *</label>
               <div class="input-group">
-                <span class="input-group-text bg-white border-end-0 fw-bold">R$</span>
+                <span class="input-group-text fp-surface border-end-0 fw-bold">R$</span>
                 <input type="text" inputmode="numeric" name="valor_total" class="form-control form-control-lg money-input border-start-0 fw-black text-danger text-end" placeholder="0,00" required>
               </div>
             </div>
@@ -286,7 +286,7 @@
           </div>
 
           <div class="mt-4 pt-3 border-top">
-            <label class="form-label text-dark fw-bold mb-3"><i class="bi bi-pie-chart-fill me-2 text-brand"></i>Método de Rateio</label>
+            <label class="form-label fw-bold mb-3"><i class="bi bi-pie-chart-fill me-2 text-brand"></i>Método de Rateio</label>
             <div class="d-flex flex-wrap gap-3 mb-4 p-2 rounded-pill bg-light border d-inline-flex">
               <div class="form-check mb-0">
                 <input class="form-check-input d-none" type="radio" name="tipo_split" value="igual" id="splitIgual" checked onchange="atualizarSplit()">

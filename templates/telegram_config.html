@@ -8,31 +8,31 @@
   <div class="d-flex flex-wrap align-items-center gap-3 mb-4 fp-page-actions">
     <div style="width:60px;height:60px;border-radius:16px;background:rgba(34,158,217,.12);color:#229ED9;display:flex;align-items:center;justify-content:center;font-size:2rem;"><i class="bi bi-telegram"></i></div>
     <div>
-      <h3 class="fw-bold mb-0 text-dark">Telegram da Sua Conta</h3>
+      <h3 class="fw-bold mb-0">Telegram da Sua Conta</h3>
       <p class="text-muted small mb-0">Gerencie os dispositivos autorizados da sua conta e acompanhe o bot oficial com segurança.</p>
     </div>
     <span id="bot-status-badge" class="badge bg-secondary ms-auto px-3 py-2 rounded-pill shadow-sm"><span class="spinner-border spinner-border-sm me-2"></span>Sondando Servidor...</span>
   </div>
 
   <div class="card shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);overflow:hidden;">
-    <div class="card-header bg-white p-4 border-bottom">
-        <h6 class="fw-bold text-dark mb-0"><i class="bi bi-lightning-charge-fill me-2 text-warning"></i>Funcionalidades de Acesso Rápido</h6>
+    <div class="card-header fp-surface p-4 border-bottom">
+        <h6 class="fw-bold mb-0"><i class="bi bi-lightning-charge-fill me-2 text-warning"></i>Funcionalidades de Acesso Rápido</h6>
     </div>
     <div class="card-body p-4 bg-light">
       <div class="row g-4">
         <div class="col-md-4 text-center">
           <div style="width:50px;height:50px;border-radius:50%;background:var(--purple-bg);color:var(--purple);font-size:1.5rem;display:flex;align-items:center;justify-content:center;margin:0 auto 15px;"><i class="bi bi-receipt-cutoff"></i></div>
-          <h6 class="fw-bold text-dark">Automação via OCR</h6>
+          <h6 class="fw-bold">Automação via OCR</h6>
           <p class="text-muted small mb-0">Envie a foto de um comprovante ou nota fiscal. A Inteligência Artificial processará a extração e o registro automaticamente.</p>
         </div>
         <div class="col-md-4 text-center">
           <div style="width:50px;height:50px;border-radius:50%;background:var(--brand-lt);color:var(--brand);font-size:1.5rem;display:flex;align-items:center;justify-content:center;margin:0 auto 15px;"><i class="bi bi-chat-dots-fill"></i></div>
-          <h6 class="fw-bold text-dark">Relatórios no Smartphone</h6>
+          <h6 class="fw-bold">Relatórios no Smartphone</h6>
           <p class="text-muted small mb-0">Pergunte <em>"Como foi o meu mês?"</em> e receba um balanço executivo do seu caixa em tempo real.</p>
         </div>
         <div class="col-md-4 text-center">
           <div style="width:50px;height:50px;border-radius:50%;background:var(--receita-bg);color:var(--receita);font-size:1.5rem;display:flex;align-items:center;justify-content:center;margin:0 auto 15px;"><i class="bi bi-shield-lock-fill"></i></div>
-          <h6 class="fw-bold text-dark">Segurança Criptografada</h6>
+          <h6 class="fw-bold">Segurança Criptografada</h6>
           <p class="text-muted small mb-0">O acesso é restrito. Apenas você e os membros do seu ambiente Casa podem operar esses dados.</p>
         </div>
       </div>
@@ -43,8 +43,8 @@
     <div class="col-12 {% if is_admin %}col-xl-7{% else %}col-xl-8 mx-auto{% endif %}">
       
       <div class="card shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);overflow:hidden;border-top:5px solid #229ED9!important;">
-        <div class="card-header bg-white p-4 border-bottom">
-            <h6 class="fw-bold text-dark mb-0"><i class="bi bi-phone-vibrate-fill me-2" style="color:#229ED9;"></i>Vincular Novo Dispositivo</h6>
+        <div class="card-header fp-surface p-4 border-bottom">
+            <h6 class="fw-bold mb-0"><i class="bi bi-phone-vibrate-fill me-2" style="color:#229ED9;"></i>Vincular Novo Dispositivo</h6>
         </div>
         <div class="card-body p-4 bg-light text-center">
             <p class="text-muted small mb-4">Gere um token de autenticação seguro para autorizar o seu Telegram a ler e gravar dados no seu cofre financeiro.</p>
@@ -54,9 +54,9 @@
             </button>
 
             <div id="token-area" class="mt-4 d-none">
-                <div class="p-3 bg-white border rounded-4 shadow-sm mb-3">
+                <div class="p-3 fp-surface border rounded-4 shadow-sm mb-3">
                     <div class="text-uppercase text-muted fw-bold small mb-2" style="letter-spacing:1px;">SEU TOKEN EXCLUSIVO</div>
-                    <code id="token-display" class="fs-2 fw-black text-dark" style="letter-spacing:4px;"></code>
+                    <code id="token-display" class="fs-2 fw-black" style="letter-spacing:4px;"></code>
                 </div>
                 <p class="text-muted small mb-3">Copie o código acima, vá até o bot no Telegram e envie: <code>/vincular CODIGO</code></p>
                 <a id="deep-link-btn" href="#" target="_blank" class="btn btn-outline-dark fw-bold rounded-pill d-none fp-btn-compact">
@@ -67,8 +67,8 @@
       </div>
 
       <div class="card shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;">
-        <div class="card-header bg-white p-4 border-bottom d-flex justify-content-between align-items-center">
-            <h6 class="fw-bold text-dark mb-0"><i class="bi bi-shield-check me-2 text-success"></i>Aparelhos Autorizados & Alertas</h6>
+        <div class="card-header fp-surface p-4 border-bottom d-flex justify-content-between align-items-center">
+            <h6 class="fw-bold mb-0"><i class="bi bi-shield-check me-2 text-success"></i>Aparelhos Autorizados & Alertas</h6>
         </div>
         <div class="card-body p-4 bg-light" id="chats-container">
             <div class="text-center text-muted py-4"><span class="spinner-border spinner-border-sm me-2"></span>Carregando segurança...</div>
@@ -80,8 +80,8 @@
     {% if is_admin %}
     <div class="col-12 col-xl-5">
       <div class="card shadow-sm border-0 h-100" style="border-radius:var(--r-xl);overflow:hidden;">
-        <div class="card-header bg-white p-4 border-bottom">
-            <h6 class="fw-bold text-dark mb-0"><i class="bi bi-cpu-fill me-2 text-success"></i>Sincronização Cloud (Admin)</h6>
+        <div class="card-header fp-surface p-4 border-bottom">
+            <h6 class="fw-bold mb-0"><i class="bi bi-cpu-fill me-2 text-success"></i>Sincronização Cloud (Admin)</h6>
             <div class="text-muted small mt-2">Os controles abaixo são exibidos apenas para administradores do sistema.</div>
         </div>
         <div class="card-body p-4 bg-light d-flex flex-column justify-content-center">
@@ -89,13 +89,13 @@
             <p class="text-muted small mb-4">Como administrador do sistema, utilize os controles abaixo para forçar a comunicação entre a Nuvem FinançasPro e os servidores do Telegram.</p>
             
             <div class="d-flex flex-column gap-3">
-              <button class="btn btn-outline-secondary bg-white fw-bold rounded-pill p-3 text-start d-flex justify-content-between align-items-center fp-btn-compact" onclick="registrarWebhook(event)">
-                <span class="text-dark"><i class="bi bi-broadcast me-2 text-info"></i>Ativar Webhook Cloud</span>
+              <button class="btn btn-outline-secondary fp-surface fw-bold rounded-pill p-3 text-start d-flex justify-content-between align-items-center fp-btn-compact" onclick="registrarWebhook(event)">
+                <span ><i class="bi bi-broadcast me-2 text-info"></i>Ativar Webhook Cloud</span>
                 <i class="bi bi-chevron-right text-muted"></i>
               </button>
               
-              <button class="btn btn-outline-secondary bg-white fw-bold rounded-pill p-3 text-start d-flex justify-content-between align-items-center fp-btn-compact" onclick="registrarComandos(event)">
-                <span class="text-dark"><i class="bi bi-list-ul me-2 text-warning"></i>Sincronizar Menu do Bot</span>
+              <button class="btn btn-outline-secondary fp-surface fw-bold rounded-pill p-3 text-start d-flex justify-content-between align-items-center fp-btn-compact" onclick="registrarComandos(event)">
+                <span ><i class="bi bi-list-ul me-2 text-warning"></i>Sincronizar Menu do Bot</span>
                 <i class="bi bi-chevron-right text-muted"></i>
               </button>
             </div>
@@ -111,11 +111,11 @@
   <div class="row mt-4">
       <div class="col-12">
           <div class="card shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);overflow:hidden;">
-              <div class="card-header bg-white p-4 border-bottom d-flex justify-content-between align-items-center">
-                  <h6 class="fw-bold text-dark mb-0"><i class="bi bi-people-fill me-2 text-primary"></i>Usuários Conectados no Telegram</h6>
-                  <span class="badge bg-light text-dark border" id="admin-users-count">0</span>
+              <div class="card-header fp-surface p-4 border-bottom d-flex justify-content-between align-items-center">
+                  <h6 class="fw-bold mb-0"><i class="bi bi-people-fill me-2 text-primary"></i>Usuários Conectados no Telegram</h6>
+                  <span class="badge bg-light border" id="admin-users-count">0</span>
               </div>
-              <div class="table-responsive bg-white">
+              <div class="table-responsive fp-surface">
                   <table class="table table-hover mb-0 align-middle">
                       <thead style="background:var(--surface-2);">
                           <tr>

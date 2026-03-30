@@ -63,7 +63,7 @@
   <div class="row g-4 mb-5">
     <div class="col-12 col-xl-7">
       <div class="card border-0 shadow-sm p-4 h-100" style="border-radius:var(--r-xl);">
-        <h6 class="fw-bold mb-4 text-dark"><i class="bi bi-activity text-primary me-2"></i>Evolução do Fluxo de Caixa (6 Meses)</h6>
+        <h6 class="fw-bold mb-4"><i class="bi bi-activity text-primary me-2"></i>Evolução do Fluxo de Caixa (6 Meses)</h6>
         <div class="chart-container" style="position:relative; height:280px; width:100%;">
           <canvas id="chartHistorico"></canvas>
         </div>
@@ -72,7 +72,7 @@
     
     <div class="col-12 col-xl-5">
       <div class="card border-0 shadow-sm p-4 h-100" style="border-radius:var(--r-xl);">
-        <h6 class="fw-bold mb-4 text-dark"><i class="bi bi-pie-chart-fill text-warning me-2"></i>Composição das Saídas</h6>
+        <h6 class="fw-bold mb-4"><i class="bi bi-pie-chart-fill text-warning me-2"></i>Composição das Saídas</h6>
         <div class="d-flex align-items-center justify-content-center h-100 pb-3">
           {% if por_categoria %}
           <div class="chart-container" style="position:relative; height:240px; width:100%;">
@@ -86,7 +86,7 @@
     </div>
   </div>
 
-  <h4 class="fw-bold text-dark mb-3"><i class="bi bi-hdd-rack-fill text-muted me-2"></i>Movimentações do Período</h4>
+  <h4 class="fw-bold mb-3"><i class="bi bi-hdd-rack-fill text-muted me-2"></i>Movimentações do Período</h4>
   
   <div class="accordion accordion-flush shadow-sm border" id="accordionLancamentos" style="border-radius:var(--r-xl);overflow:hidden;background:var(--surface);">
     
@@ -121,7 +121,7 @@
                     <div class="text-muted mt-1" style="font-size:.78rem;">{{ r.data_competencia | dataBR }}</div>
                   </td>
                   <td>
-                      <div class="fw-bold text-dark">{% if r.descricao.startswith('[REC]') %}<span class="rec-chip me-1">🔁 Recorrente</span>{{ r.descricao[5:].strip() }}{% else %}{{ r.descricao }}{% endif %}</div>
+                      <div class="fw-bold">{% if r.descricao.startswith('[REC]') %}<span class="rec-chip me-1">🔁 Recorrente</span>{{ r.descricao[5:].strip() }}{% else %}{{ r.descricao }}{% endif %}</div>
                       {% if r.cliente_fornecedor %}<div class="text-muted small">{{ r.cliente_fornecedor }}</div>{% endif %}
                   </td>
                   <td><div class="d-flex flex-wrap gap-1"><span class="plano-chip">{{ r.cat_nome or 'Sem categoria' }}</span>{% if r.sub_nome %}<span class="subplano-chip">{{ r.sub_nome }}</span>{% endif %}</div></td>
@@ -166,9 +166,9 @@
               <tbody>
                 {% for r in despesas %}
                 <tr class="{% if r.realizado == 'NAO' %}opacity-75{% endif %}" style="border-left:3px solid var(--despesa);">
-                  <td class="ps-4 text-dark fw-bold" style="font-size:0.9rem;">{{ r.data_competencia | dataBR }}</td>
+                  <td class="ps-4 fw-bold" style="font-size:0.9rem;">{{ r.data_competencia | dataBR }}</td>
                   <td>
-                      <div class="fw-bold text-dark">{{ r.descricao }}</div>
+                      <div class="fw-bold">{{ r.descricao }}</div>
                       {% if r.cliente_fornecedor %}<div class="text-primary fw-semibold small">{{ r.cliente_fornecedor }}</div>{% endif %}
                   </td>
                   <td>

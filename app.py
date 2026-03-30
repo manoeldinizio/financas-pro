@@ -18,6 +18,7 @@ from flask_login import LoginManager
 from database import get_db_connection, iniciar_banco_automatico, _ensure_telegram_schema
 from models import User
 from settings import APP_SECRET
+from settings import APP_VERSION as _APP_VERSION
 
 # Sistema de logging centralizado
 from blueprints.app_logger import init_logging
@@ -169,7 +170,7 @@ def _security_headers(resp):
         "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com https://cdnjs.cloudflare.com; "
         "font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net data:; "
         "img-src 'self' data: blob: https:; "
-        "connect-src 'self' https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com; "
+        "connect-src 'self' https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com wss:; "
         "frame-ancestors 'none';"
     )
     if _is_prod():
@@ -289,6 +290,15 @@ def inject_ui_text():
             'config_contas': 'Contas e Cartões',
         }
     }
+
+
+@app.context_processor
+def inject_app_version():
+    """FIX GLOBAL-001: Injeta app_version globalmente em todos os templates.
+    Evita que cada blueprint precise importar e passar APP_VERSION manualmente.
+    Blueprints que já passam app_version continuam funcionando (valor local prevalece).
+    """
+    return {'app_version': _APP_VERSION}
 
 
 def _nav_tone_palette(tone: str) -> tuple[str, str]:
@@ -623,7 +633,8 @@ if os.environ.get("DISABLE_SCHEDULER", "0") != "1":
         except Exception as _e:
             logging.getLogger(__name__).warning("[v53-stable] Scheduler não iniciado: %s", _e)
 
-from settings import APP_VERSION as _APP_VERSION
+# FIX GLOBAL-001: import movido para o topo do arquivo (linha ~21)
+# from settings import APP_VERSION as _APP_VERSION  # movido
 
 @app.route('/favicon.ico')
 def favicon():
