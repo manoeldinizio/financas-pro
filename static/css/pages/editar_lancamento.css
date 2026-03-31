@@ -1,6 +1,5 @@
 /* Extraído de templates/editar_lancamento.html
-   FIX-CSS-DEDUP-01: Removida definição duplicada de .form-section
-   (agora centralizada em style.css FIX-FORM-01) */
+   Definição de .form-section centralizada em style.css */
 
 .icon-box {
     width: 48px; height: 48px; border-radius: 14px;

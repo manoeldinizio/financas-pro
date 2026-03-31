@@ -1069,18 +1069,18 @@ document.getElementById('btn-parse-texto')?.addEventListener('click', async func
     // 1) Analisa o texto
     const rAnalise = await fetch('/api/lancar-texto/analisar', {
       method: 'POST',
-      headers: {'Content-Type': 'application/json', 'X-CSRFToken': (document.querySelector('input[name="csrf_token"]')?.value || document.querySelector('meta[name="csrf-token"]')?.content || '')  /* BUG-024 FIX */},
+      headers: {'Content-Type': 'application/json', 'X-CSRFToken': (document.querySelector('input[name="csrf_token"]')?.value || document.querySelector('meta[name="csrf-token"]')?.content || '')  },
       body: JSON.stringify({texto})
     });
     const analise = await rAnalise.json();
     if (!analise || !analise.valor) {
-      showToast(analise.erro || 'A IA não interpretou a frase. Seja mais detalhado.', 'warning'); /* FIX-BUG-09 */
+      showToast(analise.erro || 'A IA não interpretou a frase. Seja mais detalhado.', 'warning'); 
       return;
     }
     // 2) Salva o lançamento analisado
     const rSalvar = await fetch('/api/lancar-texto/salvar', {
       method: 'POST',
-      headers: {'Content-Type': 'application/json', 'X-CSRFToken': (document.querySelector('input[name="csrf_token"]')?.value || document.querySelector('meta[name="csrf-token"]')?.content || '')  /* BUG-024 FIX */},
+      headers: {'Content-Type': 'application/json', 'X-CSRFToken': (document.querySelector('input[name="csrf_token"]')?.value || document.querySelector('meta[name="csrf-token"]')?.content || '')  },
       body: JSON.stringify({
         descricao: analise.descricao,
         valor: analise.valor,
@@ -1100,9 +1100,9 @@ document.getElementById('btn-parse-texto')?.addEventListener('click', async func
       input.value = '';
       setTimeout(() => location.reload(), 1500);
     } else {
-      showToast(d.erro || 'Erro ao salvar o lançamento.', 'danger'); /* FIX-BUG-09 */
+      showToast(d.erro || 'Erro ao salvar o lançamento.', 'danger'); 
     }
-  } catch(e) { showToast(e.message || 'Erro na comunicação com a API.', 'danger'); /* FIX-BUG-09 */ }
+  } catch(e) { showToast(e.message || 'Erro na comunicação com a API.', 'danger');  }
   finally {
     this.disabled = false;
     document.getElementById('btn-parse-icon').innerHTML = '<i class="bi bi-send-fill"></i>';

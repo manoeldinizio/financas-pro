@@ -383,7 +383,7 @@ def api_sugerir_categoria():
 def deletar_subcategoria(id: int):
     uid = int(current_user.id)
     with get_db_connection() as conn:
-        # FIX DB-002: Soft delete em vez de hard delete para não apagar o
+        # Soft delete em vez de hard delete para não apagar o
         # histórico dos lançamentos antigos (evita ON DELETE SET NULL).
         cat = conn.execute(
             "SELECT id, usuario_id FROM subcategorias WHERE id = ? AND usuario_id = ?",

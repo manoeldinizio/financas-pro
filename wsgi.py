@@ -23,7 +23,7 @@ if os.path.exists(env_path):
     load_dotenv(env_path)
 
 # ── Variáveis padrão de infraestrutura (seguro manter no código) ──────────────
-# BUG-029 FIX: Não forçar PRODUCTION=true. Deixar o deploy configurar explicitamente.
+# Não forçar PRODUCTION=true. Deixar o deploy configurar explicitamente.
 # Sem esta variável, settings.py gera uma SECRET_KEY local segura para dev.
 # Em produção, defina PRODUCTION=true E SECRET_KEY nas variáveis de ambiente.
 

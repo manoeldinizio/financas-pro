@@ -1,6 +1,6 @@
 <script>
 document.querySelectorAll('form.form-loading').forEach(function(form) {
-    /* FIX-BUG-12: Spinner apenas em POST — GET forms (filtros de data) não disparam spinner */
+    /* Spinner apenas em POST — GET forms (filtros de data) não disparam spinner */
     if (form.method && form.method.toUpperCase() === 'GET') return;
     form.addEventListener('submit', function() {
         showSpinner();
@@ -494,7 +494,7 @@ document.addEventListener('DOMContentLoaded', async function(){
     try {
         var r = await fetch('/api/notificacoes?limit=1');
         var d = await r.json();
-        /* FIX-BUG-07: usa total_nao_lidas diretamente p/ evitar dupla contagem */
+        /* usa total_nao_lidas diretamente p/ evitar dupla contagem */
         var nl = d.total_nao_lidas || (d.notificacoes || []).filter(function(n){ return !n.lida; }).length;
         var badge = document.getElementById('notif-badge');
         if(badge && nl > 0){ badge.textContent = nl > 9 ? '9+' : nl; badge.classList.remove('d-none'); }

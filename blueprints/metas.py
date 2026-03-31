@@ -49,7 +49,7 @@ def _ensure_metas_table(conn) -> None:
             FOREIGN KEY (usuario_id)  REFERENCES usuarios(id) ON DELETE CASCADE
         )
     """)
-    # FIX DB-003: Criando a tabela de aportes automáticos que estava faltando para a v26
+    # Criando a tabela de aportes automáticos que estava faltando para a v26
     conn.execute("""
         CREATE TABLE IF NOT EXISTS metas_aportes_auto (
             id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -241,7 +241,7 @@ def api_aporte_auto():
             "SELECT id FROM metas_aportes_auto WHERE meta_id=? AND usuario_id=?", (meta_id, uid)
         ).fetchone()
         
-        # FIX API-001: Correção do ValueError na conversão de string com vírgulas para float
+        # Correção do ValueError na conversão de string com vírgulas para float
         if tipo == "fixo":
             valor = _parse_centavos(data.get("valor"))
             pct = None

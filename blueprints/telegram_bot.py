@@ -36,7 +36,7 @@ from datetime import date, datetime
 from typing import Optional, List
 
 import requests as _req  # noqa: F401
-requests = _req  # BUG-MEDIUM-008 FIX: alias compatível com código que usa 'requests' diretamente
+requests = _req  # alias compatível com código que usa 'requests' diretamente
 from flask import Blueprint, jsonify, request, url_for
 from flask_login import current_user, login_required
 from services_v21_additions import construir_linhas_meta_texto
@@ -1425,7 +1425,7 @@ def webhook():
         _log.warning("[Telegram] Webhook recebido mas TELEGRAM_WEBHOOK_SECRET não configurado — rejeitando.")
         return jsonify({"ok": False, "error": "Webhook não autenticado"}), 403
         
-    if not hmac.compare_digest(secret or "", TELEGRAM_WEBHOOK_SECRET or ""):  # BUG-004 FIX: timing-safe
+    if not hmac.compare_digest(secret or "", TELEGRAM_WEBHOOK_SECRET or ""):  # timing-safe
         return jsonify({"ok": False}), 403
 
     try:

@@ -98,7 +98,7 @@ def _visao_where(conn: sqlite3.Connection, uid: int, alias: Optional[str] = None
     Observação: usamos a conexão já aberta (conn) para evitar abrir uma nova
     conexão SQLite a cada chamada (performance e simplicidade).
 
-    BUG-009 FIX: session.get() pode falhar fora de contexto de request (ex: scheduler).
+    session.get() pode falhar fora de contexto de request (ex: scheduler).
     Usamos try/except para degradar graciosamente sem modo_casa nesse caso.
     """
     ensure_defensive_schema_compatibility(conn)
@@ -320,7 +320,7 @@ def _inserir_lancamento(conn, usuario_id, valor_centavos, descricao, cliente_for
         required=["cliente_fornecedor", "ano_mes_fatura", "ano_mes_ciclo", "vencimento", "data_pagamento", "realizado", "compartilhada", "parcelas", "grupo_parcelas", "parcela_atual", "parcelas_total", "notas", "tags", "fingerprint", "casa_id"],
     )
     cartao_id = _cartao_id_from_meio(meio_pagamento)
-    # BUG-012 FIX: para cartão, o sistema mantém realizado=NAO por padrão,
+    # para cartão, o sistema mantém realizado=NAO por padrão,
     # mas preserva data_pagamento se o chamador a informou explicitamente
     # (ex: lançamento retroativo de cartão já pago).
     if cartao_id and str(realizado or "SIM").upper() != "NAO":
@@ -438,7 +438,7 @@ def _card_cycle_info(ano_mes_fatura: str, dia_fechamento: int, dia_vencimento: i
 
 def reconciliar_debitos_automaticos(conn: sqlite3.Connection, usuario_id: int) -> int:
     """
-    BUG-004 FIX: Reconcilia lançamentos recorrentes com débito automático que foram gerados
+    Reconcilia lançamentos recorrentes com débito automático que foram gerados
     para datas futuras e ainda não foram marcados como realizados, mas cujas datas de competência
     já passaram ou chegaram hoje.
 
@@ -505,7 +505,7 @@ def gerar_recorrentes_do_mes(conn: sqlite3.Connection, usuario_id: int, ano_mes:
     import logging as _logging
     _log = _logging.getLogger(__name__)
 
-    # BUG-004 FIX: reconcilia debitos automaticos cujas datas ja chegaram
+    # reconcilia debitos automaticos cujas datas ja chegaram
     try:
         _rec = reconciliar_debitos_automaticos(conn, usuario_id)
         if _rec:

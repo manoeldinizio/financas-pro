@@ -150,7 +150,7 @@ def index_contas():
                     flash("Informe o nome da conta.", "warning")
                     return redirect(url_for("config.index_contas"))
 
-                # FIX UX-003: Prevenir contas duplicadas
+                # Prevenir contas duplicadas
                 existe = conn.execute("SELECT id FROM contas WHERE lower(nome) = ? AND usuario_id = ?", (nome.lower(), uid)).fetchone()
                 if existe:
                     flash(f"Você já possui uma conta chamada '{nome}'.", "warning")
@@ -168,7 +168,7 @@ def index_contas():
                     flash("Informe o nome do cartão.", "warning")
                     return redirect(url_for("config.index_contas"))
 
-                # FIX UX-003: Prevenir cartões duplicados
+                # Prevenir cartões duplicados
                 existe_cartao = conn.execute("SELECT id FROM cartoes WHERE lower(nome) = ? AND usuario_id = ?", (nome_cartao.lower(), uid)).fetchone()
                 if existe_cartao:
                     flash(f"Você já possui um cartão chamado '{nome_cartao}'.", "warning")
@@ -392,7 +392,7 @@ def _ensure_implantacao_schema(conn) -> None:
         for col, col_sql in cols.items():
             if col not in existing:
                 try:
-                    # BUG-021 FIX: validar identificadores antes de ALTER TABLE
+                    # validar identificadores antes de ALTER TABLE
                     from database import _validar_identificador
                     if not (_validar_identificador(table) and _validar_identificador(col)):
                         _log.warning("[config] Identificador inválido rejeitado: %s.%s", table, col)
@@ -463,7 +463,7 @@ def _garantir_lancamento_contrato_mes(conn, uid: int, *, tipo: str, contrato_id:
     import calendar as _cal
     data_comp = f"{y:04d}-{m:02d}-{max(1, min(dia, _cal.monthrange(y, m)[1])):02d}"
 
-    # BUG-005 FIX: quando o meio é cartão, o vencimento e ano_mes_fatura devem ser
+    # quando o meio é cartão, o vencimento e ano_mes_fatura devem ser
     # derivados do dia_vencimento real do cartão, não da data_competencia.
     vencimento = data_comp
     ano_mes_fatura_cartao = None
@@ -1787,7 +1787,7 @@ def api_sugerir_categoria():
 def deletar_subcategoria(id: int):
     uid = int(current_user.id)
     with get_db_connection() as conn:
-        # FIX DB-002: Soft delete em vez de hard delete para não apagar o
+        # Soft delete em vez de hard delete para não apagar o
         # histórico dos lançamentos antigos (evita ON DELETE SET NULL).
         cat = conn.execute(
             "SELECT id, usuario_id FROM subcategorias WHERE id = ? AND usuario_id = ?",
@@ -1890,7 +1890,7 @@ def config():
         m1 = (date.today().replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
         last3 = [m1, _add_months(m1 + "-01", -1)[:7], _add_months(m1 + "-01", -2)[:7]]
         
-        # FIX CALC-001: Usa a mesma inteligência do dashboard para data base
+        # Usa a mesma inteligência do dashboard para data base
         date_expr = "COALESCE(data_pagamento, data_competencia)"
         rows = conn.execute(f"SELECT strftime('%Y-%m', {date_expr}) AS ym, COALESCE(SUM(valor),0) AS total FROM lancamentos WHERE usuario_id = ? AND valor < 0 AND COALESCE(realizado,'SIM') = 'SIM' AND strftime('%Y-%m', {date_expr}) IN (?, ?, ?) GROUP BY ym", (uid, last3[0], last3[1], last3[2])).fetchall()
         media = sum(abs(_centavos_to_reais(r["total"], 0.0)) for r in rows) / 3.0 if rows else 0.0

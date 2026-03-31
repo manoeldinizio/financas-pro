@@ -72,7 +72,7 @@
           {% endfor %}
         </ul>
         {% else %}
-        <div class="card-body text-center text-muted py-5 bg-light">
+        <div class="card-body text-center text-muted py-5 fp-surface">
           <i class="bi bi-check-circle-fill fs-1 d-block mb-2 text-success opacity-50"></i>
           {% if despesas %}<span class="fw-bold">Tudo pago!</span> Nenhuma transferência pendente no grupo.{% else %}Nenhum registro de gasto no período.{% endif %}
         </div>
@@ -97,7 +97,7 @@
                 <div>
                   <div class="fw-bold" style="font-size:0.95rem;">
                       {{ m.nome }}
-                      {% if m.is_usuario_principal %}<span class="badge bg-warning ms-1" style="font-size:0.6rem;color:#212529;"><i class="bi bi-star-fill me-1"></i>EU</span>{% endif %}
+                      {% if m.is_usuario_principal %}<span class="badge bg-warning ms-1" style="font-size:0.6rem;"><i class="bi bi-star-fill me-1"></i>EU</span>{% endif %}
                   </div>
                   {% if m.email %}<div class="text-muted small">{{ m.email }}</div>{% endif %}
                 </div>
@@ -110,7 +110,7 @@
           {% endfor %}
         </ul>
         {% else %}
-        <div class="card-body text-muted text-center py-5 bg-light">
+        <div class="card-body text-muted text-center py-5 fp-surface">
           <i class="bi bi-person-bounding-box fs-1 d-block mb-3 opacity-25"></i>
           <span class="fw-bold">Nenhum participante</span><br>
           <button class="btn btn-sm btn-outline-secondary mt-3 fw-bold rounded-pill" data-bs-toggle="modal" data-bs-target="#modalNovaMembro">Adicionar Participante</button>
@@ -136,7 +136,7 @@
               <div>
                 <div class="fw-bold fs-6">{{ d.descricao }}</div>
                 <div class="text-muted small mt-1">
-                  <span class="badge bg-light border me-1"><i class="bi bi-calendar-event me-1"></i>{{ d.data_competencia | dataBR }}</span>
+                  <span class="badge fp-surface border me-1"><i class="bi bi-calendar-event me-1"></i>{{ d.data_competencia | dataBR }}</span>
                   {% if d.cat_nome %}<span class="badge" style="background:var(--brand-lt);color:var(--brand);">{{ d.cat_nome }}</span>{% endif %}
                   <div class="mt-2"><i class="bi bi-person-check-fill me-1 text-success"></i>Pago por: <strong >{{ d.pago_por_nome }}</strong></div>
                 </div>
@@ -183,7 +183,7 @@
           {% endfor %}
         </div>
         {% else %}
-        <div class="card-body text-center text-muted py-5 bg-light h-100 d-flex flex-column align-items-center justify-content-center">
+        <div class="card-body text-center text-muted py-5 fp-surface h-100 d-flex flex-column align-items-center justify-content-center">
           <i class="bi bi-receipt fs-1 d-block mb-3 opacity-25"></i>
           <span class="fw-bold fs-5 mb-2">Nenhuma Pendência</span>
           <p class="small mb-4">Nenhuma despesa compartilhada foi registrada na competência de {{ mes | mesBR }}.</p>
@@ -287,7 +287,7 @@
 
           <div class="mt-4 pt-3 border-top">
             <label class="form-label fw-bold mb-3"><i class="bi bi-pie-chart-fill me-2 text-brand"></i>Método de Rateio</label>
-            <div class="d-flex flex-wrap gap-3 mb-4 p-2 rounded-pill bg-light border d-inline-flex">
+            <div class="d-flex flex-wrap gap-3 mb-4 p-2 rounded-pill fp-surface border d-inline-flex">
               <div class="form-check mb-0">
                 <input class="form-check-input d-none" type="radio" name="tipo_split" value="igual" id="splitIgual" checked onchange="atualizarSplit()">
                 <label class="form-check-label btn btn-sm btn-outline-secondary rounded-pill border-0 fw-bold px-3 py-1" for="splitIgual">Divisão Igualitária</label>
@@ -310,18 +310,18 @@
                         <input type="checkbox" class="form-check-input membro-check" name="membros_div" value="{{ m.id }}" id="membro_{{ m.id }}" checked style="width:20px;height:20px;">
                       </div>
                       <label class="form-check-label fw-bold flex-fill mb-0" for="membro_{{ m.id }}" style="font-size:0.95rem;">
-                          {{ m.nome }} {% if m.is_usuario_principal %}<span class="badge bg-warning ms-1" style="font-size:0.6rem;color:#212529;">EU</span>{% endif %}
+                          {{ m.nome }} {% if m.is_usuario_principal %}<span class="badge bg-warning ms-1" style="font-size:0.6rem;">EU</span>{% endif %}
                       </label>
                       
                       <div class="split-input-pct" style="width:100px;">
                         <div class="input-group input-group-sm">
                           <input type="number" name="pct_{{ m.id }}" class="form-control fw-bold text-center pct-field" placeholder="%" step="0.1" min="0" max="100" style="display:none;background:var(--surface);">
-                          <span class="input-group-text bg-light fw-bold" style="display:none;">%</span>
+                          <span class="input-group-text fp-surface fw-bold" style="display:none;">%</span>
                         </div>
                       </div>
                       <div class="split-input-val" style="width:130px;">
                         <div class="input-group input-group-sm">
-                          <span class="input-group-text bg-light fw-bold" style="display:none;">R$</span>
+                          <span class="input-group-text fp-surface fw-bold" style="display:none;">R$</span>
                           <input type="text" inputmode="numeric" name="val_{{ m.id }}" class="form-control money-input fw-bold text-end val-field" placeholder="0,00" style="display:none;background:var(--surface);">
                         </div>
                       </div>
@@ -342,7 +342,7 @@
           </div>
           {% endif %}
         </div>
-        <div class="modal-footer border-top bg-light" style="border-radius:0 0 var(--r-xl) var(--r-xl);">
+        <div class="modal-footer border-top fp-surface" style="border-radius:0 0 var(--r-xl) var(--r-xl);">
           <button type="button" class="btn btn-outline-secondary fw-bold rounded-pill px-4" data-bs-dismiss="modal">Cancelar</button>
           {% if membros %}
           <button type="submit" class="btn btn-brand fp-stage-submit"><i class="bi bi-check2-circle me-2"></i>Processar Rateio</button>

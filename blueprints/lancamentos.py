@@ -600,7 +600,7 @@ def lancamentos():
                 _log.warning('[lancamentos] Erro silencioso em: ).fetchall()]')
                 subs_filtro = []
 
-        # BUGFIX UX: Separa as tags que estavam vindo aglutinadas por vírgula no banco
+        # UX: Separa as tags que estavam vindo aglutinadas por vírgula no banco
         tags_raw = conn.execute(
             "SELECT DISTINCT tags AS t FROM lancamentos WHERE usuario_id = ? AND tags IS NOT NULL AND tags != ''",
             (uid,)
@@ -769,7 +769,7 @@ def lancar():
         for ca in cartoes:
             ca["limite"] = _centavos_to_reais(ca.get("limite"), 0.0)
 
-        # BUGFIX UX: Separa as tags (mesma lógica do extrato para reaproveitamento limpo)
+        # UX: Separa as tags (mesma lógica do extrato para reaproveitamento limpo)
         tags_raw = conn.execute(
             "SELECT DISTINCT tags AS t FROM lancamentos WHERE usuario_id = ? AND tags IS NOT NULL AND tags != ''",
             (uid,)
@@ -895,7 +895,7 @@ def editar_lancamento(id: int):
 
             valor_novo = _normalizar_valor_por_categoria(conn, id_categoria, _parse_centavos(request.form.get("valor")))
             descricao_nova = (request.form.get("descricao") or "").strip()
-            # BUG-EDIT-001 FIX: Validações ausentes na edição (presentes na criação mas não na edição)
+            # Validações ausentes na edição (presentes na criação mas não na edição)
             if not descricao_nova:
                 flash("A descrição do lançamento é obrigatória.", "warning")
                 return redirect(url_for("lancamentos.lancamentos"))
@@ -905,7 +905,7 @@ def editar_lancamento(id: int):
                 return redirect(url_for("lancamentos.lancamentos"))
             forn_novo = request.form.get("cliente_fornecedor")
             meio_novo = request.form.get("meio_pagamento")
-            data_comp_nova = data_comp_nova_raw  # BUG-EDIT-001 FIX: reutiliza valor já validado
+            data_comp_nova = data_comp_nova_raw  # reutiliza valor já validado
             pag_novo = _safe_ymd(request.form.get("data_pagamento")) if request.form.get("data_pagamento") else None
             realizado_novo = request.form.get("realizado", "SIM")
             notas_nova = (request.form.get("notas") or "").strip() or None
@@ -919,7 +919,7 @@ def editar_lancamento(id: int):
                 casa_id_nova = None
                 flash("Para marcar como 'Compartilhada', primeiro crie/entre em uma Casa em Preferências.", "warning")
 
-            # BUG-CRITICAL-001 FIX: ano_mes_fatura DEVE ser calculado ANTES de ser usado no vencimento
+            # ano_mes_fatura DEVE ser calculado ANTES de ser usado no vencimento
             ano_mes_fatura = None
             ano_mes_ciclo = None
             cartao_id = _cartao_id_from_meio(meio_novo)
@@ -936,7 +936,7 @@ def editar_lancamento(id: int):
                     ano_mes_fatura = _ym_from_date(data_comp_nova)
                     ano_mes_ciclo = _ym_from_date(data_comp_nova)
 
-            # BUG-CRITICAL-001 FIX: calcular vencimento DEPOIS de ter ano_mes_fatura definido
+            # calcular vencimento DEPOIS de ter ano_mes_fatura definido
             if cartao_id and ano_mes_fatura:
                 try:
                     from common import _card_cycle_info
@@ -1002,7 +1002,7 @@ def editar_lancamento(id: int):
             ca["limite"] = _centavos_to_reais(ca.get("limite"), 0.0)
 
         lanc_view = dict(lanc)
-        # BUGFIX UX: Se for uma despesa, exibir na edição o valor absoluto (positivo),
+        # UX: Se for uma despesa, exibir na edição o valor absoluto (positivo),
         # evitando que o usuário precise lidar com hífens (-50,00) que bagunçam o input.
         lanc_view["valor"] = abs(_centavos_to_reais(lanc_view.get("valor"), 0.0))
 

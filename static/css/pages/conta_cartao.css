@@ -13,3 +13,10 @@
 .metric-soft .sub { color: var(--text-2); font-size: .78rem; margin-top: .35rem; }
 .status-chip { font-size: .72rem; font-weight: 800; padding: .45rem .7rem; border-radius: 999px; display: inline-flex; align-items: center; gap: .35rem; }
 .table-section-card { border: 1px solid var(--border); border-radius: var(--r-xl); overflow: hidden; box-shadow: var(--shadow-sm); }
+
+/* Dark mode overrides for conta_cartao */
+html[data-theme="dark"] .metric-soft .label { color: var(--text-2); }
+html[data-theme="dark"] .metric-soft .value { color: var(--text-1); }
+html[data-theme="dark"] .metric-soft .sub { color: var(--text-2); }
+html[data-theme="dark"] .table-section-card .card-header { background: var(--surface) !important; }
+html[data-theme="dark"] .table-section-card .table-responsive { background: var(--surface) !important; }

@@ -209,13 +209,13 @@ def _csrf_protect():
         session["_csrf_token"] = secrets.token_hex(16)
         
     if request.method == "POST":
-        # BUG-CSRF-001 FIX: Caminhos sem CSRF (protegidos por autenticação ou mecanismo próprio)
+        # Caminhos sem CSRF (protegidos por autenticação ou mecanismo próprio)
         # /telegram/webhook: protegido por secret do Telegram
         # /lancar-texto e /lancar-rapido: são share_target do PWA (apenas leitura de texto,
         #   não fazem escrita no banco). A operação financeira real vai por API com X-CSRFToken.
         _CSRF_EXEMPT_PATHS = {"/telegram/webhook", "/lancar-texto", "/lancar-rapido"}
         if request.path in _CSRF_EXEMPT_PATHS:
-            # BUG-011 FIX: Verificar Origin para paths sem CSRF (exceto webhook do Telegram)
+            # Verificar Origin para paths sem CSRF (exceto webhook do Telegram)
             if request.path != "/telegram/webhook":
                 origin = request.headers.get("Origin", "")
                 host = request.host_url.rstrip("/")
@@ -245,7 +245,7 @@ def inject_tema_cor():
             cache_key = f"tema_cor_{current_user.id}"
             cache_ts_key = f"tema_cor_ts_{current_user.id}"
             tema = _session.get(cache_key)
-            # BUG-018 FIX: TTL de 5 minutos para cache de tema
+            # TTL de 5 minutos para cache de tema
             import time as _time
             if tema and _session.get(cache_ts_key, 0) < _time.time() - 300:
                 tema = None  # expirado
@@ -587,7 +587,7 @@ def manifest():
 
 @app.route('/offline')
 def offline():
-    # BUG-OFFLINE-001 FIX: Usa template dedicado para facilitar manutenção e theming
+    # Usa template dedicado para facilitar manutenção e theming
     from flask import render_template
     return render_template('offline.html')
 
@@ -633,7 +633,7 @@ if os.environ.get("DISABLE_SCHEDULER", "0") != "1":
         except Exception as _e:
             logging.getLogger(__name__).warning("[v53-stable] Scheduler não iniciado: %s", _e)
 
-# FIX GLOBAL-001: import movido para o topo do arquivo (linha ~21)
+# import movido para o topo do arquivo (linha ~21)
 # from settings import APP_VERSION as _APP_VERSION  # movido
 
 @app.route('/favicon.ico')

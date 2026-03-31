@@ -86,7 +86,7 @@ BANCOS_ASSINATURAS = {
 }
 
 def _detectar_banco(headers: list) -> tuple[str, dict]:
-    # BUG-BANCO-001 FIX: Retornava o PRIMEIRO banco com >=75%, não o de MAIOR confiança.
+    # Retornava o PRIMEIRO banco com >=75%, não o de MAIOR confiança.
     # Agora coleta todos os candidatos e retorna o melhor match.
     headers_lower = [str(h).strip().lower() for h in headers]
     melhor = None
@@ -123,7 +123,7 @@ def _parse_ofx_upload(text: str) -> List[Dict[str, Any]]:
         
         amt = _parse_centavos((m_amt.group(1) or "").strip())
         
-        # FIX PERF-001: Busca feita apenas uma vez, melhorando a performance em arquivos gigantes
+        # Busca feita apenas uma vez, melhorando a performance em arquivos gigantes
         m_name = re.search(r"<NAME>([^<\n]+)", b, flags=re.I)
         m_memo = re.search(r"<MEMO>([^<\n]+)", b, flags=re.I)
         
@@ -597,7 +597,7 @@ def importar_revisar(importacao_id: int):
             imp_dict['meio_nome'] = mp
         
         if request.method == "POST":
-            # FIX UX-004: Captura a página para devolver o usuário ao mesmo lugar após salvar
+            # Captura a página para devolver o usuário ao mesmo lugar após salvar
             page_str = request.form.get("page") or request.args.get("page") or 1
             per_page_str = request.form.get("per_page") or request.args.get("per_page") or 200
             acao = request.form.get("acao")

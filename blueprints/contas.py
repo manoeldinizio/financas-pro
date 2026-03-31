@@ -427,7 +427,7 @@ def transferencias():
                 flash("A conta de origem e destino não podem ser a mesma.", "warning")
                 return redirect(url_for("contas.transferencias"))
 
-            # BUGFIX SEC: Verifica que ambas as contas pertencem ao usuário (evita histórico poluído
+            # Segurança: Verifica que ambas as contas pertencem ao usuário (evita histórico poluído
             # e vazamento de nomes de contas de outros usuários via JOIN sem filtro de uid).
             conta_orig_ok = conn.execute("SELECT id FROM contas WHERE id = ? AND usuario_id = ?", (origem, uid)).fetchone()
             conta_dest_ok = conn.execute("SELECT id FROM contas WHERE id = ? AND usuario_id = ?", (destino, uid)).fetchone()
@@ -436,7 +436,7 @@ def transferencias():
                 return redirect(url_for("contas.transferencias"))
 
             valor = abs(_parse_centavos(request.form.get("valor")))
-            if valor <= 0:  # BUG-006 FIX: bloqueia transferência de R$0,00
+            if valor <= 0:  # bloqueia transferência de R$0,00
                 flash("O valor da transferência deve ser maior que zero.", "warning")
                 return redirect(url_for("contas.transferencias"))
 
@@ -449,7 +449,7 @@ def transferencias():
                 (data_operacao, valor, descricao, origem, destino, f"TRF-{uuid.uuid4().hex[:10]}", uid),
             )
             conn.commit()
-            flash("Transferência realizada com sucesso!", "success")  # BUG-007 FIX
+            flash("Transferência realizada com sucesso!", "success")
             return redirect(url_for("contas.transferencias"))
         
         contas = [dict(c) for c in conn.execute("SELECT * FROM contas WHERE usuario_id = ?", (uid,)).fetchall()]
@@ -502,7 +502,7 @@ def desfazer_transferencia():
 def deletar_conta(id: int):
     uid = int(current_user.id)
     with get_db_connection() as conn:
-        # FIX BUG-DELCONTA-001: Verificação proativa antes do DELETE
+        # Verificação proativa antes do DELETE
         conta = conn.execute("SELECT id, nome FROM contas WHERE id = ? AND usuario_id = ?", (id, uid)).fetchone()
         if not conta:
             flash("Conta não encontrada.", "warning")
@@ -591,7 +591,7 @@ def editar_conta(id: int):
 def deletar_cartao(id: int):
     uid = int(current_user.id)
     with get_db_connection() as conn:
-        # FIX BUG-DELCARTAO-001: Verificação proativa antes do DELETE
+        # Verificação proativa antes do DELETE
         cartao = conn.execute("SELECT id, nome FROM cartoes WHERE id = ? AND usuario_id = ?", (id, uid)).fetchone()
         if not cartao:
             flash("Cartão não encontrado.", "warning")

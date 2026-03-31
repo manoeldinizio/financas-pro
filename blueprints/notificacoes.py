@@ -60,7 +60,7 @@ def api_marcar_lida(nid: int):
             (nid, uid)
         )
         conn.commit()
-        # FIX UX-001: Devolve o saldo atualizado de não lidas para atualizar o 'badge' do sininho na hora
+        # Devolve o saldo atualizado de não lidas para atualizar o 'badge' do sininho na hora
         restantes = conn.execute("SELECT COUNT(*) AS c FROM notificacoes WHERE usuario_id=? AND lida=0", (uid,)).fetchone()["c"]
     return jsonify({"ok": True, "total_nao_lidas": restantes})
 

@@ -145,7 +145,7 @@ async function abrirPreviewIA(mes) {
     if (WZ.passo === 1) {
       const rendaStr = document.getElementById('wz-renda').value.replace(/\./g,'').replace(',','.');
       WZ.renda = parseFloat(rendaStr) || 0;
-      if (WZ.renda < 100) { showToast('Informe uma renda válida para o orçamento.', 'warning'); return; } /* FIX-BUG-15 */
+      if (WZ.renda < 100) { showToast('Informe uma renda válida para o orçamento.', 'warning'); return; }
       // Regra 50/30/20: Necessidades=50%, Desejos=30%, Poupança=20%
       WZ.cats = [
         {id:null, nome:'🏠 Moradia (Aluguel/Financiamento)',    pct:0.30, valor: Math.round(WZ.renda*0.30*100)},
@@ -371,7 +371,7 @@ async function abrirPreviewIA(mes) {
     btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Aplicando...';
 
     let ok = 0;
-    // FIX-BUG-WZ-04: resolve IDs das categorias pelo nome quando id é null
+    // resolve IDs das categorias pelo nome quando id é null
     const allInputs = document.querySelectorAll('[id^="orc-cat-input-"]');
     const idByName = {};
     allInputs.forEach(function(inp) {
@@ -416,7 +416,7 @@ async function abrirPreviewIA(mes) {
       showSpinner();
       location.reload();
     } else {
-      showToast('Nenhuma categoria foi associada automaticamente. Use Projetar com IA para aplicar os valores.', 'warning'); /* FIX-BUG-15 */
+      showToast('Nenhuma categoria foi associada automaticamente. Use Projetar com IA para aplicar os valores.', 'warning');
       btn.disabled = false;
       btn.innerHTML = '<i class="bi bi-check-lg me-2"></i>Aplicar Orçamento';
     }
@@ -456,7 +456,7 @@ function wzAtualizarIndicador() {
   if (ind) ind.textContent = 'Passo ' + _wzStep + ' de ' + _wzTotalSteps;
 }
 
-// FIX-BUG-WZ-03: função wzAplicar duplicada removida — a versão async (window.wzAplicar) no bloco IIFE acima é a correta.
+// função wzAplicar duplicada removida — a versão async (window.wzAplicar) no bloco IIFE acima é a correta.
 
 // Inicializa wizard ao abrir modal
 document.addEventListener('DOMContentLoaded', function() {

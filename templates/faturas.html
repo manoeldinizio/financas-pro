@@ -64,7 +64,7 @@
           <div>
             <div class="fw-black fp-brand-inline" style="font-size:1.1rem;"><span class="fp-brand-icon" data-fp-brand="{{ fatura['nome'] }}"></span><span class="fp-brand-inline__text">{{ fatura['nome'] }}</span></div>
             <div class="d-flex flex-wrap gap-2 mt-2">
-              <span class="badge bg-light border"><i class="bi bi-calendar2-range me-1"></i>{{ fatura['mes_fatura'] | mesBR }}</span>
+              <span class="badge fp-surface border"><i class="bi bi-calendar2-range me-1"></i>{{ fatura['mes_fatura'] | mesBR }}</span>
               <span class="badge" style="background:var(--purple-bg);color:var(--purple);border:1px solid rgba(124,58,237,.15);">Fecha dia {{ fatura['dia_fechamento'] }}</span>
               <span class="badge" style="background:var(--brand-lt);color:var(--brand);border:1px solid var(--brand-border);">Vence dia {{ fatura['dia_vencimento'] }}</span>
             </div>

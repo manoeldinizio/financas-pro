@@ -258,7 +258,7 @@ def orcamento():
                     (uid, prev),
                 ).fetchall()
 
-                # FIX UX-002: Feedback real caso o mês anterior esteja vazio
+                # Feedback real caso o mês anterior esteja vazio
                 if not rows_prev:
                     flash(f"Nenhuma meta encontrada em {prev} para copiar.", "info")
                     return redirect(url_for("orcamento.orcamento", mes=mes))
@@ -331,7 +331,7 @@ def orcamento():
                 (incluir_pendentes_flag, uid),
             )
 
-            # FIX SEC-001: Valida se as categorias/subs enviadas no form realmente pertencem a este usuário ou são globais
+            # Valida se as categorias/subs enviadas no form realmente pertencem a este usuário ou são globais
             valid_cats = {r["id"] for r in conn.execute("SELECT id FROM categorias WHERE (usuario_id=? OR usuario_id IS NULL)", (uid,)).fetchall()}
             valid_subs = {r["id"]: r["id_categoria"] for r in conn.execute("SELECT id, id_categoria FROM subcategorias WHERE (usuario_id=? OR usuario_id IS NULL)", (uid,)).fetchall()}
 
@@ -341,7 +341,7 @@ def orcamento():
                     continue
 
                 raw = (v or "").strip()
-                # FIX UX-001: Impede metas negativas forçando valor absoluto
+                # Impede metas negativas forçando valor absoluto
                 val = abs(_parse_centavos(raw)) if raw else 0
 
                 if k.startswith("orc_cat_"):
@@ -355,7 +355,7 @@ def orcamento():
                     ).fetchone()
                     
                     if existing:
-                        # FIX DB-001: Se o usuário zerou a meta, apagamos do banco para economizar espaço
+                        # Se o usuário zerou a meta, apagamos do banco para economizar espaço
                         if val == 0:
                             conn.execute("DELETE FROM orcamentos WHERE id=?", (existing["id"],))
                         else:
@@ -371,7 +371,7 @@ def orcamento():
                     if sid not in valid_subs:
                         continue
                         
-                    # FIX DB-001: Limpeza automática do banco se zerar a subcategoria
+                    # Limpeza automática do banco se zerar a subcategoria
                     if val == 0:
                         conn.execute("DELETE FROM orcamentos WHERE usuario_id=? AND ano_mes=? AND id_categoria=? AND id_subcategoria=?", (uid, mes, valid_subs[sid], sid))
                     else:
@@ -539,7 +539,7 @@ def api_projetar_orcamento_ia():
     uid = int(current_user.id)
     data = request.get_json(silent=True) or {}
     mes_alvo = (data.get('mes_alvo') or _add_months(datetime.now().strftime('%Y-%m') + '-01', 1)[:7]).strip()
-    # BUG-ORC-001 FIX: Validação do formato mes_alvo para evitar SQL injection e erros de _add_months
+    # Validação do formato mes_alvo para evitar SQL injection e erros de _add_months
     if not re.fullmatch(r"\d{4}-\d{2}", mes_alvo):
         return jsonify({'ok': False, 'mensagem': 'Parâmetro mes_alvo inválido. Use o formato YYYY-MM.'}), 400
     with get_db_connection() as conn:
@@ -552,7 +552,7 @@ def api_preview_orcamento_ia():
     from flask import jsonify
     uid = int(current_user.id)
     mes = (request.args.get('mes') or datetime.now().strftime('%Y-%m')).strip()
-    # BUG-ORC-001 FIX: Validação do formato mes
+    # Validação do formato mes
     if not re.fullmatch(r"\d{4}-\d{2}", mes):
         return jsonify({'ok': False, 'mensagem': 'Parâmetro mes inválido. Use o formato YYYY-MM.'}), 400
     with get_db_connection() as conn:

@@ -234,7 +234,7 @@ def dashboard():
         disponivel_total = round(sum(float(c.get("saldo_atual") or 0.0) for c in contas), 2)
 
         date_expr = f"COALESCE({lanc_exprs['data_pagamento']}, data_competencia)"
-        # FIX PERF-004: _visao_where faz query SQL interna; calculado UMA VEZ e reutilizado
+        # _visao_where faz query SQL interna; calculado UMA VEZ e reutilizado
         where_visao, params_visao, modo_casa, casa_id = _visao_where(conn, uid)
         # Variante com alias "l" derivada sem nova query SQL
         p_l = "l."
@@ -479,7 +479,7 @@ def dashboard():
 
         # v26: Persistir score no histórico
         try:
-            # FIX BUG-SCORE-001: Passar valores já em centavos (int).
+            # Passar valores já em centavos (int).
             # salvar_score_historico agora espera centavos diretamente.
             salvar_score_historico(
                 conn, uid, mes_atual,
@@ -705,7 +705,7 @@ def auditoria():
             cid = int(c["id"])
             meio = f"cartao_{cid}"
             ciclo_expr = f"COALESCE({lanc_exprs_plain['ano_mes_ciclo']}, ano_mes_fatura, strftime('%Y-%m', data_competencia))"
-            # BUG-03 FIX: total_fatura considera apenas lançamentos ainda pendentes (realizado='NAO' ou NULL).
+            # total_fatura considera apenas lançamentos ainda pendentes (realizado='NAO' ou NULL).
             # Lançamentos marcados como realizado='SIM' individualmente (ex: implantação com "já pago")
             # são excluídos para não criar falso débito na conferência.
             total_fatura = abs(_centavos_to_reais(conn.execute(
@@ -715,7 +715,7 @@ def auditoria():
                 (uid, meio, mes_chk),
             ).fetchone()["total"], 0.0))
             
-            # FIX BUG-02: Otimização na consulta de pagamentos da fatura
+            # Otimização na consulta de pagamentos da fatura
             pag_row = conn.execute(
                 "SELECT COALESCE(SUM(valor),0) AS total_pago FROM pagamentos_fatura WHERE usuario_id = ? AND cartao_id = ? AND ano_mes = ?",
                 (uid, cid, mes_chk)
@@ -863,7 +863,7 @@ def auditoria_implantacao_reaplicar_recorrencia():
                 lanc_ids = [int(row_l["id"]) for row_l in lancs]
                 placeholders = ','.join('?' * len(exec_ids))
                 conn.execute(f"DELETE FROM recorrentes_execucoes WHERE id IN ({placeholders})", exec_ids)
-                # BUG-CRITICAL-002 FIX: deletar TODOS os lançamentos associados (não apenas o último)
+                # deletar TODOS os lançamentos associados (não apenas o último)
                 placeholders_lancs = ','.join('?' * len(lanc_ids))
                 conn.execute(f"DELETE FROM lancamentos WHERE id IN ({placeholders_lancs}) AND usuario_id=?", lanc_ids + [uid])
         conn.commit()

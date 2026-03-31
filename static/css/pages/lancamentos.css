@@ -7,7 +7,7 @@
 .tr-receita td:first-child { padding-left: .65rem !important; }
 .tr-despesa td:first-child { padding-left: .65rem !important; }
 
-/* FIX-CSS-DEDUP-01: .form-section movida para style.css (FIX-FORM-01) */
+/* .form-section movida para style.css  */
 
 .tipo-toggle { display: flex; gap: 8px; margin-bottom: 0; }
 .tipo-toggle label {

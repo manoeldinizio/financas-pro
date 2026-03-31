@@ -23,7 +23,7 @@
             <div class="card-header fp-surface p-4 border-bottom">
                 <h5 class="fw-bold mb-0" style="color:var(--text-1)"><i class="bi bi-bank me-2 text-success"></i>Nova Instituição Financeira</h5>
             </div>
-            <div class="card-body p-4 bg-light">
+            <div class="card-body p-4 fp-surface">
                 <form method="POST" action="{{ url_for('config.index_contas') }}" class="form-loading row g-3">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <input type="hidden" name="tipo_form" value="conta">
@@ -48,7 +48,7 @@
         <div class="card shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);overflow:hidden;">
             <div class="card-header fp-surface p-4 border-bottom d-flex justify-content-between align-items-center">
                 <h6 class="fw-bold mb-0" style="color:var(--text-1)">Contas Ativas</h6>
-                <span class="badge bg-light border" style="color:var(--text-1);">{{ contas|length }} Cadastradas</span>
+                <span class="badge fp-surface border" style="color:var(--text-1);">{{ contas|length }} Cadastradas</span>
             </div>
             <div class="table-responsive fp-surface">
                 <table class="table table-hover mb-0 align-middle">
@@ -115,7 +115,7 @@
             <div class="card-header fp-surface p-4 border-bottom">
                 <h5 class="fw-bold mb-0" style="color:var(--text-1)"><i class="bi bi-credit-card-2-front-fill me-2 text-purple"></i>Novo Cartão de Crédito</h5>
             </div>
-            <div class="card-body p-4 bg-light">
+            <div class="card-body p-4 fp-surface">
                 <form method="POST" action="{{ url_for('config.index_contas') }}" class="form-loading row g-3">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <input type="hidden" name="tipo_form" value="cartao">
@@ -158,7 +158,7 @@
         <div class="card shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);overflow:hidden;">
             <div class="card-header fp-surface p-4 border-bottom d-flex justify-content-between align-items-center">
                 <h6 class="fw-bold mb-0" style="color:var(--text-1)">Cartões Cadastrados</h6>
-                <span class="badge bg-light border" style="color:var(--text-1);">{{ cartoes|length }} Ativos</span>
+                <span class="badge fp-surface border" style="color:var(--text-1);">{{ cartoes|length }} Ativos</span>
             </div>
             <div class="table-responsive fp-surface">
                 <table class="table table-hover mb-0 align-middle">
@@ -175,8 +175,8 @@
                             <td class="ps-4 py-3">
                                 <div class="fw-bold fs-6" style="color:var(--text-1)"><span class="fp-brand-inline"><span class="fp-brand-icon" data-fp-brand="{{ cartao['nome'] }}"></span><span class="fp-brand-inline__text">{{ cartao['nome'] }}</span></span></div>
                                 <div class="mt-1 d-flex gap-2">
-                                    <span class="badge bg-light text-muted border">Fechamento: {{ cartao['dia_fechamento'] }}</span>
-                                    <span class="badge bg-light border text-danger">Vencimento: {{ cartao['dia_vencimento'] }}</span>
+                                    <span class="badge fp-surface text-muted border">Fechamento: {{ cartao['dia_fechamento'] }}</span>
+                                    <span class="badge fp-surface border text-danger">Vencimento: {{ cartao['dia_vencimento'] }}</span>
                                 </div>
                             </td>
                             <td class="fw-black text-purple text-end fs-6">{{ cartao['limite']|brl }}</td>

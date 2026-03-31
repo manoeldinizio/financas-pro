@@ -77,7 +77,7 @@
 .kpi-mini .val { font-weight: 800; font-size: 0.95rem; }
 
 
-/* FIX-DM-ASSIST-01: Bolhas do chat dark mode */
+/* Bolhas do chat dark mode */
 html[data-theme="dark"] .msg.bot .bubble {
     background: var(--surface-2);
     border-color: var(--border);
@@ -88,18 +88,18 @@ html[data-theme="dark"] .msg.bot .bubble b {
     color: var(--text-1);
 }
 
-/* FIX-DM-ASSIST-02: Chat background dark */
+/* Chat background dark */
 html[data-theme="dark"] .chat-log {
     background: linear-gradient(180deg, var(--surface) 0%, var(--surface-2) 100%);
 }
 
-/* FIX-DM-ASSIST-03: Chat input area dark */
+/* Chat input area dark */
 html[data-theme="dark"] .chat-input-area {
     background: var(--surface);
     border-top-color: var(--border);
 }
 
-/* FIX-DM-ASSIST-04: Quick buttons dark */
+/* Quick buttons dark */
 html[data-theme="dark"] .quick-btn {
     background: var(--surface-2);
     border-color: var(--border);

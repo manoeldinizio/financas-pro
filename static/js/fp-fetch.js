@@ -1,6 +1,6 @@
 /**
  * fpFetch - Wrapper Centralizado para fetch() com Error Handling
- * BUG-026 FIX - FinancasPro v53-stable
+ * FinancasPro v53-stable
  */
 async function fpFetch(url, options = {}) {
     const _btn = options._btn || null;

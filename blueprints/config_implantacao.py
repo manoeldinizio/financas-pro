@@ -202,7 +202,7 @@ def _ensure_implantacao_schema(conn) -> None:
         for col, col_sql in cols.items():
             if col not in existing:
                 try:
-                    # BUG-021 FIX: validar identificadores antes de ALTER TABLE
+                    # validar identificadores antes de ALTER TABLE
                     from database import _validar_identificador
                     if not (_validar_identificador(table) and _validar_identificador(col)):
                         _log.warning("[config] Identificador inválido rejeitado: %s.%s", table, col)
@@ -273,7 +273,7 @@ def _garantir_lancamento_contrato_mes(conn, uid: int, *, tipo: str, contrato_id:
     import calendar as _cal
     data_comp = f"{y:04d}-{m:02d}-{max(1, min(dia, _cal.monthrange(y, m)[1])):02d}"
 
-    # BUG-005 FIX: quando o meio é cartão, o vencimento e ano_mes_fatura devem ser
+    # quando o meio é cartão, o vencimento e ano_mes_fatura devem ser
     # derivados do dia_vencimento real do cartão, não da data_competencia.
     vencimento = data_comp
     ano_mes_fatura_cartao = None

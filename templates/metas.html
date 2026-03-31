@@ -131,11 +131,11 @@
               {% if m.dias_restantes < 0 %}
                 <span class="badge bg-danger rounded-pill shadow-sm">Vencida ({{ m.dias_restantes|abs }}d)</span>
               {% elif m.dias_restantes == 0 %}
-                <span class="badge bg-warning rounded-pill shadow-sm" style="color:#212529;">Encerra Hoje!</span>
+                <span class="badge bg-warning rounded-pill shadow-sm">Encerra Hoje!</span>
               {% elif m.dias_restantes <= 30 %}
-                <span class="badge bg-warning rounded-pill shadow-sm" style="color:#212529;">{{ m.dias_restantes }} dias restantes</span>
+                <span class="badge bg-warning rounded-pill shadow-sm">{{ m.dias_restantes }} dias restantes</span>
               {% else %}
-                <span class="badge bg-light border rounded-pill">{{ m.dias_restantes }} dias restantes</span>
+                <span class="badge fp-surface border rounded-pill">{{ m.dias_restantes }} dias restantes</span>
               {% endif %}
             {% endif %}
           </div>
@@ -258,7 +258,7 @@
           </div>
           
         </div>
-        <div class="modal-footer border-top bg-light" style="border-radius:0 0 var(--r-xl) var(--r-xl);">
+        <div class="modal-footer border-top fp-surface" style="border-radius:0 0 var(--r-xl) var(--r-xl);">
           <button type="button" class="btn btn-outline-secondary fp-stage-cancel" data-bs-dismiss="modal">Cancelar</button>
           <button type="submit" class="btn btn-brand fp-stage-submit"><i class="bi bi-check2-circle me-2"></i>Criar Objetivo</button>
         </div>
@@ -275,7 +275,7 @@
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <form id="form-aporte-auto" class="form-loading">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><!-- BUG-013 FIX -->
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <div class="modal-body p-4">
           <p class="text-muted small mb-4">O algoritmo do sistema executará a transferência do caixa para esta meta <strong>automaticamente todo dia 1º do mês</strong>.</p>
           <input type="hidden" name="meta_id" id="aa-meta-id">
@@ -290,7 +290,7 @@
           
           <div class="mb-3 p-3 rounded-3" id="aa-valor-div" style="background:var(--surface-2);border:1px dashed var(--border);">
             <label class="form-label fw-bold text-muted small"><i class="bi bi-cash-stack me-1"></i>Valor a transferir (R$)</label>
-            <input type="number" name="valor" class="form-control form-control-lg fw-bold" placeholder="Ex: 200.00" step="0.01" min="0.01"><!-- BUG-016 FIX -->
+            <input type="number" name="valor" class="form-control form-control-lg fw-bold" placeholder="Ex: 200.00" step="0.01" min="0.01">
           </div>
           
           <div class="mb-3 p-3 rounded-3 d-none" id="aa-pct-div" style="background:var(--surface-2);border:1px dashed var(--border);">

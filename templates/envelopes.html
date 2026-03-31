@@ -92,7 +92,7 @@
           <div class="mb-3 p-3 rounded-4" style="background:var(--surface-2);border:1px solid var(--border);">
             <div class="d-flex justify-content-between align-items-center mb-2">
               <span class="text-muted small fw-bold"><i class="bi bi-bullseye me-1"></i>Evolução</span>
-              <span class="fw-black {% if env.pct_gasto >= 100 %}text-success{% elif env.pct_gasto >= 80 %}text-warning{% else %}{% endif %}" style="color:var(--text-1)" style="font-size:1.1rem;">
+              <span class="fw-black {% if env.pct_gasto >= 100 %}text-success{% elif env.pct_gasto >= 80 %}text-warning{% else %}{% endif %}" style="color:var(--text-1);font-size:1.1rem;">
                 {{ env.pct_gasto }}%
               </span>
             </div>
@@ -128,7 +128,7 @@
             </div>
           </div>
           {% else %}
-          <div class="mt-auto text-center text-muted py-3 small bg-light rounded-3 border" style="border-style:dashed!important;">
+          <div class="mt-auto text-center text-muted py-3 small fp-surface rounded-3 border" style="border-style:dashed!important;">
               <i class="bi bi-piggy-bank d-block fs-3 mb-1 opacity-50"></i>
               Cofre vazio. Realize a primeira alocação.
           </div>
@@ -236,7 +236,7 @@
             <div class="col-12 col-md-6">
               <label class="form-label text-muted fw-bold small">Qual a sua meta de valor? (R$)</label>
               <div class="input-group">
-                <span class="input-group-text bg-light fw-bold border-end-0">R$</span>
+                <span class="input-group-text fp-surface fw-bold border-end-0">R$</span>
                 <input type="text" inputmode="numeric" name="valor_meta" class="form-control money-input fw-bold border-start-0" placeholder="0,00">
               </div>
             </div>
@@ -255,7 +255,7 @@
             </div>
           </div>
         </div>
-        <div class="modal-footer border-top bg-light" style="border-radius:0 0 var(--r-xl) var(--r-xl);">
+        <div class="modal-footer border-top fp-surface" style="border-radius:0 0 var(--r-xl) var(--r-xl);">
           <button type="button" class="btn btn-outline-secondary fw-bold rounded-pill px-4" data-bs-dismiss="modal">Cancelar</button>
           <button type="submit" class="btn btn-brand fp-stage-submit">Criar Cofre</button>
         </div>
@@ -285,7 +285,7 @@
           <div class="mb-3">
             <label class="form-label text-muted fw-bold small">Meta Financeira (R$)</label>
             <div class="input-group">
-              <span class="input-group-text bg-light border-end-0 fw-bold">R$</span>
+              <span class="input-group-text fp-surface border-end-0 fw-bold">R$</span>
               <input type="text" inputmode="numeric" name="valor_meta" id="editMeta" class="form-control money-input fw-bold border-start-0">
             </div>
           </div>
@@ -302,7 +302,7 @@
               </div>
           </div>
         </div>
-        <div class="modal-footer border-top bg-light" style="border-radius:0 0 var(--r-xl) var(--r-xl);">
+        <div class="modal-footer border-top fp-surface" style="border-radius:0 0 var(--r-xl) var(--r-xl);">
           <button type="button" class="btn btn-outline-secondary fw-bold rounded-pill px-4" data-bs-dismiss="modal">Fechar</button>
           <button type="submit" class="btn btn-brand fp-stage-submit">Salvar Configurações</button>
         </div>

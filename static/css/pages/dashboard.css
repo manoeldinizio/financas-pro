@@ -113,11 +113,11 @@
 
 
 
-/* FIX-DM-DASH-04: Meta card no dark */
+/* Meta card no dark */
 html[data-theme="dark"] .meta-card {
     background: var(--surface-2);
     border-color: var(--border);
 }
 
 /* NOTA: Regras dark mode para .kpi-saldo, .trend-neutral e .kpi-skeleton
-   foram consolidadas em style.css (FIX-DM-18/19/20) para evitar duplicação. */
+   foram consolidadas em style.css  para evitar duplicação. */

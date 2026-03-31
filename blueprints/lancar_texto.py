@@ -246,7 +246,7 @@ def _extrair_meio_pagamento(texto: str, conn, uid: int, cartoes_disponiveis=None
     """Extrai meio de pagamento do texto natural, buscando nome do cartão/conta quando mencionado."""
     texto_lower = texto.lower()
 
-    # FIX-2: Tenta encontrar cartão pelo nome mencionado no texto
+    # Tenta encontrar cartão pelo nome mencionado no texto
     if cartoes_disponiveis:
         for c in cartoes_disponiveis:
             if c.get("nome", "").lower() in texto_lower:
@@ -261,7 +261,7 @@ def _extrair_meio_pagamento(texto: str, conn, uid: int, cartoes_disponiveis=None
         if cartao:
             return f"cartao_{cartao['id']}"
 
-    # FIX-2: Tenta encontrar conta pelo nome mencionado no texto
+    # Tenta encontrar conta pelo nome mencionado no texto
     if contas_disponiveis:
         for c in contas_disponiveis:
             if c.get("nome", "").lower() in texto_lower:

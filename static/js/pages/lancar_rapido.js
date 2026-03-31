@@ -332,14 +332,14 @@ function updateConnectionBanner() {
 }
 
 async function readResponsePayload(resp, fallbackMessage='Resposta inesperada do servidor.') {
-  // BUG-027 FIX: Se resp já é um plain object (retorno de fpFetchJSON), trata direto.
+  // Se resp já é um plain object (retorno de fpFetchJSON), trata direto.
   if (resp && typeof resp === 'object' && !resp.headers && typeof resp.json !== 'function') {
     if (resp._fpError) {
       throw new Error(resp.erro || resp.error || fallbackMessage);
     }
     return { kind: 'json', data: resp };
   }
-  // BUG-030 FIX: fpFetch retorna fake Response com _fpError em caso de falha de rede
+  // fpFetch retorna fake Response com _fpError em caso de falha de rede
   if (resp && resp._fpError) {
     throw new Error(resp.error || fallbackMessage);
   }
@@ -364,7 +364,7 @@ async function readResponsePayload(resp, fallbackMessage='Resposta inesperada do
 }
 
 async function getJsonOrThrow(resp, fallbackMessage='Não foi possível concluir a operação.') {
-  // BUG-027 FIX: Se resp já é plain object do fpFetchJSON, retorna direto
+  // Se resp já é plain object do fpFetchJSON, retorna direto
   if (resp && typeof resp === 'object' && !resp.headers && typeof resp.json !== 'function') {
     if (resp._fpError) {
       throw new Error(resp.erro || resp.error || fallbackMessage);

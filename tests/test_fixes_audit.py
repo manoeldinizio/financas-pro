@@ -96,9 +96,10 @@ class TestCSSDuplicationRemoval:
     def test_style_css_still_has_dark_rules(self):
         """style.css deve manter as regras dark mode consolidadas."""
         content = _read("static/css/style.css")
-        assert "FIX-DM-18" in content  # trend-neutral
-        assert "FIX-DM-19" in content  # kpi-saldo
-        assert "FIX-DM-20" in content  # skeleton
+        # Após limpeza de comentários BUG/FIX, validar pelas regras CSS reais
+        assert "trend-neutral" in content  # trend-neutral dark rule
+        assert "kpi-saldo" in content      # kpi-saldo dark rule
+        assert "kpi-skeleton" in content   # skeleton dark rule
 
     def test_dashboard_css_keeps_light_mode_rules(self):
         """dashboard.css deve manter as definições de modo claro."""

@@ -18,7 +18,7 @@ MOEDAS_SUPORTADAS = {
     "ARS": {"nome": "Peso Argentino", "simbolo": "$", "ticker": "ARSBRL=X"},
 }
 
-# FIX INFRA-001: Cache em memória para evitar bloqueio por excesso de requisições (Rate Limit)
+# Cache em memória para evitar bloqueio por excesso de requisições (Rate Limit)
 _CACHE_COTACAO = {}
 _CACHE_TTL_SEGUNDOS = 3600  # Cotações duram 1 hora na memória
 

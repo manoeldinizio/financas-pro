@@ -21,7 +21,7 @@ else:
             "permaneçam estáveis e seguros."
         )
         
-    # FIX ERRO-003: Persiste a chave em arquivo para dev (evita invalidar sessões a cada restart)
+    # Persiste a chave em arquivo para dev (evita invalidar sessões a cada restart)
     _SECRET_FILE = Path(__file__).parent / ".secret_key"
     if _SECRET_FILE.exists():
         APP_SECRET = _SECRET_FILE.read_text(encoding="utf-8").strip()

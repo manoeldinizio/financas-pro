@@ -111,7 +111,7 @@
             <div class="card-header fp-surface p-4 border-bottom">
                 <h6 class="fw-bold mb-0"><i class="bi bi-hdd-network-fill me-2 text-primary"></i>Servidor</h6>
             </div>
-            <div class="card-body p-4 bg-light">
+            <div class="card-body p-4 fp-surface">
                 <div class="d-flex align-items-center justify-content-between p-4 fp-surface border rounded-4 shadow-sm mb-4">
                     <div>
                         <div class="text-muted fw-bold small text-uppercase" style="letter-spacing:1px;">Peso do Arquivo SQL</div>
@@ -141,7 +141,7 @@
             <div class="card-header fp-surface p-4 border-bottom">
                 <h6 class="fw-bold mb-0"><i class="bi bi-tools me-2 text-danger"></i>Ações críticas — irreversíveis</h6>
             </div>
-            <div class="card-body p-4 bg-light d-flex flex-column gap-3">
+            <div class="card-body p-4 fp-surface d-flex flex-column gap-3">
                 <div class="p-4 fp-surface border rounded-4 shadow-sm">
                     <div class="fw-bold mb-1"><i class="bi bi-broadcast me-2 text-primary"></i>Forçar Atualização Telegram</div>
                     <div class="text-muted small mb-3 lh-sm">Ao mudar de domínio, o Telegram tem de ser re-avisado de onde está o código-fonte atual.</div>
@@ -156,7 +156,7 @@
                     <div class="text-muted small mb-3 lh-sm">Força todos os usuários que ainda tenham modelos obsoletos nas configurações a usar o motor mais rápido atual.</div>
                     <form method="post" action="{{ url_for('admin.resetar_gemini') }}" class="form-loading" onsubmit="return confirm('Alterar os bancos de dados de todos os usuários?');">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                        <button class="btn btn-warning fp-stage-submit w-100" style="color:#212529;">Injetar Upgrade IA</button>
+                        <button class="btn btn-warning fp-stage-submit w-100">Injetar Upgrade IA</button>
                     </form>
                 </div>
             </div>
@@ -172,7 +172,7 @@
         <div class="card-header fp-surface p-4 border-bottom">
             <h6 class="fw-bold mb-0"><i class="bi bi-plug-fill me-2 text-success"></i>Conexões Externas</h6>
         </div>
-        <div class="card-body p-4 bg-light">
+        <div class="card-body p-4 fp-surface">
           <div class="row g-3">
             {% set api_info = [
               ('gemini',    'Google Gemini (IA)',  'GEMINI_API_KEY',    'O Oráculo base para classificação e previsões.'),
@@ -192,7 +192,7 @@
                     {% if chaves[key] %}<i class="bi bi-check-circle-fill fs-5 text-success"></i>{% else %}<i class="bi bi-x-circle-fill fs-5 text-danger opacity-50"></i>{% endif %}
                 </div>
                 <div class="text-muted small mb-3 lh-sm">{{ descricao }}</div>
-                <code class="small fw-bold px-2 py-1 rounded bg-light border">{{ env_var }}</code>
+                <code class="small fw-bold px-2 py-1 rounded fp-surface border">{{ env_var }}</code>
               </div>
             </div>
             {% endfor %}
@@ -221,7 +221,7 @@
               {% for ev in stats.audit_recente %}
               <tr>
                 <td class="ps-4 fw-bold">{{ ev.nome or 'Sistema Interno' }}</td>
-                <td class="text-center"><span class="badge bg-light border shadow-sm px-3 py-2" style="font-family:monospace;font-size:0.7rem;">{{ ev.acao|upper }}</span></td>
+                <td class="text-center"><span class="badge fp-surface border shadow-sm px-3 py-2" style="font-family:monospace;font-size:0.7rem;">{{ ev.acao|upper }}</span></td>
                 <td class="text-muted fw-bold small text-center"><i class="bi bi-calendar-event me-1"></i>{{ ev.criado_em | dataBR }}</td>
                 <td class="pe-4 text-muted small fw-bold font-monospace text-end">{{ ev.ip or 'localhost' }}</td>
               </tr>

@@ -128,7 +128,7 @@
     <div class="card p-3 h-100 shadow-sm" style="background:linear-gradient(135deg, var(--surface), var(--surface-2));border:1px solid var(--border);">
       <div class="d-flex justify-content-between align-items-center mb-2">
         <span class="fw-bold"><i class="bi bi-lightning-charge-fill text-warning me-2"></i>Automações do Mês</span>
-        <span class="badge bg-warning shadow-sm" style="color:#212529;" style="font-size:0.6rem;letter-spacing:1px;">PRO</span>
+        <span class="badge bg-warning shadow-sm" style="font-size:0.6rem;letter-spacing:1px;">PRO</span>
       </div>
       <p class="text-muted small mb-3">Gere seu orçamento instantaneamente baseando-se no histórico ou projeções neurais.</p>
       
@@ -171,7 +171,7 @@
         <div class="text-muted small">Defina o teto de capital alocado para cada área da sua rotina.</div>
     </div>
     
-    <div class="d-flex align-items-center gap-3 bg-light p-2 px-3 rounded-pill border">
+    <div class="d-flex align-items-center gap-3 fp-surface p-2 px-3 rounded-pill border">
       <div class="form-check form-switch m-0 d-flex align-items-center gap-2">
         <input class="form-check-input mt-0" type="checkbox" id="incluir_pendentes" name="incluir_pendentes" value="1" {% if incluir_pendentes %}checked{% endif %} style="cursor:pointer;">
         <label class="form-check-label fw-semibold small" for="incluir_pendentes" style="cursor:pointer;">
@@ -211,7 +211,7 @@
                   {% set pct_header = ([((real_total_c / orc_total_c * 100) if orc_total_c > 0 else 0), 150]|min) %}
                   <span class="badge rounded-pill shadow-sm" style="background:{% if pct_header >= 100 %}var(--despesa){% elif pct_header >= 80 %}#F5A623{% else %}var(--receita){% endif %};font-size:0.8rem;padding:6px 10px;">{{ "%.0f"|format(pct_header) }}%</span>
                 {% else %}
-                  <span class="badge bg-light text-muted border rounded-pill fw-normal" style="font-size:0.75rem;">Não Parametrizado</span>
+                  <span class="badge fp-surface text-muted border rounded-pill fw-normal" style="font-size:0.75rem;">Não Parametrizado</span>
                 {% endif %}
               </div>
             </div>

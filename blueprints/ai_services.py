@@ -470,7 +470,7 @@ def _detectar_intencao_llm(pergunta: str, snapshot: Dict[str, Any], provider: st
         elif provider == "anthropic":
             r = requests.post("https://api.anthropic.com/v1/messages",
                 headers={"x-api-key": clean_key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
-                json={# BUG-AI-001 FIX: fallback para modelo Claude com release date confirmada
+                json={# fallback para modelo Claude com release date confirmada
                       "model": _limpar_var(model) if model else "claude-3-5-haiku-20241022", "max_tokens": 200,
                       "system": _intent_prompt, "messages": [{"role": "user", "content": pergunta}]}, timeout=25)
             if r.status_code == 200:
@@ -1157,7 +1157,7 @@ def _resposta_claude(pergunta: str, snapshot: Dict[str, Any], api_key: str, mode
     if requests is None: return "⚠️ Biblioteca 'requests' não está disponível."
     try:
         msgs = [{"role": "user", "content": "SNAPSHOT_JSON:\n" + json.dumps(snapshot, ensure_ascii=False)}, {"role": "assistant", "content": "Entendido. Pode perguntar."}] + [{"role": h["role"], "content": str(h.get("content", ""))[:800]} for h in (historico or [])[-10:] if h.get("role") in ("user", "assistant")] + [{"role": "user", "content": pergunta}]
-        r = requests.post("https://api.anthropic.com/v1/messages", json={# BUG-AI-001 FIX: fallback para modelo Claude com release date confirmada
+        r = requests.post("https://api.anthropic.com/v1/messages", json={# fallback para modelo Claude com release date confirmada
                       "model": _limpar_var(model) if model else "claude-3-5-haiku-20241022", "max_tokens": 2048, "system": _SYSTEM_PROMPT_BASE, "messages": msgs}, headers={"x-api-key": _limpar_var(api_key), "anthropic-version": "2023-06-01", "content-type": "application/json"}, timeout=30)
         return (r.json().get("content") or [{}])[0].get("text", "").strip() if r.status_code == 200 else f"⚠️ Erro Claude: {r.status_code}"
     except Exception as _e:

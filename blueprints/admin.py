@@ -28,7 +28,7 @@ def admin_required(f):
     def decorated(*args, **kwargs):
         if not current_user.is_authenticated:
             return redirect(url_for("auth.login"))
-        # BUG-023 FIX: usa is_admin do objeto de sessão (carregado no login).
+        # usa is_admin do objeto de sessão (carregado no login).
         # Fallback ao banco apenas se o atributo não estiver disponível.
         is_admin_val = getattr(current_user, "is_admin", None)
         if is_admin_val is None:

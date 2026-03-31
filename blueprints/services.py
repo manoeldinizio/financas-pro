@@ -398,7 +398,7 @@ def _detectar_recorrentes_suspeitos(conn, uid: int, meses: int = 3) -> list:
         suspeitos = []
         for row in rows:
             desc_lower = (row['descricao'] or '').lower().strip()
-            # FIX UX-005: Permite match parcial para evitar que 'Netflix *1/1' seja sugerido se 'Netflix' já for assinatura.
+            # Permite match parcial para evitar que 'Netflix *1/1' seja sugerido se 'Netflix' já for assinatura.
             is_cadastrado = any((ass in desc_lower) or (desc_lower in ass) for ass in assinaturas)
             
             if not is_cadastrado:
@@ -484,7 +484,7 @@ def _score_saude_financeira(receitas: float, despesas: float, reserva_atual: flo
 def detectar_assinaturas_ativas(conn, uid: int, meses: int = 3) -> list:
     from datetime import date
     hoje = date.today()
-    # BUG-021 FIX: cálculo correto de data de início N meses atrás
+    # cálculo correto de data de início N meses atrás
     _ini_total_meses = hoje.year * 12 + (hoje.month - 1) - meses
     inicio = f"{_ini_total_meses // 12}-{(_ini_total_meses % 12) + 1:02d}-01"
     rows = conn.execute(
@@ -571,7 +571,7 @@ def prever_fechamento_mes(conn, uid: int, mes_ym: str, casa_id=None) -> dict:
         return {
             "dias_decorridos": dias_decorridos,
             "total_dias": total_dias,
-            "pct_mes": round(dias_decorridos / max(1, total_dias) * 100, 1),  # BUG-009 FIX
+            "pct_mes": round(dias_decorridos / max(1, total_dias) * 100, 1),
             "desp_atual": desp_atual,
             "rec_atual": rec_atual,
             "desp_projetada": round(desp_projetada, 2),
@@ -593,7 +593,7 @@ def calcular_fluxo_caixa_90dias(conn, uid: int) -> list:
     hoje = date.today()
     semanas = []
     try:
-        # FIX DB-004: Colunas corrigidas para corresponder à estrutura real da tabela 'recorrentes'
+        # Colunas corrigidas para corresponder à estrutura real da tabela 'recorrentes'
         recorrentes = conn.execute(
             """SELECT descricao, valor, dia_vencimento
                FROM recorrentes WHERE usuario_id = ? AND COALESCE(ativo,1)=1""",

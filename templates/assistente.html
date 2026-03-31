@@ -79,7 +79,7 @@
           <button class="quick-btn" type="button" data-q="Monte um plano rápido para reduzir meus gastos deste mês sem bagunçar o essencial.">✂️ Onde posso cortar?</button>
         </div>
 
-        <form id="chatForm" class="d-flex gap-2 bg-light p-2 rounded-pill border">
+        <form id="chatForm" class="d-flex gap-2 fp-surface p-2 rounded-pill border">
           <input type="text" class="form-control border-0 bg-transparent fw-medium" id="chatInput" placeholder="Ex.: cadastrar cartão Nubank com limite 3.000 ou resumir meus gastos do mês" value="{{ q }}" autocomplete="off" style="box-shadow:none;">
           <button class="btn btn-brand fp-stage-submit" type="submit" id="btnSend">
             <i class="bi bi-send-fill fs-6"></i>
@@ -109,7 +109,7 @@
         {% endif %}
       </div>
 
-      <div class="card-body p-4 bg-light">
+      <div class="card-body p-4 fp-surface">
         <div class="p-3 fp-surface border rounded-4 shadow-sm">
             <div class="kpi-mini">
               <span class="lbl">Volume de Entradas</span>
@@ -133,7 +133,7 @@
             </div>
             <div class="kpi-mini">
               <span class="lbl">Margem de Retenção (Poupança)</span>
-              <span class="val badge {% if snapshot.kpis.taxa_poupanca_pct >= 20 %}bg-success{% elif snapshot.kpis.taxa_poupanca_pct >= 0 %}bg-warning" style="color:#212529;{% else %}bg-danger{% endif %} fs-6">{{ snapshot.kpis.taxa_poupanca_pct|pct(1) }}</span>
+              <span class="val badge {% if snapshot.kpis.taxa_poupanca_pct >= 20 %}bg-success{% elif snapshot.kpis.taxa_poupanca_pct >= 0 %}bg-warning{% else %}bg-danger{% endif %} fs-6">{{ snapshot.kpis.taxa_poupanca_pct|pct(1) }}</span>
             </div>
         </div>
       </div>

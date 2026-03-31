@@ -24,7 +24,7 @@ from services import _centavos_to_reais
 bp = Blueprint("cotacoes", __name__)
 log = logging.getLogger(__name__)
 
-# FIX INFRA-002: Cache em memória para poupar chamadas de rede e limites da API
+# Cache em memória para poupar chamadas de rede e limites da API
 _CACHE_COTACOES = {}
 _CACHE_TTL = 900  # 15 minutos de validade para cotações de bolsa
 
@@ -75,7 +75,7 @@ def atualizar_cotacao_patrimonio(pid: int):
     if not ticker:
         return jsonify({"ok": False, "error": "ticker obrigatório"}), 400
         
-    # BUGFIX MATEMÁTICO: Impede que a ausência de quantidade destrua o valor total do ativo
+    # Validação matemática: Impede que a ausência de quantidade destrua o valor total do ativo
     if quantidade <= 0:
         return jsonify({"ok": False, "error": "A quantidade de ativos deve ser maior que zero para atualizar o património."}), 400
 

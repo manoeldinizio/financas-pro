@@ -343,7 +343,7 @@
             <div class="p-2 rounded" style="background:var(--surface-2);border:1px solid var(--border);">
                 <div class="d-flex justify-content-between align-items-center mb-1">
                 <span class="small fw-bold text-truncate" style="max-width:110px;font-size:.75rem;color:var(--text-1);" title="{{ cat.nome }}">{{ cat.nome }}</span>
-                <span class="badge {% if cat.status == 'danger' %}bg-danger{% elif cat.status == 'warning' %}bg-warning" style="color:#212529;{% else %}bg-success{% endif %}" style="font-size:.65rem;">{{ cat.pct }}%</span>
+                <span class="badge {% if cat.status == 'danger' %}bg-danger{% elif cat.status == 'warning' %}bg-warning{% else %}bg-success{% endif %}" style="font-size:.65rem;">{{ cat.pct }}%</span>
                 </div>
                 <div class="progress" style="height:5px;background:var(--surface);">
                 <div class="progress-bar {% if cat.status == 'danger' %}bg-danger{% elif cat.status == 'warning' %}bg-warning{% else %}bg-success{% endif %}"

@@ -18,7 +18,7 @@
     <div class="card-header fp-surface p-4 border-bottom">
         <h6 class="fw-bold mb-0"><i class="bi bi-lightning-charge-fill me-2 text-warning"></i>Funcionalidades de Acesso Rápido</h6>
     </div>
-    <div class="card-body p-4 bg-light">
+    <div class="card-body p-4 fp-surface">
       <div class="row g-4">
         <div class="col-md-4 text-center">
           <div style="width:50px;height:50px;border-radius:50%;background:var(--purple-bg);color:var(--purple);font-size:1.5rem;display:flex;align-items:center;justify-content:center;margin:0 auto 15px;"><i class="bi bi-receipt-cutoff"></i></div>
@@ -46,7 +46,7 @@
         <div class="card-header fp-surface p-4 border-bottom">
             <h6 class="fw-bold mb-0"><i class="bi bi-phone-vibrate-fill me-2" style="color:#229ED9;"></i>Vincular Novo Dispositivo</h6>
         </div>
-        <div class="card-body p-4 bg-light text-center">
+        <div class="card-body p-4 fp-surface text-center">
             <p class="text-muted small mb-4">Gere um token de autenticação seguro para autorizar o seu Telegram a ler e gravar dados no seu cofre financeiro.</p>
             
             <button id="btn-gerar" class="btn btn-lg fw-bold rounded-pill shadow-sm px-4 text-white fp-auth-submit" style="background:#229ED9;border:none;" onclick="gerarCodigo()">
@@ -70,7 +70,7 @@
         <div class="card-header fp-surface p-4 border-bottom d-flex justify-content-between align-items-center">
             <h6 class="fw-bold mb-0"><i class="bi bi-shield-check me-2 text-success"></i>Aparelhos Autorizados & Alertas</h6>
         </div>
-        <div class="card-body p-4 bg-light" id="chats-container">
+        <div class="card-body p-4 fp-surface" id="chats-container">
             <div class="text-center text-muted py-4"><span class="spinner-border spinner-border-sm me-2"></span>Carregando segurança...</div>
         </div>
       </div>
@@ -84,7 +84,7 @@
             <h6 class="fw-bold mb-0"><i class="bi bi-cpu-fill me-2 text-success"></i>Sincronização Cloud (Admin)</h6>
             <div class="text-muted small mt-2">Os controles abaixo são exibidos apenas para administradores do sistema.</div>
         </div>
-        <div class="card-body p-4 bg-light d-flex flex-column justify-content-center">
+        <div class="card-body p-4 fp-surface d-flex flex-column justify-content-center">
             
             <p class="text-muted small mb-4">Como administrador do sistema, utilize os controles abaixo para forçar a comunicação entre a Nuvem FinançasPro e os servidores do Telegram.</p>
             
@@ -113,7 +113,7 @@
           <div class="card shadow-sm border-0 mb-4" style="border-radius:var(--r-xl);overflow:hidden;">
               <div class="card-header fp-surface p-4 border-bottom d-flex justify-content-between align-items-center">
                   <h6 class="fw-bold mb-0"><i class="bi bi-people-fill me-2 text-primary"></i>Usuários Conectados no Telegram</h6>
-                  <span class="badge bg-light border" id="admin-users-count">0</span>
+                  <span class="badge fp-surface border" id="admin-users-count">0</span>
               </div>
               <div class="table-responsive fp-surface">
                   <table class="table table-hover mb-0 align-middle">

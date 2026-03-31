@@ -25,17 +25,17 @@
     <div>
       <div class="fw-black fs-5"><i class="bi bi-hdd-network-fill text-muted me-2"></i>{{ importacao['nome_arquivo'] or ('Lote #' ~ importacao['id']) }}</div>
       <div class="text-muted small mt-1 fw-bold">
-          <span class="badge bg-light border me-1">{{ importacao['tipo_arquivo']|upper }}</span>
+          <span class="badge fp-surface border me-1">{{ importacao['tipo_arquivo']|upper }}</span>
           <i class="bi bi-bank mx-1"></i>{{ importacao.get('meio_nome') or importacao['meio_pagamento'] }}
           <i class="bi bi-clock mx-1"></i>{{ importacao['created_at'] }}
       </div>
     </div>
-    <span class="badge rounded-pill fs-6 px-3 shadow-sm {% if importacao['status']=='done' %}bg-success{% else %}bg-warning" style="color:#212529;{% endif %}">
+    <span class="badge rounded-pill fs-6 px-3 shadow-sm {% if importacao['status']=='done' %}bg-success{% else %}bg-warning{% endif %}">
         {% if importacao['status']=='done' %}<i class="bi bi-check-all me-1"></i>CONSOLIDADO{% else %}<i class="bi bi-pencil-square me-1"></i>PENDENTE DE REVISÃO{% endif %}
     </span>
   </div>
 
-  <div class="card-body bg-light p-4">
+  <div class="card-body fp-surface p-4">
       <div class="row g-3 mb-2">
         <div class="col-6 col-md-2">
             <div class="p-3 fp-surface border rounded-4 text-center shadow-sm">
@@ -82,7 +82,7 @@
         <form method="POST" class="m-0 d-flex flex-wrap gap-3 align-items-center form-loading">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="acao" value="confirm">
-          <div class="form-check m-0 bg-light p-2 px-3 border rounded-pill">
+          <div class="form-check m-0 fp-surface p-2 px-3 border rounded-pill">
             <input class="form-check-input mt-1 ms-1" type="checkbox" name="importar_cartao_pendente" id="importar_cartao_pendente2" {% if cfg.importar_cartao_pendente %}checked{% endif %}>
             <label class="form-check-label fw-bold small ms-2" for="importar_cartao_pendente2">Marcar como a pagar</label>
           </div>

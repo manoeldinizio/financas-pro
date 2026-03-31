@@ -226,7 +226,7 @@ def alocar():
             flash("Envelope não encontrado.", "danger")
             return redirect(url_for("envelopes.envelopes"))
 
-        # BUGFIX BOLA: Validação para impedir manipulação de IDs
+        # Validação: Validação para impedir manipulação de IDs
         if lancamento_id:
             lanc = conn.execute("SELECT id FROM lancamentos WHERE id=? AND usuario_id=?", (int(lancamento_id), uid)).fetchone()
             if not lanc:
