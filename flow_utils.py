@@ -1,11 +1,5 @@
 from __future__ import annotations
 
-import os
+from module_alias import export_alias
 
-from sourceless_loader import bootstrap_sourceless
-
-bootstrap_sourceless(
-    __name__,
-    os.path.join(os.path.dirname(__file__), 'blueprints', 'flow_utils.py'),
-    globals(),
-)
+export_alias(__name__, 'blueprints.flow_utils', globals())
