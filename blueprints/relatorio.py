@@ -66,7 +66,7 @@ def _pdf_relatorio_mensal(mes: str, total_receitas: float, total_despesas: float
     top = sorted(por_categoria or [], key=lambda x: float(x.get('valor') or 0), reverse=True)[:10]
     
     for item in top:
-        # Bugfix: Controle rigoroso de quebra de página
+        # BUGFIX: Controle rigoroso de quebra de página
         if y < 30 * mm:
             c.showPage()
             y = h - 18 * mm
@@ -79,7 +79,7 @@ def _pdf_relatorio_mensal(mes: str, total_receitas: float, total_despesas: float
         y -= 4.5 * mm
 
     # Despesas (top 20)
-    # Bugfix: Respeita a altura do bloco anterior antes de imprimir o título
+    # BUGFIX: Respeita a altura do bloco anterior antes de imprimir o título
     if y < 40 * mm:
         c.showPage()
         y = h - 18 * mm
@@ -93,7 +93,7 @@ def _pdf_relatorio_mensal(mes: str, total_receitas: float, total_despesas: float
     last = (despesas or [])[:20]
     
     for r in last:
-        # Bugfix: Controle de quebra de página
+        # BUGFIX: Controle de quebra de página
         if y < 20 * mm:
             c.showPage()
             y = h - 18 * mm

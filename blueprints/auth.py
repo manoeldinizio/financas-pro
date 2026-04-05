@@ -103,8 +103,6 @@ def login():
             fa = conn.execute("SELECT * FROM usuario_2fa WHERE usuario_id=? AND ativo=1", (u["id"],)).fetchone()
             if fa:
                 session["2fa_uid"] = u["id"]
-                session["2fa_remember"] = bool(request.form.get("lembrar"))
-                session["2fa_next"] = _url_next_segura(request.args.get("next"))
                 return redirect(url_for("auth.login_2fa"))
             user = User(u["id"], u["nome"], u["email"],
                         is_admin=bool(int(u["is_admin"] if u["is_admin"] is not None else 0)),
@@ -123,8 +121,6 @@ def login():
 def login_2fa():
     uid = session.get("2fa_uid")
     if not uid:
-        session.pop("2fa_remember", None)
-        session.pop("2fa_next", None)
         return redirect(url_for("auth.login"))
     if request.method == "POST":
         codigo = (request.form.get("codigo") or "").strip()
@@ -142,15 +138,11 @@ def login_2fa():
                         is_admin=bool(int(u["is_admin"] if u["is_admin"] is not None else 0)),
                         ativo=True,
                         casa_id=u["casa_id"] if "casa_id" in u.keys() else None)
-            remember = bool(session.get("2fa_remember"))
-            next_url = _url_next_segura(session.get("2fa_next"))
-            login_user(user, remember=remember)
+            login_user(user)
             registrar_auditoria(conn, uid, "login_2fa", request=request)
             conn.commit()
         session.pop("2fa_uid", None)
-        session.pop("2fa_remember", None)
-        session.pop("2fa_next", None)
-        return redirect(next_url)
+        return redirect(url_for("dashboard.dashboard"))
     return render_template("login_2fa.html")
 
 

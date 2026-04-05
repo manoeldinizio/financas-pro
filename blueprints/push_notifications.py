@@ -84,7 +84,7 @@ def subscribe():
     sub_json = json.dumps(subscription)
     
     with get_db_connection() as conn:
-        # Bugfix: Criação de tabela mais segura e adição de coluna 'endpoint' real 
+        # BUGFIX: Criação de tabela mais segura e adição de coluna 'endpoint' real 
         # para evitar o problema de deduplicação de JSON do UNIQUE.
         conn.execute("""
             CREATE TABLE IF NOT EXISTS push_subscriptions (
@@ -205,7 +205,7 @@ def job_lembretes_vencimentos():
 
     try:
         with get_db_connection() as conn:
-            # Bugfix: Data formatada direto no banco para aparecer bonita na notificação (ex: 07/03)
+            # BUGFIX: Data formatada direto no banco para aparecer bonita na notificação (ex: 07/03)
             rows = conn.execute(
                 """SELECT DISTINCT l.usuario_id, l.descricao,
                           strftime('%d/%m', COALESCE(l.vencimento, l.data_competencia)) AS venc_formatado

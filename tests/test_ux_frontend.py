@@ -54,11 +54,11 @@ class TestDarkModeCompatibility:
         assert 'html[data-theme="dark"] .bg-white' in css, \
             "CSS não possui override de .bg-white para dark mode"
 
-    def test_css_removed_dead_bg_light_override(self):
-        """CSS não deve manter override legado de .bg-light após a migração."""
+    def test_css_has_bg_light_override(self):
+        """CSS deve ter regra html[data-theme=dark] .bg-light"""
         css = concat_all_css()
-        assert 'html[data-theme="dark"] .bg-light' not in css,             "CSS ainda mantém override legado de .bg-light para dark mode"
-        assert '.fp-badge-neutral' in css,             "CSS deve oferecer badge neutra theme-aware como substituta"
+        assert 'html[data-theme="dark"] .bg-light' in css, \
+            "CSS não possui override de .bg-light para dark mode"
 
     def test_css_has_text_muted_override(self):
         """CSS deve ter override de .text-muted no dark mode para legibilidade."""

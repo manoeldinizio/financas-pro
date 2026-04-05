@@ -308,7 +308,7 @@ def _orcamento_total_por_categoria(categorias: List[Dict[str, Any]], orc_map: Di
         sub_ids = [int(s["id"]) for s in c.get("subs", [])]
         subs_vals = [float(orc_map.get((cid, sid), 0.0)) for sid in sub_ids]
         
-        # Bugfix: Somar o orçamento genérico da categoria com os orçamentos específicos das subcategorias
+        # BUGFIX: Somar o orçamento genérico da categoria com os orçamentos específicos das subcategorias
         out[cid] = float(orc_map.get((cid, None), 0.0)) + sum(subs_vals)
     return out
 

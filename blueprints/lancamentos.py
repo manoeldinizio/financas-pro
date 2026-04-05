@@ -399,7 +399,7 @@ def lancamentos():
             )
             params_list = list(params_vis) + [mes_json]
             if cat_nome:
-                # Bugfix: O dashboard envia "Sem categoria", então precisamos procurar por NULL e não pela string.
+                # BUGFIX: O dashboard envia "Sem categoria", então precisamos procurar por NULL e não pela string.
                 if cat_nome.lower() == "sem categoria":
                     query += " AND l.id_categoria IS NULL"
                 else:

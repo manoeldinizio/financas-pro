@@ -81,7 +81,7 @@ def acertos():
             
             for div in d.get("divisoes", []):
                 mid = div.get("membro_id")
-                # Bugfix: Dívidas já pagas ou da própria pessoa não entram no saldo pendente ativo
+                # BUGFIX: Dívidas já pagas ou da própria pessoa não entram no saldo pendente ativo
                 if mid == pago_id or div.get("pago"):
                     continue
                     

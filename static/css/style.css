@@ -8,16 +8,16 @@
        NÃO definir --brand aqui para não sobrescrever o cascade dinâmico. */
     
     /* Semântica Financeira */
-    --receita: #15803D; --receita-bg: rgba(22,163,74,.10); --receita-b: rgba(22,163,74,.24);
+    --receita: #16A34A; --receita-bg: rgba(22,163,74,.10); --receita-b: rgba(22,163,74,.24);
     --despesa: #C13515; --despesa-bg: rgba(193,53,21,.09); --despesa-b: rgba(193,53,21,.22);
-    --pendente: #B45309; --pendente-bg: rgba(224,123,0,.10);
+    --pendente: #E07B00; --pendente-bg: rgba(224,123,0,.10);
     --investido: #2563EB; --investido-bg: rgba(37,99,235,.10);
     --purple: #7C3AED; --purple-bg: rgba(124,58,237,.10);
     
     /* Status (Bootstrap compat aliases — usados em badges e cards de status) */
-    --success: #15803D; --success-bg: rgba(25,135,84,.10);
-    --info:    #0369A1; --info-bg:    rgba(13,202,240,.10);
-    --warning: #B45309; --warning-bg: rgba(255,193,7,.10);
+    --success: #198754; --success-bg: rgba(25,135,84,.10);
+    --info:    #0DCAF0; --info-bg:    rgba(13,202,240,.10);
+    --warning: #FFC107; --warning-bg: rgba(255,193,7,.10);
     
     /* Superfícies e Textos */
     --surface: #FFFFFF; --surface-2: #F8F9FB; --surface-3: #F1F3F7;
@@ -57,12 +57,6 @@ html[data-theme="dark"] {
     --text-1: #F9FAFB; 
     --text-2: #9CA3AF; 
     --text-3: #6B7280;
-    --receita: #34D399;
-    --despesa: #F87171;
-    --pendente: #FBBF24;
-    --success: #34D399;
-    --info: #67E8F9;
-    --warning: #FBBF24;
     color-scheme: dark;
 }
 
@@ -88,6 +82,7 @@ html[data-theme="dark"] .btn-close { filter: invert(1) grayscale(100%) brightnes
 html[data-theme="dark"] #global-spinner { background: rgba(17,24,39,.9); }
 
 html[data-theme="dark"] .bg-white { background-color: var(--surface) !important; color: var(--text-1) !important; }
+html[data-theme="dark"] .bg-light { background-color: var(--surface-2) !important; color: var(--text-1) !important; }
 
 /* ── Terminal de Logs: modo claro é o padrão, escuro é override ── */
 .terminal-card {
@@ -147,7 +142,7 @@ html[data-theme="dark"] code {
 }
 html[data-theme="light"] .bg-dark,
 html[data-theme="light"] pre {
-    /* Bugfix: Removida substituição forçada de bg-dark no modo claro — mantém o valor do Bootstrap */
+    /* BUGFIX: Removida substituição forçada de bg-dark no modo claro — mantém o valor do Bootstrap */
     background-color: #212529 !important;
     color: #ffffff !important;
 }
@@ -453,17 +448,6 @@ small, .small { font-size: var(--text-sm) !important; }
 .form-control, .form-select { font-size: var(--text-base) !important; }
 
 .badge { font-size: var(--text-xs) !important; padding: 0.35em 0.65em !important; }
-
-.fp-badge-neutral {
-    background-color: var(--surface-2) !important;
-    color: var(--text-2) !important;
-    border: 1px solid var(--border) !important;
-}
-html[data-theme="dark"] .fp-badge-neutral {
-    background-color: var(--surface-3) !important;
-    color: var(--text-1) !important;
-    border-color: var(--border) !important;
-}
 .btn { font-size: var(--text-sm) !important; }
 .btn-lg { font-size: var(--text-base) !important; }
 .btn-sm { font-size: var(--text-xs) !important; }
@@ -1265,6 +1249,15 @@ html[data-theme="dark"] .input-group-text.bg-white {
     border-color: var(--border) !important;
 }
 
+/* bg-light em dark mode — badges e containers */
+html[data-theme="dark"] .badge.bg-light {
+    background-color: var(--surface-3) !important;
+    color: var(--text-1) !important;
+}
+html[data-theme="dark"] .badge.bg-light.text-dark {
+    color: var(--text-1) !important;
+}
+
 /* .table-section-card no dark mode */
 html[data-theme="dark"] .table-section-card {
     background-color: var(--surface) !important;
@@ -1396,6 +1389,14 @@ html[data-theme="dark"] td.bg-white,
 html[data-theme="dark"] code.bg-white,
 html[data-theme="dark"] a.bg-white {
     background-color: var(--surface) !important;
+    color: var(--text-1) !important;
+}
+
+/* bg-light catch-all — converte para surface-2 */
+html[data-theme="dark"] .bg-light,
+html[data-theme="dark"] .card-body.bg-light,
+html[data-theme="dark"] div.bg-light {
+    background-color: var(--surface-2) !important;
     color: var(--text-1) !important;
 }
 
@@ -1554,6 +1555,23 @@ html[data-theme="dark"] .text-muted {
    Correções UX — Auditoria Completa Dark/Light Mode
    ========================================================================== */
 
+/* card-body.bg-light no dark mode — evita fundo claro no tema escuro */
+html[data-theme="dark"] .card-body.bg-light {
+    background-color: var(--surface-2) !important;
+    color: var(--text-1) !important;
+}
+
+/* table-responsive.bg-light no dark mode */
+html[data-theme="dark"] .table-responsive.bg-light {
+    background-color: var(--surface-2) !important;
+}
+
+/* bg-light genérico em containers no dark mode */
+html[data-theme="dark"] .bg-light {
+    background-color: var(--surface-2) !important;
+    color: var(--text-1) !important;
+}
+
 /* bg-info-subtle no dark mode */
 html[data-theme="dark"] .bg-info-subtle {
     background-color: rgba(13, 202, 240, .12) !important;
@@ -1571,8 +1589,21 @@ html[data-theme="dark"] .metric-soft {
     border-color: var(--border) !important;
 }
 
+/* input-group-text.bg-light no dark mode */
+html[data-theme="dark"] .input-group-text.bg-light {
+    background-color: var(--surface-3) !important;
+    color: var(--text-1) !important;
+    border-color: var(--border) !important;
+}
+
 /* status-chip no dark mode — melhor contraste */
 html[data-theme="dark"] .status-chip {
+    border-color: var(--border) !important;
+}
+
+/* modal-footer.bg-light e border-top.bg-light */
+html[data-theme="dark"] .modal-footer.bg-light {
+    background-color: var(--surface-2) !important;
     border-color: var(--border) !important;
 }
 
@@ -1588,6 +1619,11 @@ html[data-theme="dark"] .list-group-item.bg-transparent {
     background-color: transparent !important;
     color: var(--text-1) !important;
     border-color: var(--border) !important;
+}
+
+/* rounded-pill.bg-light (filtros e tabs) */
+html[data-theme="dark"] .rounded-pill.bg-light {
+    background-color: var(--surface-3) !important;
 }
 
 /* text-bg-light (Bootstrap 5.3 utility) */
