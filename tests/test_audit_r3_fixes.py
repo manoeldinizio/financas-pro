@@ -1,111 +1,96 @@
 """
-Testes da Auditoria R3 — Validação das correções aplicadas na revisão completa.
+Testes da Auditoria R3 — validação das correções aplicadas na revisão completa.
 
 Verifica:
 - Sem atributos style= duplicados em nenhum template
 - Sem condicionais Jinja quebrando atributos HTML
-- CSS dark mode cobre card-body.bg-light, bg-info-subtle, metric-soft, etc.
+- CSS dark mode cobre bg-info-subtle, metric-soft, fp-badge-neutral etc.
 - Sem conflitos de cor (text-white + color:#000)
 - QR code container mantém fundo branco sem usar bg-white
 - badge.bg-warning tem cor controlada via CSS
 """
 
+from __future__ import annotations
+
+import glob
 import os
 import re
-import glob
+from pathlib import Path
+
 import pytest
 
-PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TEMPLATES_DIR = os.path.join(PROJECT_ROOT, "templates")
-CSS_DIR = os.path.join(PROJECT_ROOT, "static", "css")
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+TEMPLATES_DIR = PROJECT_ROOT / "templates"
+CSS_DIR = PROJECT_ROOT / "static" / "css"
 
 
-def get_all_templates():
-    pattern = os.path.join(TEMPLATES_DIR, "**", "*.html")
-    return glob.glob(pattern, recursive=True)
+def get_all_templates() -> list[str]:
+    return glob.glob(str(TEMPLATES_DIR / "**" / "*.html"), recursive=True)
 
 
-def read_file(path):
-    with open(path, "r", encoding="utf-8") as f:
+def read_file(path: str | os.PathLike[str]) -> str:
+    with open(path, encoding="utf-8") as f:
         return f.read()
 
 
-def concat_all_css():
-    contents = []
-    pattern = os.path.join(CSS_DIR, "**", "*.css")
-    for f in glob.glob(pattern, recursive=True):
-        contents.append(read_file(f))
+def concat_all_css() -> str:
+    contents: list[str] = []
+    for filepath in glob.glob(str(CSS_DIR / "**" / "*.css"), recursive=True):
+        contents.append(read_file(filepath))
     return "\n".join(contents)
 
 
 class TestNoDuplicateStyleAttributes:
-    """Nenhum template deve ter dois atributos style= no mesmo elemento."""
-
     def test_no_duplicate_style_in_any_template(self):
-        """Verifica que não existe style="..." style="..." em nenhum template."""
-        violations = []
+        violations: list[str] = []
         for tpl_path in get_all_templates():
             content = read_file(tpl_path)
-            # Match duplicate style= on same line (same element)
-            for i, line in enumerate(content.split("\n"), 1):
+            for i, line in enumerate(content.splitlines(), 1):
                 if re.search(r'style="[^"]*"\s*[^>]*style="', line):
-                    basename = os.path.basename(tpl_path)
-                    violations.append(f"{basename}:{i}: {line.strip()[:120]}")
-        assert not violations, \
-            f"Encontrados {len(violations)} atributos style= duplicados:\n" + \
-            "\n".join(violations)
+                    violations.append(f"{Path(tpl_path).name}:{i}: {line.strip()[:120]}")
+        assert not violations, (
+            f"Encontrados {len(violations)} atributos style= duplicados:\n" + "\n".join(violations)
+        )
 
 
 class TestNoJinjaStyleBleeding:
-    """Condicionais Jinja não devem abrir/fechar atributos HTML incorretamente."""
-
     def test_no_jinja_bleeding_into_style(self):
-        """Verifica que Jinja não mistura atributo class com style."""
-        violations = []
+        violations: list[str] = []
         for tpl_path in get_all_templates():
             content = read_file(tpl_path)
-            for i, line in enumerate(content.split("\n"), 1):
-                # Pattern: class attribute contains style= inside Jinja block
-                if re.search(r'class="[^"]*\bstyle=', line):
-                    # But allow legitimate cases like style vars in Jinja
-                    if 'bg-warning" style="color:#212529;{%' in line:
-                        basename = os.path.basename(tpl_path)
-                        violations.append(f"{basename}:{i}")
-        assert not violations, \
-            f"Encontradas {len(violations)} condicionais Jinja quebrando atributos:\n" + \
-            "\n".join(violations)
+            for i, line in enumerate(content.splitlines(), 1):
+                if re.search(r'class="[^"]*\bstyle=', line) and 'style="color:#212529;{%' in line:
+                    violations.append(f"{Path(tpl_path).name}:{i}")
+        assert not violations, (
+            "Encontradas condicionais Jinja quebrando atributos:\n" + "\n".join(violations)
+        )
 
 
 class TestNoTextWhiteColorBlackConflict:
-    """Não deve existir text-white com color:#000 no mesmo elemento."""
-
     def test_no_textwhite_with_color_black(self):
-        violations = []
+        violations: list[str] = []
         for tpl_path in get_all_templates():
             content = read_file(tpl_path)
-            for i, line in enumerate(content.split("\n"), 1):
-                if 'text-white' in line and 'color:#000' in line:
-                    basename = os.path.basename(tpl_path)
-                    violations.append(f"{basename}:{i}")
-        assert not violations, \
-            f"Encontrados {len(violations)} conflitos text-white + color:#000:\n" + \
-            "\n".join(violations)
+            for i, line in enumerate(content.splitlines(), 1):
+                if "text-white" in line and "color:#000" in line:
+                    violations.append(f"{Path(tpl_path).name}:{i}")
+        assert not violations, (
+            f"Encontrados {len(violations)} conflitos text-white + color:#000:\n" + "\n".join(violations)
+        )
 
 
 class TestDarkModeR3Fixes:
-    """Verifica que os novos overrides dark mode existem no CSS."""
-
-    def test_card_body_bg_light_dark(self):
+    def test_bg_light_dead_code_removed(self):
         css = concat_all_css()
-        assert 'html[data-theme="dark"] .card-body.bg-light' in css
-
-    def test_table_responsive_bg_light_dark(self):
-        css = concat_all_css()
-        assert 'html[data-theme="dark"] .table-responsive.bg-light' in css
-
-    def test_bg_light_generic_dark(self):
-        css = concat_all_css()
-        assert 'html[data-theme="dark"] .bg-light' in css
+        forbidden = [
+            'html[data-theme="dark"] .card-body.bg-light',
+            'html[data-theme="dark"] .table-responsive.bg-light',
+            'html[data-theme="dark"] .bg-light',
+            'html[data-theme="dark"] .input-group-text.bg-light',
+            'html[data-theme="dark"] .modal-footer.bg-light',
+        ]
+        for selector in forbidden:
+            assert selector not in css
 
     def test_bg_info_subtle_dark(self):
         css = concat_all_css()
@@ -114,27 +99,16 @@ class TestDarkModeR3Fixes:
     def test_metric_soft_dark(self):
         css = concat_all_css()
         assert 'html[data-theme="dark"] .metric-soft' in css
+        assert 'html[data-theme="dark"] .metric-soft .label' in css
+        assert 'html[data-theme="dark"] .metric-soft .value' in css
 
-    def test_input_group_text_bg_light_dark(self):
+    def test_fp_badge_neutral_dark(self):
         css = concat_all_css()
-        assert 'html[data-theme="dark"] .input-group-text.bg-light' in css
-
-    def test_modal_footer_bg_light_dark(self):
-        css = concat_all_css()
-        assert 'html[data-theme="dark"] .modal-footer.bg-light' in css
+        assert 'html[data-theme="dark"] .fp-badge-neutral' in css
 
     def test_badge_bg_warning_color(self):
-        """badge.bg-warning deve ter cor controlada via CSS."""
         css = concat_all_css()
         assert '.badge.bg-warning' in css
-
-    def test_conta_cartao_metric_label_dark(self):
-        css = concat_all_css()
-        assert 'html[data-theme="dark"] .metric-soft .label' in css
-
-    def test_conta_cartao_metric_value_dark(self):
-        css = concat_all_css()
-        assert 'html[data-theme="dark"] .metric-soft .value' in css
 
     def test_conta_cartao_table_section_dark(self):
         css = concat_all_css()
@@ -150,83 +124,73 @@ class TestDarkModeR3Fixes:
 
 
 class TestQRCodeContainer:
-    """QR code deve manter fundo branco sem usar classe bg-white."""
-
     def test_qr_code_no_bg_white_class(self):
-        content = read_file(os.path.join(TEMPLATES_DIR, "configurar_2fa.html"))
-        # Should not use bg-white class (breaks in dark mode without override)
-        # Should use inline style background:#fff instead
-        assert 'bg-white' not in content, \
+        content = read_file(TEMPLATES_DIR / "configurar_2fa.html")
+        assert 'bg-white' not in content, (
             "configurar_2fa.html ainda usa bg-white — deveria usar style='background:#fff'"
+        )
 
 
 class TestSpecificFixesApplied:
-    """Verifica que cada correção individual foi aplicada."""
-
     def test_admin_logs_single_style(self):
-        content = read_file(os.path.join(TEMPLATES_DIR, "admin_logs.html"))
+        content = read_file(TEMPLATES_DIR / "admin_logs.html")
         assert 'style="color:var(--text-1);font-size:0.85rem;"' in content
 
     def test_dashboard_badge_fixed(self):
-        content = read_file(os.path.join(TEMPLATES_DIR, "dashboard.html"))
-        # Should NOT have style inside class attribute
+        content = read_file(TEMPLATES_DIR / "dashboard.html")
         assert 'bg-warning" style="color:#212529;{%' not in content
-        # Should have clean Jinja conditional
         assert "bg-warning{% else %}bg-success{% endif %}" in content
 
     def test_envelopes_single_style(self):
-        content = read_file(os.path.join(TEMPLATES_DIR, "envelopes.html"))
+        content = read_file(TEMPLATES_DIR / "envelopes.html")
         assert 'style="color:var(--text-1);font-size:1.1rem;"' in content
 
     def test_orcamento_single_style(self):
-        content = read_file(os.path.join(TEMPLATES_DIR, "orcamento.html"))
-        # Após consolidação: color:#212529 removido do inline (controlado via CSS global),
-        # mas font-size e letter-spacing permanecem inline
+        content = read_file(TEMPLATES_DIR / "orcamento.html")
         assert 'badge bg-warning' in content
         assert 'font-size:0.6rem' in content
 
+    def test_implantacao_uses_neutral_badge_class(self):
+        content = read_file(TEMPLATES_DIR / "implantacao_inicial.html")
+        assert 'fp-badge-neutral' in content
+        assert 'text-bg-light' not in content
+
+    def test_telegram_config_no_bg_light_badge(self):
+        content = read_file(PROJECT_ROOT / 'static' / 'js' / 'pages' / 'telegram_config.js')
+        assert 'badge bg-light text-dark border font-monospace' not in content
+        assert 'badge fp-badge-neutral font-monospace' in content
+
     def test_importar_clean_jinja(self):
-        content = read_file(os.path.join(TEMPLATES_DIR, "importar.html"))
+        content = read_file(TEMPLATES_DIR / "importar.html")
         assert 'bg-warning" style="color:#212529;{%' not in content
 
     def test_importar_revisar_clean_jinja(self):
-        content = read_file(os.path.join(TEMPLATES_DIR, "importar_revisar.html"))
+        content = read_file(TEMPLATES_DIR / "importar_revisar.html")
         assert 'bg-warning" style="color:#212529;{%' not in content
 
     def test_consorcios_no_conflict(self):
-        content = read_file(os.path.join(TEMPLATES_DIR, "consorcios.html"))
+        content = read_file(TEMPLATES_DIR / "consorcios.html")
         assert 'text-white' not in content or 'color:#000!important' not in content
 
     def test_assistente_clean_jinja(self):
-        content = read_file(os.path.join(TEMPLATES_DIR, "assistente.html"))
+        content = read_file(TEMPLATES_DIR / "assistente.html")
         assert 'bg-warning" style="color:#212529;{%' not in content
 
 
 class TestAllTemplatesHaveValidHTML:
-    """Verifica regras gerais de integridade HTML em todos os templates."""
-
     def test_no_unclosed_jinja_in_attributes(self):
-        """Nenhum template deve ter Jinja que abra aspas sem fechar."""
-        violations = []
+        violations: list[str] = []
         for tpl_path in get_all_templates():
             content = read_file(tpl_path)
-            for i, line in enumerate(content.split("\n"), 1):
-                # Check for pattern: class="... {% if %}value" style="...{% endif %}"
-                # This produces broken HTML when the conditional inserts quote+style
+            for i, line in enumerate(content.splitlines(), 1):
                 matches = re.findall(r'class="[^"]*"[^"]*style="[^"]*{%', line)
-                if matches:
-                    # Double-check it's not a valid pattern
-                    if 'style="color:#212529;{%' in line:
-                        basename = os.path.basename(tpl_path)
-                        violations.append(f"{basename}:{i}")
-        assert not violations, \
-            f"Templates com atributos HTML quebrados por Jinja:\n" + \
-            "\n".join(violations)
+                if matches and 'style="color:#212529;{%' in line:
+                    violations.append(f"{Path(tpl_path).name}:{i}")
+        assert not violations, "Templates com atributos HTML quebrados por Jinja:\n" + "\n".join(violations)
 
     def test_all_templates_parseable(self):
-        """Todos os templates devem ser legíveis sem erro de encoding."""
         for tpl_path in get_all_templates():
             try:
                 read_file(tpl_path)
-            except Exception as e:
-                pytest.fail(f"Erro ao ler {os.path.basename(tpl_path)}: {e}")
+            except Exception as exc:
+                pytest.fail(f"Erro ao ler {Path(tpl_path).name}: {exc}")

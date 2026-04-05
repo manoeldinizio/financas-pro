@@ -165,7 +165,7 @@ def _default_meio_pagamento(conn, uid: int) -> str:
     if cartao:
         return f"cartao_{int(cartao['id'])}"
 
-    # BUGFIX: Removido o INSERT "sujo" que corrompia a base de dados
+    # Bugfix: Removido o INSERT "sujo" que corrompia a base de dados
     return "dinheiro"
 
 
@@ -286,7 +286,7 @@ def responder_assistente(conn, uid: int, pergunta: str, mes: str) -> Dict[str, A
 
         restante = base - desp_r
         
-        # BUGFIX: Impede budget diário negativo
+        # Bugfix: Impede budget diário negativo
         if restante <= 0:
             return {
                 "ok": True,

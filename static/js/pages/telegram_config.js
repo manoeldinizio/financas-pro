@@ -38,7 +38,7 @@ async function carregarStatus() {
                 tbody.innerHTML = d.admin_users.map(u => `
                     <tr>
                         <td class="ps-4 fw-bold text-dark">${_escH_tg(u.nome || 'Usuário do Sistema')}</td>
-                        <td><span class="badge bg-light text-dark border font-monospace">${_escH_tg(String(u.chat_id||''))}</span></td>
+                        <td><span class="badge fp-badge-neutral font-monospace">${_escH_tg(String(u.chat_id||''))}</span></td>
                         <td class="pe-4 text-end text-success fw-bold small"><i class="bi bi-check-circle-fill me-1"></i>Sincronizado</td>
                     </tr>
                 `).join('');

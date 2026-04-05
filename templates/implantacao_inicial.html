@@ -63,7 +63,7 @@
         <div class="fw-bold"><i class="bi bi-signpost-split me-2" style="color:var(--brand);"></i>Mapa da implantação</div>
         <div class="text-muted small">Use este mapa para entrar no sistema pelo ponto em que sua vida financeira está hoje.</div>
       </div>
-      <span class="badge rounded-pill {% if etapas_concluidas == 7 %}text-bg-success{% else %}text-bg-light border{% endif %}">{{ etapas_concluidas }}/7 etapas concluídas</span>
+      <span class="badge rounded-pill {% if etapas_concluidas == 7 %}text-bg-success{% else %}fp-badge-neutral{% endif %}">{{ etapas_concluidas }}/7 etapas concluídas</span>
     </div>
     <div class="step-progress-grid">
       <a href="#etapa-1" class="step-card {% if resumo.data_base %}is-done{% elif next_step == 1 %}is-active{% endif %}"><span class="step-card-index">1</span><span><div class="step-card-title">Data-base</div><div class="step-card-note">Defina o marco inicial.</div><div class="step-card-state">{% if resumo.data_base %}Concluída{% elif next_step == 1 %}Próxima etapa{% else %}Pendente{% endif %}</div></span></a>
@@ -170,7 +170,7 @@
         <div class="fw-bold"><i class="bi bi-list-check me-2" style="color:var(--brand);"></i>Resumo das contas trazidas</div>
         <div class="text-muted small">Esta etapa forma a base para cartões, faturas abertas e recorrências em andamento.</div>
       </div>
-      <span class="badge rounded-pill {% if resumo.etapa_contas_concluida %}text-bg-success{% else %}text-bg-light border{% endif %}">{% if resumo.etapa_contas_concluida %}Etapa de contas concluída{% else %}Etapa de contas pendente{% endif %}</span>
+      <span class="badge rounded-pill {% if resumo.etapa_contas_concluida %}text-bg-success{% else %}fp-badge-neutral{% endif %}">{% if resumo.etapa_contas_concluida %}Etapa de contas concluída{% else %}Etapa de contas pendente{% endif %}</span>
     </div>
     <div class="table-responsive">
       <table class="table align-middle mb-0">
@@ -278,7 +278,7 @@
             <div class="fw-bold"><i class="bi bi-pie-chart me-2" style="color:var(--brand);"></i>Resumo dos cartões trazidos</div>
             <div class="text-muted small">O sistema passa a entender limite usado e faturas já em aberto sem tratar isso como gasto novo.</div>
           </div>
-          <span class="badge rounded-pill {% if resumo.etapa_cartoes_concluida %}text-bg-success{% else %}text-bg-light border{% endif %}">{% if resumo.etapa_cartoes_concluida %}Etapa de cartões concluída{% else %}Etapa de cartões pendente{% endif %}</span>
+          <span class="badge rounded-pill {% if resumo.etapa_cartoes_concluida %}text-bg-success{% else %}fp-badge-neutral{% endif %}">{% if resumo.etapa_cartoes_concluida %}Etapa de cartões concluída{% else %}Etapa de cartões pendente{% endif %}</span>
         </div>
         <div class="row g-3 mb-3">
           <div class="col-4"><div class="border rounded-4 p-3 h-100"><div class="small text-muted">Cartões</div><div class="fw-black fs-4">{{ resumo.cartoes_sincronizados }}</div></div></div>
@@ -446,7 +446,7 @@
             <div class="fw-bold"><i class="bi bi-clock-history me-2" style="color:var(--brand);"></i>Compromissos já em andamento</div>
             <div class="text-muted small">Use esta revisão para dizer ao sistema o que já estava ativo e se isso já foi pago neste mês.</div>
           </div>
-          <span class="badge rounded-pill {% if resumo.etapa_recorrencias_concluida %}text-bg-success{% else %}text-bg-light border{% endif %}">{% if resumo.etapa_recorrencias_concluida %}Etapa de recorrências concluída{% else %}Etapa de recorrências pendente{% endif %}</span>
+          <span class="badge rounded-pill {% if resumo.etapa_recorrencias_concluida %}text-bg-success{% else %}fp-badge-neutral{% endif %}">{% if resumo.etapa_recorrencias_concluida %}Etapa de recorrências concluída{% else %}Etapa de recorrências pendente{% endif %}</span>
         </div>
         <div class="row g-3 mb-3">
           <div class="col-4"><div class="border rounded-4 p-3 h-100"><div class="small text-muted">Itens</div><div class="fw-black fs-4">{{ resumo.recorrencias_sincronizadas }}</div></div></div>
@@ -504,7 +504,7 @@
             <div class="fw-bold" id="etapa-5"><i class="bi bi-file-earmark-text me-2" style="color:var(--brand);"></i>Etapa 5 — Contratos e dívidas em andamento</div>
             <div class="text-muted small">Traga financiamentos, consórcios e outras dívidas já existentes para o sistema assumir a história do meio do filme.</div>
           </div>
-          <span class="badge rounded-pill {% if resumo.etapa_contratos_concluida %}text-bg-success{% else %}text-bg-light border{% endif %}">{% if resumo.etapa_contratos_concluida %}Etapa de contratos concluída{% else %}Etapa de contratos pendente{% endif %}</span>
+          <span class="badge rounded-pill {% if resumo.etapa_contratos_concluida %}text-bg-success{% else %}fp-badge-neutral{% endif %}">{% if resumo.etapa_contratos_concluida %}Etapa de contratos concluída{% else %}Etapa de contratos pendente{% endif %}</span>
         </div>
 
         <ul class="nav nav-pills gap-2 mb-3" id="impl-contratos-tab" role="tablist">
@@ -790,7 +790,7 @@
                   <div class="fw-bold">{{ item.nome }}</div>
                   <div class="small text-muted">Financiamento • {{ item.parcela_atual }}/{{ item.parcelas_total }} parcelas</div>
                 </td>
-                <td><span class="badge rounded-pill text-bg-light border">{{ item.status_label }}</span><div class="small mt-1 {% if item.reflexo_key == 'evoluiu' %}text-success{% elif item.reflexo_key == 'divergente' %}text-danger{% else %}text-muted{% endif %}">{{ item.reflexo_label }}</div></td>
+                <td><span class="badge rounded-pill fp-badge-neutral">{{ item.status_label }}</span><div class="small mt-1 {% if item.reflexo_key == 'evoluiu' %}text-success{% elif item.reflexo_key == 'divergente' %}text-danger{% else %}text-muted{% endif %}">{{ item.reflexo_label }}</div></td>
                 <td class="text-end valor-negativo">{{ item.saldo_devedor_snapshot | brl }}{% if item.delta_saldo %}<div class="small {% if item.delta_saldo > 0 %}text-success{% else %}text-danger{% endif %}">Δ {{ item.delta_saldo | brl }}</div>{% endif %}</td>
                 <td class="text-end"><div class="d-inline-flex gap-2"><button type="button" class="btn btn-sm btn-outline-secondary rounded-pill js-editar-implant" data-kind="financiamento" data-id="{{ item.financiamento_id }}">Editar</button><form method="POST" class="d-inline form-loading"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="acao" value="remover_implantacao_item"><input type="hidden" name="item_tipo" value="financiamento"><input type="hidden" name="item_id" value="{{ item.financiamento_id }}"><input type="hidden" name="data_base" value="{{ resumo.data_base }}"><button type="submit" class="btn btn-sm btn-outline-danger rounded-pill">Remover</button></form></div></td>
               </tr>
@@ -801,7 +801,7 @@
                   <div class="fw-bold">{{ item.nome }}</div>
                   <div class="small text-muted">Consórcio • {{ item.parcela_atual }}/{{ item.total_parcelas }} parcelas{% if item.contemplado %} • contemplado{% endif %}</div>
                 </td>
-                <td><span class="badge rounded-pill text-bg-light border">{{ item.status_label }}</span><div class="small mt-1 {% if item.reflexo_key == 'evoluiu' %}text-success{% elif item.reflexo_key == 'divergente' %}text-danger{% else %}text-muted{% endif %}">{{ item.reflexo_label }}</div></td>
+                <td><span class="badge rounded-pill fp-badge-neutral">{{ item.status_label }}</span><div class="small mt-1 {% if item.reflexo_key == 'evoluiu' %}text-success{% elif item.reflexo_key == 'divergente' %}text-danger{% else %}text-muted{% endif %}">{{ item.reflexo_label }}</div></td>
                 <td class="text-end">Crédito {{ item.valor_credito | brl }}{% if item.delta_parcelas %}<div class="small {% if item.delta_parcelas > 0 %}text-success{% else %}text-danger{% endif %}">Δ {{ item.delta_parcelas }} parcela(s)</div>{% endif %}</td>
                 <td class="text-end"><div class="d-inline-flex gap-2"><button type="button" class="btn btn-sm btn-outline-secondary rounded-pill js-editar-implant" data-kind="consorcio" data-id="{{ item.consorcio_id }}">Editar</button><form method="POST" class="d-inline form-loading"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="acao" value="remover_implantacao_item"><input type="hidden" name="item_tipo" value="consorcio"><input type="hidden" name="item_id" value="{{ item.consorcio_id }}"><input type="hidden" name="data_base" value="{{ resumo.data_base }}"><button type="submit" class="btn btn-sm btn-outline-danger rounded-pill">Remover</button></form></div></td>
               </tr>
@@ -812,7 +812,7 @@
                   <div class="fw-bold">{{ item.descricao }}</div>
                   <div class="small text-muted">{{ item.instituicao or 'Sem credor informado' }}</div>
                 </td>
-                <td><span class="badge rounded-pill text-bg-light border">{{ item.status_label }}</span><div class="small mt-1 text-muted">{{ item.reflexo_label }}</div></td>
+                <td><span class="badge rounded-pill fp-badge-neutral">{{ item.status_label }}</span><div class="small mt-1 text-muted">{{ item.reflexo_label }}</div></td>
                 <td class="text-end valor-negativo">{{ item.saldo_devedor | brl }}{% if item.delta_saldo and item.delta_saldo != 0 %}<div class="small {% if item.delta_saldo > 0 %}text-success{% else %}text-danger{% endif %}">Δ {{ item.delta_saldo | brl }}</div>{% endif %}</td>
                 <td class="text-end"><div class="d-inline-flex gap-2"><button type="button" class="btn btn-sm btn-outline-secondary rounded-pill js-editar-implant" data-kind="divida" data-id="{{ item.patrimonio_id }}">Editar</button><form method="POST" class="d-inline form-loading"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="acao" value="remover_implantacao_item"><input type="hidden" name="item_tipo" value="divida"><input type="hidden" name="item_id" value="{{ item.patrimonio_id }}"><input type="hidden" name="data_base" value="{{ resumo.data_base }}"><button type="submit" class="btn btn-sm btn-outline-danger rounded-pill">Remover</button></form></div></td>
               </tr>
@@ -836,7 +836,7 @@
             <div class="fw-bold" id="etapa-6"><i class="bi bi-gem me-2" style="color:var(--brand);"></i>Etapa 6 — Patrimônio inicial</div>
             <div class="text-muted small">Registre bens, investimentos, reservas e projetos que já existem hoje para o sistema calcular seu patrimônio líquido inicial corretamente.</div>
           </div>
-          <span class="badge rounded-pill {% if resumo.etapa_patrimonio_concluida %}text-bg-success{% else %}text-bg-light border{% endif %}">{% if resumo.etapa_patrimonio_concluida %}Etapa de patrimônio concluída{% else %}Etapa de patrimônio pendente{% endif %}</span>
+          <span class="badge rounded-pill {% if resumo.etapa_patrimonio_concluida %}text-bg-success{% else %}fp-badge-neutral{% endif %}">{% if resumo.etapa_patrimonio_concluida %}Etapa de patrimônio concluída{% else %}Etapa de patrimônio pendente{% endif %}</span>
         </div>
         <form method="POST" class="row g-3 form-loading">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -934,7 +934,7 @@
                   <div class="fw-bold">{{ item.descricao }}</div>
                   <div class="small text-muted">{{ item.instituicao or 'Sem instituição informada' }}{% if item.ano_alvo %} • alvo {{ item.ano_alvo }}{% endif %}</div>
                 </td>
-                <td><span class="badge rounded-pill text-bg-light border">{{ item.tipo_label }}</span></td>
+                <td><span class="badge rounded-pill fp-badge-neutral">{{ item.tipo_label }}</span></td>
                 <td class="text-end">
                   <div class="fw-semibold">{{ item.valor_referencia | brl }}</div>
                   {% if item.acumulado and item.acumulado > 0 %}<div class="small text-muted">Acumulado {{ item.acumulado | brl }}</div>{% endif %}
@@ -957,7 +957,7 @@
         <div class="fw-bold" id="etapa-7"><i class="bi bi-check2-square me-2" style="color:var(--brand);"></i>Etapa 7 — Revisão final da implantação</div>
         <div class="text-muted small">Feche a fotografia inicial antes de seguir. O sistema vai projetar o futuro a partir do que foi consolidado aqui.</div>
       </div>
-      <span class="badge rounded-pill {% if resumo.revisao_concluida %}text-bg-success{% else %}text-bg-light border{% endif %}">{% if resumo.revisao_concluida %}Revisão concluída{% else %}Revisão pendente{% endif %}</span>
+      <span class="badge rounded-pill {% if resumo.revisao_concluida %}text-bg-success{% else %}fp-badge-neutral{% endif %}">{% if resumo.revisao_concluida %}Revisão concluída{% else %}Revisão pendente{% endif %}</span>
     </div>
     <div class="row g-3 mb-4">
       <div class="col-6 col-md-3"><div class="border rounded-4 p-3 h-100"><div class="small text-muted">Contas</div><div class="fw-black fs-5">{{ resumo.contas_sincronizadas }}</div></div></div>
@@ -971,12 +971,12 @@
           <div class="fw-bold mb-2">Checklist final</div>
           <div class="small text-muted mb-3">Use esta revisão para garantir que o sistema não está começando do zero, e sim assumindo exatamente o ponto atual da sua vida financeira.</div>
           <div class="d-grid gap-2">
-            <div class="d-flex justify-content-between gap-3"><span>Data-base definida</span><span class="badge rounded-pill {% if resumo.data_base %}text-bg-success{% else %}text-bg-light border{% endif %}">{% if resumo.data_base %}OK{% else %}Pendente{% endif %}</span></div>
-            <div class="d-flex justify-content-between gap-3"><span>Contas e saldos sincronizados</span><span class="badge rounded-pill {% if resumo.etapa_contas_concluida %}text-bg-success{% else %}text-bg-light border{% endif %}">{% if resumo.etapa_contas_concluida %}OK{% else %}Pendente{% endif %}</span></div>
-            <div class="d-flex justify-content-between gap-3"><span>Cartões e faturas abertas sincronizados</span><span class="badge rounded-pill {% if resumo.etapa_cartoes_concluida %}text-bg-success{% else %}text-bg-light border{% endif %}">{% if resumo.etapa_cartoes_concluida %}OK{% else %}Pendente{% endif %}</span></div>
-            <div class="d-flex justify-content-between gap-3"><span>Recorrências em andamento sincronizadas</span><span class="badge rounded-pill {% if resumo.etapa_recorrencias_concluida %}text-bg-success{% else %}text-bg-light border{% endif %}">{% if resumo.etapa_recorrencias_concluida %}OK{% else %}Pendente{% endif %}</span></div>
-            <div class="d-flex justify-content-between gap-3"><span>Contratos e dívidas em andamento revisados</span><span class="badge rounded-pill {% if resumo.etapa_contratos_concluida %}text-bg-success{% else %}text-bg-light border{% endif %}">{% if resumo.etapa_contratos_concluida %}OK{% else %}Pendente{% endif %}</span></div>
-            <div class="d-flex justify-content-between gap-3"><span>Patrimônio inicial revisado</span><span class="badge rounded-pill {% if resumo.etapa_patrimonio_concluida %}text-bg-success{% else %}text-bg-light border{% endif %}">{% if resumo.etapa_patrimonio_concluida %}OK{% else %}Pendente{% endif %}</span></div>
+            <div class="d-flex justify-content-between gap-3"><span>Data-base definida</span><span class="badge rounded-pill {% if resumo.data_base %}text-bg-success{% else %}fp-badge-neutral{% endif %}">{% if resumo.data_base %}OK{% else %}Pendente{% endif %}</span></div>
+            <div class="d-flex justify-content-between gap-3"><span>Contas e saldos sincronizados</span><span class="badge rounded-pill {% if resumo.etapa_contas_concluida %}text-bg-success{% else %}fp-badge-neutral{% endif %}">{% if resumo.etapa_contas_concluida %}OK{% else %}Pendente{% endif %}</span></div>
+            <div class="d-flex justify-content-between gap-3"><span>Cartões e faturas abertas sincronizados</span><span class="badge rounded-pill {% if resumo.etapa_cartoes_concluida %}text-bg-success{% else %}fp-badge-neutral{% endif %}">{% if resumo.etapa_cartoes_concluida %}OK{% else %}Pendente{% endif %}</span></div>
+            <div class="d-flex justify-content-between gap-3"><span>Recorrências em andamento sincronizadas</span><span class="badge rounded-pill {% if resumo.etapa_recorrencias_concluida %}text-bg-success{% else %}fp-badge-neutral{% endif %}">{% if resumo.etapa_recorrencias_concluida %}OK{% else %}Pendente{% endif %}</span></div>
+            <div class="d-flex justify-content-between gap-3"><span>Contratos e dívidas em andamento revisados</span><span class="badge rounded-pill {% if resumo.etapa_contratos_concluida %}text-bg-success{% else %}fp-badge-neutral{% endif %}">{% if resumo.etapa_contratos_concluida %}OK{% else %}Pendente{% endif %}</span></div>
+            <div class="d-flex justify-content-between gap-3"><span>Patrimônio inicial revisado</span><span class="badge rounded-pill {% if resumo.etapa_patrimonio_concluida %}text-bg-success{% else %}fp-badge-neutral{% endif %}">{% if resumo.etapa_patrimonio_concluida %}OK{% else %}Pendente{% endif %}</span></div>
           </div>
         </div>
       </div>

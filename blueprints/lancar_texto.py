@@ -535,7 +535,7 @@ def api_salvar():
             _log.debug('[lancar_texto] sugestao operacional salvar: %s', _e_feedback_oper)
         id_cat, sub_id = _validar_categoria_subcategoria(conn, uid, str(id_categoria) if id_categoria else None, str(id_subcategoria) if id_subcategoria else None)
         
-        # 🐛 BUGFIX: Garante que o sinal bate com o tipo da categoria no banco, evitando relatórios corrompidos
+        # Bugfix: Garante que o sinal bate com o tipo da categoria no banco, evitando relatórios corrompidos
         valor_norm = _normalizar_valor_por_categoria(conn, id_cat, valor)
 
         if parcelas == 1:

@@ -327,14 +327,14 @@ def get_test_db():
 def init_test_database(conn):
     """Initialize test database with all required tables.
 
-    BUGFIX: Schema atualizado para refletir o banco real (database.py):
+    Bugfix: schema atualizado para refletir o banco real (database.py):
     - senha_tokens.expira_em (não 'expiracao')
     - configuracoes com tema_cor, notif_semanal, moeda_padrao, etc.
-    - Tabelas pagamentos_fatura, transferencias, implantacao_inicial adicionadas
-    - FIX: Adicionadas tabelas recorrentes_execucoes, orcamentos, patrimonio,
+    - tabelas pagamentos_fatura, transferencias e implantacao_inicial adicionadas
+    - tabelas recorrentes_execucoes, orcamentos, patrimonio,
       patrimonio_snapshots, envelopes, envelope_alocacoes, notificacoes,
-      importacoes, extrato_itens, regras_categorizacao, score_historico,
-      push_subscriptions para completude do schema
+      importacoes, extrato_itens, regras_categorizacao, score_historico
+      e push_subscriptions adicionadas para completude do schema
     """
     # Core tables
     conn.execute("""
@@ -476,7 +476,7 @@ def init_test_database(conn):
         )
     """)
 
-    # BUGFIX: Configuracoes schema atualizado para refletir o banco real
+    # Bugfix: Configuracoes schema atualizado para refletir o banco real
     conn.execute("""
         CREATE TABLE IF NOT EXISTS configuracoes (
             usuario_id INTEGER PRIMARY KEY,
@@ -522,7 +522,7 @@ def init_test_database(conn):
         )
     """)
 
-    # BUGFIX: Coluna 'expira_em' (consistente com auth.py), não 'expiracao'
+    # Bugfix: Coluna 'expira_em' (consistente com auth.py), não 'expiracao'
     conn.execute("""
         CREATE TABLE IF NOT EXISTS senha_tokens (
             id INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -17,13 +17,14 @@ import gzip
 import logging
 import os
 import shutil
-
-_log = logging.getLogger(__name__)
 import sqlite3
 import tempfile
+from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
+
+_log = logging.getLogger(__name__)
 
 
 def _resolve_backup_dir() -> str:
@@ -58,6 +59,15 @@ BACKUP_DIR = os.environ.get("BACKUP_DIR") or _resolve_backup_dir()
 BACKUP_KEEP_DAYS = int(os.environ.get("BACKUP_KEEP_DAYS", "30"))
 
 
+def _shutdown_scheduler_quietly(scheduler) -> None:
+    """Encerra o scheduler sem propagar erro quando ele já não estiver ativo."""
+    try:
+        if scheduler and getattr(scheduler, "running", False):
+            scheduler.shutdown(wait=False)
+    except Exception as exc:
+        _log.debug("[Scheduler] Shutdown silencioso ignorado: %s", exc)
+
+
 def _criar_backup_local() -> Optional[str]:
     """Cria snapshot consistente do SQLite e compacta em .gz (evita backup corrompido)."""
     try:
@@ -76,8 +86,8 @@ def _criar_backup_local() -> Optional[str]:
         )
         os.close(tmp_fd)
         try:
-            with sqlite3.connect(DB_PATH, timeout=30) as src:
-                with sqlite3.connect(tmp_path) as dst:
+            with closing(sqlite3.connect(DB_PATH, timeout=30)) as src, closing(sqlite3.connect(tmp_path)) as dst:
+                with src, dst:
                     src.backup(dst)
                     try:
                         dst.execute("PRAGMA wal_checkpoint(FULL);")
@@ -178,9 +188,10 @@ def job_manutencao_banco():
         if not os.path.exists(DB_PATH):
             return
         _log.info("[Database] Iniciando manutencao semanal (VACUUM e ANALYZE)...")
-        with sqlite3.connect(DB_PATH, timeout=60) as conn:
-            conn.execute("VACUUM;")
-            conn.execute("ANALYZE;")
+        with closing(sqlite3.connect(DB_PATH, timeout=60)) as conn:
+            with conn:
+                conn.execute("VACUUM;")
+                conn.execute("ANALYZE;")
         _log.info("[Database] Manutencao concluida com sucesso.")
     except Exception as e:
         _log.warning('[backup_scheduler] Erro em _log.info([Database] Manutencao concluida com suces: %s', e)
@@ -189,6 +200,10 @@ def job_manutencao_banco():
 
 def init_scheduler(app):
     """Inicializa APScheduler com os jobs agendados."""
+    existing = getattr(app, "extensions", {}).get("fp_scheduler") if hasattr(app, "extensions") else None
+    if existing and getattr(existing, "running", False):
+        return existing
+
     try:
         from apscheduler.schedulers.background import BackgroundScheduler
         from apscheduler.triggers.cron import CronTrigger
@@ -278,10 +293,12 @@ def init_scheduler(app):
     )
 
     scheduler.start()
+    if hasattr(app, "extensions"):
+        app.extensions["fp_scheduler"] = scheduler
     _log.info("[Scheduler] Iniciado com %d job(s).", len(scheduler.get_jobs()))
 
     import atexit
-    atexit.register(lambda: scheduler.shutdown(wait=False))
+    atexit.register(lambda: _shutdown_scheduler_quietly(scheduler))
 
     return scheduler
 
@@ -326,7 +343,7 @@ def job_resumo_semanal():
                 )
                 
                 try:
-                    # BUGFIX: O Push Notification agora recebe um Dicionário de Payload
+                    # Bugfix: O Push Notification agora recebe um Dicionário de Payload
                     from push_notifications import _disparar_push_usuario
                     payload = {
                         "title": "Resumo Semanal 📊",

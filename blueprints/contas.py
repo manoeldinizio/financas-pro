@@ -422,7 +422,7 @@ def transferencias():
                 flash("Selecione contas válidas para realizar a transferência.", "warning")
                 return redirect(url_for("contas.transferencias"))
             
-            # BUGFIX: Impede transferência para a mesma conta (anulando o efeito e sujando o extrato).
+            # Bugfix: Impede transferência para a mesma conta (anulando o efeito e sujando o extrato).
             if origem == destino:
                 flash("A conta de origem e destino não podem ser a mesma.", "warning")
                 return redirect(url_for("contas.transferencias"))
@@ -570,7 +570,7 @@ def editar_conta(id: int):
             (nome, saldo_ini, id, uid),
         )
         
-        # BUGFIX: Pegar o contexto do Modo Casa antes de recalcular o saldo.
+        # Bugfix: Pegar o contexto do Modo Casa antes de recalcular o saldo.
         # Caso contrário, o saldo_atual ficará errado para contas com lançamentos compartilhados.
         _, _, modo_casa_eff, casa_id = _visao_where(conn, uid)
         casa_id_view = casa_id if modo_casa_eff else None
@@ -672,7 +672,7 @@ def exportar_relatorio():
     uid = int(current_user.id)
     with get_db_connection() as conn:
         _, lanc_expr = _lancamentos_sql_ctx(conn, "contas:exportar_relatorio", alias="l")
-        # BUGFIX: Utiliza _visao_where para incluir lançamentos do Modo Casa na exportação,
+        # Bugfix: Utiliza _visao_where para incluir lançamentos do Modo Casa na exportação,
         # garantindo que o Excel reflita o que o usuário vê em tela.
         where_sql, params, _, _ = _visao_where(conn, uid, alias="l")
         

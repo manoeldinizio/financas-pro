@@ -74,7 +74,7 @@ def casa_entrar():
         return redirect(url_for("config.config"))
 
     with get_db_connection() as conn:
-        # BUGFIX: Impedir que sobrescreva uma casa existente e abandone a antiga silenciosamente
+        # Bugfix: Impedir que sobrescreva uma casa existente e abandone a antiga silenciosamente
         casa_id_atual = _get_user_casa_id(conn, uid)
         if casa_id_atual:
             flash("Você já está associado a uma Casa. Para entrar em outra, primeiro saia da atual.", "warning")
@@ -105,7 +105,7 @@ def casa_sair():
         if casa_id:
             conn.execute("UPDATE usuarios SET casa_id = NULL WHERE id = ?", (uid,))
             
-            # BUGFIX: Garbage Collector. Se ficar o último a sair (membros=0), apaga a casa!
+            # Bugfix: Garbage Collector. Se ficar o último a sair (membros=0), apaga a casa!
             count_row = conn.execute("SELECT COUNT(*) as c FROM usuarios WHERE casa_id = ?", (casa_id,)).fetchone()
             if count_row and count_row["c"] == 0:
                 conn.execute("DELETE FROM casas WHERE id = ?", (casa_id,))
